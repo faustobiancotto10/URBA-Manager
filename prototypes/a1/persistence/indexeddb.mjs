@@ -4,13 +4,28 @@ import {canonicalJSON} from '../deterministic.ts';
 import {snapshot,requireThat,initialEnvelope,verifyEnvelope,prepareCommand,classify,prepareNext} from './envelope.mjs';
 const STORE='universes';
 const faults=['NONE','ABORT_AFTER_PUT','LOSE_RESPONSE_AFTER_COMMIT'];
-function openDB(name){
+// IndexedDB open requests cannot be cancelled by the platform. Reject promptly,
+// but retain terminal handlers so a connection delivered later is closed.
+function openDB(name,signal){
   return new Promise((resolve,reject)=>{
+    if(signal?.aborted){reject(Error('DB_CANCELLED'));return;}
     const request=indexedDB.open(name,1);
-    request.onupgradeneeded=()=>request.result.createObjectStore(STORE);
-    request.onerror=()=>reject(request.error);
-    request.onblocked=()=>reject(Error('DB_BLOCKED'));
-    request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>db.close();resolve(db);};
+    let settled=false;
+    const cleanup=()=>signal?.removeEventListener('abort',cancel);
+    const fail=error=>{if(!settled){settled=true;cleanup();reject(error);}};
+    const cancel=()=>fail(Error('DB_CANCELLED'));
+    signal?.addEventListener('abort',cancel,{once:true});
+    request.onupgradeneeded=()=>{
+      if(!request.result.objectStoreNames.contains(STORE))request.result.createObjectStore(STORE);
+    };
+    request.onerror=()=>fail(request.error);
+    request.onblocked=()=>fail(Error('DB_BLOCKED'));
+    request.onsuccess=()=>{
+      const db=request.result;
+      db.onversionchange=()=>db.close();
+      if(settled){db.close();return;}
+      settled=true;cleanup();resolve(db);
+    };
   });
 }
 // Resolve only after transaction completion, not request success.
@@ -47,13 +62,13 @@ function cas(db,id,expectedCanonical,next,fault){
     };
   });
 }
-export async function openPersistence(name,expectedManifest){
+export async function openPersistence(name,expectedManifest,{signal}={}){
   const manifest=snapshot(expectedManifest);
   // Validate shape even when opening an empty database.
   const {validateManifest}=await import('../deterministic.ts');
   validateManifest(manifest);
   requireThat(typeof name==='string'&&name.length>0,'INVALID_DB_NAME');
-  const db=await openDB(name);
+  const db=await openDB(name,signal);
   async function read(id){
     requireThat(typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id),'INVALID_UNIVERSE');
     const raw=await getRaw(db,id);

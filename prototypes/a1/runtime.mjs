@@ -1,17 +1,14 @@
 // Isolated A1 runtime prototype; not a full contract or persistent adapter.
+import { canonicalJSON } from './deterministic.ts';
 function ensure(ok,reason){if(!ok)throw Error(reason);}
 
 function id(x){return typeof x==="string"&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(x);}
 
-function copyJSON(v,depth=0){
-  ensure(depth<=64,"STATE_DEPTH");
-  if(v===null||typeof v==="string"||typeof v==="boolean")return v;
-  if(typeof v==="number"){ensure(Number.isFinite(v),"INVALID_STATE");return Object.is(v,-0)?0:v;}
-  ensure(v&&typeof v==="object","INVALID_STATE");
-  if(Array.isArray(v)){ensure(Reflect.ownKeys(v).length===v.length+1,"INVALID_STATE");return Array.from({length:v.length},(_,i)=>{const d=Object.getOwnPropertyDescriptor(v,String(i));ensure(d&&"value" in d,"INVALID_STATE");return copyJSON(d.value,depth+1);});}
-  ensure(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null,"INVALID_STATE");
-  const keys=Object.keys(v);ensure(Reflect.ownKeys(v).length===keys.length,"INVALID_STATE");
-  return Object.fromEntries(keys.map(k=>{const d=Object.getOwnPropertyDescriptor(v,k);ensure(d&&"value" in d,"INVALID_STATE");return [k,copyJSON(d.value,depth+1)];}));
+// Use the same restricted JSON domain as the canonical hash. Preserve the mock's
+// public INVALID_STATE error and keep the original cause for diagnosis.
+function copyJSON(v){
+  try{return JSON.parse(canonicalJSON(v));}
+  catch(cause){throw Error("INVALID_STATE",{cause});}
 }
 
 function validateSelection(input){
@@ -84,6 +81,8 @@ function validateScoreLog(scope,teams,events){
   return Object.fromEntries(score);
 }
 
+// Single-handle, synchronous mock only. Hash is supplied by the caller.
+// Not a shared store, transaction, browser adapter, or durability guarantee.
 function createMemoryCAS(universeId,initialState){
   ensure(id(universeId),"INVALID_UNIVERSE");let data={revision:0,state:copyJSON(initialState),receipts:new Map()};
   function read(){return {revision:data.revision,state:copyJSON(data.state)};}

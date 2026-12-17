@@ -46,6 +46,7 @@ export function canonicalJSON(value: unknown): string {
 }
 // Parse before canonicalizing: JSON.parse alone would silently overwrite duplicates.
 export function parseStrictJSON(source: string): unknown {
+  if(typeof source!=='string')throw Error('INVALID_JSON');
   if(source.length>2_000_000)throw Error('JSON_SIZE');
   let i=0;
   const ws=()=>{while(i<source.length && /[\x20\x09\x0a\x0d]/.test(source[i]))i++;};
@@ -66,12 +67,19 @@ export async function canonicalHash(value:unknown):Promise<string>{
 }
 const rotl=(x:number,k:number)=>((x<<k)|(x>>>(32-k)))>>>0;
 export function xoshiro128ss(initial:readonly number[]):()=>number {
-  if(initial.length!==4||initial.some(x=>!Number.isInteger(x)||x<0||x>0xffffffff)||initial.every(x=>x===0))throw Error('INVALID_RNG_STATE');
-  const s=Uint32Array.from(initial);
+  if(!Array.isArray(initial)||initial.length!==4)throw Error('INVALID_RNG_STATE');
+  const words:number[]=[];
+  for(let i=0;i<4;i++){
+    const d=Object.getOwnPropertyDescriptor(initial,String(i));
+    if(!d||!('value' in d)||!d.enumerable||!Number.isInteger(d.value)||d.value<0||d.value>0xffffffff)throw Error('INVALID_RNG_STATE');
+    words.push(d.value);
+  }
+  if(words.every(x=>x===0))throw Error('INVALID_RNG_STATE');
+  const s=Uint32Array.from(words);
   return ()=>{const r=Math.imul(rotl(Math.imul(s[1],5),7),9)>>>0;const t=s[1]<<9;s[2]^=s[0];s[3]^=s[1];s[1]^=s[2];s[0]^=s[3];s[2]^=t;s[3]=rotl(s[3],11);return r;};
 }
 export async function deriveStream(seed:string,rngVersion:string,universeId:string,subsystem:string,entityId:string,windowId:string,purpose:string):Promise<()=>number>{
-  if(!/^[0-9a-f]{32}$/.test(seed)||[rngVersion,universeId,subsystem,entityId,windowId,purpose].some(s=>!token.test(s)))throw Error('INVALID_SEED_SCOPE');
+  if(typeof seed!=='string'||!/^[0-9a-f]{32}$/.test(seed)||[rngVersion,universeId,subsystem,entityId,windowId,purpose].some(s=>typeof s!=='string'||!token.test(s)))throw Error('INVALID_SEED_SCOPE');
   const hash=await canonicalHash([seed,rngVersion,universeId,subsystem,entityId,windowId,purpose]);
   const words=Array.from({length:4},(_,i)=>Number.parseInt(hash.slice(i*8,i*8+8),16));
   return xoshiro128ss(words.every(x=>x===0)?[1,0,0,0]:words);

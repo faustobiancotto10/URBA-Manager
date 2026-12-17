@@ -12,7 +12,7 @@ export function fixture(universeId='u',fixtureId='f'){
   }
   snapshots[0].allowedMinutes=2;
   teams[0].plannedSubstitutions=[{outPlayerId:'home-1',inPlayerId:'home-16',period:1,notBeforeClockMs:60000}];
-  const input={...scope,teams,snapshots},pins={...scope,homeTeamId:'home',awayTeamId:'away',snapshotRevisions,selectionRevisions},logScope={universeId:'u',fixtureId:'f',resultRevision:1};
+  const input={...scope,teams,snapshots},pins={...scope,homeTeamId:'home',awayTeamId:'away',snapshotRevisions,selectionRevisions},logScope={universeId,fixtureId,resultRevision:1};
   const events=[];let period=1,x=5000,ball='DEAD',poss=null;
   function add(type,clockMs,teamId,payload,actorIds=[],causeEventIds=[],nextX=x,nextBall=ball,nextPoss=poss){
     const eventId='e'+(events.length+1);

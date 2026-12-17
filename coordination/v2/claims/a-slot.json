@@ -4,7 +4,7 @@
   "slotId": "a-slot",
   "taskId": "a",
   "roleId": "rosendo",
-  "instanceId": "writer",
-  "expectedParentSha": "eee826215de101146b195eefa918f6ef075bbeb8",
-  "contractsSha": "eee826215de101146b195eefa918f6ef075bbeb8"
+  "instanceId": "replacement",
+  "expectedParentSha": "17e69c62d505445a86132c74d4e8d242e3a376fe",
+  "contractsSha": "81e162d22f42c7cd9d31999f8822432cbd2f38cf"
 }

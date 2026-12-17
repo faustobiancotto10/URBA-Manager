@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "reassign:a-slot:17e69c62d505445a86132c74d4e8d242e3a376fe",
+  "slotId": "a-slot",
+  "taskId": "a",
+  "roleId": "rosendo",
+  "fromInstanceId": "writer",
+  "toInstanceId": "replacement",
+  "priorClaimHeadSha": "17e69c62d505445a86132c74d4e8d242e3a376fe",
+  "claimSha": "28dade00b673f923b3d11917a6ef3885eb660296",
+  "contractsSha": "81e162d22f42c7cd9d31999f8822432cbd2f38cf",
+  "checkpointSha": "062f9c0dce1455ea4380f085cdcd990e3cb3b835",
+  "workRef": "refs/heads/pilot/r000-lipo-trial/api-v1/work-a",
+  "workHeadSha": "062f9c0dce1455ea4380f085cdcd990e3cb3b835"
+}

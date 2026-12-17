@@ -4,7 +4,7 @@ Memoria de trabajo persistente en GitHub, no entrenamiento del modelo. Lectura a
 
 | Rol | Archivo | ID |
 |---|---|---|
-| Corcho | [corcho.md](corcho.md) | DL-COR-001 |
+| Corcho | [corcho.md](corcho.md) | DL-COR-001, DL-COR-002 |
 | Rosendo | [rosendo.md](rosendo.md) | DL-ROS-001 |
 | Chispa | [chispa.md](chispa.md) | DL-CHI-001 |
 | Juan Cruz | [juan-cruz.md](juan-cruz.md) | DL-JC-001 |

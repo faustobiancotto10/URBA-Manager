@@ -12,3 +12,6 @@
 - [Lipo](lipo.md) — Infraestructura, CI y herramientas
 
 Roles no equivalen a sesiones ni cuentas. Solo activar cuando haya un contrato elegible.
+
+## Identidades portátiles
+Los diez roles pertenecen al proyecto, no a una cuenta. La tabla asigna misiones, no operadores. Desde cualquier cuenta autorizada abrir un chat nuevo, declarar el rol y seguir [BOOT](../BOOT.md) y [PORTABILITY](../PORTABILITY.md). Cambiar operador no altera rol, tarea, evidencia ni permisos.

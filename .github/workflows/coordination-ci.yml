@@ -1,0 +1,27 @@
+name: Coordination V2 CI
+on:
+  pull_request:
+    paths:
+      - 'coordination/**'
+      - 'scripts/coord-v2-*.mjs'
+      - 'scripts/lib/coord-v2-model.mjs'
+      - 'tests/coordination/**'
+      - '.github/workflows/coordination-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/coordination/*.test.mjs
+      - run: node scripts/coord-v2-validate.mjs --strict-git
+      - run: node scripts/coord-v2-project.mjs --strict-git

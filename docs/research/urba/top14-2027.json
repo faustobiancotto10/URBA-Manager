@@ -13,7 +13,7 @@
     "Formaciones de Primera publicadas en 2026, no planteles completos, edades adultas no comprobadas individualmente; cualquier menor real se excluye antes de importación.",
     "Históricos son candidatos, no ranking ni palmarés; verificar fuente y vínculo. No datos de contacto ni fecha de nacimiento personal.",
     "Cancha/predio no equivale a estadio con aforo; nombres descriptivos si no hay denominación oficial. No inventar capacidades, coordenadas o instalaciones.",
-    "Colores registrados no garantizan diseños de 2027; verificar fotos de partido y proveedor/club; BACRC queda desconocido y CUBA provisional."
+    "Colores registrados/tradicionales no garantizan diseños 2027. CUBA corroborado por dos referencias secundarias; BACRC titular tradicional corroborada, alternativa desconocida."
   ],
   "clubs": [
     {
@@ -1121,14 +1121,18 @@
         "notes": "La ficha indica fundación anterior al 8 de diciembre de 1864; fecha exacta sin resolver."
       },
       "kits": {
-        "home": null,
+        "home": "Azul marino con león rojo",
         "away": null,
-        "source": "https://urba.org.ar/clubes/buenos-aires-crc",
-        "status": "UNKNOWN",
+        "source": "https://www.rugbychampagneweb.com/internacionales/buenos-aires-cricket-rugby-club-y-london-scottish-rugby-unen-fuerzas-en-una-alianza-historica",
+        "status": "HOME_TRADITION_CORROBORATED_AWAY_UNKNOWN",
         "seasonDesign": 2027,
         "homePhotoUrl": null,
         "awayPhotoUrl": null,
-        "rights": "UNREVIEWED"
+        "rights": "UNREVIEWED",
+        "additionalSources": [
+          "https://www.clarin.com/policiales/institucion-tradicional_0_HyuJgKawQx.html"
+        ],
+        "notes": "Alternativa no confirmada; ficha URBA no incluye colores. No inventar. Diseño 2027 sin verificar."
       },
       "roster": {
         "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
@@ -1256,13 +1260,17 @@
       },
       "kits": {
         "home": "Cuadros azules y negros",
-        "away": "Blanca, V negra-azul-negra",
+        "away": "Blanca, cuello y puños negros, V negra-azul-negra",
         "source": "https://deporadmin.ar/club/cuba/",
-        "status": "PROVISIONAL",
+        "status": "CORROBORATED_SECONDARY_NOT_2027_DESIGN",
         "seasonDesign": 2027,
         "homePhotoUrl": null,
         "awayPhotoUrl": null,
-        "rights": "UNREVIEWED"
+        "rights": "UNREVIEWED",
+        "additionalSources": [
+          "https://www.deltarugbyclub.com/team/c-u-b-a-b/"
+        ],
+        "notes": "Dos fuentes coinciden en indumentaria tradicional; ficha URBA actual no detalla colores. Diseño 2027 sin verificar."
       },
       "roster": {
         "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",

@@ -1,0 +1,22 @@
+name: P0 A1 persistence prototype (experimental)
+on:
+  push:
+    branches: [design/p0-a1-persistence-lipo]
+permissions:
+  contents: read
+jobs:
+  prototype:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: prototypes/a1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --version && npm --version
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: node persistence/browser-check.mjs

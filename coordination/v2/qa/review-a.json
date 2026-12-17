@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "review-a",
+  "taskId": "a",
+  "handoffId": "deliver-a",
+  "candidateSha": "656398f1d32135a368366c00ad5d27f2ecc97b65",
+  "verdict": "APPROVE",
+  "reviewer": "reviewer",
+  "evidence": [
+    "Synthetic fixture, not an authenticated auditor action."
+  ],
+  "synthetic": true
+}

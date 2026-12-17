@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "claim:a-slot",
+  "slotId": "a-slot",
+  "roleId": "rosendo",
+  "taskId": "a",
+  "instanceId": "writer",
+  "expectedParentSha": "169236caf9957a03641d24e945d6bbdaf4e4c2bb",
+  "contractsSha": "169236caf9957a03641d24e945d6bbdaf4e4c2bb"
+}

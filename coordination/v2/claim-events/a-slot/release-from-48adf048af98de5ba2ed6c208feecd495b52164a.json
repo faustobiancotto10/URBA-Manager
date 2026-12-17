@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "release:a-slot:48adf048af98de5ba2ed6c208feecd495b52164a",
+  "slotId": "a-slot",
+  "taskId": "a",
+  "roleId": "rosendo",
+  "fromInstanceId": "replacement",
+  "priorClaimHeadSha": "48adf048af98de5ba2ed6c208feecd495b52164a",
+  "claimSha": "48adf048af98de5ba2ed6c208feecd495b52164a",
+  "contractsSha": "e4d5bcb441de6a43142ebb20fc86a15c7805a5ab",
+  "handoffId": "corrected-a",
+  "candidateSha": "59326b120606d2322c5cc224f4e02075fb7ccd6e"
+}

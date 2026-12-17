@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "corrected-a",
+  "taskId": "a",
+  "slotId": "a-slot",
+  "instanceId": "replacement",
+  "claimSha": "48adf048af98de5ba2ed6c208feecd495b52164a",
+  "candidateSha": "59326b120606d2322c5cc224f4e02075fb7ccd6e",
+  "supersedes": "first-a",
+  "evidence": [
+    "Synthetic correction: exact SHA and scoped diff"
+  ]
+}

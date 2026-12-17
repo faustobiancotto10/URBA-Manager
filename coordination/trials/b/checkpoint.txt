@@ -1,0 +1,1 @@
+Synthetic handoff for the disjoint slot.

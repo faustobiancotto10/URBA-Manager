@@ -1,5 +1,5 @@
 # Piloto adversarial (R000)
-Estado: propuesto, no ejecutado. Usar refs sintéticas y archivos coordination/trials/; no código de juego, no despliegue.
+P4-A…E se ejecutaron en refs sintéticas sobre el primer candidato de Lipo bajo una sola cuenta autenticada. La [evidencia del primer ensayo](https://github.com/faustobiancotto10/URBA-Manager/pull/3#issuecomment-7797964228) queda fijada al SHA y formato del momento. Los ensayos siguientes usan una semilla nueva y el contrato de handoff vigente, con workRef, workHeadSha y recibos marcados synthetic. Usar refs bajo pilot/r000-lipo-trial/ y archivos coordination/trials/.
 
 1. Lipo: confirmar lectura/escritura desde las dos cuentas, obtener permisos de workflow, correr node --test tests/coordination/*.test.mjs y proyección estricta; registrar SHA y CI. Corcho congela contratos de ensayo con base real, instancias y paths.
 2. P4-A: dos roles distintos, slots disjuntos; claims confirmados y handoffs exactos. P4-B: misma instancia y dos slots desde el mismo head; dos candidatos hermanos simultáneos; solo uno admitido. Registrar ambos resultados y head; repetir con dos instancias, paths solapados y fallos de red. No force push.
@@ -7,4 +7,6 @@ Estado: propuesto, no ejecutado. Usar refs sintéticas y archivos coordination/t
 4. P4-D: dependencia no avanza por commit solo; avanza tras handoff y QA requerido. P4-E: bloqueo de SHA1, corrección SHA2, QA antiguo no habilita SHA2. Rechazar handoff sin claim, fuera de scope, ciclos, falsas evidencias y QA propio.
 5. Lipo añade controles faltantes: sincronización de contratos al ledger, liberación segura con evento y cierre, revisión de diff, cadena de handoffs y QA independiente, compatibilidad con API Chat, protección de escritor obsoleto. Validar con RED/GREEN y prueba real remota. El Andy audita, Javi comprueba integración, Corcho propone adopción humana. Medir tiempo, intervenciones, colisiones, CI y consumo Work vs flujo sencillo.
 
-Gates: todos los escenarios, pruebas y revisión humana pasan antes de activar concurrencia de producto. No convertir verde local en verde remoto. Si una capacidad falta, operar secuencialmente bajo asignación manual explícita, sin claims concurrentes.
+## Gates para salir del piloto
+
+Antes de activar concurrencia de producto, confirmar escenarios y CI por SHA, revisión autenticada, escritura efectiva de ambas cuentas y protección de servidor frente al push de un escritor reemplazado. La sesión de Lipo observó rulesets HTTP 403 y solo puede escribir con la cuenta conectada de Fausto. Mientras falten esos gates, usar asignación manual secuencial y revisión de GitHub según TOOLING.md. Los fixtures de QA y la comprobación cooperativa permiten ensayar el flujo.

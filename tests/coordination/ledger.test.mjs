@@ -11,11 +11,16 @@ import { loadRemoteV2Model, validateLoadedModel } from '../../scripts/lib/coord-
 const runFile = promisify(execFile);
 
 const prefix = 'refs/heads/pilot/r000-lipo-trial/';
-const contractsRef = prefix + 'contracts';
-const authorityRef = prefix + 'authority';
+const trialContractsRef = prefix + 'contracts';
+const trialAuthorityRef = prefix + 'authority';
+const authorityRef = trialAuthorityRef;
+const contractsRef = trialContractsRef;
 const scripts = resolve('scripts');
 
-function setup(t, { round = 'PILOT_DRAFT', frozenDrift = false, overlap = false } = {}) {
+function setup(t, { round = 'PILOT_DRAFT', frozenDrift = false, overlap = false, manual = false } = {}) {
+  const authorityRef = manual ? 'refs/heads/coord-v2-claims/authority' : trialAuthorityRef;
+  const contractsRef = manual ? 'refs/heads/main' : trialContractsRef;
+  const workPrefix = manual ? 'refs/heads/work/' : prefix;
   const home = mkdtempSync(join(tmpdir(), 'coord-v2-ledger-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const root = join(home, 'work');
@@ -67,7 +72,7 @@ function setup(t, { round = 'PILOT_DRAFT', frozenDrift = false, overlap = false 
     json('tasks/' + id, { id, roleId, baseSha: base, dependencies, inputShas: [],
       slotIds: [id + '-slot'], qaRequired: true });
     json('slots/' + id + '-slot', { id: id + '-slot', taskId: id, roleId, baseSha: base,
-      branchRef: prefix + 'work-' + id, claimRef: 'refs/heads/coord-v2-claims/' + id,
+      branchRef: workPrefix + 'work-' + id, claimRef: 'refs/heads/coord-v2-claims/' + id,
       ownedPaths: ['trial/' + (overlap && id === 'b' ? 'a/sub' : id) + '/**'] });
   };
   task('a', 'rosendo');
@@ -91,23 +96,24 @@ function setup(t, { round = 'PILOT_DRAFT', frozenDrift = false, overlap = false 
     mkdirSync(join(fullPath, '..'), { recursive: true });
     writeFileSync(fullPath, content);
   };
-  const work = (filename, initial = base) => {
+  const work = (filename, initial = base, branch = 'work-a') => {
     git('switch', '--detach', initial);
     write('trial/a/' + filename, filename + '\n');
     const result = commit('work ' + filename);
-    push(result, prefix + 'work-a');
+    push(result, workPrefix + branch);
     git('switch', '--detach', seed);
     return result;
   };
   const readRemote = (ref) => git('ls-remote', 'origin', ref).split('\t')[0];
-  const deliver = ({ id, candidateSha, claimSha, instanceId, supersedes = null, verdict }) => {
+  const deliver = ({ id, candidateSha, claimSha, instanceId, supersedes = null,
+    verdict, workHeadSha = candidateSha, synthetic = true, publish = true }) => {
     git('switch', '--detach', readRemote(contractsRef));
     json('handoffs/' + id, { id, taskId: 'a', slotId: 'a-slot', instanceId, claimSha,
-      candidateSha, supersedes, evidence: ['trial work inspected'] });
+      candidateSha, supersedes, workRef: workPrefix + 'work-a', workHeadSha, evidence: ['trial work inspected'] });
     if (verdict) json('qa/review-' + id, { id: 'review-' + id, taskId: 'a', handoffId: id,
-      candidateSha, verdict, reviewer: 'auditor', evidence: ['reviewed exact trial candidate'] });
+      candidateSha, verdict, reviewer: 'auditor', synthetic, evidence: ['reviewed exact trial candidate'] });
     const delivery = commit('record ' + id);
-    push(delivery, contractsRef);
+    if (publish) push(delivery, contractsRef);
     git('switch', '--detach', seed);
     return delivery;
   };
@@ -219,7 +225,7 @@ test('P4-D/E: exact QA gates dependencies and permits a safe atomic release', (t
 
   trial.git('switch', '--detach', trial.readRemote(contractsRef));
   trial.json('qa/review-correction', { id: 'review-correction', taskId: 'a', handoffId: 'correction',
-    candidateSha: corrected, verdict: 'APPROVE', reviewer: 'auditor', evidence: ['review of the corrected SHA'] });
+    candidateSha: corrected, verdict: 'APPROVE', reviewer: 'auditor', synthetic: true, evidence: ['review of the corrected SHA'] });
   trial.push(trial.commit('approve exact correction'), contractsRef);
   trial.git('switch', '--detach', trial.seed);
   assert.equal(dependencyState(), 'READY');
@@ -248,4 +254,69 @@ test('a successful push is never reported as a claim win after the owner changed
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /writer no longer owns/);
   assert.equal(trial.state().slots.find((slot) => slot.id === 'a-slot').instanceId, 'next');
+});
+
+test('an ACTIVE non-trial round cannot use cooperative ledger writes', (t) => {
+  const trial = setup(t, { round: 'ACTIVE', manual: true });
+  const result = trial.command('claim', '--slot', 'a-slot', '--instance', 'first');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /round is not authorized/);
+  assert.equal(trial.readRemote('refs/heads/coord-v2-claims/authority'), trial.seed);
+});
+
+test('a handoff cannot cite a candidate that exists only on a sibling branch', (t) => {
+  const trial = setup(t);
+  const claim = success(trial.command('claim', '--slot', 'a-slot', '--instance', 'first'));
+  trial.work('branch-a.txt');
+  const sibling = trial.work('branch-b.txt', trial.base, 'work-b');
+  trial.deliver({ id: 'sibling', candidateSha: sibling, claimSha: claim.candidate,
+    instanceId: 'first', verdict: 'APPROVE' });
+  const result = trial.command('validate', '--strict-git');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /not contained in assigned remote branch/);
+});
+
+test('a handoff cannot borrow a branch head that does not contain its candidate', (t) => {
+  const trial = setup(t);
+  const claim = success(trial.command('claim', '--slot', 'a-slot', '--instance', 'first'));
+  const workHeadSha = trial.work('branch-a.txt');
+  const sibling = trial.work('branch-b.txt', trial.base, 'work-b');
+  trial.deliver({ id: 'borrowed-head', candidateSha: sibling, workHeadSha, claimSha: claim.candidate,
+    instanceId: 'first', verdict: 'APPROVE' });
+  const result = trial.command('validate', '--strict-git');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /candidate .* not contained in recorded work head/);
+});
+
+test('an unmarked QA receipt cannot approve even a synthetic handoff', (t) => {
+  const trial = setup(t);
+  const claim = success(trial.command('claim', '--slot', 'a-slot', '--instance', 'first'));
+  const candidateSha = trial.work('fixture.txt');
+  trial.deliver({ id: 'unmarked', candidateSha, claimSha: claim.candidate,
+    instanceId: 'first', verdict: 'APPROVE', synthetic: false });
+  const result = trial.command('validate', '--strict-git');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /must be marked synthetic/);
+});
+
+test('handoff preflight checks unpublished contracts against the live assigned branch', (t) => {
+  const trial = setup(t);
+  const claim = success(trial.command('claim', '--slot', 'a-slot', '--instance', 'first'));
+  const assigned = trial.work('on-branch.txt');
+  const sibling = trial.work('sibling.txt', trial.base, 'work-b');
+  const candidate = trial.deliver({ id: 'bad-preflight', candidateSha: sibling, claimSha: claim.candidate,
+    instanceId: 'first', publish: false });
+  const rejected = trial.command('validate', '--strict-git', '--contracts-candidate', candidate);
+  assert.notEqual(rejected.status, 0);
+  assert.match(rejected.stderr, /not contained in assigned remote branch/);
+  assert.equal(trial.readRemote(contractsRef), trial.seed);
+
+  const valid = trial.deliver({ id: 'good-preflight', candidateSha: assigned, claimSha: claim.candidate,
+    instanceId: 'first', publish: false });
+  const preflight = trial.command('validate', '--strict-git', '--contracts-candidate', valid);
+  assert.equal(preflight.status, 0, preflight.stderr);
+  trial.push(valid, contractsRef);
+  const stale = trial.command('validate', '--strict-git', '--contracts-candidate', candidate);
+  assert.notEqual(stale.status, 0);
+  assert.match(stale.stderr, /current canonical head as their only parent/);
 });

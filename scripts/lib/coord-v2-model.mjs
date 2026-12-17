@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import {
   authorityRefs, claimRoundAllowed, ensureCommit, git, isAncestor, readRecord,
-  RECORD_ID, recordPaths, reconstructLedger, refHead, SHA, TRIAL_PREFIX,
+  RECORD_ID, recordPaths, reconstructLedger, refHead, SHA, TRIAL_PREFIX, workRefError,
 } from './coord-v2-git.mjs';
 
 export const TASK_STATES = [
@@ -181,14 +181,10 @@ function loadGitSnapshot(root, head) {
 }
 
 export function requireEligibleClaim(model, validation, slot, instance) {
-  const { isTrial, authorityRef, contractsRef } = authorityRefs(model.configDoc);
+  const { isTrial } = authorityRefs(model.configDoc);
   if (!claimRoundAllowed(model.round, isTrial)) throw new Error('round is not authorized for claims');
   if (!slot || !instance || !RECORD_ID.test(slot.id) || slot.roleId !== instance.roleId) {
     throw new Error('slot and instance must exist and match roles');
-  }
-  if (slot.branchRef === authorityRef || slot.branchRef === contractsRef ||
-      (isTrial && !slot.branchRef.startsWith(TRIAL_PREFIX))) {
-    throw new Error('slot work ref is outside its authorized namespace');
   }
   if (validation.stateFor(slot.taskId) !== 'READY') throw new Error('task ' + slot.taskId + ' is not READY');
   if (validation.claimBySlot.has(slot.id) || validation.claimByInstance.has(instance.id) ||
@@ -235,7 +231,8 @@ export function validateLedgerStep(root, step) {
         event.toInstanceId !== instance.id || event.workRef !== slot.branchRef ||
         !SHA.test(event.checkpointSha) || !SHA.test(event.workHeadSha) ||
         !isAncestor(root, slot.baseSha, event.checkpointSha) ||
-        !isAncestor(root, event.checkpointSha, event.workHeadSha)) {
+        !isAncestor(root, event.checkpointSha, event.workHeadSha) ||
+        !isAncestor(root, event.workHeadSha, snapshot.workHeads.get(slot.branchRef))) {
       throw new Error('reassignment requires an eligible replacement and a checkpoint on its work ref');
     }
   }
@@ -254,12 +251,28 @@ export function loadRemoteV2Model(root = '.', remote = 'origin', options = {}) {
   const override = options.resolveClaimAuthority ?? options.resolveClaimRef;
   if (override) return withResolvedRemoteClaims(local, override);
   try {
-    const { authorityRef, contractsRef, isTrial } = authorityRefs(local.configDoc);
-    const contractsHead = refHead(root, remote, contractsRef);
+    const refs = authorityRefs(local.configDoc);
+    const { authorityRef, contractsRef, isTrial } = refs;
+    const publishedContracts = refHead(root, remote, contractsRef);
+    const contractsHead = options.contractsCandidate ?? publishedContracts;
     const authorityHead = options.candidateHead ?? refHead(root, remote, authorityRef);
     ensureCommit(root, remote, contractsHead);
     ensureCommit(root, remote, authorityHead);
+    if (options.contractsCandidate &&
+        git(root, ['show', '-s', '--format=%P', contractsHead]).trim() !== publishedContracts) {
+      throw new Error('candidate contracts must have the current canonical head as their only parent');
+    }
     const snapshots = new Map();
+    const workHeads = new Map();
+    function observeWorkRef(ref) {
+      const refError = workRefError(root, ref, refs);
+      if (refError) throw new Error(refError + ': ' + ref);
+      if (!workHeads.has(ref)) {
+        const workHead = refHead(root, remote, ref);
+        ensureCommit(root, remote, workHead);
+        workHeads.set(ref, workHead);
+      }
+    }
     function readSnapshot(head) {
       if (!snapshots.has(head)) {
         const snapshot = loadGitSnapshot(root, head);
@@ -271,15 +284,24 @@ export function loadRemoteV2Model(root = '.', remote = 'origin', options = {}) {
             ensureCommit(root, remote, commit);
           }
         }
-        for (const { value } of snapshot.handoffsEntries) ensureCommit(root, remote, value.candidateSha);
-        snapshots.set(head, snapshot);
+        for (const { value } of snapshot.handoffsEntries) {
+          ensureCommit(root, remote, value.candidateSha);
+          ensureCommit(root, remote, value.workHeadSha);
+          const slot = snapshot.slotsEntries.find(({ value: slot }) => slot.id === value.slotId)?.value;
+          if (slot) observeWorkRef(slot.branchRef);
+        }
+        snapshots.set(head, { ...snapshot, workHeads, isTrial });
       }
       return snapshots.get(head);
     }
     const canonical = readSnapshot(contractsHead);
     const ledger = reconstructLedger(root, authorityHead, contractsHead, readSnapshot,
       (step) => {
-        if (step.event?.workHeadSha) ensureCommit(root, remote, step.event.workHeadSha);
+        if (step.kind === 'reassign' && step.event) {
+          ensureCommit(root, remote, step.event.workHeadSha);
+          const slot = step.snapshot.slotsEntries.find(({ value }) => value.id === step.slotId)?.value;
+          if (slot) observeWorkRef(slot.branchRef);
+        }
         validateLedgerStep(root, step);
       });
     return {
@@ -356,13 +378,21 @@ export function validateLoadedModel(model, options = {}) {
   const qaReceipts = byId(model.qaEntries, 'qa', errors);
   const releases = byId(model.releasesEntries, 'release', errors);
   const claimAuthorityRef = model.configDoc?.claimAuthorityRef;
+  let refs;
   try {
-    authorityRefs(model.configDoc);
+    refs = authorityRefs(model.configDoc);
   } catch (error) {
     errors.push(error.message);
   }
+  const syntheticQA = model.isTrial === true && refs?.isTrial && claimRoundAllowed(model.round, true);
 
   for (const remoteError of model.remoteErrors ?? []) errors.push(remoteError);
+  if (!syntheticQA && qaReceipts.size) {
+    warnings.push('recorded QA is advisory; check an authenticated GitHub review before proceeding manually');
+  }
+  if (!model.workHeads && handoffs.size) {
+    warnings.push('assigned work refs require remote validation');
+  }
 
   for (const role of roles.values()) {
     if (!role.identityPath || !existsSync(join(root, role.identityPath))) {
@@ -398,6 +428,7 @@ export function validateLoadedModel(model, options = {}) {
   }
 
   const claimRefOwners = new Map();
+  const branchRefOwners = new Map();
   for (const slot of slots.values()) {
     if ('state' in slot || 'instanceId' in slot) errors.push(`slot ${slot.id} stores derived occupancy/state`);
     const task = tasks.get(slot.taskId);
@@ -414,7 +445,15 @@ export function validateLoadedModel(model, options = {}) {
     if (!String(slot.claimRef ?? '').startsWith('refs/heads/coord-v2-claims/')) errors.push(`slot ${slot.id} has invalid claimRef`);
     if (claimRefOwners.has(slot.claimRef)) errors.push(`claimRef ${slot.claimRef} is shared by slots ${claimRefOwners.get(slot.claimRef)} and ${slot.id}`);
     else claimRefOwners.set(slot.claimRef, slot.id);
-    if (!String(slot.branchRef ?? '').startsWith('refs/heads/')) errors.push(`slot ${slot.id} has invalid branchRef`);
+    if (refs) {
+      const refError = workRefError(root, slot.branchRef, refs);
+      if (refError) errors.push('slot ' + slot.id + ' has ' + refError + ': ' + slot.branchRef);
+      if (branchRefOwners.has(slot.branchRef)) {
+        errors.push('shared branchRef ' + slot.branchRef + ' for slots ' + branchRefOwners.get(slot.branchRef) + ' and ' + slot.id);
+      } else {
+        branchRefOwners.set(slot.branchRef, slot.id);
+      }
+    }
     if (task && slot.baseSha !== task.baseSha) errors.push(`slot ${slot.id} baseSha differs from task ${task.id}`);
   }
 
@@ -505,6 +544,15 @@ export function validateLoadedModel(model, options = {}) {
       }
     }
     if (task && slot) {
+      if (handoff.workRef !== slot.branchRef) errors.push(label + ' workRef must match the assigned branch');
+      if (verifyGitObject(root, handoff.workHeadSha, errors, warnings, true, label + ' workHeadSha')) {
+        if (!SHA.test(handoff.candidateSha) || !isAncestor(root, handoff.candidateSha, handoff.workHeadSha)) {
+          errors.push(label + ' candidate ' + handoff.candidateSha + ' is not contained in recorded work head');
+        }
+        if (model.workHeads && !isAncestor(root, handoff.workHeadSha, model.workHeads.get(slot.branchRef))) {
+          errors.push(label + ' recorded work head is not contained in assigned remote branch ' + slot.branchRef);
+        }
+      }
       const inLineage = verifyAncestor(root, slot.baseSha, handoff.candidateSha, errors, warnings, true, label);
       if (task.lineageBaseSha && task.lineageBaseSha !== slot.baseSha) {
         verifyAncestor(root, task.lineageBaseSha, handoff.candidateSha, errors, warnings, true, label);
@@ -540,6 +588,7 @@ export function validateLoadedModel(model, options = {}) {
       errors.push('qa ' + qa.id + ' requires a registered independent auditor and distinct GitHub accounts');
     }
     if (!evidence(qa.evidence)) errors.push('qa ' + qa.id + ' lacks evidence');
+    if (syntheticQA && qa.synthetic !== true) errors.push('qa ' + qa.id + ' must be marked synthetic');
     if (errors.length === before) validQA.set(qa.id, qa);
   }
 
@@ -574,8 +623,8 @@ export function validateLoadedModel(model, options = {}) {
     const dependenciesSatisfied = depStates.every((state) => state === 'VERIFIED' || state === 'ARCHIVED');
     const currentHandoff = currentHandoffs.get(taskId);
     const recordedQA = qaForHandoff(currentHandoff, qaReceipts, errors);
-    const qa = validQA.get(recordedQA?.id);
-    const hasInvalidDelivery = (recordedQA && !qa) ||
+    const qa = syntheticQA ? validQA.get(recordedQA?.id) : null;
+    const hasInvalidDelivery = (syntheticQA && recordedQA && !qa) ||
       (!currentHandoff && [...handoffs.values()].some((handoff) => handoff.taskId === taskId));
 
     let state;
@@ -583,8 +632,7 @@ export function validateLoadedModel(model, options = {}) {
       state = 'WAITING_DEPENDENCY';
       if (currentHandoff) errors.push('handoff ' + currentHandoff.id + ' has unsatisfied dependencies');
     } else if (hasInvalidDelivery || qa?.verdict === 'BLOCK') state = 'BLOCKED';
-    else if (currentHandoff && task.qaRequired && qa?.verdict === 'APPROVE') state = 'VERIFIED';
-    else if (currentHandoff && task.qaRequired === false) state = 'VERIFIED';
+    else if (currentHandoff && syntheticQA && (qa?.verdict === 'APPROVE' || task.qaRequired === false)) state = 'VERIFIED';
     else if (currentHandoff) state = 'HANDOFF_READY';
     else if (claimByTask.has(taskId)) state = 'CLAIMED';
     else state = 'READY';
@@ -650,7 +698,7 @@ export function validateLoadedModel(model, options = {}) {
     }
   }
 
-  return { errors, warnings, maps: { roles, tasks, slots, instances, claims, handoffs, qaReceipts, releases }, stateFor, currentHandoffs, claimBySlot, claimByInstance, claimHistory };
+  return { errors, warnings, qaMode: syntheticQA ? 'SYNTHETIC_FIXTURES' : 'MANUAL_REVIEW', maps: { roles, tasks, slots, instances, claims, handoffs, qaReceipts, releases }, stateFor, currentHandoffs, claimBySlot, claimByInstance, claimHistory };
 }
 
 export function buildProjection(model, validation = validateLoadedModel(model)) {
@@ -706,6 +754,7 @@ export function buildProjection(model, validation = validateLoadedModel(model)) 
     ],
     legacyCompatibility: model.round,
     v2: {
+      qaMode: validation.qaMode,
       claimAuthorityRef: model.configDoc?.claimAuthorityRef ?? null,
       claimAuthorityHead: model.remoteClaimAuthorityHead ?? null,
       ...(model.contractsHead ? { contractsHead: model.contractsHead } : {}),

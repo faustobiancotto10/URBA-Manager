@@ -51,11 +51,13 @@ function deliveryFixture(t) {
     id: 'deliver-a',
     taskId: 'a',
     candidateSha: candidate('trial/a/result.txt'),
+    workRef: 'refs/heads/work/a',
     slotId: 'a-s',
     instanceId: 'i',
     claimSha: lineage,
     evidence: ['node --test: PASS'],
   };
+  handoff.workHeadSha = handoff.candidateSha;
   const qa = {
     id: 'review-a',
     taskId: 'a',
@@ -95,7 +97,7 @@ test('candidate must exist and stay within the slot even without lineageBaseSha'
   const { model, handoff, qa, candidate } = deliveryFixture(t);
   qa.candidateSha = handoff.candidateSha = 'f'.repeat(40);
   assert.ok(validateLoadedModel(model, { strictGit: true }).errors.some((error) => error.includes('unavailable')));
-  qa.candidateSha = handoff.candidateSha = candidate('other-directory/result.txt');
+  qa.candidateSha = handoff.candidateSha = handoff.workHeadSha = candidate('other-directory/result.txt');
   assert.ok(validateLoadedModel(model, { strictGit: true }).errors.some((error) => error.includes('outside ownedPaths')));
 });
 
@@ -116,4 +118,34 @@ test('a free slot reflects the dependency state of its task', () => {
   model.tasksEntries[1].value.dependencies = ['a'];
   const projection = buildProjection(model);
   assert.equal(projection.v2.slots.find((slot) => slot.id === 'b-s').state, 'WAITING_DEPENDENCY');
+});
+
+test('a JSON approval authored by the writer cannot verify a manual delivery', (t) => {
+  const { model } = deliveryFixture(t);
+  model.tasksEntries[1].value.dependencies = ['a'];
+  const result = validateLoadedModel(model, { strictGit: true });
+  assert.equal(result.stateFor('a'), 'HANDOFF_READY');
+  assert.equal(result.stateFor('b'), 'WAITING_DEPENDENCY');
+  assert.equal(buildProjection(model, result).v2.qaMode, 'MANUAL_REVIEW');
+});
+
+test('qaRequired false cannot bypass the manual review gate', (t) => {
+  const { model } = deliveryFixture(t);
+  model.tasksEntries[0].value.qaRequired = false;
+  model.qaEntries = [];
+  assert.equal(validateLoadedModel(model, { strictGit: true }).stateFor('a'), 'HANDOFF_READY');
+});
+
+test('two slots cannot share the same branch even with disjoint paths', () => {
+  const model = fixture();
+  model.slotsEntries[1].value.branchRef = model.slotsEntries[0].value.branchRef;
+  assert.ok(validateLoadedModel(model, { strictGit: true }).errors.some((error) => error.includes('shared branchRef')));
+});
+
+test('a slot cannot assign itself the foundation or a ledger ref', () => {
+  for (const ref of ['refs/heads/setup/agentic-v2', 'refs/heads/coord-v2-claims/authority']) {
+    const model = fixture();
+    model.slotsEntries[0].value.branchRef = ref;
+    assert.ok(validateLoadedModel(model, { strictGit: true }).errors.some((error) => error.includes('reserved branchRef')));
+  }
 });

@@ -79,8 +79,23 @@ export function authorityRefs(config) {
 }
 
 export function claimRoundAllowed(round, isTrial) {
-  return isTrial ? round.roundId === 'R000' && round.roundState === 'PILOT_DRAFT' :
-    round.roundState === 'ACTIVE';
+  return isTrial && round.roundId === 'R000' && round.roundState === 'PILOT_DRAFT';
+}
+
+export function workRefError(root, ref, { authorityRef, contractsRef, isTrial }) {
+  if (typeof ref !== 'string' || !ref.startsWith('refs/heads/')) return 'invalid branchRef';
+  try {
+    git(root, ['check-ref-format', ref]);
+  } catch {
+    return 'invalid branchRef';
+  }
+  if (ref === authorityRef || ref === contractsRef || ref.startsWith(AUTHORITY_PREFIX) ||
+      ref.startsWith('refs/heads/setup/') || ref === 'refs/heads/main' || ref === 'refs/heads/master' ||
+      ref === 'refs/heads/pilot/r000-lipo-fixes') {
+    return 'reserved branchRef';
+  }
+  if (isTrial !== ref.startsWith(TRIAL_PREFIX)) return 'branchRef is outside its authorized namespace';
+  return null;
 }
 
 export function claimPath(slotId) {

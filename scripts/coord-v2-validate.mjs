@@ -4,7 +4,14 @@ import { loadRemoteV2Model, loadV2Model, validateLoadedModel } from './lib/coord
 
 const remote = arg('--remote');
 const strictGit = process.argv.includes('--strict-git');
-const model = remote ? loadRemoteV2Model(process.cwd(), remote) : loadV2Model(process.cwd());
+const contractsCandidate = arg('--contracts-candidate');
+if (process.argv.includes('--contracts-candidate') && (!remote || !contractsCandidate || contractsCandidate.startsWith('--'))) {
+  console.error('ERROR: contracts candidate validation requires --remote and --contracts-candidate <sha>');
+  process.exit(1);
+}
+const model = remote
+  ? loadRemoteV2Model(process.cwd(), remote, { contractsCandidate })
+  : loadV2Model(process.cwd());
 const result = validateLoadedModel(model, { strictGit });
 
 for (const warning of result.warnings) console.warn('WARN:', warning);
@@ -15,6 +22,10 @@ if (result.errors.length) {
 
 const writer = [arg('--slot'), arg('--instance'), arg('--claim')];
 if (['--slot', '--instance', '--claim'].some((flag) => process.argv.includes(flag))) {
+  if (contractsCandidate) {
+    console.error('ERROR: writer verification requires published contracts');
+    process.exit(1);
+  }
   if (!remote || writer.some((value) => !value || value.startsWith('--'))) {
     console.error('ERROR: writer verification requires --remote, --slot, --instance and --claim');
     process.exit(1);
@@ -27,4 +38,5 @@ if (['--slot', '--instance', '--claim'].some((flag) => process.argv.includes(fla
   }
 }
 
-console.log(remote ? `Agent Orchestration V2 global invariants PASS across remote ${remote}` : 'Agent Orchestration V2 local invariants PASS');
+const scope = remote ? 'global' : 'local';
+console.log('Agent Orchestration V2 ' + scope + ' invariants PASS (' + result.qaMode + ')');

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "replacement",
+  "roleId": "rosendo",
+  "githubLogin": "fixture-writer",
+  "replacementOf": "writer"
+}

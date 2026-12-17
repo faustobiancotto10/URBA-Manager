@@ -1,4 +1,5 @@
 {
   "schemaVersion": 1,
-  "claimAuthorityRef": "refs/heads/coord-v2-claims/authority"
+  "claimAuthorityRef": "refs/heads/pilot/r000-lipo-trial/api-v1/overlap-authority",
+  "contractsRef": "refs/heads/pilot/r000-lipo-trial/api-v1/overlap-contracts"
 }

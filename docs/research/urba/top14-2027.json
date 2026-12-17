@@ -13,7 +13,7 @@
     "Formaciones de Primera publicadas en 2026, no planteles completos, edades adultas no comprobadas individualmente; cualquier menor real se excluye antes de importación.",
     "Históricos son candidatos, no ranking ni palmarés; verificar fuente y vínculo. No datos de contacto ni fecha de nacimiento personal.",
     "Cancha/predio no equivale a estadio con aforo; nombres descriptivos si no hay denominación oficial. No inventar capacidades, coordenadas o instalaciones.",
-    "Colores registrados/tradicionales no garantizan diseños 2027. CUBA corroborado por dos referencias secundarias; BACRC titular tradicional corroborada, alternativa desconocida."
+    "Colores tradicionales y referencias visuales de las 28 camisetas identificados; CUBA corroborado por fuentes secundarias, BACRC alternativa por imagen del usuario sin temporada confirmada. Diseños 2027 no certificados."
   ],
   "clubs": [
     {
@@ -1122,9 +1122,9 @@
       },
       "kits": {
         "home": "Azul marino con león rojo",
-        "away": null,
+        "away": "Blanca con cuello azul marino, detalles rojos en hombros, león rojo y patrón tonal gris claro; marca Canterbury",
         "source": "https://www.rugbychampagneweb.com/internacionales/buenos-aires-cricket-rugby-club-y-london-scottish-rugby-unen-fuerzas-en-una-alianza-historica",
-        "status": "HOME_TRADITION_CORROBORATED_AWAY_UNKNOWN",
+        "status": "HOME_TRADITION_CORROBORATED_AWAY_USER_IMAGE",
         "seasonDesign": 2027,
         "homePhotoUrl": null,
         "awayPhotoUrl": null,
@@ -1132,7 +1132,15 @@
         "additionalSources": [
           "https://www.clarin.com/policiales/institucion-tradicional_0_HyuJgKawQx.html"
         ],
-        "notes": "Alternativa no confirmada; ficha URBA no incluye colores. No inventar. Diseño 2027 sin verificar."
+        "notes": "Alternativa identificada visualmente por foto aportada por Franco. Temporada y origen de publicación sin confirmar; no se ha subido la foto ni verificado derechos.",
+        "awayEvidence": {
+          "type": "USER_SUPPLIED_IMAGE",
+          "description": "Imagen rotulada CAMISETA ALTERNATIVA BIEI, escudo BACRC y camiseta Canterbury",
+          "season": null,
+          "originalPublicationUrl": null,
+          "filename": "40F48162-378F-4EA1-9083-C0C46DA78B07.png",
+          "assetStoredInRepo": false
+        }
       },
       "roster": {
         "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",

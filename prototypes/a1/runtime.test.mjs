@@ -8,6 +8,8 @@ function fixtureSelection(){
   return {...scope,teams,snapshots};
 }
 
+// Artificial score/chain golden: all ball states are DEAD at midfield.
+// Not a legal rugby match, a simulation result, or a sporting acceptance fixture.
 function fixtureLog(){
   const scope={universeId:"u",fixtureId:"f",resultRevision:1},teams=["home","away"],events=[];
   function add(type,period,clockMs,teamId,payload,causeEventIds=[]){const eventId="e"+(events.length+1);events.push({...scope,eventId,sequence:events.length+1,type,period,clockMs,teamId,payload,causeEventIds,fieldBefore:{x:5000,y:5000},fieldAfter:{x:5000,y:5000},possessionBefore:null,possessionAfter:null,ballStatusBefore:"DEAD",ballStatusAfter:"DEAD"});return eventId;}
@@ -57,7 +59,7 @@ test('tFrontRow', tFrontRow);
 test('tAvailability', tAvailability);
 test('tForeign', tForeign);
 test('tSub', tSub);
-test('tScore', tScore);
+test('artificial golden: score arithmetic only (not rugby legality)', tScore);
 test('tPoints', tPoints);
 test('tConversion', tConversion);
 test('tChain', tChain);

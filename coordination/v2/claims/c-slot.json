@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "claim:c-slot",
+  "slotId": "c-slot",
+  "taskId": "c",
+  "roleId": "rosendo",
+  "instanceId": "consumer",
+  "expectedParentSha": "2aedd69e7f75d0d0d8a1fc1efd8a268b55968c1f",
+  "contractsSha": "e4d5bcb441de6a43142ebb20fc86a15c7805a5ab"
+}

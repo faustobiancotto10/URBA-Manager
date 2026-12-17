@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "b",
+  "roleId": "rosendo",
+  "baseSha": "33edf8e6aa1a393abea14a49dbecd412c11cd0dd",
+  "inputShas": [],
+  "dependencies": [
+    "a"
+  ],
+  "slotIds": [
+    "b-slot"
+  ],
+  "qaRequired": true
+}

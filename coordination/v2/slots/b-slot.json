@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "b-slot",
+  "roleId": "rosendo",
+  "taskId": "b",
+  "baseSha": "33edf8e6aa1a393abea14a49dbecd412c11cd0dd",
+  "branchRef": "refs/heads/pilot/r000-lipo-trial/api-v2/work-b",
+  "claimRef": "refs/heads/coord-v2-claims/fixture-pulse2-b",
+  "ownedPaths": [
+    "coordination/trials/b/**"
+  ]
+}

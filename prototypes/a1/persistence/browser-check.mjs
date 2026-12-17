@@ -214,17 +214,16 @@ try{
         // v1 cannot normally upgrade an existing DB. The harness routes the
         // adapter request to v2 to exercise native blocked/late-success events.
         // Do not change the production database version.
-        let finish,blocked;
+        let finish;
         const late=new Promise(resolve=>{finish=resolve;});
-        const blockedEvent=new Promise(resolve=>{blocked=resolve;});
         indexedDB.open=function(n,v){
           const req=native(n,2);
-          req.addEventListener('blocked',()=>blocked());
-          req.addEventListener('success',()=>queueMicrotask(()=>{
+          // A separate task observes the connection after all success handlers.
+          req.addEventListener('success',()=>setTimeout(()=>{
             let closed=false;try{req.result.transaction('universes');}catch(e){closed=e.name==='InvalidStateError';}
             if(!closed)req.result.close();
             finish({closed,success:true});
-          }));
+          },0));
           req.addEventListener('error',()=>finish({closed:true,success:false,error:req.error?.name}));
           return req;
         };

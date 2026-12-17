@@ -50,13 +50,17 @@ async function start(){
 }
 async function stop(){
   for(const c of clients)c.close();clients=[];
-  if(proc&&proc.exitCode===null){
+  let forced=false;
+  if(proc&&proc.exitCode===null&&proc.signalCode===null){
     const exited=once(proc,'exit');
-    try{await browserSocket.call('Browser.close');}catch{}
+    try{await browserSocket?.call('Browser.close');}catch{}
     await Promise.race([exited,delay(5000)]);
-    if(proc.exitCode===null){proc.kill('SIGKILL');await exited;}
+    if(proc.exitCode===null&&proc.signalCode===null){forced=true;proc.kill('SIGKILL');await exited;}
   }
   browserSocket?.close();
+  const result={forced,code:proc?.exitCode,signal:proc?.signalCode};
+  console.log('Browser shutdown:',JSON.stringify(result));
+  return result;
 }
 async function tab(){
   const target=await (await fetch(endpoint+'/json/new?'+encodeURIComponent(origin+'/'),{method:'PUT'})).json();
@@ -70,30 +74,101 @@ async function tab(){
   await evaluate("(async()=>{window.api=await import('/persistence/indexeddb.mjs');window.manifest=Object.fromEntries(['schemaVersion','catalogVersion','contractsVersion','engineVersion','rulesetId','rulesetVersion','rngVersion','configVersion','calibrationVersion','hashVersion'].map(k=>[k,'v1']));window.store=await api.openPersistence('urba-test',manifest);window.initial={simDate:'2027-01-01',seed:'00112233445566778899aabbccddeeff',state:{n:0}};window.cmd=(id,rev=0,u='u',payload={})=>({universeId:u,commandId:id,expectedRevision:rev,type:'advance',payload});window.advance=e=>({accepted:true,state:{n:e.state.n+1},simDate:e.simDate,appendEvents:[{n:e.state.n+1}],cursors:{window:e.state.n+1},resultRef:null});window.run=(id,rev=0,u='u',fault='NONE')=>store.execute(cmd(id,rev,u),advance,fault);return true})()");
   return evaluate;
 }
+// Harness-only barrier: intercept the first candidate envelope SHA-256 in each
+// tab after the verified read and before opening a readwrite transaction.
+// Observe native readwrite get results to prove a stale candidate reached CAS.
+// Production adapter has no barrier or observer.
+async function arm(tab,commandId){
+  await tab('('+function(id){
+    const digest=crypto.subtle.digest.bind(crypto.subtle);
+    const get=IDBObjectStore.prototype.get;
+    const trace=window.raceTrace={ready:false,seen:[],candidate:null};
+    let release;
+    const barrier=new Promise(resolve=>{release=resolve;});
+    window.releaseRace=release;
+    crypto.subtle.digest=async function(algorithm,data){
+      let value;
+      try{value=JSON.parse(new TextDecoder().decode(data));}catch{}
+      if(!trace.ready&&Array.isArray(value?.receipts)&&value.receipts.some(r=>r.commandId===id)){
+        trace.ready=true;trace.candidate=value;
+        await barrier;
+      }
+      return digest(algorithm,data);
+    };
+    IDBObjectStore.prototype.get=function(...args){
+      const req=get.apply(this,args);
+      if(this.transaction.mode==='readwrite')req.addEventListener('success',()=>trace.seen.push({revision:req.result?.revision,checksum:req.result?.checksum,ids:req.result?.receipts.map(x=>x.commandId)}));
+      return req;
+    };
+    window.restoreRace=()=>{crypto.subtle.digest=digest;IDBObjectStore.prototype.get=get;release();};
+    return true;
+  }.toString()+')('+JSON.stringify(commandId)+')');
+}
+async function race(a,b,idA,idB,expressionA,expressionB,base){
+  await arm(a,idA);await arm(b,idB);
+  const work=Promise.allSettled([a(expressionA),b(expressionB)]);
+  try{
+    let ready=false;
+    for(let i=0;i<100;i++){
+      const flags=await Promise.all([a('raceTrace.ready'),b('raceTrace.ready')]);
+      if(flags.every(Boolean)){ready=true;break;}await delay(25);
+    }
+    assert.equal(ready,true,'both preparations must reach barrier');
+    const candidates=await Promise.all([a('raceTrace.candidate'),b('raceTrace.candidate')]);
+    for(const [i,c] of candidates.entries()){
+      assert.equal(c.receipts.length,base.receipts.length+1);
+      assert.deepEqual(c.receipts.slice(0,-1),base.receipts);
+      assert.equal(c.receipts.at(-1).commandId,[idA,idB][i]);
+    }
+    // Both readwrite transactions have yet to begin.
+    assert.deepEqual(await Promise.all([a('raceTrace.seen'),b('raceTrace.seen')]),[[],[]]);
+    await Promise.all([a('releaseRace()'),b('releaseRace()')]);
+    const outcomes=await work;
+    for(const o of outcomes)if(o.status==='rejected')throw o.reason;
+    const traces=await Promise.all([a('raceTrace.seen'),b('raceTrace.seen')]);
+    assert.equal(traces.flat().filter(t=>t.checksum===base.checksum).length,1,'one CAS must read original envelope');
+    assert.ok(traces.flat().some(t=>t.checksum!==base.checksum),'another CAS must see changed envelope');
+    console.log('COLLISION',JSON.stringify({baseRevision:base.revision,baseChecksum:base.checksum,casReads:traces}));
+    return {outcomes:outcomes.map(x=>x.value),traces};
+  }finally{
+    await Promise.allSettled([a('restoreRace()'),b('restoreRace()')]);await work;
+  }
+}
 let count=0;
 async function check(name,fn){await fn();console.log('PASS '+(++count)+': '+name);}
 try{
   await start();
   const a=await tab(),b=await tab();
   await check('two tabs same universe, one CAS winner',async()=>{
-    await a("store.create('u',initial)");const outcomes=await Promise.all([a("run('a')"),b("run('b')")]);
+    const base=await a("store.create('u',initial)");const {outcomes}=await race(a,b,'a','b',"run('a')","run('b')",base);
     assert.deepEqual(outcomes.map(x=>x.kind).sort(),['COMMITTED','STALE_REVISION']);
     const e=await b("store.read('u')");assert.equal(e.revision,1);assert.equal(e.state.n,1);assert.equal(e.log.length,1);assert.equal(e.receipts.length,1);assert.equal(e.cursors.window,1);
     const loser=outcomes[0].kind==='STALE_REVISION'?'a':'b';assert.equal((await a("run('"+loser+"',1)")).kind,'COMMITTED');
   });
   await check('same ID concurrent retry returns identical receipt',async()=>{
-    const outcomes=await Promise.all([a("run('same',2)"),b("run('same',2)")]);
+    const base=await a("store.read('u')");const {outcomes}=await race(a,b,'same','same',"run('same',2)","run('same',2)",base);
     assert.deepEqual(outcomes.map(x=>x.kind).sort(),['COMMITTED','REPLAY']);assert.deepEqual(outcomes[0].receipt,outcomes[1].receipt);
     const e=await a("store.read('u')");assert.equal(e.revision,3);assert.equal(e.log.length,3);
     assert.equal((await b("run('same',3)")).kind,'IDEMPOTENCY_CONFLICT');
     assert.equal((await b("store.execute(cmd('same',2,'u',{changed:1}),advance)")).kind,'IDEMPOTENCY_CONFLICT');
   });
   await check('rejection and accepted command race without receipt loss',async()=>{
-    const outcomes=await Promise.all([a("store.execute(cmd('reject',3),()=>({accepted:false,reasonCodes:['DENIED']}))"),b("run('advance',3)")]);
+    const base=await a("store.read('u')");const {outcomes}=await race(a,b,'reject','advance',"store.execute(cmd('reject',3),()=>({accepted:false,reasonCodes:['DENIED']}))","run('advance',3)",base);
     assert.equal(outcomes[1].kind,'COMMITTED');
     if(outcomes[0].kind==='STALE_REVISION')assert.equal((await a("store.execute(cmd('reject',4),()=>({accepted:false,reasonCodes:['DENIED']}))")).kind,'REJECTED');
     else assert.equal(outcomes[0].kind,'REJECTED');
     const e=await a("store.read('u')");assert.equal(e.revision,4);assert.equal(e.log.length,4);assert.equal(e.receipts.length,5);
+  });
+  await check('two rejections collide at same revision without losing either receipt',async()=>{
+    await a("store.create('reject-race',initial)");
+    const base=await a("store.read('reject-race')");
+    const {outcomes,traces}=await race(a,b,'r1','r2',"store.execute(cmd('r1',0,'reject-race'),()=>({accepted:false,reasonCodes:['DENIED']}))","store.execute(cmd('r2',0,'reject-race'),()=>({accepted:false,reasonCodes:['DENIED']}))",base);
+    assert.deepEqual(outcomes.map(x=>x.kind),['REJECTED','REJECTED']);
+    assert.deepEqual(traces.map(t=>t.length).sort(),[1,2],'loser must reattempt CAS');
+    assert.ok(traces.flat().every(t=>t.revision===0));
+    const e=await b("store.read('reject-race')");assert.equal(e.revision,0);assert.deepEqual(e.state,base.state);assert.deepEqual(e.log,[]);
+    assert.deepEqual(e.receipts.map(x=>x.commandId).sort(),['r1','r2']);
+    assert.equal((await a("store.execute(cmd('r1',0,'reject-race'),advance)")).kind,'REPLAY');
   });
   await check('abort after put rolls back all fields and receipt',async()=>{
     const before=await a("store.read('u')");await assert.rejects(a("run('abort',4,'u','ABORT_AFTER_PUT')"),/INJECTED_ABORT/);assert.deepEqual(await b("store.read('u')"),before);
@@ -116,7 +191,7 @@ try{
     assert.deepEqual(await b("store.read('u')"),before);
   });
   await check('close both handles and restart browser profile, recover exact envelope',async()=>{
-    const before=await a("store.read('u')");await a("store.close()");await b("store.close()");await stop();await start();
+    const before=await a("store.read('u')");await a("store.close()");await b("store.close()");const shutdown=await stop();assert.deepEqual(shutdown,{forced:false,code:0,signal:null},'graceful restart must not use SIGKILL');await start();
     const c=await tab();assert.deepEqual(await c("store.read('u')"),before);
     assert.equal((await c("run('lost',5)")).kind,'REPLAY');
     await c("store.close()");
@@ -125,6 +200,68 @@ try{
     const c=await tab();
     await c("new Promise((resolve,reject)=>{const r=indexedDB.open('urba-test',1);r.onsuccess=()=>{const db=r.result,tx=db.transaction('universes','readwrite'),s=tx.objectStore('universes'),g=s.get('u');g.onsuccess=()=>{const e=g.result;e.state.n=999;s.put(e,'u')};tx.oncomplete=()=>{db.close();resolve(true)};tx.onabort=()=>reject(tx.error)};r.onerror=()=>reject(r.error)})");
     await assert.rejects(c("store.read('u')"),/CHECKSUM_MISMATCH/);await assert.rejects(c("run('bad',6)"),/CHECKSUM_MISMATCH/);
+  });
+  await check('blocked open and cancelled open close late native connection',async()=>{
+    const c=await tab();
+    const result=await c('('+async function(){
+      const native=indexedDB.open.bind(indexedDB);
+      const open=(name,version)=>new Promise((resolve,reject)=>{
+        const req=native(name,version);req.onupgradeneeded=()=>req.result.createObjectStore('universes');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+      });
+      const results=[];
+      for(const mode of ['blocked','cancelled']){
+        const name='late-'+mode,held=await open(name,1);
+        // v1 cannot normally upgrade an existing DB. The harness routes the
+        // adapter request to v2 to exercise native blocked/late-success events.
+        // Do not change the production database version.
+        let finish,blocked;
+        const late=new Promise(resolve=>{finish=resolve;});
+        const blockedEvent=new Promise(resolve=>{blocked=resolve;});
+        indexedDB.open=function(n,v){
+          const req=native(n,2);
+          req.addEventListener('blocked',()=>blocked());
+          req.addEventListener('success',()=>queueMicrotask(()=>{
+            let closed=false;try{req.result.transaction('universes');}catch(e){closed=e.name==='InvalidStateError';}
+            if(!closed)req.result.close();
+            finish({closed,success:true});
+          }));
+          req.addEventListener('error',()=>finish({closed:true,success:false,error:req.error?.name}));
+          return req;
+        };
+        const ac=new AbortController();
+        try{
+          if(mode==='cancelled'){
+            // Cancel while request is queued, before native blocked event.
+            // Adapter must reject immediately even while held remains open.
+            const opening=api.openPersistence(name,manifest,{signal:ac.signal});
+            const outcome=opening.then(s=>{s.close();return 'resolved';},e=>e.message);
+            ac.abort();
+            const reason=await Promise.race([outcome,new Promise(resolve=>setTimeout(()=>resolve('TIMEOUT'),1000))]);
+            // If aborted before native open, no late handle can exist. Also
+            // exercise a pending request below using an explicit open barrier.
+            results.push({mode:'pre-cancel',reason});
+          }
+          // A separate controller allows cancellation at an already pending open.
+          const ctrl=new AbortController();
+          let observed;
+          if(mode==='cancelled'){
+            // Hold cancellation until the native open has been issued, but
+            // before the browser dispatches its blocked event to the adapter.
+            const wrapped=indexedDB.open;
+            indexedDB.open=function(...args){const req=wrapped.apply(this,args);queueMicrotask(()=>ctrl.abort());return req;};
+          }
+          const opening=api.openPersistence(name,manifest,{signal:ctrl.signal});
+          const outcome=opening.then(s=>{s.close();return 'resolved';},e=>e.message);
+          observed=await Promise.race([outcome,new Promise(resolve=>setTimeout(()=>resolve('TIMEOUT'),1500))]);
+          held.close();
+          const final=await Promise.race([late,new Promise(resolve=>setTimeout(()=>resolve({closed:false,timeout:true}),3000))]);
+          results.push({mode,reason:observed,...final});
+        }finally{held.close();indexedDB.open=native;}
+      }
+      return results;
+    }.toString()+')()');
+    console.log('LATE_OPEN',JSON.stringify(result));
+    assert.deepEqual(result,[{mode:'blocked',reason:'DB_BLOCKED',closed:true,success:true},{mode:'pre-cancel',reason:'DB_CANCELLED'},{mode:'cancelled',reason:'DB_CANCELLED',closed:true,success:true}]);
   });
   console.log('BROWSER PASS '+count+'/'+count+' (real native IndexedDB, two tabs, browser restart)');
 }finally{await stop();await new Promise(resolve=>server.close(resolve));await rm(profile,{recursive:true,force:true});}

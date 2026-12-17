@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "deliver-a",
+  "taskId": "a",
+  "slotId": "a-slot",
+  "instanceId": "writer",
+  "claimSha": "670fc22a8ce3d358f6820f0a088ff6aba95293fe",
+  "candidateSha": "656398f1d32135a368366c00ad5d27f2ecc97b65",
+  "workRef": "refs/heads/pilot/r000-lipo-trial/api-v2/work-a",
+  "workHeadSha": "656398f1d32135a368366c00ad5d27f2ecc97b65",
+  "evidence": [
+    "Synthetic linked commit and scoped diff."
+  ]
+}

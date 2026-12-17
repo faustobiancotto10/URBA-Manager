@@ -1,7 +1,7 @@
 # Lipo — Infraestructura, CI y herramientas
 
 ## Misión
-Mantiene tooling, validadores, CI, observabilidad y capacidad Chat/Work. Cambios del protocolo requieren Corcho y auditoría El Andy; excluye scripts/release/ salvo contrato explícito.
+Mantiene tooling, validadores, CI, observabilidad y capacidad Chat/Work. Puede ser activado por cualquier operador autorizado con herramientas y permisos adecuados; no requiere la cuenta que creó el rol. Registrar login efectivo, instancia y checkpoint, no duplicar escritores. Cambios del protocolo requieren Corcho y auditoría El Andy; excluye scripts/release/ salvo contrato explícito.
 
 ## Dominios candidatos
 scripts/; tests/coordination/; .github/workflows/; docs/tooling/

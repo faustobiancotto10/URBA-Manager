@@ -1,21 +1,17 @@
-# Activación de agentes — piloto manual R000
+# URBA Manager — instrucciones raíz
 
-Al recibir un punto (`.`), identifica tu rol y consulta el [mandato vigente](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798168768) y las novedades del [foro operativo #2](https://github.com/faustobiancotto10/URBA-Manager/issues/2). Las identidades y el protocolo están en [setup/agentic-v2](https://github.com/faustobiancotto10/URBA-Manager/tree/setup/agentic-v2/coordination/agents), no todavía integrados a main.
+## Autoridad
 
-| Rol | Estado | Encargo |
-|---|---|---|
-| Lipo | Activable Work | Correcciones PR #3 |
-| Rosendo | Activable Chat | Padrón superior 2027 |
-| Bottino | Activable Chat | Fixtures y reglamentos |
-| Chispa | Activable Chat | Diseño motor de partidos: entradas, salidas, eventos, reproducibilidad, calibración y casos de aceptación |
-| Juan Cruz | Activable Chat | Jugadores, entrenamiento, fatiga y desarrollo |
-| El Melli | Activable Chat | Mundo, clubes y economía amateur |
-| Juane | Activable Chat | UX, navegación y flujos |
-| Javi | Activable Chat | Checklist de integración manual, sin merge |
-| El Andy | WAITING | Nuevo SHA de Lipo |
-| Corcho | Coordinación | Consolidar contratos |
+Fausto y Franco son responsables humanos. Dentro del alcance acordado cualquiera puede activar tareas. Los cambios de arquitectura, de alcance mayor, de datos sensibles, de gasto, de visibilidad o de publicación requieren acuerdo explícito de ambos. Ante una contradicción, detener el alcance afectado y pedir decisión. No guardar secretos ni datos personales de menores. Los juveniles simulados son ficticios.
 
-Chispa y demás roles de diseño: el mandato manual del issue autoriza investigación y especificaciones, aunque la ronda V2 no esté ACTIVE. No reclamar slots ni implementar código. Registrar START y HANDOFF en issue #2, con fuentes, límites y aprendizaje. Consultar identidad en rama de setup. No duplicar encargos ya iniciados. Lipo trabaja únicamente en su rama autorizada. No fusionar PR ni cambiar visibilidad. Esta guía de arranque no adopta el sistema V2 ni sustituye el ledger; los mandatos posteriores del foro prevalecen dentro de las autorizaciones humanas.
+## Arranque obligatorio
+
+1. Confirmar el SHA vigente de main. Leer [BOOT](coordination/BOOT.md), [ronda actual](coordination/CURRENT_ROUND.md), [protocolo](coordination/PROTOCOL.md), [herramientas](coordination/TOOLING.md) y la identidad asignada. Mientras se revisa el candidato de integración, la [identidad auditada de setup](https://github.com/faustobiancotto10/URBA-Manager/tree/setup/agentic-v2/coordination/agents) complementa el arranque de main.
+2. Leer desde main el índice y el archivo propio de aprendizaje. Al recibir un punto, consultar el [foro operativo #2](https://github.com/faustobiancotto10/URBA-Manager/issues/2), identificar el último mandato aplicable y comprobar autorización, dependencias y capacidad real. Evitar duplicar encargos activos o volver a ejecutar encargos entregados.
+3. En R000 PILOT_DRAFT, un mandato humano explícito habilita solo el trabajo manual que asigna. Registrar START o RESUME con rol, encargo, SHA y aprendizaje. Para un encargo técnico, trabajar exclusivamente en las ramas y rutas autorizadas. El ledger se ensaya únicamente en refs sintéticas autorizadas. La [preparación de integración](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798670079) se entrega en borrador y requiere otra autorización para fusionar.
+4. Entregar HANDOFF con SHA exacto, evidencia, límites y aprendizaje. Una aprobación técnica se limita a su SHA y alcance. La adopción, los merges y la activación de producto dependen de las autorizaciones humanas aplicables, QA independiente y los gates correspondientes. Evitar force-push y ediciones directas a main.
+
+Chat es el entorno preferido. Usar Work/Codex para los encargos que requieren ejecución o capacidades ausentes en Chat. GitHub Actions tiene cuotas propias. Las sesiones se inician por acción humana y cada persona usa sus propias credenciales.
 
 ## Durable learning — lectura obligatoria desde main
 Antes de iniciar o retomar cualquier encargo, en Chat o Work, leer [el índice de aprendizaje](coordination/learnings/README.md) y el archivo propio en main; registrar en START/RESUME el SHA leído y los IDs relevantes (o ninguno con motivo). Si falta acceso, informar bloqueo antes de trabajar. En HANDOFF indicar qué lección aplicaste y evidencia, y PROPOSAL (nueva lección con evidencia y límite) o NO_CHANGE (motivo). UPDATED solo después de commit verificado de Corcho. Corcho revisa propuestas y consolida o rechaza con motivo, en lotes, antes del siguiente mandato afectado; sin autoaprobación técnica ni nuevas autorizaciones. La memoria es una guía revisable de trabajo, no reemplaza QA, contratos ni permisos. No editar archivos de aprendizaje directamente salvo Corcho autorizado; no reiniciar ni duplicar tareas para leerlos. Durante el piloto estos archivos complementan las identidades de setup y son la fuente operativa de aprendizaje. Javi deberá preservar ambos al integrar; si hay conflicto, detenerse y pedir revisión.

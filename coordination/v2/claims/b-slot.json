@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "claim:b-slot",
+  "slotId": "b-slot",
+  "taskId": "b",
+  "roleId": "bottino",
+  "instanceId": "second",
+  "expectedParentSha": "61c5551c81ad1d2cd3a9a8cfdc1bd512027f97f4",
+  "contractsSha": "61c5551c81ad1d2cd3a9a8cfdc1bd512027f97f4"
+}

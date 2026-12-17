@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "first-b",
+  "taskId": "b",
+  "slotId": "b-slot",
+  "instanceId": "second",
+  "claimSha": "17e69c62d505445a86132c74d4e8d242e3a376fe",
+  "candidateSha": "1bee519354a86db38766056c85748df911a6c7fe",
+  "supersedes": null,
+  "evidence": [
+    "Synthetic API transport fixture: verified commit and scoped diff"
+  ]
+}

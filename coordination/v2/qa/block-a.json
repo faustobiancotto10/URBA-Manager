@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "block-a",
+  "taskId": "a",
+  "handoffId": "first-a",
+  "candidateSha": "062f9c0dce1455ea4380f085cdcd990e3cb3b835",
+  "verdict": "BLOCK",
+  "reviewer": "reviewer",
+  "evidence": [
+    "Synthetic QA fixture; neither reviewer-authored nor an independent review receipt"
+  ]
+}

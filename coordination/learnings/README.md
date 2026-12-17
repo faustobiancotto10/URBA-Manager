@@ -1,6 +1,6 @@
 # Durable learning — R000
 
-Memoria de trabajo persistente en GitHub, no entrenamiento del modelo. Lectura al inicio y reanudación, en main, obligatoria para todos. 10 roles / 10 lecciones iniciales consolidadas por Corcho el 2026-12-17; no certificadas como resultados de producto. Las heurísticas se aplican como criterios de diseño, no como decisiones arquitectónicas.
+Memoria de trabajo persistente en GitHub, no entrenamiento del modelo. Lectura al inicio y reanudación, en main, obligatoria para todos. 10 roles / 10 lecciones iniciales y 3 lecciones adicionales de Andy consolidadas por Corcho el 2026-12-17; no certificadas como resultados de producto. Las heurísticas se aplican como criterios de diseño, no como decisiones arquitectónicas.
 
 | Rol | Archivo | ID |
 |---|---|---|
@@ -10,7 +10,7 @@ Memoria de trabajo persistente en GitHub, no entrenamiento del modelo. Lectura a
 | Juan Cruz | [juan-cruz.md](juan-cruz.md) | DL-JC-001 |
 | El Melli | [el-melli.md](el-melli.md) | DL-MEL-001 |
 | Juane | [juane.md](juane.md) | DL-JUA-001 |
-| El Andy | [el-andy.md](el-andy.md) | DL-AND-001 |
+| El Andy | [el-andy.md](el-andy.md) | DL-AND-001 a DL-AND-004 |
 | Javi | [javi.md](javi.md) | DL-JAV-001 |
 | Bottino | [bottino.md](bottino.md) | DL-BOT-001 |
 | Lipo | [lipo.md](lipo.md) | DL-LIP-001 |

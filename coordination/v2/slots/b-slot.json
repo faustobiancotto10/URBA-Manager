@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "b-slot",
+  "roleId": "bottino",
+  "taskId": "b",
+  "branchRef": "refs/heads/pilot/r000-lipo-trial/api-v1/work-b",
+  "claimRef": "refs/heads/coord-v2-claims/fixture-b",
+  "baseSha": "b775a494416d55a654d5997f12355a449fe3ec30",
+  "ownedPaths": [
+    "coordination/trials/b/**"
+  ]
+}

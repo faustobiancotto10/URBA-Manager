@@ -13,6 +13,22 @@ jobs:
         working-directory: prototypes/a1
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify checkout leaves no local Git credentials
+        shell: bash
+        run: |
+          if git config --local --name-only --get-regexp '^(http\..*\.extraheader|credential(\..*)?\.helper|core\.sshcommand)      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: node --version && npm --version
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: node persistence/browser-check.mjs
+ >/dev/null 2>&1; then
+            echo 'Unexpected local credential configuration'; exit 1
+          fi
+          node --input-type=module -e "import {execFileSync} from 'node:child_process'; const url=new URL(execFileSync('git',['remote','get-url','origin'],{encoding:'utf8'}).trim()); if(url.username||url.password)process.exit(1); console.log('Checkout credential check: no local auth header/helper/SSH override or URL userinfo')"
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "approve-a",
+  "taskId": "a",
+  "handoffId": "corrected-a",
+  "candidateSha": "59326b120606d2322c5cc224f4e02075fb7ccd6e",
+  "verdict": "APPROVE",
+  "reviewer": "reviewer",
+  "evidence": [
+    "Synthetic fixture approval for SHA2; no independent QA performed"
+  ]
+}

@@ -72,18 +72,18 @@ test('generated log confirms once, reconstructs table and exposure, replay and d
   const incomplete=structuredClone(c);incomplete.payload.log.pop();assert.deepEqual(confirmFixture(b,incomplete),{accepted:false,reasonCodes:['INTERRUPTED_SPORT_LOG']});
 });
 test('100 fixed seed smoke: distribution, both directions and integrity; not calibration',async()=>{
-  const scores=[],tries=[],possession=[],margins=[],distinct=new Set(),directions=new Set(),interrupted={};
+  const scores=[],tries=[],possession=[],margins=[],kicks=[],penalties=[],phases=[],distinct=new Set(),directions=new Set(),interrupted={};
   for(let i=1;i<=100;i++){
     const f=makeMatch(seed(i)),r=await simulateMatch(f);
     if(r.status!=='COMPLETED'){const reason=r.diagnostics[0];interrupted[reason]=(interrupted[reason]??0)+1;continue}
     assert.deepEqual(run(f,r).score,r.score);
-    scores.push(r.score.home+r.score.away);tries.push(sum(r.stats,'tries'));possession.push(r.stats.home.possessionMs/4800000);margins.push(Math.abs(r.score.home-r.score.away));distinct.add(r.score.home+'-'+r.score.away);
+    kicks.push(sum(r.stats,'kicks'));penalties.push(sum(r.stats,'penalties'));phases.push(sum(r.stats,'phases'));scores.push(r.score.home+r.score.away);tries.push(sum(r.stats,'tries'));possession.push(r.stats.home.possessionMs/4800000);margins.push(Math.abs(r.score.home-r.score.away));distinct.add(r.score.home+'-'+r.score.away);
     for(const e of r.events.filter(e=>e.type==='SCORE'&&e.payload.kind==='TRY'))directions.add(e.teamId+'-'+e.period);
     assert.equal(sum(r.stats,'possessionMs'),4800000);
   }
   const describe=xs=>({min:Math.min(...xs),max:Math.max(...xs),mean:xs.reduce((a,b)=>a+b,0)/xs.length});
-  console.log('MATCH_SMOKE_100',JSON.stringify({completed:scores.length,interrupted,distinctScores:distinct.size,points:describe(scores),tries:describe(tries),homePossession:describe(possession),margin:describe(margins)}));
-  assert.equal(scores.length,100);assert.ok(distinct.size>10);assert.equal(directions.size,4);
+  console.log('MATCH_SMOKE_100',JSON.stringify({completed:scores.length,interrupted,distinctScores:distinct.size,points:describe(scores),tries:describe(tries),homePossession:describe(possession),margin:describe(margins),kicks:describe(kicks),penalties:describe(penalties),phases:describe(phases)}));
+  assert.equal(scores.length,100);assert.ok(distinct.size>10);assert.equal(directions.size,4);assert.ok(kicks.some(x=>x>0)&&penalties.some(x=>x>0));
 });
 test('paired seeds: width changes pass choice, carry skill changes metres',async()=>{
   let narrow=0,wide=0,weak=0,strong=0;
@@ -97,4 +97,41 @@ test('paired seeds: width changes pass choice, carry skill changes metres',async
   }
   console.log('MATCH_SENSITIVITY_20',JSON.stringify({narrow,wide,weak,strong}));
   assert.ok(wide>narrow);assert.ok(strong>weak);
+});
+
+test('strict profile is pinned; no downgrade, broken carrier, phase or predecessor',async()=>{
+ const f=makeMatch(),r=await simulateMatch(f);
+ const cases=[
+  [e=>{const a=e.find(x=>x.type==='PASS');const id=f.input.teams.find(t=>t.teamId===a.teamId).starters.find(p=>!a.actorIds.includes(p.playerId)).playerId;a.payload.targetId=id;a.actorIds[1]=id},/CARRIER_CONTINUITY|ACTOR_NOT_ACTIVE_TEAM/],
+  [e=>{const a=e.find(x=>x.type==='TURNOVER');const id=f.input.teams.find(t=>t.teamId===a.teamId).starters.find(p=>!a.actorIds.includes(p.playerId)).playerId;a.actorIds=[id]},/CARRIER_CONTINUITY|ACTOR_NOT_ACTIVE_TEAM/],
+  [e=>{e[1].phaseId='phase-constant'},/PHASE_ID/],
+  [e=>{e[1].causeEventIds=[]},/CAUSAL_PREDECESSOR/],
+  [e=>{e[0].payloadVersion=1},/EVENT_SCOPE/],
+  [e=>{const a=e.find(x=>x.type==='RUCK');a.payload.retainedByTeamId='ghost'},/RUCK_PAYLOAD/],
+  [e=>{const a=e.find(x=>x.type==='KICK');a.payload.metersDelta+=2},/KICK_KINEMATICS/]
+ ];
+ for(const [mutate,reason] of cases){const e=structuredClone(r.events);mutate(e);assert.throws(()=>run(f,{events:e}),reason)}
+ const g=structuredClone(f);delete g.input.sportProfile;assert.throws(()=>run(g,r),/SPORT_PROFILE/);
+ const h=structuredClone(f);delete h.input.sportProfile;delete h.pins.sportProfile;assert.throws(()=>run(h,r),/EVENT_SCOPE/);
+});
+test('halftime and final due substitutions resolved explicitly',async()=>{
+ const f=makeMatch();f.input.teams[0].plannedSubstitutions[0].period=2;f.input.teams[0].plannedSubstitutions[0].notBeforeClockMs=0;
+ f.input.teams[1].plannedSubstitutions[0].period=2;f.input.teams[1].plannedSubstitutions[0].notBeforeClockMs=2400000;
+ const r=await simulateMatch(f);assert.equal(r.status,'COMPLETED');
+ const h=r.events.find(e=>e.type==='SUBSTITUTION'&&e.teamId==='home'),a=r.events.find(e=>e.type==='SUBSTITUTION'&&e.teamId==='away');
+ assert.equal(h.period,1);assert.equal(h.clockMs,2400000);assert.equal(a.period,2);assert.equal(a.clockMs,2400000);
+ assert.equal(r.minutesPlayed['home-1'],40);assert.equal(r.minutesPlayed['home-16'],40);assert.equal(r.minutesPlayed['away-16'],0);
+ const e=r.events.filter(x=>x.eventId!==a.eventId).map((x,i,arr)=>({...x,sequence:i+1,causeEventIds:i?[arr[i-1].eventId]:[]}));
+ assert.throws(()=>run(f,{events:e}),/MISSED_PLANNED_CHANGE/);
+});
+test('prestart empty log is an explicit interruption, never a result',async()=>{
+ const f=makeMatch();f.input.snapshots.find(p=>p.playerId==='home-2').allowedMinutes=1;
+ const r=await simulateMatch(f);assert.equal(r.events.length,0);assert.equal(r.score,null);assert.equal(run(f,r).status,'INTERRUPTED');
+ const b=await initialEnvelope(manifest,'u',initial(initialState('u',[{input:f.input,pins:f.pins,resultRevision:1}])));
+ assert.deepEqual(confirmFixture(b,{universeId:'u',commandId:'no-match',expectedRevision:0,type:'CONFIRM_FIXTURE',payload:{fixtureId:'f',resultRevision:1,log:[]}}),{accepted:false,reasonCodes:['INTERRUPTED_SPORT_LOG']});
+});
+test('kick bias changes kicks on paired seeds',async()=>{
+ let low=0,high=0;
+ for(let i=1;i<=20;i++){const f=makeMatch(seed(i)),g=structuredClone(f);f.tactics.home.kickBias=0;g.tactics.home.kickBias=1;low+=(await simulateMatch(f)).stats.home.kicks;high+=(await simulateMatch(g)).stats.home.kicks}
+ console.log('MATCH_KICK_SENSITIVITY',JSON.stringify({low,high}));assert.ok(high>low);
 });

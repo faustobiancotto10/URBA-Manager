@@ -1,9 +1,10 @@
-// Experimental synthetic-v2 match generator. No official rules or calibration.
+// Experimental synthetic-v2 match generator. Score-distribution fit only; no official rules or validated realism.
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE} from '../sport-validation.mjs';
 export const ENGINE_VERSION='synthetic-match-v2', RNG_VERSION='xoshiro128ss-v1';
 const HALF=2400000;
-export const MODEL=Object.freeze({minPhaseMs:18000,maxPhaseMs:38000,kickBase:.10,penaltyBase:.065,carryBase:2.4,carrySpread:7,contactLoss:.20,stoppage:.055,knockOn:.035});
+// Version-pinned parameters, selected on a 50-seed development sample.
+export const MODEL=Object.freeze({minPhaseMs:14000,maxPhaseMs:30000,kickBase:.10,penaltyBase:.065,carryBase:4.4,carrySpread:8,contactLoss:.15,stoppage:.055,knockOn:.035});
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const assert=(v,c)=>{if(!v)throw Error(c)};
 const finite=(v,a,b)=>typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b;

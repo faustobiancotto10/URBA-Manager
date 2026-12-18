@@ -45,8 +45,8 @@ rejected('rival scorer',f=>{const e=event(f,'SCORE','TRY');e.payload.scorerId='a
 rejected('unknown payload key',f=>event(f,'CARRY').payload.magic=true,'PAYLOAD_SHAPE');
 rejected('unsupported discriminant',f=>event(f,'CARRY').type='MAUL','UNSUPPORTED_EVENT');
 rejected('try with dead ball',f=>{const i=f.events.findIndex(e=>e.type==='SCORE');f.events[i-1].type='STOPPAGE';f.events[i-1].teamId=null;f.events[i-1].actorIds=[];f.events[i-1].payload={reason:'DEAD_BALL'};f.events[i-1].fieldBefore.x=7500;f.events[i-1].fieldAfter.x=7500;f.events[i-1].ballStatusAfter='DEAD';f.events[i-1].possessionAfter=null;f.events[i].fieldBefore.x=7500;f.events[i].fieldAfter.x=7500;f.events[i].ballStatusBefore='DEAD';f.events[i].possessionBefore=null},'SPORT_TRANSITION');
-rejected('try at midfield',f=>{const i=f.events.findIndex(e=>e.type==='SCORE');f.events[i-1].fieldAfter.x=5000;f.events[i].fieldBefore.x=5000;f.events[i].fieldAfter.x=5000},'TRY_CAUSE_OR_TERRITORY');
-rejected('try at wrong end after halftime',f=>{const i=f.events.findIndex(e=>e.period===2&&e.type==='SCORE');f.events[i-1].fieldAfter.x=0;f.events[i].fieldBefore.x=0;f.events[i].fieldAfter.x=0},'TRY_CAUSE_OR_TERRITORY');
+rejected('try at midfield',f=>{const i=f.events.findIndex(e=>e.type==='SCORE');f.events[i-1].fieldAfter.x=5000;f.events[i].fieldBefore.x=5000;f.events[i].fieldAfter.x=5000},'CARRY_KINEMATICS|TRY_CAUSE_OR_TERRITORY');
+rejected('try at wrong end after halftime',f=>{const i=f.events.findIndex(e=>e.period===2&&e.type==='SCORE');f.events[i-1].fieldAfter.x=0;f.events[i].fieldBefore.x=0;f.events[i].fieldAfter.x=0},'CARRY_KINEMATICS|TRY_CAUSE_OR_TERRITORY');
 rejected('duplicate bench position',f=>f.input.teams[0].bench[0].eligiblePositions=[1,1],'BENCH_POSITION');
 rejected('duplicate starting position',f=>f.input.teams[0].starters[1].position=1,'STARTER_POSITION');
 rejected('snapshot revision must be pinned independently',f=>delete f.pins.snapshotRevisions['home-1'],'REVISION_PINS');

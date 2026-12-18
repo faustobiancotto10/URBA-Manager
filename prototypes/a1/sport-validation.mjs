@@ -1,4 +1,5 @@
 // Experimental sport layer. Synthetic profile only; no official-law claims.
+export const STRICT_SPORT_PROFILE='synthetic-match-v2';
 const HALF=2400000, EXTRA=600000, ID=/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ok=(v,c)=>{if(!v)throw Error(c)};
 const id=v=>typeof v==='string'&&ID.test(v);
@@ -62,20 +63,29 @@ export function validateSportSelection(input,pins){
 // Explicit input pins and ordered events are not a substitute for hash validation.
 export function validateSportLog(input,pins,scope,events){
   const {players,rosters,nominalShortfalls}=validateSportSelection(input,pins);
-  ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&int(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events)&&events.length>0,'LOG_SCOPE');
+  const strict=input.sportProfile===STRICT_SPORT_PROFILE;
+  ok(strict?pins.sportProfile===STRICT_SPORT_PROFILE:input.sportProfile===undefined&&pins.sportProfile===undefined,'SPORT_PROFILE');
+  ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&int(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events)&&(strict||events.length>0),'LOG_SCOPE');
   const tids=[pins.homeTeamId,pins.awayTeamId],score=new Map(tids.map(t=>[t,0])),seen=new Map(),played=new Map([...players.keys()].map(p=>[p,0]));
-  const ends=new Set();let prev=null,pending=null,terminal=false,instant=0,restartTeam=null,firstKickoff=null;
+  const ends=new Set();let prev=null,pending=null,terminal=false,instant=0,restartTeam=null,firstKickoff=null,carrier=null,required=null,award=null,formation=null;
   const summary=()=>Object.fromEntries([...played].map(([p,ms])=>[p,ms/60000]));
   const interrupted=reason=>({status:'INTERRUPTED',score:null,minutesPlayed:summary(),diagnostics:[reason],acceptedEvents:seen.size});
   if(nominalShortfalls.length)return interrupted('NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(','));
+  if(!events.length)return interrupted('PRESTART_INTERRUPTED');
   const other=t=>tids.find(x=>x!==t);
+  const dueChange=(s,p,ms)=>due(s,p,ms)||(strict&&p===1&&ms>=HALF&&s.period===2&&s.notBeforeClockMs===0);
   for(let i=0;i<events.length;i++){
     if(i>=10000)return interrupted('EVENT_GUARD');
     const e=events[i],p=e.payload,t=e.teamId,r=rosters.get(t),type=e.type;
-    ok(!terminal&&e.universeId===scope.universeId&&e.fixtureId===scope.fixtureId&&e.resultRevision===scope.resultRevision&&e.sequence===i+1&&id(e.eventId)&&!seen.has(e.eventId)&&id(e.phaseId)&&e.payloadVersion===1,'EVENT_SCOPE');
+    ok(!terminal&&e.universeId===scope.universeId&&e.fixtureId===scope.fixtureId&&e.resultRevision===scope.resultRevision&&e.sequence===i+1&&id(e.eventId)&&!seen.has(e.eventId)&&id(e.phaseId)&&e.payloadVersion===(strict?2:1),'EVENT_SCOPE');
     ok(int(e.period,1,2)&&int(e.clockMs,0,Number.MAX_SAFE_INTEGER),'EVENT_CLOCK');if(e.clockMs>HALF+EXTRA)return interrupted('CLOCK_GUARD');
     ok(unique(e.actorIds)&&unique(e.causeEventIds)&&e.causeEventIds.every(x=>seen.has(x))&&(t===null||score.has(t)),'EVENT_ACTORS_CAUSES');
     for(const side of ['Before','After']){const b=e['ballStatus'+side],pos=e['possession'+side];ok(point(e['field'+side])&&['LIVE','DEAD'].includes(b)&&(b==='LIVE'?score.has(pos):pos===null),'BALL_STATE')}
+    if(strict){
+      ok(e.phaseId==='phase-'+e.period+'-'+e.clockMs,'PHASE_ID');
+      ok(e.causeEventIds.length===(prev?1:0)&&(!prev||e.causeEventIds[0]===prev.eventId),'CAUSAL_PREDECESSOR');
+      ok(!required||type===required,'REQUIRED_NEXT_EVENT');
+    }
     const before=e.ballStatusBefore,after=e.ballStatusAfter,pb=e.possessionBefore,pa=e.possessionAfter;
     if(!prev)ok(e.period===1&&e.clockMs===0&&type==='RESTART'&&before==='DEAD','START_EVENT');
     else if(e.period===prev.period){
@@ -92,36 +102,67 @@ export function validateSportLog(input,pins,scope,events){
     const state=(b,a,x,y)=>ok(before===b&&after===a&&pb===x&&pa===y,'SPORT_TRANSITION');
     const still=()=>ok(samePoint(e.fieldBefore,e.fieldAfter),'UNEXPLAINED_MOVEMENT');
     if(pending)ok(['CONVERSION_ATTEMPT','SCORE'].includes(type),'PENDING_CONVERSION');
-    if(prev?.period===e.period&&prev.clockMs>=HALF&&before==='DEAD'&&!pending)ok(['PERIOD_END','MATCH_END'].includes(type),'LATE_DEAD_BALL');
+    if(prev?.period===e.period&&prev.clockMs>=HALF&&before==='DEAD'&&!pending&&(!strict||!required))ok((strict?['SUBSTITUTION','PERIOD_END','MATCH_END']:['PERIOD_END','MATCH_END']).includes(type),'LATE_DEAD_BALL');
     if(type==='RESTART'){
-      shape('kind','teamId');ok(r&&p.teamId===t&&['KICKOFF','SCORE_RESTART','DEAD_BALL_RESTART'].includes(p.kind),'RESTART_PAYLOAD');noActors();state('DEAD','LIVE',null,t);
+      if(strict){ok(!formation||prev?.type==='PERIOD_END','FORMATION_REQUIRED');formation=null;shape('kind','teamId','carrierId');actors(p.carrierId);carrier=p.carrierId;}else{shape('kind','teamId');noActors();}ok(r&&p.teamId===t&&['KICKOFF','SCORE_RESTART','DEAD_BALL_RESTART'].includes(p.kind),'RESTART_PAYLOAD');state('DEAD','LIVE',null,t);
       if(!prev||prev.period!==e.period){ok(p.kind==='KICKOFF'&&e.fieldAfter.x===5000&&(!firstKickoff||t===other(firstKickoff)),'KICKOFF');firstKickoff??=t;restartTeam=null;}
-      else {ok(e.clockMs<HALF&&p.kind!=='KICKOFF','LATE_OR_DUPLICATE_RESTART');if(restartTeam)ok(p.kind==='SCORE_RESTART'&&t===restartTeam&&e.fieldAfter.x===5000,'SCORE_RESTART');else ok(p.kind==='DEAD_BALL_RESTART','RESTART_KIND');restartTeam=null;}
+      else {ok(e.clockMs<HALF&&p.kind!=='KICKOFF','LATE_OR_DUPLICATE_RESTART');if(restartTeam)ok(p.kind==='SCORE_RESTART'&&t===restartTeam&&e.fieldAfter.x===5000,'SCORE_RESTART');else {ok(p.kind==='DEAD_BALL_RESTART','RESTART_KIND');still();if(strict&&award)ok(t===award,'RESTART_AWARD');}restartTeam=null;award=null;}
       for(const roster of rosters.values())ok(!roster.plan[roster.index]||!due(roster.plan[roster.index],e.period,e.clockMs),'MISSED_PLANNED_CHANGE');
     }else if(type==='CARRY'){
-      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId);state('LIVE','LIVE',t,t);ok(p.targetId===null&&p.outcome==='RETAINED'&&(p.metersDelta===null||Number.isFinite(p.metersDelta))&&delta>0,'CARRY_PAYLOAD');
+      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId);state('LIVE','LIVE',t,t);ok(p.targetId===null&&p.outcome==='RETAINED'&&Number.isFinite(p.metersDelta)&&delta>0,'CARRY_PAYLOAD');
+      if(strict){ok(p.actorId===carrier,'CARRIER_CONTINUITY');ok(Math.abs(p.metersDelta)<=20,'CARRY_LIMIT');const goal=(t===pins.homeTeamId)===(e.period===1)?10000:0;required=e.fieldAfter.x===goal?'SCORE':'TACKLE';}
+      // Synthetic pitch: x=0..10000 represents 100m; signed metres in fixed coordinates.
+      ok(e.fieldAfter.y===e.fieldBefore.y&&Math.abs(p.metersDelta-(e.fieldAfter.x-e.fieldBefore.x)/100)<1e-9&&Math.abs(p.metersDelta)<=12*delta/1000,'CARRY_KINEMATICS');
+    }else if(type==='PASS'){
+      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId,p.targetId);state('LIVE','LIVE',t,t);still();ok(p.actorId!==p.targetId&&p.outcome==='RETAINED'&&p.metersDelta===0&&delta>0,'PASS_PAYLOAD');
+      if(strict){ok(p.actorId===carrier,'CARRIER_CONTINUITY');carrier=p.targetId;}
+     }else if(strict&&type==='TACKLE'){
+      shape('carrierId','tacklerIds','outcome');ok(t===other(pb)&&p.carrierId===carrier&&rosters.get(pb)?.active.has(carrier)&&unique(p.tacklerIds)&&p.tacklerIds.length===1&&p.outcome==='GROUNDED','TACKLE_PAYLOAD');
+      actors(...p.tacklerIds);state('LIVE','LIVE',pb,pb);still();ok(delta===0&&prev?.type==='CARRY','TACKLE_CAUSE');required='RUCK';
+    }else if(strict&&type==='RUCK'){
+      shape('retainedByTeamId','outcome');actors(carrier);state('LIVE','LIVE',t,t);still();
+      ok(delta===0&&prev?.type==='TACKLE'&&['RETAINED','LOST'].includes(p.outcome)&&p.retainedByTeamId===(p.outcome==='RETAINED'?t:other(t)),'RUCK_PAYLOAD');required=p.outcome==='LOST'?'TURNOVER':null;
+    }else if(strict&&type==='KICK'){
+      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId);ok(p.actorId===carrier&&p.targetId===null&&['IN_FIELD','TOUCH'].includes(p.outcome)&&delta>0,'KICK_PAYLOAD');
+      const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;
+      ok(e.fieldBefore.y===e.fieldAfter.y&&Number.isFinite(p.metersDelta)&&Math.abs(p.metersDelta-(e.fieldAfter.x-e.fieldBefore.x)/100)<1e-9&&p.metersDelta*dir>=0&&p.metersDelta*dir<=45,'KICK_KINEMATICS');
+      ok((dir===1?10000-e.fieldAfter.x:e.fieldAfter.x)>=100,'KICK_GOAL_BOUNDARY');
+      if(p.outcome==='TOUCH'){state('LIVE','DEAD',t,null);award=other(t);formation='LINEOUT';carrier=null;required=null;}else{state('LIVE','LIVE',t,t);required='TURNOVER';}
+    }else if(strict&&['SCRUM','LINEOUT'].includes(type)){
+      shape('feedTeamId','winnerTeamId','receiverId','outcome');actors(p.receiverId);state('DEAD','LIVE',null,t);still();
+      ok(formation===type&&p.feedTeamId===award&&p.winnerTeamId===t&&p.outcome===(t===award?'RETAINED':'STOLEN')&&delta===0&&e.clockMs<HALF,'FORMATION_PAYLOAD');
+      for(const roster of rosters.values())ok(!roster.plan[roster.index]||!due(roster.plan[roster.index],e.period,e.clockMs),'MISSED_PLANNED_CHANGE');
+      carrier=p.receiverId;formation=null;award=null;
+    }else if(strict&&type==='INFRINGEMENT'){
+      shape('offendingTeamId','reason');actors(...e.actorIds);ok(e.actorIds.length===1&&p.offendingTeamId===t&&t===other(pb)&&p.reason==='RUCK_OFFSIDE'&&delta===0&&prev?.type==='RUCK'&&prev.payload.outcome==='RETAINED','INFRINGEMENT_PAYLOAD');
+      state('LIVE','DEAD',pb,null);still();award=pb;carrier=null;required='PENALTY_DECISION';
+    }else if(strict&&type==='PENALTY_DECISION'){
+      shape('awardedTeamId','choice');noActors();state('DEAD','DEAD',null,null);still();ok(t===award&&p.awardedTeamId===t&&['GOAL','TAP'].includes(p.choice)&&delta===0,'PENALTY_DECISION');if(p.choice==='GOAL'){const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;ok((dir===1?10000-e.fieldBefore.x:e.fieldBefore.x)<=4500,'PENALTY_GOAL_RANGE');}required=p.choice==='GOAL'?'GOAL_ATTEMPT':null;
+    }else if(strict&&type==='GOAL_ATTEMPT'){
+      shape('kickerId','success');actors(p.kickerId);state('DEAD','DEAD',null,null);still();ok(t===award&&prev?.type==='PENALTY_DECISION'&&prev.payload.choice==='GOAL'&&typeof p.success==='boolean'&&delta===0,'GOAL_ATTEMPT');required=p.success?'SCORE':null;if(!p.success)award=other(t);
     }else if(type==='TURNOVER'){
-      shape('fromTeamId','toTeamId','reason');actors(...e.actorIds);ok(e.actorIds.length>0&&p.toTeamId===t&&p.fromTeamId===other(t)&&id(p.reason),'TURNOVER_PAYLOAD');state('LIVE','LIVE',p.fromTeamId,t);still();
+      shape('fromTeamId','toTeamId','reason');actors(...e.actorIds);ok(e.actorIds.length>0&&p.toTeamId===t&&p.fromTeamId===other(t)&&(strict?e.actorIds.length===1&&delta===0&&((prev?.type==='RUCK'&&prev.payload.outcome==='LOST'&&p.reason==='CONTACT_LOSS')||(prev?.type==='KICK'&&prev.payload.outcome==='IN_FIELD'&&p.reason==='KICK_RECEIPT')):p.reason==='CONTACT_LOSS'&&delta>0),'TURNOVER_PAYLOAD');state('LIVE','LIVE',p.fromTeamId,t);still();if(strict){carrier=e.actorIds[0];required=null;}
     }else if(type==='STOPPAGE'){
-      shape('reason');ok(t===null&&p.reason==='DEAD_BALL','STOPPAGE_PAYLOAD');noActors();ok(before==='LIVE'&&after==='DEAD'&&pa===null,'STOPPAGE_STATE');still();
+      shape('reason');ok(t===null&&(p.reason==='DEAD_BALL'||strict&&p.reason==='KNOCK_ON'&&prev?.type==='RUCK'&&prev.payload.outcome==='RETAINED'),'STOPPAGE_PAYLOAD');noActors();ok(before==='LIVE'&&after==='DEAD'&&pa===null,'STOPPAGE_STATE');still();if(strict){award=p.reason==='KNOCK_ON'?other(pb):pb;formation=p.reason==='KNOCK_ON'?'SCRUM':null;carrier=null;}
     }else if(type==='SCORE'){
       shape('kind','points','scorerId','tryEventId');actors(p.scorerId);still();
       if(p.kind==='TRY'){
         state('LIVE','DEAD',t,null);const goal=(t===pins.homeTeamId)===(e.period===1)?10000:0;
-        ok(!pending&&p.points===5&&p.tryEventId===null&&e.fieldBefore.x===goal&&prev?.type==='CARRY'&&prev.teamId===t&&prev.payload.actorId===p.scorerId&&e.causeEventIds.includes(prev.eventId),'TRY_CAUSE_OR_TERRITORY');pending={id:e.eventId,team:t,period:e.period,attempt:null,kicker:null};restartTeam=other(t);
+        ok(!pending&&p.points===5&&p.tryEventId===null&&e.fieldBefore.x===goal&&prev?.type==='CARRY'&&prev.teamId===t&&prev.payload.actorId===p.scorerId&&e.causeEventIds.includes(prev.eventId),'TRY_CAUSE_OR_TERRITORY');pending={id:e.eventId,team:t,period:e.period,attempt:null,kicker:null};restartTeam=other(t);if(strict){ok(carrier===p.scorerId&&required==='SCORE','TRY_CARRIER');carrier=null;required='CONVERSION_ATTEMPT';}
       }else if(p.kind==='CONVERSION'){
-        state('DEAD','DEAD',null,null);ok(pending?.attempt&&pending.team===t&&pending.period===e.period&&p.points===2&&p.tryEventId===pending.id&&p.scorerId===pending.kicker&&e.causeEventIds.includes(pending.attempt),'CONVERSION_LINK');pending=null;
+        state('DEAD','DEAD',null,null);ok(pending?.attempt&&pending.team===t&&pending.period===e.period&&p.points===2&&p.tryEventId===pending.id&&p.scorerId===pending.kicker&&e.causeEventIds.includes(pending.attempt),'CONVERSION_LINK');pending=null;if(strict)required=null;
+      }else if(strict&&p.kind==='PENALTY_GOAL'){state('DEAD','DEAD',null,null);ok(required==='SCORE'&&prev?.type==='GOAL_ATTEMPT'&&prev.payload.success&&prev.payload.kickerId===p.scorerId&&t===award&&p.points===3&&p.tryEventId===null,'PENALTY_GOAL_LINK');restartTeam=other(t);award=null;required=null;
       }else throw Error('UNSUPPORTED_SCORE');
       score.set(t,score.get(t)+p.points);
     }else if(type==='CONVERSION_ATTEMPT'){
       shape('tryEventId','success','kickerId');actors(p.kickerId);state('DEAD','DEAD',null,null);still();ok(pending&&!pending.attempt&&pending.team===t&&pending.period===e.period&&pending.id===p.tryEventId&&typeof p.success==='boolean'&&e.causeEventIds.includes(p.tryEventId),'ATTEMPT_LINK');
-      if(p.success){pending.attempt=e.eventId;pending.kicker=p.kickerId}else pending=null;
+      if(p.success){pending.attempt=e.eventId;pending.kicker=p.kickerId}else pending=null;if(strict)required=p.success?'SCORE':null;
     }else if(type==='SUBSTITUTION'){
       shape('outPlayerId','inPlayerId','position');state('DEAD','DEAD',null,null);still();const s=r?.plan[r.index],pos=r?.active.get(p.outPlayerId);
-      ok(s&&due(s,e.period,e.clockMs)&&s.outPlayerId===p.outPlayerId&&s.inPlayerId===p.inPlayerId&&pos===p.position&&r.bench.get(p.inPlayerId)?.has(pos)&&e.actorIds.length===2&&e.actorIds.includes(p.outPlayerId)&&e.actorIds.includes(p.inPlayerId),'CHANGE_INELIGIBLE_OR_REENTRY');
+      ok(s&&dueChange(s,e.period,e.clockMs)&&s.outPlayerId===p.outPlayerId&&s.inPlayerId===p.inPlayerId&&pos===p.position&&r.bench.get(p.inPlayerId)?.has(pos)&&e.actorIds.length===2&&e.actorIds.includes(p.outPlayerId)&&e.actorIds.includes(p.inPlayerId),'CHANGE_INELIGIBLE_OR_REENTRY');
       r.active.delete(p.outPlayerId);r.bench.delete(p.inPlayerId);r.active.set(p.inPlayerId,pos);r.index++;
     }else if(type==='PERIOD_END'){
-      shape('period');noActors();state('DEAD','DEAD',null,null);still();ok(t===null&&p.period===e.period&&e.clockMs>=HALF&&delta===0&&!pending&&!ends.has(e.period),'PERIOD_END');ends.add(e.period);
+      shape('period');noActors();state('DEAD','DEAD',null,null);still();ok(t===null&&p.period===e.period&&e.clockMs>=HALF&&delta===0&&!pending&&!ends.has(e.period),'PERIOD_END');if(strict)for(const roster of rosters.values())ok(!roster.plan[roster.index]||!dueChange(roster.plan[roster.index],e.period,e.clockMs),'MISSED_PLANNED_CHANGE');formation=null;award=null;ends.add(e.period);
     }else if(type==='MATCH_END'){
       shape('status');noActors();state('DEAD','DEAD',null,null);still();ok(t===null&&p.status==='COMPLETED'&&e.period===2&&ends.size===2&&prev?.type==='PERIOD_END'&&delta===0&&!pending,'MATCH_END');terminal=true;
     }else throw Error('UNSUPPORTED_EVENT');

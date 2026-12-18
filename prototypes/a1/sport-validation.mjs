@@ -96,12 +96,16 @@ export function validateSportLog(input,pins,scope,events){
     if(type==='RESTART'){
       shape('kind','teamId');ok(r&&p.teamId===t&&['KICKOFF','SCORE_RESTART','DEAD_BALL_RESTART'].includes(p.kind),'RESTART_PAYLOAD');noActors();state('DEAD','LIVE',null,t);
       if(!prev||prev.period!==e.period){ok(p.kind==='KICKOFF'&&e.fieldAfter.x===5000&&(!firstKickoff||t===other(firstKickoff)),'KICKOFF');firstKickoff??=t;restartTeam=null;}
-      else {ok(e.clockMs<HALF&&p.kind!=='KICKOFF','LATE_OR_DUPLICATE_RESTART');if(restartTeam)ok(p.kind==='SCORE_RESTART'&&t===restartTeam&&e.fieldAfter.x===5000,'SCORE_RESTART');else ok(p.kind==='DEAD_BALL_RESTART','RESTART_KIND');restartTeam=null;}
+      else {ok(e.clockMs<HALF&&p.kind!=='KICKOFF','LATE_OR_DUPLICATE_RESTART');if(restartTeam)ok(p.kind==='SCORE_RESTART'&&t===restartTeam&&e.fieldAfter.x===5000,'SCORE_RESTART');else {ok(p.kind==='DEAD_BALL_RESTART','RESTART_KIND');still();}restartTeam=null;}
       for(const roster of rosters.values())ok(!roster.plan[roster.index]||!due(roster.plan[roster.index],e.period,e.clockMs),'MISSED_PLANNED_CHANGE');
     }else if(type==='CARRY'){
-      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId);state('LIVE','LIVE',t,t);ok(p.targetId===null&&p.outcome==='RETAINED'&&(p.metersDelta===null||Number.isFinite(p.metersDelta))&&delta>0,'CARRY_PAYLOAD');
+      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId);state('LIVE','LIVE',t,t);ok(p.targetId===null&&p.outcome==='RETAINED'&&Number.isFinite(p.metersDelta)&&delta>0,'CARRY_PAYLOAD');
+      // Synthetic pitch: x=0..10000 represents 100m; signed metres in fixed coordinates.
+      ok(e.fieldAfter.y===e.fieldBefore.y&&Math.abs(p.metersDelta-(e.fieldAfter.x-e.fieldBefore.x)/100)<1e-9&&Math.abs(p.metersDelta)<=12*delta/1000,'CARRY_KINEMATICS');
+    }else if(type==='PASS'){
+      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId,p.targetId);state('LIVE','LIVE',t,t);still();ok(p.actorId!==p.targetId&&p.outcome==='RETAINED'&&p.metersDelta===0&&delta>0,'PASS_PAYLOAD');
     }else if(type==='TURNOVER'){
-      shape('fromTeamId','toTeamId','reason');actors(...e.actorIds);ok(e.actorIds.length>0&&p.toTeamId===t&&p.fromTeamId===other(t)&&id(p.reason),'TURNOVER_PAYLOAD');state('LIVE','LIVE',p.fromTeamId,t);still();
+      shape('fromTeamId','toTeamId','reason');actors(...e.actorIds);ok(e.actorIds.length>0&&p.toTeamId===t&&p.fromTeamId===other(t)&&p.reason==='CONTACT_LOSS'&&delta>0,'TURNOVER_PAYLOAD');state('LIVE','LIVE',p.fromTeamId,t);still();
     }else if(type==='STOPPAGE'){
       shape('reason');ok(t===null&&p.reason==='DEAD_BALL','STOPPAGE_PAYLOAD');noActors();ok(before==='LIVE'&&after==='DEAD'&&pa===null,'STOPPAGE_STATE');still();
     }else if(type==='SCORE'){

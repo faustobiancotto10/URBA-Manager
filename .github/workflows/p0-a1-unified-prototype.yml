@@ -1,0 +1,69 @@
+name: P0 A1 unified experimental composition
+on:
+  push:
+    branches: [design/p0-a1-unified-javi]
+permissions:
+  contents: read
+jobs:
+  unified:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify exact history, tree scope, and preserved blobs
+        shell: bash
+        env:
+          MAIN_PIN: 5135efda6f399f88ab7531babf08d13205c68736
+          TIP_PIN: e3a18c2680ad4daf20d21693b8bf674287a08c44
+          ANCESTOR_PIN: 6868e41c6ab82fd88d2263bac0a9543706d45768
+          UNION_PIN: 2a60a0d8097d6ab1b9279aec1b8bc7e9d04adfeb
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse "$UNION_PIN^1")" = "$MAIN_PIN"
+          test "$(git rev-parse "$UNION_PIN^2")" = "$TIP_PIN"
+          git merge-base --is-ancestor "$UNION_PIN" HEAD
+          test "$(git merge-base "$MAIN_PIN" "$TIP_PIN")" = "$ANCESTOR_PIN"
+          mapfile -t experimental < <(git diff --name-only "$ANCESTOR_PIN" "$TIP_PIN")
+          mapfile -t governance < <(git diff --name-only "$ANCESTOR_PIN" "$MAIN_PIN")
+          test "${#experimental[@]}" -eq 34
+          test "${#governance[@]}" -eq 15
+          git diff --exit-code "$TIP_PIN" HEAD -- "${experimental[@]}"
+          git diff --exit-code "$MAIN_PIN" HEAD -- "${governance[@]}"
+          git diff --exit-code "$TIP_PIN" "$UNION_PIN" -- "${experimental[@]}"
+          git diff --exit-code "$MAIN_PIN" "$UNION_PIN" -- "${governance[@]}"
+          diff -u <(printf '%s\n' "${experimental[@]}" | sort) <(git diff --name-only "$MAIN_PIN" "$UNION_PIN" | sort)
+          diff -u <(printf '%s\n' "${governance[@]}" | sort) <(git diff --name-only "$TIP_PIN" "$UNION_PIN" | sort)
+          diff -u <(printf '%s\n' .github/workflows/p0-a1-unified-prototype.yml docs/releases/P0-A1-EXPERIMENTAL-COMPOSITION.md prototypes/a1/legacy-isolation.test.mjs | sort) <(git diff --name-only "$UNION_PIN" HEAD | sort)
+          git diff --check "$UNION_PIN" HEAD
+          if git config --local --name-only --get-regexp '^(http\..*\.extraheader|credential(\..*)?\.helper|core\.sshcommand)$' >/dev/null 2>&1; then
+            echo 'Unexpected local credential configuration'; exit 1
+          fi
+          node --input-type=module -e "import {execFileSync} from 'node:child_process';const u=new URL(execFileSync('git',['remote','get-url','origin'],{encoding:'utf8'}).trim());if(u.username||u.password)process.exit(1)"
+          echo "Verified 34 experiment + 15 governance paths and exactly 3 authorized additions; union parents and checkout match."
+          git show -s --format='candidate=%H tree=%T parents=%P' HEAD
+          git show -s --format='union=%H tree=%T parents=%P' "$UNION_PIN"
+      - name: Coordination checks
+        run: |
+          node --version && npm --version
+          node --test tests/coordination/*.test.mjs
+          node scripts/coord-v2-validate.mjs --strict-git
+          node scripts/coord-v2-project.mjs --strict-git
+      - name: A1 Node and typecheck
+        working-directory: prototypes/a1
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
+      - name: Native persistence browser scenarios
+        working-directory: prototypes/a1
+        run: node persistence/browser-check.mjs
+      - name: Native fixture integration browser scenarios
+        working-directory: prototypes/a1
+        run: node integration/browser-check.mjs

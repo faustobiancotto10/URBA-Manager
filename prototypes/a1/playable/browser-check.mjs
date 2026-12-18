@@ -55,6 +55,8 @@ async function load(t,id,create=false){await t.fill('#universe',id);await t.acti
 try{
  await start();const a=await tab();
  await check('missing universe distinct from existing; create and choose club',async()=>{
+  assert.equal(await a.evaluate("document.querySelector('#universe').maxLength"),32);
+  await load(a,'x'.repeat(33),true);assert.match(await text(a,'#feedback'),/ID válido/);
   await load(a,'missing');assert.match(await text(a,'#feedback'),/No existe/);await load(a,'demo',true);
   assert.equal(await a.evaluate("document.querySelector('#managed').options.length"),4);
   const second=await a.evaluate("document.querySelector('#managed').options[1].value");await a.fill('#managed',second);
@@ -115,11 +117,16 @@ try{
  });
  await check('UI postcommit response loss survives reload and replays one command',async()=>{
   await b.action('leave');await load(b,'postcommit',true);await b.go('Entrenamiento');
+  const previouslyOpen=await tab();await load(previouslyOpen,'postcommit');
+  await previouslyOpen.go('Entrenamiento');
   await b.evaluate('window.__loseNextResponse=true');
   await b.action('train');
   assert.match(await text(b,'#feedback'),/No se pudo confirmar/);
   assert.match(await text(b,'#app'),/Reintentar misma operación/);
   assert.ok(await b.evaluate("!!localStorage.getItem('urba-playable-attempts:postcommit')"));
+  await previouslyOpen.action('train');
+  assert.match(await text(previouslyOpen,'#feedback'),/Ya existe una operación sin resolver/);
+  assert.match(await text(previouslyOpen,'#app'),/revisión 0/);
   await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");
   await b.action('load');
   assert.match(await text(b,'#feedback'),/pendiente recuperada/);

@@ -147,3 +147,18 @@ test('formation awards and penalty decisions cannot be forged',async()=>{
  }
  assert.ok(formations>0&&goals>0);
 });
+
+test('out-of-development synthetic seeds 101..200: descriptive score benchmark',async()=>{
+ const totals=[],margins=[],tries=[],kicks=[],penalties=[],homePossession=[];let interrupted=0;
+ for(let i=101;i<=200;i++){
+   const f=makeMatch(seed(i)),r=await simulateMatch(f);
+   if(r.status!=='COMPLETED'){interrupted++;continue}
+   assert.deepEqual(run(f,r).score,r.score);
+   totals.push(r.score.home+r.score.away);margins.push(Math.abs(r.score.home-r.score.away));tries.push(sum(r.stats,'tries'));kicks.push(sum(r.stats,'kicks'));penalties.push(sum(r.stats,'penalties'));homePossession.push(r.stats.home.possessionMs/4800000);
+ }
+ const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+ const describe=a=>{const mean=avg(a),s=[...a].sort((x,y)=>x-y),q=p=>{const i=(s.length-1)*p,j=Math.floor(i);return s[j]+(s[Math.min(j+1,s.length-1)]-s[j])*(i-j)};return {mean,sd:Math.sqrt(avg(a.map(x=>(x-mean)**2))),p10:q(.1),median:q(.5),p90:q(.9),min:s[0],max:s.at(-1)}};
+ console.log('MATCH_HOLDOUT_100',JSON.stringify({completed:totals.length,interrupted,points:describe(totals),margin:describe(margins),tries:describe(tries),kicks:describe(kicks),penalties:describe(penalties),homePossession:describe(homePossession),narrow:margins.filter(x=>x>=1&&x<=7).length,draws:margins.filter(x=>x===0).length,bigMargins:margins.filter(x=>x>=30).length}));
+ assert.equal(totals.length,100);
+ // Descriptive comparison only. No empirical validity gate or forced target.
+});

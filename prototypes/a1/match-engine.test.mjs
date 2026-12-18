@@ -72,18 +72,18 @@ test('generated log confirms once, reconstructs table and exposure, replay and d
   const incomplete=structuredClone(c);incomplete.payload.log.pop();assert.deepEqual(confirmFixture(b,incomplete),{accepted:false,reasonCodes:['INTERRUPTED_SPORT_LOG']});
 });
 test('100 fixed seed smoke: distribution, both directions and integrity; not calibration',async()=>{
-  const scores=[],tries=[],possession=[],margins=[],kicks=[],penalties=[],phases=[],distinct=new Set(),directions=new Set(),interrupted={};
+  const scores=[],tries=[],possession=[],margins=[],kicks=[],penalties=[],phases=[],scrums=[],lineouts=[],distinct=new Set(),directions=new Set(),interrupted={};
   for(let i=1;i<=100;i++){
     const f=makeMatch(seed(i)),r=await simulateMatch(f);
     if(r.status!=='COMPLETED'){const reason=r.diagnostics[0];interrupted[reason]=(interrupted[reason]??0)+1;continue}
     assert.deepEqual(run(f,r).score,r.score);
-    kicks.push(sum(r.stats,'kicks'));penalties.push(sum(r.stats,'penalties'));phases.push(sum(r.stats,'phases'));scores.push(r.score.home+r.score.away);tries.push(sum(r.stats,'tries'));possession.push(r.stats.home.possessionMs/4800000);margins.push(Math.abs(r.score.home-r.score.away));distinct.add(r.score.home+'-'+r.score.away);
+    scrums.push(sum(r.stats,'scrumsWon'));lineouts.push(sum(r.stats,'lineoutsWon'));kicks.push(sum(r.stats,'kicks'));penalties.push(sum(r.stats,'penalties'));phases.push(sum(r.stats,'phases'));scores.push(r.score.home+r.score.away);tries.push(sum(r.stats,'tries'));possession.push(r.stats.home.possessionMs/4800000);margins.push(Math.abs(r.score.home-r.score.away));distinct.add(r.score.home+'-'+r.score.away);
     for(const e of r.events.filter(e=>e.type==='SCORE'&&e.payload.kind==='TRY'))directions.add(e.teamId+'-'+e.period);
     assert.equal(sum(r.stats,'possessionMs'),4800000);
   }
   const describe=xs=>({min:Math.min(...xs),max:Math.max(...xs),mean:xs.reduce((a,b)=>a+b,0)/xs.length});
-  console.log('MATCH_SMOKE_100',JSON.stringify({completed:scores.length,interrupted,distinctScores:distinct.size,points:describe(scores),tries:describe(tries),homePossession:describe(possession),margin:describe(margins),kicks:describe(kicks),penalties:describe(penalties),phases:describe(phases)}));
-  assert.equal(scores.length,100);assert.ok(distinct.size>10);assert.equal(directions.size,4);assert.ok(kicks.some(x=>x>0)&&penalties.some(x=>x>0));
+  console.log('MATCH_SMOKE_100',JSON.stringify({completed:scores.length,interrupted,distinctScores:distinct.size,points:describe(scores),tries:describe(tries),homePossession:describe(possession),margin:describe(margins),kicks:describe(kicks),penalties:describe(penalties),phases:describe(phases),scrums:describe(scrums),lineouts:describe(lineouts)}));
+  assert.equal(scores.length,100);assert.ok(distinct.size>10);assert.equal(directions.size,4);assert.ok(kicks.some(x=>x>0)&&penalties.some(x=>x>0)&&scrums.some(x=>x>0)&&lineouts.some(x=>x>0));
 });
 test('paired seeds: width changes pass choice, carry skill changes metres',async()=>{
   let narrow=0,wide=0,weak=0,strong=0;
@@ -134,4 +134,16 @@ test('kick bias changes kicks on paired seeds',async()=>{
  let low=0,high=0;
  for(let i=1;i<=20;i++){const f=makeMatch(seed(i)),g=structuredClone(f);f.tactics.home.kickBias=0;g.tactics.home.kickBias=1;low+=(await simulateMatch(f)).stats.home.kicks;high+=(await simulateMatch(g)).stats.home.kicks}
  console.log('MATCH_KICK_SENSITIVITY',JSON.stringify({low,high}));assert.ok(high>low);
+});
+
+test('formation awards and penalty decisions cannot be forged',async()=>{
+ let formations=0,goals=0;
+ for(let i=1;i<=12;i++){
+   const f=makeMatch(seed(i)),r=await simulateMatch(f);
+   const formation=r.events.find(e=>['SCRUM','LINEOUT'].includes(e.type));
+   if(formation){formations++;const log=structuredClone(r.events);const a=log.find(e=>e.eventId===formation.eventId);a.payload.feedTeamId=a.payload.feedTeamId==='home'?'away':'home';assert.throws(()=>run(f,{events:log}),/FORMATION_PAYLOAD/)}
+   const goal=r.events.find(e=>e.type==='SCORE'&&e.payload.kind==='PENALTY_GOAL');
+   if(goal){goals++;const log=structuredClone(r.events);log.find(e=>e.eventId===goal.eventId).payload.points=5;assert.throws(()=>run(f,{events:log}),/PENALTY_GOAL_LINK/)}
+ }
+ assert.ok(formations>0&&goals>0);
 });

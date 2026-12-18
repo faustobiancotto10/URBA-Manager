@@ -74,7 +74,10 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
     if(period===1&&[...rosters.values()].some(r=>r.plan[r.index]?.period===1&&r.plan[r.index].notBeforeClockMs===0))return finish('PRESTART_CHANGE_UNSUPPORTED');
     restart(period===1?pins.homeTeamId:pins.awayTeamId,'KICKOFF',5000);
     while(clock<HALF){
-      const step=Math.min(HALF-clock,Math.round(MODEL.minPhaseMs+rand()*(MODEL.maxPhaseMs-MODEL.minPhaseMs)));
+      const left=HALF-clock;
+      // Partition the remaining clock without leaving a sub-minimum final phase.
+      const sampled=Math.round(MODEL.minPhaseMs+rand()*(MODEL.maxPhaseMs-MODEL.minPhaseMs));
+      const step=left<=MODEL.maxPhaseMs?left:Math.min(sampled,left-MODEL.minPhaseMs);
       const unavailable=advance(step);if(unavailable)return finish('ACTUAL_MINUTES_LIMIT:'+unavailable);
       const t=poss,o=other(t,pins),attack=tactics[t],def=tactics[o],dir=direction(t,pins,period);
       const remaining=(dir===1?10000-x:x)/100;

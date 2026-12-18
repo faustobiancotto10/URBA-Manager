@@ -1,0 +1,1965 @@
+{
+  "schema": "research-draft-v1-not-production",
+  "asOf": "2026-12-17",
+  "season": 2027,
+  "competition": "URBA Top 14 División Superior",
+  "fixtureSource": "https://weburba48bc11f634.blob.core.windows.net/blobweburba48bc11f634/wp-content/uploads/2026/12/fixture-division-superior-2027-8df8f000f3b1.pdf",
+  "fixtureLocator": "Página física 1, tabla de 14 clubes inspeccionada visualmente",
+  "fixtureNews": "https://urba.org.ar/noticias/fechas-de-inicio-de-los-torneos-2027-de-division-superior-y-divisiones-juveniles",
+  "directory": "https://urba.org.ar/clubes",
+  "limitations": [
+    "No IDs canónicos ni importación productiva; researchKey es provisional.",
+    "Fotos de escudos, camisetas y estadios no descargadas; derechos pendientes; no presentar como activos licenciados.",
+    "Formaciones de Primera publicadas en 2026, no planteles completos, edades adultas no comprobadas individualmente; cualquier menor real se excluye antes de importación.",
+    "Históricos son candidatos, no ranking ni palmarés; verificar fuente y vínculo. No datos de contacto ni fecha de nacimiento personal.",
+    "Cancha/predio no equivale a estadio con aforo; nombres descriptivos si no hay denominación oficial. No inventar capacidades, coordenadas o instalaciones.",
+    "Colores tradicionales y referencias visuales de las 28 camisetas identificados; CUBA corroborado por fuentes secundarias, BACRC alternativa por imagen del usuario sin temporada confirmada. Diseños 2027 no certificados."
+  ],
+  "clubs": [
+    {
+      "researchKey": "la-plata",
+      "name": "La Plata Rugby Club",
+      "fixtureOrder": 1,
+      "foundationDate": "1934-03-20",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/la-plata",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/la-plata",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio de Gonnet",
+        "address": "Camino Parque Centenario entre 495 y 496, Manuel B. Gonnet, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/la-plata",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Amarillo oro",
+        "away": "Azul",
+        "source": "https://urba.org.ar/clubes/la-plata",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Ariel Del Cerro",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Martín Fontán",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Martín Patat",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bautista Ozog",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Iván Kucic",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Segundo Pineda",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Carlos Mendieta",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Pedro Bernasconi",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Manuel De La Fuente",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santino Di Lucca",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Pedro Addiechi",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco Paz Rizzoli",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Luca Juliano",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Matías Rivademar",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Suárez Folch",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Mauricio Guidone",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Tomás Roan",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Francisco Albarracín",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Pedro Mercerat",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "belgrano-athletic",
+      "name": "Belgrano Athletic Club",
+      "fixtureOrder": 2,
+      "foundationDate": "1896-08-17",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/belgrano-athletic",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/belgrano-athletic",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Campo de Pinazo",
+        "address": "Panamericana ramal Pilar km 46, Pilar, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/belgrano-athletic",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": "URBA lista también sede Virrey del Pino 3456, CABA; Pinazo es el campo anexo. Confirmar localía de cada fecha."
+      },
+      "kits": {
+        "home": "Franjas horizontales marrón y oro",
+        "away": "Franjas verticales verde, roja y blanca",
+        "source": "https://urba.org.ar/clubes/belgrano-athletic",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Francisco Ferronato",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco Lusarreta",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Eliseo Marchetti",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ramón Duggan",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Rodrigo Fernández Criado",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Mateo Gasparotti",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Julipan Rebussone",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Jerónimo Sorondo",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Theo Blacksley",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Lando",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Félix Ceñal",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Martín Arana",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Etchepare",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ignacio Díaz",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Pedro Arana",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Marcelo Bosch",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Osvaldo Elía",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "hindu-club",
+      "name": "Hindú Club",
+      "fixtureOrder": 3,
+      "foundationDate": "1919-09-10",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/hindu-club",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/hindu-club",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Don Torcuato",
+        "address": "Ruta 202 y Avenida del Golf, Don Torcuato, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/hindu-club",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Franjas celestes y amarillas horizontales",
+        "away": "Azul",
+        "source": "https://urba.org.ar/clubes/hindu-club",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [
+          "https://www.rosario3.com/deportes/fin-de-semana-a-puro-rugby-superclasico-del-trl-plaza-baja-el-telon-en-la-urba-juega-rosario-m17-y-habra-clasico-de-oceania-20261016-0075.html?id_related_news=2"
+        ],
+        "starters": [
+          {
+            "name": "Franco Diviesti",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Agustín Capurro",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Nicolás Leiva",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Carlos Repetto",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Elías Banach",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santino Amaya",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Lautaro Bávaro",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Nicolás Amaya",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Ezcurra",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ramón Fernández Miranda",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Ahmer",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bautista Farise",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Federico Graglia",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Sebastián Cancelliere",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Pascal Senillosa",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Gonzalo Quesada",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Martín Scelzo",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Joaquín Díaz Bonilla",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "regatas-bella-vista",
+      "name": "Club de Regatas Bella Vista",
+      "fixtureOrder": 4,
+      "foundationDate": "1895-02-14",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/regatas-bella-vista",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/regatas-bella-vista",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Bella Vista",
+        "address": "Av. Francia 1956, Bella Vista, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/regatas-bella-vista",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Amarilla con rayas horizontales azules",
+        "away": "Blanca con detalles azules y amarillos",
+        "source": "https://urba.org.ar/clubes/regatas-bella-vista",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Fabrizio Cebrón",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Beltrán Landivar",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Galli",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Valentín Sanguinetti",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Marcelo Toledo",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Sanguinetti",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Lucas Gobet",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Camerlinckx",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Marcos Joseph",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "José de la Torre",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Enrique Camerlinckx",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Mateo Camerlinckx",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Cruz Corso",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Rugolo",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Justo Camerlinckx",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Santiago Cordero",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://uar.com.ar/cordero-y-un-nuevo-logro-en-su-carrera/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "los-tilos",
+      "name": "Club de Rugby Los Tilos",
+      "fixtureOrder": 5,
+      "foundationDate": "1944-01-29",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/los-tilos",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/los-tilos",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Los Tilos",
+        "address": "Calle 21 y 522, La Plata, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/los-tilos",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Verde con cuello y puños amarillos",
+        "away": "Blanca",
+        "source": "https://urba.org.ar/clubes/los-tilos",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Elio Basualdo",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Hipólito San Sebastián",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ramiro Berardi",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Blaiotta Lago",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bautista Gatti",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Valentino Cortopasso",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Puertas",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Bares",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Pedro Rodríguez Alcobendas",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Matías Cordero",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Gastón Martínez Salgado",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Fernández Armendariz",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Segundo Tuculet",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ignacio Guichon",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bautista Santamarina",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Joaquín Tuculet",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://uar.com.ar/comunicado-de-prensa-9/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "newman",
+      "name": "Club Newman",
+      "fixtureOrder": 6,
+      "foundationDate": "1975-12-15",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/newman",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/newman",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Benavídez",
+        "address": "Av. de los Constituyentes 7245, Benavídez, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/newman",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": "La ficha también identifica la avenida como Juan Domingo Perón; conservar alias para revisión."
+      },
+      "kits": {
+        "home": "Bordó con cuello y puños naranjas, león amarillo",
+        "away": "Blanca con detalles bordó",
+        "source": "https://urba.org.ar/clubes/newman",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Isidro Bosch",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Teófilo Mackinlay",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Luciano Borio",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Jerónimo Ureta",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco Lascombes",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Mateo Montoya",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Joaquín de la Vega",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Rodrigo Díaz de Vivar",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Lucas Nava",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Florencio Llerena",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Justo Ortiz Basualdo",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Keena",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Cruz Ulloa",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Jerónimo Ulloa",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Carlos Menendez",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Felipe Contepomi",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://uar.com.ar/felipe-contepomi-y-david-kidwell-completan-el-staff-de-los-pumas-2/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Julián Montoya",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "san-luis-2",
+      "name": "Club San Luis",
+      "fixtureOrder": 7,
+      "foundationDate": "1961-12-15",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/san-luis-2",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/san-luis-2",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio San Luis",
+        "address": "Av. 520 entre 25 y 29, La Plata, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/san-luis-2",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Azul y roja, cuello y puños blancos",
+        "away": "Blanca con parte superior roja y azul",
+        "source": "https://urba.org.ar/clubes/san-luis-2",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-10",
+        "source": "https://capitalrugby.com.ar/2026/10/10/san-luis-salio-campeon-y-ascendio-al-top-14/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "J. Napolitano",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Mateo Caffaro",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Facundo Suarez",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Fernando Ibañez",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Lahuen Argemi",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Franco Gnecco",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Matias Perisinotto",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Agustin Febrero",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Vaca",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "V. Quatrocchi",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "F. De Landaburu",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "S. Blanco Fresco",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Facundo Gibert",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Hernandez",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Crispo",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Agustín Creevy",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://normas.gba.gob.ar/documentos/bZ4D8jhy.html",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Rodrigo Bruni",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://uar.com.ar/nueva-concentracion-argentina-xv/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "sic",
+      "name": "San Isidro Club",
+      "fixtureOrder": 8,
+      "foundationDate": "1935-12-14",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/sic",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/sic",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Blanco Encalada",
+        "address": "Av. Blanco Encalada 404, San Isidro, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/sic",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Blanca con franjas horizontales celestes y negras",
+        "away": "Azul",
+        "source": "https://urba.org.ar/clubes/sic",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Marcos Piccinini",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ignacio Bottazzini",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Benjamín Chiappe",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Lucas Sommer",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ciro Plorutti",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Andrea Panzarini",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Franco Delger",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Meyrelles",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Mateo Albanese",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago Pavlovsky",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bernabé López Fleming",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ignacio Pietranera",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Carlos Pirán",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Timoteo Silva",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco González Capdevilla",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Diego Albanese",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Diego Cuesta Silva",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "buenos-aires-crc",
+      "name": "Buenos Aires Cricket & Rugby Club",
+      "fixtureOrder": 9,
+      "foundationDate": null,
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/buenos-aires-crc",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/buenos-aires-crc",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Victoria",
+        "address": "Dr. René Favaloro 2500, Victoria, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/buenos-aires-crc",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": "La ficha indica fundación anterior al 8 de diciembre de 1864; fecha exacta sin resolver."
+      },
+      "kits": {
+        "home": "Azul marino con león rojo",
+        "away": "Blanca con cuello azul marino, detalles rojos en hombros, león rojo y patrón tonal gris claro; marca Canterbury",
+        "source": "https://www.rugbychampagneweb.com/internacionales/buenos-aires-cricket-rugby-club-y-london-scottish-rugby-unen-fuerzas-en-una-alianza-historica",
+        "status": "HOME_TRADITION_CORROBORATED_AWAY_USER_IMAGE",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED",
+        "additionalSources": [
+          "https://www.clarin.com/policiales/institucion-tradicional_0_HyuJgKawQx.html"
+        ],
+        "notes": "Alternativa identificada visualmente por foto aportada por Franco. Temporada y origen de publicación sin confirmar; no se ha subido la foto ni verificado derechos.",
+        "awayEvidence": {
+          "type": "USER_SUPPLIED_IMAGE",
+          "description": "Imagen rotulada CAMISETA ALTERNATIVA BIEI, escudo BACRC y camiseta Canterbury",
+          "season": null,
+          "originalPublicationUrl": null,
+          "filename": "40F48162-378F-4EA1-9083-C0C46DA78B07.png",
+          "assetStoredInRepo": false
+        }
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Tomás Gallo",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Rosasco",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Blas Coria",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Pedro Del Carril",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco Syriani",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Lucas Etcheverry",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco Sluga",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Pablo Bourdal",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Mateo Freire",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Bunge",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Alfonso Latorre",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Agustín Lamensa",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tobías Díaz Borda",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Julián Quetglas",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Nicolás Pizzo",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Gonzalo Camacho",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Noel Cooper",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "cuba",
+      "name": "Club Universitario de Buenos Aires",
+      "fixtureOrder": 10,
+      "foundationDate": "1918-05-11",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/cuba",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/cuba",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Sede Villa de Mayo",
+        "address": "Pasaje Juan Cruz Migliore, Villa de Mayo, Buenos Aires, Argentina (altura pendiente)",
+        "addressStatus": "PROVISIONAL",
+        "source": "https://deporadmin.ar/club/cuba/",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Cuadros azules y negros",
+        "away": "Blanca, cuello y puños negros, V negra-azul-negra",
+        "source": "https://deporadmin.ar/club/cuba/",
+        "status": "CORROBORATED_SECONDARY_NOT_2027_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED",
+        "additionalSources": [
+          "https://www.deltarugbyclub.com/team/c-u-b-a-b/"
+        ],
+        "notes": "Dos fuentes coinciden en indumentaria tradicional; ficha URBA actual no detalla colores. Diseño 2027 sin verificar."
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Joaquín Yakiche",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Anderlic",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Esteban Iribarne",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago Uriarte",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santos Cayol",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Lucas Campion",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Segundo Pisani",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Benito Ortiz de Rozas",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Félix Corleto",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Agustín Peres",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Agustín Fraga",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe de la Vega",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Perdomo",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Passaro",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Marcos Elicagaray",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Benjamín Urdapilleta",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Tomás de la Vega",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://uar.com.ar/argentina-xv-al-trabajo/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "san-cirano",
+      "name": "Club San Cirano",
+      "fixtureOrder": 11,
+      "foundationDate": null,
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/san-cirano",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/san-cirano",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Villa Celina",
+        "address": "Coronel Domínguez 2897, Villa Celina, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/san-cirano",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Rayas horizontales azules y verdes",
+        "away": "Blanca con vivos verdes y azules",
+        "source": "https://urba.org.ar/clubes/san-cirano",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-11-14",
+        "source": "https://www.rugbychampagneweb.com/urba/primera-division-a/en-una-final-espectacular-san-cirano-vencio-a-curupayti-y-logro-el-ascenso-al-top-14-donde-acompanara-a-san-luis",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Nicolás Hervera",
+            "shirtNumber": 1,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Facundo Lazarte",
+            "shirtNumber": 2,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Valentino Aznar",
+            "shirtNumber": 3,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Agustín Neme",
+            "shirtNumber": 4,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Tomás Huberman",
+            "shirtNumber": 5,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Valentino Larocca",
+            "shirtNumber": 6,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Agustín Ramírez",
+            "shirtNumber": 7,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Valentín Rocca",
+            "shirtNumber": 8,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Santiago Taborda",
+            "shirtNumber": 9,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Nicolás Sánchez",
+            "shirtNumber": 10,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Juan Antonio Romano",
+            "shirtNumber": 11,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Patricio Crovella",
+            "shirtNumber": 12,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Bautista Liporaci",
+            "shirtNumber": 13,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Ramiro Fasano",
+            "shirtNumber": 14,
+            "numberStatus": "EXPLICIT"
+          },
+          {
+            "name": "Francisco Calello",
+            "shirtNumber": 15,
+            "numberStatus": "EXPLICIT"
+          }
+        ],
+        "bench": [
+          {
+            "name": "Valentín Monín",
+            "shirtNumber": 16
+          },
+          {
+            "name": "Valentín Merzek",
+            "shirtNumber": 17
+          },
+          {
+            "name": "Leandro Paz",
+            "shirtNumber": 18
+          },
+          {
+            "name": "Mateo Coccaro",
+            "shirtNumber": 19
+          },
+          {
+            "name": "Santiago Cuello",
+            "shirtNumber": 20
+          },
+          {
+            "name": "Joaquín Lértora",
+            "shirtNumber": 21
+          },
+          {
+            "name": "Lucas Gordillo",
+            "shirtNumber": 22
+          },
+          {
+            "name": "Juan Ignacio Sánchez",
+            "shirtNumber": 23
+          }
+        ],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "José Luis Visca",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "José Carlos Galvalisi",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "atletico-del-rosario",
+      "name": "Club Atlético del Rosario",
+      "fixtureOrder": 12,
+      "foundationDate": "1867-03-27",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/atletico-del-rosario",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/atletico-del-rosario",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Plaza Jewell",
+        "address": "Pasaje Gould 865, Rosario, Santa Fe, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/atletico-del-rosario",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Franjas horizontales celestes y colorado claro",
+        "away": "Blanca con mangas celestes y clarete",
+        "source": "https://urba.org.ar/clubes/atletico-del-rosario",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "José Carro",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ramiro Rubio",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bruno Montenegro",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Jerónimo Gómez Vara",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "José Cáceres",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Federico Etcheverry",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco Echenique",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago Casals",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Benjamín Castagna",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Manuel Nogués",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Nicolás Casals",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Malanos",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bautista Estellés",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Cruz Bertero",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Martín Elías",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Eduardo Valesani",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Mario Gerosa",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://rugby.com.ar/equipos-historicos-atletico-del-rosario-1973-1986/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "alumni",
+      "name": "Asociación Alumni",
+      "fixtureOrder": 13,
+      "foundationDate": "1951-12-13",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/alumni",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/alumni",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "Predio Tortuguitas",
+        "address": "Directorio 1155, Tortuguitas, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/alumni",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Franjas horizontales rojas y blancas",
+        "away": "Azul",
+        "source": "https://urba.org.ar/clubes/alumni",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Federico Lucca",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Bivort",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Francisco Bottoni",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Sebastián Fauve",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago Alduncin",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago Neyra",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Patricio Anderson",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago Montagner",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Passerotti",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Bautista Canzani",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago Pernas",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago González Iglesias",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Cubilla",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ramón Fuentes",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Filippo Testoni",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Santiago González Iglesias",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://urba.org.ar/noticias/ceremonia-de-cierre-de-temporada-de-la-urba",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Eduardo Torello",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Marcelo Carrique",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    },
+    {
+      "researchKey": "casi",
+      "name": "Club Atlético de San Isidro",
+      "fixtureOrder": 14,
+      "foundationDate": "1902-10-24",
+      "participationStatus": "SCHEDULED_2027",
+      "clubSource": "https://urba.org.ar/clubes/casi",
+      "crest": {
+        "sourcePage": "https://urba.org.ar/clubes/casi",
+        "locator": "Imagen identificada como Escudo en la ficha oficial; no camiseta",
+        "status": "SOURCE_LOCATED_NOT_DOWNLOADED",
+        "assetUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "venue": {
+        "label": "La Catedral",
+        "address": "Roque Sáenz Peña 499, Acassuso, Buenos Aires, Argentina",
+        "addressStatus": "SOURCE_CONFIRMED",
+        "source": "https://urba.org.ar/clubes/casi",
+        "capacity": null,
+        "coordinates": null,
+        "photoUrl": null,
+        "notes": null
+      },
+      "kits": {
+        "home": "Rayas horizontales blancas y negras",
+        "away": "Negra",
+        "source": "https://urba.org.ar/clubes/casi",
+        "status": "REGISTERED_COLORS_NOT_SEASON_DESIGN",
+        "seasonDesign": 2027,
+        "homePhotoUrl": null,
+        "awayPhotoUrl": null,
+        "rights": "UNREVIEWED"
+      },
+      "roster": {
+        "status": "PARTIAL_2026_MATCH_EVIDENCE_NOT_2027_REGISTRATION",
+        "matchDate": "2026-10-17",
+        "source": "https://entrepalosrugby.com.ar/urba-top-14-formaciones-26-fecha/",
+        "additionalSources": [],
+        "starters": [
+          {
+            "name": "Facundo Scaiano",
+            "shirtNumber": 1,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Torres Obeid",
+            "shirtNumber": 2,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Joaquín Domínguez",
+            "shirtNumber": 3,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Leo Mazzini",
+            "shirtNumber": 4,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Ignacio Larrague",
+            "shirtNumber": 5,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Joaquín Saenz de Miera",
+            "shirtNumber": 6,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Eugenio Sartori",
+            "shirtNumber": 7,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Luis Briatore",
+            "shirtNumber": 8,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Eliseo Roger",
+            "shirtNumber": 9,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Felipe Hileman",
+            "shirtNumber": 10,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Tomás Phelan",
+            "shirtNumber": 11,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Benjamín Belaga",
+            "shirtNumber": 12,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Jerónimo Solveyra",
+            "shirtNumber": 13,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Santiago David",
+            "shirtNumber": 14,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          },
+          {
+            "name": "Juan Akemeier",
+            "shirtNumber": 15,
+            "numberStatus": "INFERRED_FROM_PUBLISHED_ORDER"
+          }
+        ],
+        "bench": [],
+        "notes": "Nombres tal como aparecen en fuentes, pendientes de desambiguación, edad adulta y ortografía. No importar automáticamente; no agregar DOB, contacto o datos privados."
+      },
+      "historicalPlayers": [
+        {
+          "name": "Martín Landajo",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Roberto Travaglini",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        },
+        {
+          "name": "Adolfo Etchegaray",
+          "relationship": "DOCUMENTED_HISTORICAL_ASSOCIATION_OR_NATIONAL_SELECTION",
+          "source": "https://www.lospumas.com.ar/pumas-para-toda-la-vida/",
+          "status": "RESEARCH_CANDIDATE_NOT_RANKED"
+        }
+      ]
+    }
+  ]
+}

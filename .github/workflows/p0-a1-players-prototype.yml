@@ -1,0 +1,49 @@
+name: P0 A1 player cycle prototype
+on:
+  push:
+    branches: [design/p0-a1-player-cycle-juan-cruz]
+permissions:
+  contents: read
+jobs:
+  players:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify scope
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base=b9e7e2442f488a390e9dcf71e8abcda9b5fa9818
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --name-only "$base" HEAD | while read -r p; do
+            case "$p" in
+              prototypes/a1/players/*|prototypes/a1/players.test.mjs|prototypes/a1/PLAYERS-EVIDENCE.md|.github/workflows/p0-a1-players-prototype.yml) ;;
+              *) echo "Unexpected path $p"; exit 1;;
+            esac
+          done
+          git diff --check "$base" HEAD
+      - name: Coordination
+        run: |
+          node --version && npm --version
+          node --test tests/coordination/*.test.mjs
+          node scripts/coord-v2-validate.mjs --strict-git
+          node scripts/coord-v2-project.mjs --strict-git
+      - name: Node and typecheck
+        working-directory: prototypes/a1
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
+      - name: Native persistence browser scenarios
+        working-directory: prototypes/a1
+        run: node persistence/browser-check.mjs
+      - name: Native fixture integration browser scenarios
+        working-directory: prototypes/a1
+        run: node integration/browser-check.mjs

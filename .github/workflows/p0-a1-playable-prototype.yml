@@ -1,0 +1,60 @@
+name: P0 A1 playable interface
+on:
+  push:
+    branches: [design/p0-a1-playable-ui-juane]
+permissions:
+  contents: read
+jobs:
+  playable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify scope
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base=97dc149549a8d950008b65c32e4075d7d9563148
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --name-only "$base" HEAD | while read -r p; do
+            case "$p" in
+              prototypes/a1/playable/*|prototypes/a1/PLAYABLE-EVIDENCE.md|.github/workflows/p0-a1-playable-prototype.yml) ;;
+              *) echo "Unexpected path $p"; exit 1;;
+            esac
+          done
+          git diff --check "$base" HEAD
+      - name: Coordination
+        run: |
+          node --test tests/coordination/*.test.mjs
+          node scripts/coord-v2-validate.mjs --strict-git
+          node scripts/coord-v2-project.mjs --strict-git
+      - name: Node and typecheck
+        working-directory: prototypes/a1
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
+      - name: Playable browser
+        working-directory: prototypes/a1
+        run: node playable/browser-check.mjs
+      - name: Native persistence browser scenarios
+        working-directory: prototypes/a1
+        run: node persistence/browser-check.mjs
+      - name: Native fixture integration browser scenarios
+        working-directory: prototypes/a1
+        run: node integration/browser-check.mjs
+      - name: Native career browser scenarios
+        working-directory: prototypes/a1
+        run: node career/browser-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playable-screenshots
+          path: prototypes/a1/playable/screenshots/
+          if-no-files-found: ignore

@@ -1,0 +1,60 @@
+name: P0 A1 Instant-01 Clubhouse robustness
+on:
+  push:
+    branches: [experiment/instant-01-juane]
+permissions:
+  contents: read
+jobs:
+  instant-01:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify exact head and owned paths
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base=26ba54196f91ef57881f3a2c279aa28817d8998e
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --name-only "$base" HEAD | while read -r p; do
+            case "$p" in
+              prototypes/a1/playable/*|prototypes/a1/INSTANT-01-EVIDENCE.md|.github/workflows/p0-a1-instant-01.yml) ;;
+              *) echo "Unexpected path $p"; exit 1;;
+            esac
+          done
+          git diff --check "$base" HEAD
+      - name: Coordination
+        run: |
+          node --test tests/coordination/*.test.mjs
+          node scripts/coord-v2-validate.mjs --strict-git
+          node scripts/coord-v2-project.mjs --strict-git
+      - name: Node and typecheck
+        working-directory: prototypes/a1
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
+      - name: Instant-01 interface Chromium
+        working-directory: prototypes/a1
+        run: node playable/browser-check.mjs
+      - name: Native persistence browser
+        working-directory: prototypes/a1
+        run: node persistence/browser-check.mjs
+      - name: Native fixture integration browser
+        working-directory: prototypes/a1
+        run: node integration/browser-check.mjs
+      - name: Native career browser
+        working-directory: prototypes/a1
+        run: node career/browser-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instant-01-screenshots
+          path: prototypes/a1/playable/screenshots/
+          if-no-files-found: ignore

@@ -102,7 +102,7 @@ export function validateSportLog(input,pins,scope,events){
     const state=(b,a,x,y)=>ok(before===b&&after===a&&pb===x&&pa===y,'SPORT_TRANSITION');
     const still=()=>ok(samePoint(e.fieldBefore,e.fieldAfter),'UNEXPLAINED_MOVEMENT');
     if(pending)ok(['CONVERSION_ATTEMPT','SCORE'].includes(type),'PENDING_CONVERSION');
-    if(prev?.period===e.period&&prev.clockMs>=HALF&&before==='DEAD'&&!pending)ok((strict?['SUBSTITUTION','PERIOD_END','MATCH_END']:['PERIOD_END','MATCH_END']).includes(type),'LATE_DEAD_BALL');
+    if(prev?.period===e.period&&prev.clockMs>=HALF&&before==='DEAD'&&!pending&&(!strict||!required))ok((strict?['SUBSTITUTION','PERIOD_END','MATCH_END']:['PERIOD_END','MATCH_END']).includes(type),'LATE_DEAD_BALL');
     if(type==='RESTART'){
       if(strict){shape('kind','teamId','carrierId');actors(p.carrierId);carrier=p.carrierId;}else{shape('kind','teamId');noActors();}ok(r&&p.teamId===t&&['KICKOFF','SCORE_RESTART','DEAD_BALL_RESTART'].includes(p.kind),'RESTART_PAYLOAD');state('DEAD','LIVE',null,t);
       if(!prev||prev.period!==e.period){ok(p.kind==='KICKOFF'&&e.fieldAfter.x===5000&&(!firstKickoff||t===other(firstKickoff)),'KICKOFF');firstKickoff??=t;restartTeam=null;}

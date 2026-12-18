@@ -3,13 +3,18 @@ import {validateEdition,buildMatch,pinned,freeze,requireThat as ok} from '../com
 import {validateSportSelection} from '../sport-validation.mjs';
 import {confirmFixture,initialState} from '../integration/confirm.mjs';
 
-export const VERSION='synthetic-player-cycle-v1';
+export const VERSION='synthetic-player-cycle-v2';
 export const DOMAINS=Object.freeze(['CONTACT','RUNNING','MENTAL']);
 const ATTRS=['carry','defense','passing','goalKicking','kicking','ruck'];
 const RNG='xoshiro128ss-v1', round=x=>Math.round(x*10000)/10000;
 const unit=x=>round(Math.max(0,Math.min(1,x))), skill=x=>round(Math.max(1,Math.min(20,x)));
 const vector=(a=0,b=a,c=a)=>({CONTACT:a,RUNNING:b,MENTAL:c});
 const equal=(a,b)=>canonicalJSON(a)===canonicalJSON(b), copy=x=>structuredClone(x);
+// Capture canonical bytes before first await; only reuse a recursively frozen
+// state (after validating canonical JSON), so replay can preserve identity safely.
+const capture=x=>freeze(JSON.parse(canonicalJSON(x)));
+const deepFrozen=x=>!x||typeof x!=='object'||(Object.isFrozen(x)&&Object.values(x).every(deepFrozen));
+function captureState(s){const c=canonicalJSON(s);return deepFrozen(s)?s:freeze(JSON.parse(c))}
 const own=(x,k)=>Object.hasOwn(x,k), integer=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>own(x,k));
 const values=s=>Object.values(s.players);
@@ -23,11 +28,19 @@ const blockDays=(job)=>job==='STUDENT'?[1]:job==='WORKER'?[3]:[];
 const dayFor=f=>(f.round-1)*7+5;
 const windowDate=(edition,day)=>{const t=new Date(edition.startDate+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+day-5);return t.toISOString().slice(0,10)};
 const group=(p,g)=>g==='ALL'||(g==='FORWARDS'&&p.position<=8)||(g==='BACKS'&&p.position>=9);
-const scope=(s,e)=>{ok(s.version===VERSION&&s.universeId===e.universeId&&s.editionId===e.editionId&&s.catalogVersion===e.catalogVersion,'PLAYER_SCOPE');ok(values(s).length===e.clubs.length*23,'PLAYER_CATALOG');};
+const scope=(s,e)=>{
+ ok(s.version===VERSION&&s.universeId===e.universeId&&s.editionId===e.editionId&&s.stageId===e.stageId&&s.catalogVersion===e.catalogVersion,'PLAYER_SCOPE');
+ ok(s.catalogIdentity===canonicalJSON(e)&&typeof s.catalogHash==='string'&&/^[0-9a-f]{64}$/.test(s.catalogHash),'PLAYER_CATALOG_PIN');
+ ok(values(s).length===e.clubs.length*23,'PLAYER_CATALOG');
+};
+const fixturePin=(s,e,f)=>({catalogHash:s.catalogHash,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,fixtureId:f.fixtureId,windowId:f.fixtureId+'-window',localDate:f.localDate,localTime:f.localTime,timezone:f.timezone,scheduleRevision:f.scheduleRevision,resultRevision:f.resultRevision,round:f.round});
+const unresolvedBefore=(s,e,day)=>e.fixtures.filter(f=>dayFor(f)<day&&!own(s.confirmed,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId));
 const receiptKey=(kind,id)=>kind+':'+id;
 function prior(s,key,digest){const p=s.receipts[key];if(!p)return null;ok(p.requestHash===digest,'PLAYER_IDEMPOTENCY_CONFLICT');return p}
-function advance(s,day){
+function advance(s,day,e){
  ok(integer(day,0,366)&&day>=s.day,'PLAYER_CLOCK');
+ ok(unresolvedBefore(s,e,day).length===0,'PENDING_FIXTURES');
+ for(let previous=6;previous<day;previous+=7)ok(own(s.receipts,'rest:'+previous),'PENDING_WEEK_CLOSURE');
  const n=copy(s), elapsed=day-s.day;n.day=day;
  if(elapsed)for(const p of values(n)){
   for(const d of DOMAINS){p.fatigue[d]=unit(p.fatigue[d]*Math.pow(d==='CONTACT'?.72:d==='RUNNING'?.62:.58,elapsed));p.fitness[d]=unit(p.fitness[d]-(.0008*elapsed))}
@@ -36,8 +49,9 @@ function advance(s,day){
 }
 function complete(n,key,digest,summary){n.revision++;n.receipts[key]={requestHash:digest,revision:n.revision,summary};return freeze(n)}
 export async function createPlayerCycle(edition,{seed='00112233445566778899aabbccddeeff',constraints=[]}={}){
- const e=validateEdition(edition);ok(/^[0-9a-f]{32}$/.test(seed),'PLAYER_SEED');
- ok(Array.isArray(constraints),'LIFE_CONSTRAINTS');const players={};
+ const e=validateEdition(edition);ok(typeof seed==='string'&&/^[0-9a-f]{32}$/.test(seed),'PLAYER_SEED');
+ constraints=capture(constraints);ok(Array.isArray(constraints),'LIFE_CONSTRAINTS');
+ const catalogIdentity=canonicalJSON(e),catalogHash=await canonicalHash(e),players={};
  for(const c of e.clubs)for(const [i,p] of c.players.entries()){
   const rng=await deriveStream(seed,RNG,e.universeId,'players',p.playerId,e.editionId,'initial-v1');
   const potential=Object.fromEntries(ATTRS.map(k=>[k,skill(p.attributes[k]+1+4*rng()/4294967296)]));
@@ -49,7 +63,7 @@ export async function createPlayerCycle(edition,{seed='00112233445566778899aabbc
  }
  const seen=new Set();
  for(const x of constraints){ok(exact(x,['playerId','day','kind','allowedMinutes'])&&own(players,x.playerId)&&integer(x.day,0,366)&&['WORK','STUDY'].includes(x.kind)&&integer(x.allowedMinutes,0,100),'LIFE_CONSTRAINT');const k=x.playerId+':'+x.day;ok(!seen.has(k),'DUPLICATE_LIFE_CONSTRAINT');seen.add(k)}
- return freeze({version:VERSION,universeId:e.universeId,editionId:e.editionId,catalogVersion:e.catalogVersion,seed,day:0,revision:0,players,constraints:copy(constraints),receipts:{},confirmed:{}});
+ return freeze({version:VERSION,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,catalogVersion:e.catalogVersion,catalogIdentity,catalogHash,seed,day:0,revision:0,players,constraints,receipts:{},confirmed:{},closedFixtures:{}});
 }
 function constraint(s,p,day){return s.constraints.find(x=>x.playerId===p.playerId&&x.day===day)}
 function trainingCap(s,p,day){const x=constraint(s,p,day);return x?x.allowedMinutes:p.blockedTrainingDays.includes(day%7)?0:100}
@@ -68,11 +82,11 @@ export function makeTrainingWindow(s,edition,day,plans){
    attendance.push({playerId:p.playerId,actualMinutes});
   }
  }
- return freeze({universeId:s.universeId,editionId:s.editionId,day,windowId:'training-'+day,sessions,attendance});
+ return freeze({universeId:s.universeId,editionId:s.editionId,stageId:s.stageId,catalogHash:s.catalogHash,day,windowId:'training-'+day,sessions,attendance});
 }
 export async function applyTraining(s,edition,w){
- const e=validateEdition(edition);scope(s,e);
- ok(exact(w,['universeId','editionId','day','windowId','sessions','attendance'])&&w.universeId===s.universeId&&w.editionId===s.editionId&&integer(w.day,0,366)&&[1,3].includes(w.day%7)&&w.windowId==='training-'+w.day,'TRAINING_SCOPE');
+ s=captureState(s);w=capture(w);const e=validateEdition(edition);scope(s,e);
+ ok(exact(w,['universeId','editionId','stageId','catalogHash','day','windowId','sessions','attendance'])&&w.universeId===s.universeId&&w.editionId===s.editionId&&w.stageId===s.stageId&&w.catalogHash===s.catalogHash&&integer(w.day,0,e.roundCount*7-1)&&[1,3].includes(w.day%7)&&w.windowId==='training-'+w.day,'TRAINING_SCOPE');
  const key=receiptKey('training',w.windowId),digest=await canonicalHash(w);if(prior(s,key,digest))return s;
  ok(Array.isArray(w.sessions)&&w.sessions.length>0&&Array.isArray(w.attendance),'TRAINING_PLAN');
  const teams=new Set(),expected=new Map();
@@ -83,7 +97,7 @@ export async function applyTraining(s,edition,w){
  const attendance=new Map();
  for(const a of w.attendance){const x=expected.get(a?.playerId);ok(exact(a,['playerId','actualMinutes'])&&x&&!attendance.has(a.playerId)&&integer(a.actualMinutes,0,Math.min(x.minutes,trainingCap(s,s.players[a.playerId],w.day))),'TRAINING_ATTENDANCE');attendance.set(a.playerId,a.actualMinutes)}
  ok(attendance.size===expected.size,'MISSING_ATTENDANCE');
- const n=advance(s,w.day);let minutes=0,gains=0,absent=0;
+ const n=advance(s,w.day,e);let minutes=0,gains=0,absent=0;
  for(const [id,x] of expected){
   const p=n.players[id],m=attendance.get(id);if(m===0){absent++;continue}
   const c=config[x.focus],rng=await deriveStream(s.seed,RNG,s.universeId,'players',id,w.windowId,'learning-v1');
@@ -101,11 +115,24 @@ export async function applyTraining(s,edition,w){
  }
  return complete(n,key,digest,{minutes,absent,attributeGain:round(gains)});
 }
-export async function restDay(s,edition,day){
- const e=validateEdition(edition);scope(s,e);ok(integer(day,0,366)&&day%7===6,'REST_WINDOW');
- const key=receiptKey('rest',String(day)),digest=await canonicalHash([s.universeId,s.editionId,day]);
+// Explicit closure: a scheduled fixture must be confirmed or closed without result.
+// P0 no rescheduling: deferred/interrupted/blocked fixtures remain visibly unplayed.
+export async function restDay(s,edition,day,dispositions=[]){
+ s=captureState(s);dispositions=capture(dispositions);const e=validateEdition(edition);scope(s,e);
+ ok(integer(day,0,366)&&day%7===6&&day<=e.roundCount*7-1,'REST_WINDOW');
+ ok(Array.isArray(dispositions),'FIXTURE_DISPOSITIONS');
+ const key=receiptKey('rest',String(day)),digest=await canonicalHash({universeId:s.universeId,editionId:s.editionId,stageId:s.stageId,catalogHash:s.catalogHash,day,dispositions});
  if(prior(s,key,digest))return s;
- return complete(advance(s,day),key,digest,{day});
+ const pending=unresolvedBefore(s,e,day),n=copy(s),seen=new Set();
+ for(const x of dispositions){
+  ok(exact(x,['fixtureId','status','reason'])&&['BLOCKED','INTERRUPTED','NOT_PLAYED'].includes(x.status)&&typeof x.reason==='string'&&x.reason.trim().length>0&&x.reason.length<=500&&!seen.has(x.fixtureId),'FIXTURE_DISPOSITION');
+  const f=pending.find(f=>f.fixtureId===x.fixtureId);
+  ok(f&&dayFor(f)===day-1,'FIXTURE_DISPOSITION_SCOPE');seen.add(x.fixtureId);
+  n.closedFixtures[x.fixtureId]={...x,day,pin:fixturePin(s,e,f)};
+ }
+ ok(pending.every(f=>seen.has(f.fixtureId)),'PENDING_FIXTURES');
+ const roundNumber=(day+1)/7,byes=e.byes.filter(b=>b.round===roundNumber).map(b=>({teamId:b.teamId,localDate:b.localDate,status:'BYE'}));
+ return complete(advance(n,day,e),key,digest,{day,round:roundNumber,closed:dispositions,byes});
 }
 // Explicit projection: no potential, RNG seed, private profile or raw state.
 export function playerReadModel(s){
@@ -120,8 +147,9 @@ function effective(p){
 // Pure adapter. Existing catalog has precisely 23 players: fail closed for a missing roster member.
 export function preparePlayerFixture(s,edition,fixtureId){
  const e=validateEdition(edition);scope(s,e);const f=e.fixtures.find(x=>x.fixtureId===fixtureId);ok(f,'UNKNOWN_FIXTURE');
- ok(!s.confirmed[fixtureId],'FIXTURE_ALREADY_APPLIED');
- const n=advance(s,dayFor(f)),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
+ ok(!own(s.confirmed,fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
+ const n=advance(s,dayFor(f),e),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
+ const pin=fixturePin(s,e,f);m.input.catalogPin=pin;m.pins.catalogPin={...pin};
  for(const team of m.input.teams){
   const c=e.clubs.find(x=>x.teamId===team.teamId);
   const ps=c.players.map(x=>n.players[x.playerId]);
@@ -178,7 +206,7 @@ function exposures(result,confirmed){
  return out;
 }
 export async function applyPlayerMatch(s,edition,match,result){
- const e=validateEdition(edition);scope(s,e);
+ s=captureState(s);match=capture(match);result=capture(result);const e=validateEdition(edition);scope(s,e);
  ok(match?.input?.universeId===s.universeId&&result?.universeId===s.universeId&&result.fixtureId===match.input.fixtureId&&result.resultRevision===match.resultRevision,'MATCH_EXPOSURE_SCOPE');
  const fixtureId=match.input.fixtureId,key=receiptKey('match',fixtureId),digest=await canonicalHash({match,result});
  if(prior(s,key,digest))return s;
@@ -191,7 +219,7 @@ export async function applyPlayerMatch(s,edition,match,result){
  ok(d.accepted,'MATCH_CONFIRM_REJECTED');
  const confirmed=d.state.results[0],ms=confirmed.exposureMs;
  ok(equal(confirmed.score,result.score)&&equal(Object.fromEntries(Object.entries(ms).map(([id,v])=>[id,v/60000])),result.minutesPlayed),'MATCH_EXPOSURE_MISMATCH');
- const exp=exposures(result,confirmed),n=advance(s,prepared.day);
+ const exp=exposures(result,confirmed),n=advance(s,prepared.day,e);
  for(const [id,x] of Object.entries(exp)){
   const p=n.players[id],snapshot=match.input.snapshots.find(x=>x.playerId===id);
   ok(integer(x.ms,0,snapshot.allowedMinutes*60000),'EXPOSURE_MINUTES');

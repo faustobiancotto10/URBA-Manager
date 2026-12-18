@@ -41,7 +41,8 @@ test('fatigue is temporary, rest idempotent, plan changes effective snapshot and
  const p=a.match.input.snapshots.find(x=>x.fatigueByDomain.CONTACT>0),q=b.match.input.snapshots.find(x=>x.playerId===p.playerId);
  assert.ok(p.attributes.carry<q.attributes.carry);assert.ok(p.fatigueByDomain.CONTACT>q.fatigueByDomain.CONTACT);
  assert.equal(hard.players[p.playerId].attributes.carry,s.players[p.playerId].attributes.carry);
- const rest=await restDay(hard,e,6);assert.equal(await restDay(rest,e,6),rest);
+ const dispositions=e.fixtures.filter(f=>f.round===1).map(f=>({fixtureId:f.fixtureId,status:'NOT_PLAYED',reason:'TEST_REST'}));
+ const rest=await restDay(hard,e,6,dispositions);assert.equal(await restDay(rest,e,6,dispositions),rest);
  assert.ok(rest.players[p.playerId].fatigue.CONTACT<hard.players[p.playerId].fatigue.CONTACT);
  assert.deepEqual(rest.players[p.playerId].attributes,hard.players[p.playerId].attributes);
  await assert.rejects(applyTraining(rest,e,makeTrainingWindow(rest,e,1,plans('SKILLS'))),/PLAYER_CLOCK/);
@@ -87,4 +88,73 @@ test('12 weeks, eight clubs, replay, exact exposure and recovery',{timeout:48000
  const original=await createPlayerCycle(edition),gains=all(a.state).reduce((s,p)=>s+Object.keys(p.attributes).reduce((x,k)=>x+p.attributes[k]-original.players[p.playerId].attributes[k],0),0);
  assert.ok(gains>0);assert.ok(gains<500);
  console.log('PLAYER_WEEKS',JSON.stringify({hash:a.hash,weeks:12,clubs:8,players:all(a.state).length,confirmed:a.history.length,events:a.history.reduce((n,h)=>n+h.events.length,0),totalMatchMs:sum(a.state,'matchMs'),trainingMinutes:sum(a.state,'trainingMinutes'),attributeGain:gains,revision:a.state.revision,weekly:a.weekly}));
+});
+
+test('canonical training and state captured before await; digest identifies applied bytes',async()=>{
+ const initial=await createPlayerCycle(e),mutable=clone(initial),w=clone(makeTrainingWindow(mutable,e,1,plans('SCRUM'))),original=clone(w);
+ const expected=await applyTraining(initial,e,original),pending=applyTraining(mutable,e,w);
+ w.attendance.find(x=>x.actualMinutes>0).actualMinutes=1;
+ mutable.players[all(mutable)[0].playerId].attributes.carry=20;
+ mutable.seed='ffffffffffffffffffffffffffffffff';
+ const actual=await pending;
+ assert.deepEqual(actual,expected);
+ assert.equal(actual.receipts['training:training-1'].requestHash,await canonicalHash(original));
+ assert.equal(await applyTraining(actual,e,original),actual);
+ await assert.rejects(applyTraining(actual,e,w),/IDEMPOTENCY_CONFLICT/);
+ assert.equal(sum(initial,'trainingMinutes'),0);
+});
+test('initial constraints and harness options captured before await',async()=>{
+ const c=[{playerId:e.clubs[0].players[0].playerId,day:5,kind:'STUDY',allowedMinutes:0}],original=clone(c);
+ const expected=await createPlayerCycle(e,{constraints:original}),pending=createPlayerCycle(e,{constraints:c});
+ c[0].allowedMinutes=100;c.push({...c[0],day:6});
+ assert.deepEqual(await pending,expected);
+ const focus=['SCRUM','SKILLS'],run=simulatePlayerWeeks(e,{weeks:1,focus});focus[0]='RECOVERY';
+ assert.equal((await run).hash,(await simulatePlayerWeeks(e,{weeks:1})).hash);
+});
+test('catalog identity pins startDate, stage, revisions and window',async()=>{
+ const s=await createPlayerCycle(e),f=e.fixtures[0],other=makeEdition({clubCount:4,startDate:'2027-03-20'}),p=preparePlayerFixture(s,e,f.fixtureId);
+ assert.equal(s.catalogHash,await canonicalHash(e));assert.equal(p.match.pins.catalogPin.localDate,f.localDate);
+ assert.equal(p.match.pins.catalogPin.stageId,e.stageId);assert.equal(p.match.pins.catalogPin.scheduleRevision,f.scheduleRevision);
+ assert.equal(p.match.pins.catalogPin.windowId,p.match.input.windowId);
+ assert.throws(()=>preparePlayerFixture(s,other,f.fixtureId),/PLAYER_CATALOG_PIN/);
+ assert.throws(()=>makeTrainingWindow(s,other,1,plans('SCRUM')),/PLAYER_CATALOG_PIN/);
+ await assert.rejects(applyTraining(s,other,makeTrainingWindow(s,e,1,plans('SCRUM'))),/PLAYER_CATALOG_PIN/);
+ await assert.rejects(restDay(s,other,6),/PLAYER_CATALOG_PIN/);
+ const altered=clone(e);altered.fixtures[0].resultRevision++;
+ assert.throws(()=>preparePlayerFixture(s,altered,f.fixtureId),/CATALOG_MISMATCH/);
+});
+test('match command captures state, input, log and summaries before await',async()=>{
+ const s=await createPlayerCycle(e),f=e.fixtures[0],m=preparePlayerFixture(s,e,f.fixtureId).match,result=await simulateMatch(m);
+ const expected=await applyPlayerMatch(s,e,m,result);
+ const a=clone(s),b=clone(m),c=clone(result),pending=applyPlayerMatch(a,e,b,c);
+ a.players[all(a)[0].playerId].fatigue.CONTACT=1;
+ b.input.snapshots[0].attributes.carry=1;c.events[0].clockMs=123;c.minutesPlayed[Object.keys(c.minutesPlayed)[0]]++;
+ const actual=await pending;assert.deepEqual(actual,expected);
+ assert.equal(await applyPlayerMatch(actual,e,m,result),actual);
+ await assert.rejects(applyPlayerMatch(actual,e,b,c),/IDEMPOTENCY_CONFLICT/);
+ assert.equal(sum(s,'matchMs'),0);
+});
+test('pending fixtures cannot disappear, explicit unplayed closure and bye receipts',async()=>{
+ const e=makeEdition({clubCount:5}),s=await createPlayerCycle(e);
+ await assert.rejects(restDay(s,e,6),/PENDING_FIXTURES/);
+ const plans=e.clubs.map(c=>({teamId:c.teamId,focus:'SCRUM',minutes:60}));
+ await assert.rejects(applyTraining(s,e,makeTrainingWindow(s,e,8,plans)),/PENDING_FIXTURES/);
+ const f=e.fixtures.filter(f=>f.round===1),d=f.map((x,i)=>({fixtureId:x.fixtureId,status:i?'INTERRUPTED':'BLOCKED',reason:'SYNTHETIC_TEST'}));
+ const mutable=clone(d),pending=restDay(s,e,6,mutable);mutable[0].reason='TAMPER';
+ const n=await pending;assert.deepEqual(n,await restDay(s,e,6,d));
+ assert.equal(Object.keys(n.confirmed).length,0);assert.equal(sum(n,'matchMs'),0);assert.equal(Object.keys(n.closedFixtures).length,2);
+ assert.equal(n.receipts['rest:6'].summary.byes.length,1);assert.equal(n.receipts['rest:6'].summary.byes[0].status,'BYE');
+ assert.equal(await restDay(n,e,6,d),n);
+ await assert.rejects(restDay(n,e,6,mutable),/IDEMPOTENCY_CONFLICT/);
+ assert.throws(()=>preparePlayerFixture(n,e,f[0].fixtureId),/FIXTURE_CLOSED_UNPLAYED/);
+ await assert.rejects(restDay(s,e,6,[...d,{fixtureId:e.fixtures.find(x=>x.round===2).fixtureId,status:'NOT_PLAYED',reason:'WRONG_ROUND'}]),/FIXTURE_DISPOSITION_SCOPE/);
+ const next=await applyTraining(n,e,makeTrainingWindow(n,e,8,plans));assert.equal(next.day,8);
+});
+
+test('confirmed matches still require explicit weekly close before next week',async()=>{
+ const e=makeEdition({clubCount:2}),s=await createPlayerCycle(e),m=preparePlayerFixture(s,e,e.fixtures[0].fixtureId).match,r=await simulateMatch(m),n=await applyPlayerMatch(s,e,m,r);
+ const p=e.clubs.map(c=>({teamId:c.teamId,focus:'DEFENSE',minutes:60}));
+ await assert.rejects(applyTraining(n,e,makeTrainingWindow(n,e,8,p)),/PENDING_WEEK_CLOSURE/);
+ const closed=await restDay(n,e,6);
+ assert.equal((await applyTraining(closed,e,makeTrainingWindow(closed,e,8,p))).day,8);
 });

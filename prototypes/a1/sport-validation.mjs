@@ -126,6 +126,7 @@ export function validateSportLog(input,pins,scope,events){
       shape('actorId','targetId','outcome','metersDelta');actors(p.actorId);ok(p.actorId===carrier&&p.targetId===null&&['IN_FIELD','TOUCH'].includes(p.outcome)&&delta>0,'KICK_PAYLOAD');
       const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;
       ok(e.fieldBefore.y===e.fieldAfter.y&&Number.isFinite(p.metersDelta)&&Math.abs(p.metersDelta-(e.fieldAfter.x-e.fieldBefore.x)/100)<1e-9&&p.metersDelta*dir>=0&&p.metersDelta*dir<=45,'KICK_KINEMATICS');
+      ok((dir===1?10000-e.fieldAfter.x:e.fieldAfter.x)>=100,'KICK_GOAL_BOUNDARY');
       if(p.outcome==='TOUCH'){state('LIVE','DEAD',t,null);award=other(t);formation='LINEOUT';carrier=null;required=null;}else{state('LIVE','LIVE',t,t);required='TURNOVER';}
     }else if(strict&&['SCRUM','LINEOUT'].includes(type)){
       shape('feedTeamId','winnerTeamId','receiverId','outcome');actors(p.receiverId);state('DEAD','LIVE',null,t);still();
@@ -136,7 +137,7 @@ export function validateSportLog(input,pins,scope,events){
       shape('offendingTeamId','reason');actors(...e.actorIds);ok(e.actorIds.length===1&&p.offendingTeamId===t&&t===other(pb)&&p.reason==='RUCK_OFFSIDE'&&delta===0&&prev?.type==='RUCK'&&prev.payload.outcome==='RETAINED','INFRINGEMENT_PAYLOAD');
       state('LIVE','DEAD',pb,null);still();award=pb;carrier=null;required='PENALTY_DECISION';
     }else if(strict&&type==='PENALTY_DECISION'){
-      shape('awardedTeamId','choice');noActors();state('DEAD','DEAD',null,null);still();ok(t===award&&p.awardedTeamId===t&&['GOAL','TAP'].includes(p.choice)&&delta===0,'PENALTY_DECISION');required=p.choice==='GOAL'?'GOAL_ATTEMPT':null;
+      shape('awardedTeamId','choice');noActors();state('DEAD','DEAD',null,null);still();ok(t===award&&p.awardedTeamId===t&&['GOAL','TAP'].includes(p.choice)&&delta===0,'PENALTY_DECISION');if(p.choice==='GOAL'){const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;ok((dir===1?10000-e.fieldBefore.x:e.fieldBefore.x)<=4500,'PENALTY_GOAL_RANGE');}required=p.choice==='GOAL'?'GOAL_ATTEMPT':null;
     }else if(strict&&type==='GOAL_ATTEMPT'){
       shape('kickerId','success');actors(p.kickerId);state('DEAD','DEAD',null,null);still();ok(t===award&&prev?.type==='PENALTY_DECISION'&&prev.payload.choice==='GOAL'&&typeof p.success==='boolean'&&delta===0,'GOAL_ATTEMPT');required=p.success?'SCORE':null;if(!p.success)award=other(t);
     }else if(type==='TURNOVER'){

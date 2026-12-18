@@ -1,0 +1,102 @@
+// Native IndexedDB adapter. One envelope per universe, atomic read/compare/write.
+// No crypto, network or external await inside a live IDB transaction.
+import {canonicalJSON} from '../deterministic.ts';
+import {snapshot,requireThat,initialEnvelope,verifyEnvelope,prepareCommand,classify,prepareNext} from './envelope.mjs';
+const STORE='universes';
+const faults=['NONE','ABORT_AFTER_PUT','LOSE_RESPONSE_AFTER_COMMIT'];
+// IndexedDB open requests cannot be cancelled by the platform. Reject promptly,
+// but retain terminal handlers so a connection delivered later is closed.
+function openDB(name,signal){
+  return new Promise((resolve,reject)=>{
+    if(signal?.aborted){reject(Error('DB_CANCELLED'));return;}
+    const request=indexedDB.open(name,1);
+    let settled=false;
+    const cleanup=()=>signal?.removeEventListener('abort',cancel);
+    const fail=error=>{if(!settled){settled=true;cleanup();reject(error);}};
+    const cancel=()=>fail(Error('DB_CANCELLED'));
+    signal?.addEventListener('abort',cancel,{once:true});
+    request.onupgradeneeded=()=>{
+      if(!request.result.objectStoreNames.contains(STORE))request.result.createObjectStore(STORE);
+    };
+    request.onerror=()=>fail(request.error);
+    request.onblocked=()=>fail(Error('DB_BLOCKED'));
+    request.onsuccess=()=>{
+      const db=request.result;
+      db.onversionchange=()=>db.close();
+      if(settled){db.close();return;}
+      settled=true;cleanup();resolve(db);
+    };
+  });
+}
+// Resolve only after transaction completion, not request success.
+function transaction(db,mode,run){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(STORE,mode);
+    let value,failure;
+    tx.oncomplete=()=>resolve(value);
+    tx.onabort=()=>reject(failure||tx.error||Error('TX_ABORTED'));
+    const fail=e=>{failure=e;try{tx.abort();}catch{}};
+    try{run(tx.objectStore(STORE),v=>{value=v;},fail);}catch(e){fail(e);}
+  });
+}
+function getRaw(db,id){
+  return transaction(db,'readonly',(store,finish)=>{
+    const request=store.get(id);request.onsuccess=()=>finish(request.result);
+  });
+}
+function cas(db,id,expectedCanonical,next,fault){
+  return transaction(db,'readwrite',(store,finish,fail)=>{
+    const get=store.get(id);
+    get.onsuccess=()=>{
+      try{
+        // Compare all stored bytes semantically, not revision alone: a rejected
+        // command can add a receipt at the SAME revision. A race is retried
+        // from a freshly checksum-verified snapshot outside this transaction.
+        if(get.result===undefined||canonicalJSON(get.result)!==expectedCanonical){finish(false);return;}
+        const put=store.put(next,id);
+        put.onsuccess=()=>{
+          if(fault==='ABORT_AFTER_PUT'){fail(Error('INJECTED_ABORT'));return;}
+          finish(true);
+        };
+      }catch(e){fail(e);}
+    };
+  });
+}
+export async function openPersistence(name,expectedManifest,{signal}={}){
+  const manifest=snapshot(expectedManifest);
+  // Validate shape even when opening an empty database.
+  const {validateManifest}=await import('../deterministic.ts');
+  validateManifest(manifest);
+  requireThat(typeof name==='string'&&name.length>0,'INVALID_DB_NAME');
+  const db=await openDB(name,signal);
+  async function read(id){
+    requireThat(typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id),'INVALID_UNIVERSE');
+    const raw=await getRaw(db,id);
+    requireThat(raw!==undefined,'UNIVERSE_NOT_FOUND');
+    return verifyEnvelope(raw,manifest,id);
+  }
+  async function create(id,initial){
+    const e=await initialEnvelope(manifest,id,initial);
+    await transaction(db,'readwrite',(store,finish)=>{
+      const req=store.add(e,id);req.onsuccess=()=>finish(true);
+    });
+    return snapshot(e);
+  }
+  async function execute(input,decide,fault='NONE'){
+    requireThat(typeof decide==='function'&&faults.includes(fault),'INVALID_EXECUTION');
+    const prepared=await prepareCommand(input), id=prepared.command.universeId;
+    for(let tries=0;tries<16;tries++){
+      const base=await read(id);
+      const gate=classify(base,prepared);
+      if(gate.kind!=='READY')return gate;
+      // Synchronous pure reducer only. Promise/invalid decision rejected by snapshot.
+      const decision=decide(snapshot(base),snapshot(prepared.command));
+      const next=await prepareNext(base,prepared,decision,manifest);
+      if(!await cas(db,id,canonicalJSON(base),next.envelope,fault))continue;
+      if(fault==='LOSE_RESPONSE_AFTER_COMMIT')throw Error('INJECTED_RESPONSE_LOSS');
+      return {kind:next.receipt.accepted?'COMMITTED':'REJECTED',receipt:next.receipt};
+    }
+    throw Error('CAS_RETRY_LIMIT');
+  }
+  return {create,read,execute,close:()=>db.close()};
+}

@@ -14,3 +14,6 @@ Identificá tu rol, confirmá el head de main y consultá el último mandato que
 - [Ronda actual](coordination/CURRENT_ROUND.md), [protocolo](coordination/PROTOCOL.md) y [plan de validación](coordination/PILOT.md)
 - [Preparación y reversión de la integración de R000](docs/tooling/R000-INTEGRATION.md)
 - [Origen y límites](coordination/PROVENANCE.md)
+
+## Forma de trabajo
+[Regla Chat-first y entregables completos](coordination/WORK_POLICY.md): una activación por objetivo, autonomía dentro de alcance, pruebas y corrección antes de entregar. PR terminado listo para revisión, no en borrador. El piloto sigue limitado a encargos manuales autorizados.

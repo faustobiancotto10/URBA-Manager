@@ -10,7 +10,7 @@ const e=escape, getPref=k=>{try{return localStorage.getItem(k)}catch{return null
 const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const validAttempt=(c,id)=>c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&['TRAIN','PLAY','CLOSE_WEEK'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
 function storedAttempt(id){const raw=getPref(attempts+id);if(raw===null)return {kind:'NONE'};try{const c=JSON.parse(raw);return validAttempt(c,id)?{kind:'PENDING',command:c}:{kind:'INVALID'}}catch{return {kind:'INVALID'}}}
-function saveAttempt(c){if(!setPref(attempts+c.universeId,JSON.stringify(c)))throw Error('No se pudo guardar el intento para recuperación. No se envió el comando. Habilitá el almacenamiento local y volvé a intentar.')}
+function saveAttempt(c){if(storedAttempt(c.universeId).kind!=='NONE')throw Error('Ya existe una operación sin resolver en esta partida, posiblemente desde otra pestaña. Actualizá y reintentá el comando guardado; no se envió uno nuevo.');if(!setPref(attempts+c.universeId,JSON.stringify(c)))throw Error('No se pudo guardar el intento para recuperación. No se envió el comando. Habilitá el almacenamiento local y volvé a intentar.')}
 function clearAttempt(id){if(!clearPref(attempts+id))throw Error('No se pudo limpiar el intento persistido. No inicies otra operación hasta resolverlo.')}
 const seasonOver=()=>view&&view.day>=view.roundCount*7-1;
 const currentRound=()=>seasonOver()?view.roundCount:Math.floor((view.day+1)/7)+1;

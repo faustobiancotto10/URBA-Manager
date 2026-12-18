@@ -33,7 +33,7 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   const avg=(t,k)=>active(t).reduce((s,id)=>s+attr(id,k),0)/15;
   const emit=(type,t,payload,actors=[],causes=[],nx=x,nb=ball,np=poss)=>{
     const sequence=events.length+1,eventId='m-'+prefix+'-'+sequence;
-    events.push({...scope,eventId,sequence,phaseId:'phase-'+period+'-'+phase,payloadVersion:1,type,period,clockMs:clock,teamId:t,actorIds:actors,causeEventIds:causes,fieldBefore:{x,y:5000},fieldAfter:{x:nx,y:5000},ballStatusBefore:ball,ballStatusAfter:nb,possessionBefore:poss,possessionAfter:np});
+    events.push({...scope,eventId,sequence,phaseId:'phase-'+period+'-'+phase,payloadVersion:1,payload,type,period,clockMs:clock,teamId:t,actorIds:actors,causeEventIds:causes,fieldBefore:{x,y:5000},fieldAfter:{x:nx,y:5000},ballStatusBefore:ball,ballStatusAfter:nb,possessionBefore:poss,possessionAfter:np});
     x=nx;ball=nb;poss=np;return eventId;
   };
   const last=()=>events.length?[events.at(-1).eventId]:[];

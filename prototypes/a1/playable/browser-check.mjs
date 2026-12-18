@@ -20,6 +20,7 @@ async function cdp(url){
  if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
  if(m.method==='Network.requestWillBeSent'&&!m.params.request.url.startsWith(origin)&&!m.params.request.url.startsWith('data:'))external.push(m.params.request.url);
  const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)});
+ ws.addEventListener('close',()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('CDP_CLOSED'))}pending.clear()});
  const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++n,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method))},90000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}))});
  return {call,close:()=>ws.close()};
 }
@@ -87,5 +88,34 @@ try{
   assert.ok(await a.evaluate("document.activeElement!==document.body"));assert.doesNotMatch(await a.evaluate('document.documentElement.innerHTML'),/potential|catalogHash|exposureMs|journal/i);
   await capture(a,'mobile.png');assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
+ await check('native write abort, exact retry, explicit unplayed closure and corruption safe load',async()=>{
+  await b.action('leave');await load(b,'recovery',true);await b.go('Entrenamiento');
+  await b.evaluate(`(()=>{const put=IDBObjectStore.prototype.put;window.attemptIds=[];let first=true;IDBObjectStore.prototype.put=function(value,...rest){const req=put.call(this,value,...rest);if(this.name==='universes'){window.attemptIds.push(value.receipts.at(-1).commandId);if(first){first=false;const tx=this.transaction;req.addEventListener('success',()=>tx.abort(),{once:true})}}return req};window.restorePut=()=>{IDBObjectStore.prototype.put=put};return true})()`);
+  try{
+   await b.action('train');assert.match(await text(b,'#feedback'),/No se pudo confirmar/);assert.match(await text(b,'#app'),/revisión 0/);
+   assert.ok(await b.evaluate("document.querySelector('[data-action=train]').disabled"));
+   await b.action('retry');assert.match(await text(b,'#feedback'),/Guardado confirmado/);assert.match(await text(b,'#app'),/revisión 1/);
+   const ids=await b.evaluate('attemptIds');assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
+  }finally{await b.evaluate('restorePut()')}
+  await b.go('Partidos');await b.evaluate('window.confirm=()=>false');await b.action('close');assert.match(await text(b,'#app'),/Fecha 1/);
+  await b.evaluate('window.confirm=()=>true');await b.action('close');assert.match(await text(b,'#app'),/Fecha 2/);await b.go('Historial');
+  assert.equal(await b.evaluate("[...document.querySelectorAll('[data-result]')].filter(x=>x.textContent==='No jugado').length"),2);
+  await b.go('Tabla');assert.ok(await b.evaluate("[...document.querySelectorAll('tbody tr')].every(r=>r.cells[2].textContent==='0')"));
+  await b.action('leave');
+  await b.evaluate(`new Promise((resolve,reject)=>{const q=indexedDB.open('urba-playable-v1',1);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const d=q.result,tx=d.transaction('universes','readwrite'),store=tx.objectStore('universes'),g=store.get('recovery');g.onsuccess=()=>{const x=g.result;x.checksum='0'.repeat(64);store.put(x,'recovery')};tx.oncomplete=()=>{d.close();resolve(true)};tx.onabort=()=>{d.close();reject(tx.error)}}})`);
+  await load(b,'recovery');assert.match(await text(b,'#feedback'),/Error/);assert.doesNotMatch(await text(b,'#feedback'),/No existe/);
+  await load(b,'recovery',true);assert.match(await text(b,'#feedback'),/Error/);assert.ok(await b.evaluate("!!document.querySelector('#universe')"));
+  await load(b,'demo');assert.match(await text(b,'#app'),/Semana 3/);
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ });
  console.log('PLAYABLE BROWSER PASS',count);
-}finally{for(const c of clients)c.close();if(proc&&proc.exitCode===null){const exited=once(proc,'exit');proc.kill();await exited}await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true})}
+}finally{
+ for(const c of clients)c.close();
+ if(proc&&proc.exitCode===null&&proc.signalCode===null){
+  const exited=once(proc,'exit');let browser;
+  try{if(endpoint){const v=await(await fetch(endpoint+'/json/version')).json();browser=await cdp(v.webSocketDebuggerUrl);await Promise.race([browser.call('Browser.close').catch(()=>{}),delay(3000)])}}catch{}finally{browser?.close()}
+  await Promise.race([exited,delay(5000)]);
+  if(proc.exitCode===null&&proc.signalCode===null){proc.kill('SIGKILL');await exited}
+ }
+ await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true,maxRetries:12,retryDelay:250});
+}

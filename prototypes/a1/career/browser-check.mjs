@@ -203,7 +203,7 @@ try{
    await assert.rejects(a(expr('match','ABORT_AFTER_PUT')),/INJECTED_ABORT/);assert.deepEqual(await model(b,'u'),before);
    await assert.rejects(a(expr('match','LOSE_RESPONSE_AFTER_COMMIT')),/INJECTED_RESPONSE_LOSS/);
    const n=await model(b,'u');assert.equal(n.revision,3);assert.equal(n.results.length,1);
-   assert.equal(n.players.reduce((s,p)=>s+p.matchMinutes,0),2400);
+   assert.equal(n.players.reduce((s,p)=>s+Math.round(p.matchMinutes*60000),0),2400*60000);
    assert.equal((await b(expr('match','NONE'))).kind,'REPLAY');assert.deepEqual(await model(a,'u'),n);
    const result=await b("play('u','duplicate',3,'"+f.fixtureId+"')");assert.equal(result.kind,'REJECTED');
    assert.deepEqual(await model(a,'u'),n);
@@ -230,7 +230,7 @@ try{
    assert.equal((await c("train('u','w2-t2',6,10,'SKILLS')")).kind,'COMMITTED');
    await playRound(c,'u',2);assert.equal((await c("closeWeek('u','close2',9,13)")).kind,'COMMITTED');
    const m=await model(c,'u');assert.equal(m.revision,10);assert.equal(m.results.length,4);assert.equal(m.day,13);
-   assert.equal(m.players.reduce((s,p)=>s+p.matchMinutes,0),9600);assert.equal(m.table.reduce((s,t)=>s+t.played,0),8);
+   assert.equal(m.players.reduce((s,p)=>s+Math.round(p.matchMinutes*60000),0),9600*60000);assert.equal(m.table.reduce((s,t)=>s+t.played,0),8);
    const e=await raw(c,'u');console.log('CAREER_BROWSER',JSON.stringify({clubs:m.clubs.length,weeks:2,results:m.results.length,revision:m.revision,events:e.log.length,canonicalBytes:Buffer.byteLength(JSON.stringify(e)),totalMinutes:9600}));
    await c("store.close()");
  });

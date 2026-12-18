@@ -9,7 +9,11 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {makeServer} from './server.mjs';
 const exe=process.env.CHROME_BIN||['/usr/bin/chromium','/usr/bin/google-chrome','/usr/bin/google-chrome-stable'].find(existsSync);
 if(!exe)throw Error('CHROMIUM_UNAVAILABLE');
-const server=makeServer();server.listen(0,'127.0.0.1');await once(server,'listening');
+const server=makeServer({appTransform(source){
+ const needle='out=await game.execute(command)';
+ assert.ok(source.includes(needle),'test fault boundary moved');
+ return source.replace(needle,needle+";if(window.__loseNextResponse){window.__loseNextResponse=false;throw Error('UI_POSTCOMMIT_RESPONSE_LOST')}");
+}});server.listen(0,'127.0.0.1');await once(server,'listening');
 const origin='http://127.0.0.1:'+server.address().port;
 const profile=await mkdtemp(join(tmpdir(),'urba-playable-'));
 let proc,endpoint,clients=[],count=0;
@@ -25,9 +29,10 @@ async function cdp(url){
  return {call,close:()=>ws.close()};
 }
 async function start(){
- proc=spawn(exe,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
- let port;for(let i=0;i<150;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break}catch{if(proc.exitCode!==null)throw Error('CHROMIUM_EXITED');await delay(100)}}
- assert.ok(port);endpoint='http://127.0.0.1:'+port;console.log('Browser',await(await fetch(endpoint+'/json/version')).json().then(x=>x.Browser));
+ proc=spawn(exe,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ let stderr='';proc.stderr.on('data',chunk=>{stderr=(stderr+String(chunk)).slice(-6000)});
+ let port;for(let i=0;i<400;i++){try{port=(await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0];break}catch{if(proc.exitCode!==null)throw Error('CHROMIUM_EXITED '+proc.exitCode+' '+stderr);await delay(100)}}
+ assert.ok(port,'Chromium did not publish DevToolsActivePort: '+stderr);endpoint='http://127.0.0.1:'+port;console.log('Browser',await(await fetch(endpoint+'/json/version')).json().then(x=>x.Browser));
 }
 async function tab(){
  const t=await(await fetch(endpoint+'/json/new?'+encodeURIComponent('about:blank'),{method:'PUT'})).json();const c=await cdp(t.webSocketDebuggerUrl);clients.push(c);
@@ -106,6 +111,48 @@ try{
   await load(b,'recovery');assert.match(await text(b,'#feedback'),/Error/);assert.doesNotMatch(await text(b,'#feedback'),/No existe/);
   await load(b,'recovery',true);assert.match(await text(b,'#feedback'),/Error/);assert.ok(await b.evaluate("!!document.querySelector('#universe')"));
   await load(b,'demo');assert.match(await text(b,'#app'),/Semana 3/);
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ });
+ await check('UI postcommit response loss survives reload and replays one command',async()=>{
+  await b.action('leave');await load(b,'postcommit',true);await b.go('Entrenamiento');
+  await b.evaluate('window.__loseNextResponse=true');
+  await b.action('train');
+  assert.match(await text(b,'#feedback'),/No se pudo confirmar/);
+  assert.match(await text(b,'#app'),/Reintentar misma operación/);
+  assert.ok(await b.evaluate("!!localStorage.getItem('urba-playable-attempts:postcommit')"));
+  await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");
+  await b.action('load');
+  assert.match(await text(b,'#feedback'),/pendiente recuperada/);
+  assert.match(await text(b,'#app'),/revisión 1/);
+  await b.action('retry');assert.match(await text(b,'#feedback'),/ya registrada/);
+  assert.match(await text(b,'#app'),/revisión 1/);
+  assert.equal(await b.evaluate("localStorage.getItem('urba-playable-attempts:postcommit')"),null);
+  await b.go('Entrenamiento');assert.equal(await b.evaluate("document.querySelector('[data-action=train]').disabled"),false);
+ });
+ await check('six-round twelve-match season closes without phantom seventh week',async()=>{
+  await b.action('leave');await load(b,'full-season',true);
+  const started=performance.now();
+  for(let round=1;round<=6;round++){
+   await b.go('Entrenamiento');await b.action('train');
+   await b.go('Partidos');await b.action('play');await b.action('play');await b.action('close');
+   assert.match(await text(b,'#app'),round===6?/Temporada finalizada/:new RegExp('Fecha '+(round+1)));
+  }
+  console.log('INSTANT_FULL_SEASON_MS',Math.round(performance.now()-started));
+  assert.equal(await b.evaluate("document.querySelectorAll('[data-action=close]').length"),0);
+  assert.equal(await b.evaluate("document.querySelectorAll('[data-action=play]').length"),0);
+  await b.go('Inicio');assert.match(await text(b,'#app'),/Temporada finalizada/);
+  assert.doesNotMatch(await text(b,'#app'),/Semana 7/);
+  await b.go('Historial');
+  assert.equal(await b.evaluate("document.querySelectorAll('[data-result]').length"),12);
+  assert.ok(await b.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
+  await b.go('Tabla');const rows=await b.evaluate("[...document.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))");
+  assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='6'));
+  assert.equal(rows.reduce((sum,r)=>sum+Number(r[6]),0),48);
+  await capture(b,'instant-season.png');
+  await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");await b.action('load');
+  assert.match(await text(b,'#app'),/Temporada finalizada/);
+  await b.go('Partidos');
+  assert.equal(await b.evaluate("document.querySelectorAll('[data-action=close],[data-action=play]').length"),0);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
  console.log('PLAYABLE BROWSER PASS',count);

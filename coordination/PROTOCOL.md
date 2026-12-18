@@ -25,3 +25,6 @@ Foro: GitHub Issues con prefijo [QUESTION], [REQUEST], [PROPOSAL], [BUG], [BLOCK
 
 ## Aprendizaje y evidencia
 Memoria normativa: reglas y decisiones revisadas; operacional: contratos, claims, SHA, QA; durable por rol: lecciones verificadas. Cada handoff declara UPDATED/PROPOSAL/NO_CHANGE, sin duplicar estados temporales. Los agentes no cambian su misión. Corcho consolida lecciones transversales. No falsificar CI ni métricas.
+
+## Granularidad de mandatos manuales
+[WORK_POLICY](WORK_POLICY.md) regula el flujo manual: mandato READY por resultado completo, subtareas internas y correcciones autónomas, checkpoints recuperables, revisión por entregable. El estado PILOT_DRAFT de la ronda no vuelve borradores los mandatos humanos autorizados. DRAFT de PR solo para trabajo incompleto; HANDOFF completo con PR Ready for review. Estos términos operativos del foro no crean estados del ledger ni reemplazan dependencias VERIFIED o autorizaciones existentes.

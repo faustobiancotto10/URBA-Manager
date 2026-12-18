@@ -1,10 +1,10 @@
 # Durable learning — R000
 
-Memoria de trabajo persistente en GitHub, no entrenamiento del modelo. Lectura al inicio y reanudación, en main, obligatoria para todos. 10 roles / 14 lecciones (10 iniciales y 4 adicionales) consolidadas por Corcho el 2026-12-17; no certificadas como resultados de producto. Las heurísticas se aplican como criterios de diseño, no como decisiones arquitectónicas.
+Memoria de trabajo persistente en GitHub, no entrenamiento del modelo. Lectura al inicio y reanudación, en main, obligatoria para todos. 10 roles / 15 lecciones (10 iniciales y 5 adicionales) consolidadas por Corcho el 2026-12-17; no certificadas como resultados de producto. Las heurísticas se aplican como criterios de diseño, no como decisiones arquitectónicas.
 
 | Rol | Archivo | ID |
 |---|---|---|
-| Corcho | [corcho.md](corcho.md) | DL-COR-001, DL-COR-002 |
+| Corcho | [corcho.md](corcho.md) | DL-COR-001, DL-COR-002, DL-COR-003 |
 | Rosendo | [rosendo.md](rosendo.md) | DL-ROS-001 |
 | Chispa | [chispa.md](chispa.md) | DL-CHI-001 |
 | Juan Cruz | [juan-cruz.md](juan-cruz.md) | DL-JC-001 |

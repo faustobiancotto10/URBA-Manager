@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
-import {mkdtemp,readFile,rm,mkdir,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
@@ -50,7 +50,6 @@ async function tab(){
 }
 async function check(label,fn){await fn();console.log('PLAYABLE PASS '+(++count)+': '+label)}
 const text=(t,selector)=>t.evaluate('document.querySelector('+JSON.stringify(selector)+')?.textContent');
-async function capture(t,file){await mkdir('playable/screenshots',{recursive:true});const r=await t.c.call('Page.captureScreenshot',{format:'png'});await writeFile('playable/screenshots/'+file,Buffer.from(r.data,'base64'))}
 async function load(t,id,create=false){await t.fill('#universe',id);await t.action(create?'create':'load')}
 try{
  await start();const a=await tab();
@@ -77,7 +76,6 @@ try{
   const scores=await a.evaluate("[...document.querySelectorAll('[data-result]')].map(x=>x.textContent)");assert.equal(scores.length,2);assert.ok(scores.every(s=>/^\d+ – \d+$/.test(s)));
   const total=scores.reduce((s,x)=>s+x.split(' – ').map(Number).reduce((u,v)=>u+v,0),0);
   await a.go('Tabla');const rows=await a.evaluate("[...document.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))");assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='1'));assert.equal(rows.reduce((s,r)=>s+Number(r[3]),0),total);assert.equal(rows.reduce((s,r)=>s+Number(r[4]),0),total);assert.equal(rows.reduce((s,r)=>s+Number(r[6]),0),8);
-  await capture(a,'desktop.png');
  });
  await check('weekly close, reload browser, continue week two, isolation',async()=>{
   await a.go('Partidos');await a.action('close');assert.match(await text(a,'#feedback'),/Guardado confirmado/);assert.match(await text(a,'#app'),/Fecha 2/);
@@ -157,10 +155,6 @@ try{
   assert.equal(rows.reduce((sum,r)=>sum+Number(r[6]),0),48);
   await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");await b.action('load');
   assert.match(await text(b,'#app'),/Temporada finalizada/);
-  console.log('PLAYABLE_SCREENSHOT_CAPTURE_START after verified reload');
-  const screenshotStarted=Date.now();
-  await capture(b,'instant-season.png');
-  console.log('PLAYABLE_SCREENSHOT_MS',Date.now()-screenshotStarted);
   await b.go('Partidos');
   assert.equal(await b.evaluate("document.querySelectorAll('[data-action=close],[data-action=play]').length"),0);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

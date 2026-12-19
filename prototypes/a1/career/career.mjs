@@ -45,10 +45,12 @@ export async function createCareerInitial(options){
   }
   return {simDate:dateFor(e,0),seed:cycle.seed,state:{edition:e,genesis,cycle,journal:[]}};
 }
-// A single deterministic accepted transition; caller passes a verified snapshot.
-// Command is captured before await. No externally supplied match data.
+// Capture caller-owned inputs before the transition can await.
 export async function transition(base,input){
-  const b=snapshot(base),c=snapshot(input),{edition:e,cycle:s,journal}=b.state;
+  return transitionSnapshot(snapshot(base),snapshot(input));
+}
+async function transitionSnapshot(b,c){
+  const {edition:e,cycle:s,journal}=b.state;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null;
   let claimedTeam=b.state.managedTeamId;
@@ -168,7 +170,9 @@ export function createVerifier(){
     const usable=prior&&eq(prior.state.edition,e)&&eq(prior.state.genesis,state.genesis)&&prior.revision<=b.revision&&eq(prior.state.journal,state.journal.slice(0,prior.revision))&&eq(prior.log,b.log.slice(0,prior.log.length));
     let replay=usable?snapshot(prior):{revision:0,state:{edition:e,genesis:state.genesis,cycle:await createPlayerCycle(e,state.genesis),journal:[]},log:[]};
     for(const c of state.journal.slice(replay.revision)){
-      const d=await transition(replay,c);
+      // Replay and journal entries already belong to this verifier. Avoid
+      // serializing the growing log again for each accepted command.
+      const d=await transitionSnapshot(replay,c);
       ok(d.accepted,'CAREER_REPLAY_REJECTED');
       replay={revision:replay.revision+1,state:d.state,log:[...replay.log,...d.appendEvents]};
     }

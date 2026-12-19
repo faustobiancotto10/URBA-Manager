@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Reapertura de una temporada Top 14 — 2026-12-19
+
+La reproducción completa ya trabaja sobre un guardado copiado y verificado. Dentro de ese recorrido se pueden aplicar los comandos sin volver a serializar el historial completo para cada revisión. La entrada pública conserva la copia de sus argumentos antes de esperar. El mismo guardado de 26 fechas pasó de 30,4 s a 10,2 s de reconstrucción en Node. Conservar las pruebas de comparación completa y corrupción, y medir en navegador antes de extrapolar a otros dispositivos. [Método y límites](docs/TOP14-CONTINUITY.md).
+
 Las 15 lecciones originales se conservan íntegramente como evidencia histórica, no como instrucciones de coordinación. Los nombres e IDs son procedencia, no agentes activos. Aplicar los criterios técnicos; quedan sustituidos los mandatos, roles, handoffs, claims y QA por otro agente. Añadir lecciones solo cuando sean útiles, con fecha, evidencia, límite y corrección si corresponde. No inventar resultados.
 
 # Durable role learnings — Corcho

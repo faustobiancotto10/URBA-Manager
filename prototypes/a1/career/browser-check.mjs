@@ -44,8 +44,8 @@ async function cdp(url){
   let serial=0;const pending=new Map();
   ws.addEventListener('message',e=>{const m=JSON.parse(e.data),p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);if(m.error)p.reject(Error(m.error.message));else p.resolve(m.result);});
   ws.addEventListener('close',()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('CDP_CLOSED'));}pending.clear();});
-  const call=(method,params={})=>new Promise((resolve,reject)=>{
-    const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP_TIMEOUT '+method));},90000);
+  const call=(method,params={},timeout=90000)=>new Promise((resolve,reject)=>{
+    const id=++serial,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP_TIMEOUT '+method));},timeout);
     pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));
   });
   return {call,close:()=>ws.close()};
@@ -77,8 +77,8 @@ async function stop(){
 async function tab(){
   const target=await (await fetch(endpoint+'/json/new?'+encodeURIComponent(origin+'/'),{method:'PUT'})).json();
   const c=await cdp(target.webSocketDebuggerUrl);clients.push(c);
-  const evaluate=async(expression)=>{
-    const r=await c.call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});
+  const evaluate=async(expression,timeout)=>{
+    const r=await c.call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},timeout);
     if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);
     return r.result.value;
   };
@@ -177,6 +177,55 @@ async function playRound(tab,u,round){
     assert.equal(out.kind,'COMMITTED');
   }
 }
+async function checkFullTop14(){
+  const universeId='top14-native-full';
+  const page=await tab();
+  const build=await page(`(${async function(universeId){
+    const {TOP14,seasonDays}=await import('/competition/catalog.mjs');
+    const managedTeamId='urba-san-cirano-first';
+    const initial=await api.createCareerInitial({
+      edition:{mode:TOP14,universeId},managedTeamId,seed:'00112233445566778899aabbccddeeff',constraints:[],
+    });
+    let save=await env.initialEnvelope(api.MANIFEST,universeId,initial);
+    const edition=save.state.edition;
+    const started=performance.now();
+    async function apply(type,payload){
+      const revision=save.revision;
+      const command=await env.prepareCommand({type,payload,universeId,expectedRevision:revision,commandId:'cmd-'+revision});
+      const decision=await api.transition(save,command.command);
+      if(!decision.accepted)throw Error(`${type} at revision ${revision}: ${decision.reasonCodes.join(', ')}`);
+      save=(await env.prepareNext(save,command,decision,api.MANIFEST)).envelope;
+    }
+    for(const [index,day] of seasonDays(edition).entries()){
+      const round=index+1;
+      const fixture=edition.fixtures.find(f=>f.round===round&&[f.homeTeamId,f.awayTeamId].includes(managedTeamId));
+      await apply('TRAIN',{day:day-4,plan:{focus:'SKILLS',minutes:55}});
+      await apply('TRAIN',{day:day-2,plan:null});
+      await apply('PLAY',{fixtureId:fixture.fixtureId});
+      await apply('RIVALS',{round});
+      await apply('CLOSE_WEEK',{day:day+1,dispositions:[]});
+    }
+    // Seed only the final envelope so the benchmark measures reopening, not UI interaction.
+    await raw(universeId,()=>save);
+    return {buildMs:Math.round(performance.now()-started),revision:save.revision,events:save.log.length,
+      bytes:new TextEncoder().encode(JSON.stringify(save)).length};
+  }.toString()})(${JSON.stringify(universeId)})`,300000);
+  assert.equal(build.revision,130);
+  console.log('TOP14_BROWSER_BUILD',JSON.stringify(build));
+  assert.equal((await stop()).forced,false);
+  await start();
+  const reopened=await tab();
+  const result=await reopened(`(${async function(universeId){
+    const started=performance.now();
+    const view=await store.read(universeId);
+    return {coldMs:Math.round(performance.now()-started),matches:view.results.length,
+      fullMatches:view.results.filter(r=>r.detail==='FULL').length,played:view.table.map(row=>row.played)};
+  }.toString()})(${JSON.stringify(universeId)})`);
+  assert.equal(result.matches,182);
+  assert.equal(result.fullMatches,26);
+  assert.deepEqual(result.played,Array(14).fill(26));
+  console.log('TOP14_BROWSER_REOPEN',JSON.stringify(result));
+}
 try{
  await start();const a=await tab(),b=await tab();
  await check('four clubs and synthetic adults; initial filtered projection',async()=>{
@@ -274,5 +323,7 @@ try{
    await c("raw('blocked',x=>{x.manifest.engineVersion='bad';return x})");
    await assert.rejects(model(c,'blocked'),/CHECKSUM_MISMATCH|MANIFEST_MISMATCH/);
  });
- console.log('CAREER BROWSER PASS '+count+'/9');
+ const fullTop14=process.env.URBA_TOP14_LONG==='1';
+ if(fullTop14)await check('Top 14 full-season envelope reopens after a browser restart',checkFullTop14);
+ console.log('CAREER BROWSER PASS '+count+'/'+(fullTop14?10:9));
 }finally{await stop();await new Promise(resolve=>server.close(resolve));await rm(profile,{recursive:true,force:true});}

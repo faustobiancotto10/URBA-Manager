@@ -1,6 +1,6 @@
 # Punto de reanudación: demo Top 14
 
-Rama `corcho/playable-consolidation`, PR #24. Base previa de Pages: `597ec67c00c6`. Retomar desde HEAD de la rama y comprobar el último despliegue antes de anunciar un enlace.
+Rama `corcho/playable-consolidation`, [PR #24](https://github.com/faustobiancotto10/URBA-Manager/pull/24). [Jugar en Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/). Para identificar la versión servida, cotejar el meta `urba-build` con el último despliegue exitoso.
 
 ## Implementado
 
@@ -9,16 +9,19 @@ Rama `corcho/playable-consolidation`, PR #24. Base previa de Pages: `597ec67c00c
 - Para la tabla de la demo, bonos de la referencia URBA 2026 y desempate simplificado. No presentar estos criterios como reglamento 2027 verificado.
 - Repetición táctica con los dos XV numerados, suplencias, pelota, pases al trío o hacia la punta, evasión, tackle, pérdida de posesión, tries y patadas a los palos. X proviene del motor; ancho y apoyo son una reconstrucción visual.
 - Escudos enlazados a las fichas públicas de URBA. Las 14 URLs respondieron con una imagen en la comprobación. No se copiaron los archivos al repo. Camisetas esquemáticas por colores verificados, con faltantes marcados.
-- Planteles de 23 por club. El registro inicial documenta identidades adultas de San Cirano, Hindú y Newman a partir de formaciones de 2026 y fuentes independientes sobre edad o trayectoria. Los nombres restantes y todos los atributos deportivos se simulan. No presentar el plantel como registro de 2027.
+- Planteles de 23 por club. Hay 29 identidades adultas documentadas en nueve clubes, incluidos Alumni, Atlético del Rosario, Belgrano Athletic, CASI, CUBA y SIC. Cada ficha guarda la formación de 2026 y una fuente independiente que acredita adultez o trayectoria. Los nombres restantes y todos los atributos deportivos se simulan. La selección y los atributos del guardado siguen usando los mismos IDs.
+- El servidor de pruebas nativas incluye las dependencias del catálogo y los bonos. La reapertura evita serializar el historial entero por cada comando que reproduce. Verifica el guardado y reconstruye todo el historial desde el comienzo cuando no hay una copia ya verificada en memoria.
 
 ## Próximos pasos
 
-1. Verificar CI, publicar el candidato por Pages y recrear una primera fecha en la URL pública. Confirmar el SHA servido y que carguen escudos, camisetas y los 30 jugadores en la repetición.
-2. Ampliar identidades adultas de los clubes restantes. Requiere una formación reciente y evidencia de adultez; guardar solo nombre, club, puesto y fuente. No importar contacto, imágenes personales ni datos de menores.
-3. Incorporar semifinales y final con reglamento de desempate verificado para 2027. El modo actual termina con la tabla regular.
-4. Medir el costo de reabrir un guardado del Top 14 al final del año. Aumentar cobertura end to end de campaña larga y mejorar caché/reconstrucción si resulta lenta.
-5. Confirmar alternativas de Buenos Aires CRC y CUBA. Para distribuir las imágenes oficiales como archivos y no como enlaces, resolver autorización con titulares.
+1. Ampliar identidades adultas en Buenos Aires CRC, La Plata, Los Tilos, Regatas Bella Vista y San Luis. Para cada alta, buscar una formación reciente y evidencia de adultez. Guardar solo nombre, club, puesto y fuentes.
+2. Incorporar semifinales y final cuando se pueda verificar el reglamento y el desempate de 2027. [URBA publicó el fixture de División Superior](https://urba.org.ar/noticias/fechas-de-inicio-de-los-torneos-2027-de-division-superior-y-divisiones-juveniles). Hasta contar con el reglamento, la carrera termina con la tabla regular.
+3. Confirmar las alternativas vigentes de Buenos Aires CRC y CUBA. [Delta](https://www.deltarugbyclub.com/team/c-u-b-a-b/) documenta una alternativa histórica blanca con una V para CUBA. Falta confirmar su vigencia para Primera en 2027. Para distribuir archivos oficiales de imágenes, primero hace falta autorización de sus titulares.
 
 ## Verificación
 
-Desde `prototypes/a1`: `npm run check`. Para el flujo de usuario: `CHROME_BIN=/ruta/a/chromium node playable/browser-check.mjs`. Controles centrales: nueva carrera de 14 clubes, dos entrenamientos, XV inicial, repetición, seis rivales, siete resultados, cierre de fecha y reapertura. Ejecutar por separado las pruebas de carrera larga si el tiempo lo permite.
+Desde `prototypes/a1`, ejecutar `npm run check` y `CHROME_BIN=/ruta/a/chromium node playable/browser-check.mjs`. La suite de interfaz cubre la carrera clásica entera y la primera fecha del Top 14, con sus siete resultados, la repetición y la reapertura en la fecha 2.
+
+Para reproducir la reapertura tras las 26 fechas, ejecutar `URBA_TOP14_LONG=1 CHROME_BIN=/ruta/a/chromium node career/browser-check.mjs`. El caso genera 130 comandos aceptados, guarda la partida final en IndexedDB, reinicia Chromium y comprueba los 182 resultados, 26 con acta completa y 156 resumidos. La repetición completa de clics se prueba en la primera fecha.
+
+En el entorno de desarrollo, Node 22.16.0 reconstruyó el mismo guardado de 12,8 MB en 30,4 s antes del cambio y en 10,2 s después. La reapertura con Chromium 159 en un perfil reiniciado tardó 7,7 s para su partida de 12,9 MB. Son mediciones puntuales y el costo en Safari/iPhone sigue pendiente.

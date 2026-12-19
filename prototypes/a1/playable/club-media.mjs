@@ -252,7 +252,21 @@ const adultoHindu = 'https://uar.com.ar/hindu-cierre-lo-volvio-posible/';
 const adultoXV = 'https://uar.com.ar/planteles-argentina-xv-chile-nations-cup/';
 const superiorCirano = 'https://www.rugbychampagneweb.com/urba/primera-division-a/las-formaciones-de-las-semifinales-de-primera-a';
 const adultoCirano = 'https://www.clubsancirano.com.ar/san-cirano-campeon-de-la-primera-b/';
+const date13 = 'https://entrepalosrugby.com.ar/urba-top-14-formaciones-13-fecha/';
+const semiAlumni = 'https://www.rugbychampagneweb.com/urba/top-14/newman-y-alumni-jugaran-esta-noche-la-primera-semifinal-del-top-14-en-busca-del-primer-finalista';
+const semiCasi = 'https://www.rugbychampagneweb.com/urba/top-14/casi-o-hindu-quien-acompanara-a-newman-a-la-final-juegan-para-decidirlo-por-la-segunda-semifinal-con-estas-formaciones-confirmadas';
+const alumni2019 = 'https://www.aplenorugby.com.ar/site/urba/notas/55592/equipos-a-la-cancha';
 const slots = [
+ ['alumni',2,'Tomás Bivort',semiAlumni,alumni2019],
+ ['alumni',7,'Juan Patricio Anderson',semiAlumni,alumni2019],
+ ['alumni',10,'Joaquín Díaz Luzzi',semiAlumni,alumni2019],
+ ['alumni',13,'Tomás Cubilla',semiAlumni,alumni2019],
+ ['atletico-del-rosario',15,'Martín Elías',date13,'https://uar.com.ar/nueva-concentracion-argentina-xv/'],
+ ['belgrano-athletic',1,'Francisco Ferronato',date13,'https://uar.com.ar/plantel-argentina-xv-2018/'],
+ ['belgrano-athletic',10,'Juan Landó',date13,'https://rugbyciencias.com/juan-lando-nuevo-jugador-de-ciencias-olavide/'],
+ ['casi',3,'Joaquín Domínguez Perdigón',semiCasi,'https://ferugby.es/wp-content/uploads/2020/03/Guia-2017-Liga-Heineken-17-09-2017.pdf#page=55'],
+ ['casi',5,'Ignacio Larrague',semiCasi,'https://www.aplenorugby.com.ar/site/super-rugby/notas-super-rugby/35109/larrague-el-tapado-de-jaguares'],
+ ['cuba',15,'Marcos Moroni',date13,'https://resources.world.rugby/worldrugby/document/2019/02/01/7f76d031-149c-4473-bf3d-51284f9761dd/WRSS-2019-team-biographies-R4-Sydney.pdf#page=6'],
  ['hindu-club',2,'Agustín Capurro',final,adultoHindu],
  ['hindu-club',3,'Nicolás Leiva',final,adultoHindu],
  ['hindu-club',4,'Carlos Repetto',final,adultoHindu],
@@ -270,7 +284,8 @@ const slots = [
  ['san-cirano',11,'Juan Antonio Romano',superiorCirano,adultoCirano],
  ['san-cirano',12,'Patricio Crovella',superiorCirano,adultoCirano],
  ['san-cirano',14,'Ramiro Fasano',superiorCirano,adultoCirano],
- ['san-cirano',15,'Francisco Calello',superiorCirano,'https://dle22gvyr6oyt.cloudfront.net/media_guides/media_guide_2026_-_yacare_xv.pdf#page=32']
+ ['san-cirano',15,'Francisco Calello',superiorCirano,'https://dle22gvyr6oyt.cloudfront.net/media_guides/media_guide_2026_-_yacare_xv.pdf#page=32'],
+ ['sic',9,'Mateo Albanese',date13,'https://elequipo-deportea.com/2024/12/03/lucas-albanese-no-creo-que-la-urba-se-profesionalice-en-un-futuro-la-profesionalizacion-va-por-otro-lado/']
 ];
 export const documentedPlayers = Object.fromEntries(slots.map(([club,position,name,lineup,adultEvidence])=>[
  'urba-'+club+'-first-p'+String(position).padStart(2,'0'),{name,lineup,adultEvidence}

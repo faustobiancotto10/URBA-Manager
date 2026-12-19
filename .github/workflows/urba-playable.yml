@@ -47,8 +47,8 @@ jobs:
         if: success()
         with:
           name: urba-manager-playable
-          path: prototypes/a1
-          exclude: |
-            **/node_modules/**
-            **/playable/screenshots/**
+          path: |
+            prototypes/a1/**
+            !prototypes/a1/node_modules/**
+            !prototypes/a1/playable/screenshots/**
           include-hidden-files: true

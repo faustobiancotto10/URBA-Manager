@@ -349,6 +349,7 @@ function shirt(kit,label) {
   const stripes=pattern==='hoops'||pattern==='sic'?[23,39,55].map((y,i)=>`<path d="M0 ${y}h90v7H0z" fill="${pattern==='sic'&&i===1?'#1b2835':accent}"/>`).join(''):'';
   const print={
     quarters:`<path d="M43 0h43v40H43zM0 40h43v40H0z" fill="${accent}"/>`,
+    'cuba-chevron':`<g fill="none" stroke="#182332"><path d="M0 11l43 33 43-33" stroke-width="12"/><path d="M25 7Q43 31 61 7M5 27l22 11m33-2 21-10" stroke-width="6"/></g><path d="M0 11l43 33 43-33" fill="none" stroke="${accent}" stroke-width="4"/>`,
     'lion-colors':`<circle cx="52" cy="21" r="3.5" fill="${accent}"/>`,
     trim:`<path d="M25 7Q43 32 61 7M5 27l22 11m33-2 21-10" stroke="${accent}" stroke-width="7" fill="none"/>`,
     halves:`<path d="M0 0h43v80H0z" fill="${accent}"/>`,
@@ -371,6 +372,7 @@ function clubPage(ctx) {
     ${section('Identidad de los clubes',`<label for="club-detail">Consultar club</label><select id="club-detail">${realClubs.map((c,i)=>`<option value="${realIds[i]}" ${realIds[i]===chosen?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
       <div class="club-detail">${crest(chosen,'large')}<h3>${esc(documented.name)}</h3></div>
       <div class="kits">${shirt(media.kits[0],'Titular')}${shirt(media.kits[1],'Alternativa')}</div>
+      ${media.historicalAlternateSource?`<p class="muted">Alternativa histórica. Vigencia en 2027 sin confirmar. <a href="${esc(media.historicalAlternateSource)}" target="_blank" rel="noopener noreferrer">Fuente de la alternativa</a></p>`:''}
       <p class="muted">Esquemas de los colores publicados. ${samples?samples+' identidades documentadas en la partida. ':''}<a href="${esc(media.source)}" target="_blank" rel="noopener noreferrer">Fuente de indumentaria</a> · <a href="${esc(documented.url)}" target="_blank" rel="noopener noreferrer">Ficha URBA</a></p>`)}
     </div>`;
 }

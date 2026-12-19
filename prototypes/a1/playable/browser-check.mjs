@@ -192,6 +192,11 @@ try {
   await load(t,'top14-browser',true);
   assert.match(await text(t,'.club-identity'),/San Cirano/);
   await t.go('Club');assert.equal(await t.evaluate("document.querySelectorAll('.kit svg').length"),2);
+  await t.fill('#club-detail','urba-cuba-first');
+  assert.equal(await t.evaluate("document.querySelectorAll('.kit svg').length"),2);
+  assert.match(await text(t,'#app'),/Alternativa histórica/);
+  await t.fill('#club-detail','urba-buenos-aires-crc-first');
+  assert.match(await text(t,'#app'),/Colores sin confirmar/);
   await t.go('Plantel');assert.match(await text(t,'#app'),/Patricio Crovella/);
   await plan(t);await plan(t,true);
   await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);

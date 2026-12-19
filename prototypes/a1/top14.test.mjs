@@ -22,6 +22,7 @@ test('Top 14: fixture oficial, fechas libres y fichas separadas de la simulació
   assert.ok(e.clubs.some(c=>c.players.some(player=>player.playerId===id)));
   assert.ok(p.lineup.startsWith('https://')&&p.adultEvidence.startsWith('https://'));
  }
+ assert.ok(e.clubs.every(c=>c.players.some(player=>Object.hasOwn(documentedPlayers,player.playerId))));
 });
 
 test('Top 14: jornada completa, bonos reconstruidos y salto de semana sin fecha',async()=>{

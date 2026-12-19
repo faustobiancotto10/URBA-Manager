@@ -169,9 +169,14 @@ export const clubMedia = {
         "#182332",
         "quarters"
       ],
-      null
+      [
+        "#f4f5f7",
+        "#1f4e9c",
+        "cuba-chevron"
+      ]
     ],
-    "source": "https://www.cuba.org.ar/rugby/historia"
+    "source": "https://www.cuba.org.ar/rugby/historia",
+    "historicalAlternateSource": "https://www.deltarugbyclub.com/team/c-u-b-a-b/"
   },
   "urba-san-cirano-first": {
     "short": "SC",
@@ -264,6 +269,7 @@ const slots = [
  ['atletico-del-rosario',15,'Martín Elías',date13,'https://uar.com.ar/nueva-concentracion-argentina-xv/'],
  ['belgrano-athletic',1,'Francisco Ferronato',date13,'https://uar.com.ar/plantel-argentina-xv-2018/'],
  ['belgrano-athletic',10,'Juan Landó',date13,'https://rugbyciencias.com/juan-lando-nuevo-jugador-de-ciencias-olavide/'],
+ ['buenos-aires-crc',2,'Tomás Rosasco',date13,'https://www.aplenorugby.com.ar/site/urba/notas/67542/hindu-arranco-con-el-pie-derecho'],
  ['casi',3,'Joaquín Domínguez Perdigón',semiCasi,'https://ferugby.es/wp-content/uploads/2020/03/Guia-2017-Liga-Heineken-17-09-2017.pdf#page=55'],
  ['casi',5,'Ignacio Larrague',semiCasi,'https://www.aplenorugby.com.ar/site/super-rugby/notas-super-rugby/35109/larrague-el-tapado-de-jaguares'],
  ['cuba',15,'Marcos Moroni',date13,'https://resources.world.rugby/worldrugby/document/2019/02/01/7f76d031-149c-4473-bf3d-51284f9761dd/WRSS-2019-team-biographies-R4-Sydney.pdf#page=6'],
@@ -274,9 +280,12 @@ const slots = [
  ['hindu-club',9,'Felipe Ezcurra',final,adultoXV],
  ['hindu-club',11,'Martín Cancelliere',final,adultoHindu],
  ['hindu-club',14,'Sebastián Cancelliere',final,adultoXV],
+ ['la-plata',8,'Tomás Bernasconi',date13,'https://www.americasrugbynews.com/2021/06/29/tomas-bernasconi-departs-jaguares-xv-for-italy/'],
+ ['los-tilos',1,'Elio Basualdo',date13,'https://www.rugbychampagneweb.com/urba/top-14/los-tilos-sorprendio-a-belgrano-athletic-y-se-quedo-con-el-triunfo'],
  ['newman',9,'Lucas Marguery',final,'https://uar.com.ar/pampas-develo-su-plantel-para-el-super-rugby-americas-2026/'],
  ['newman',10,'Gonzalo Gutiérrez Taboada',final,adultoXV],
  ['newman',14,'Santiago Marolda',final,'https://uar.com.ar/el-encuentro-previo-al-gran-viaje-a-madrid/'],
+ ['regatas-bella-vista',9,'Marcos Joseph',date13,'https://diarioplus.com.ar/marcos-joseph-en-line-out-plus/'],
  ['san-cirano',1,'Nicolás Hervera',superiorCirano,adultoCirano],
  ['san-cirano',4,'Agustín Neme',superiorCirano,adultoCirano],
  ['san-cirano',7,'Agustín Ramírez',superiorCirano,adultoCirano],
@@ -285,6 +294,7 @@ const slots = [
  ['san-cirano',12,'Patricio Crovella',superiorCirano,adultoCirano],
  ['san-cirano',14,'Ramiro Fasano',superiorCirano,adultoCirano],
  ['san-cirano',15,'Francisco Calello',superiorCirano,'https://dle22gvyr6oyt.cloudfront.net/media_guides/media_guide_2026_-_yacare_xv.pdf#page=32'],
+ ['san-luis-2',6,'Franco Gnecco','https://www.puntocapitalnoticias.com/san-luis-y-universitario-juegan-un-clasico-con-objetivos-opuestos/','https://diariohoy.net/el-clasico/el-rugby-vuelve-a-la-ciudad-170674'],
  ['sic',9,'Mateo Albanese',date13,'https://elequipo-deportea.com/2024/12/03/lucas-albanese-no-creo-que-la-urba-se-profesionalice-en-un-futuro-la-profesionalizacion-va-por-otro-lado/']
 ];
 export const documentedPlayers = Object.fromEntries(slots.map(([club,position,name,lineup,adultEvidence])=>[

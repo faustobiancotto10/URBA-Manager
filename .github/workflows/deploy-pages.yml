@@ -33,10 +33,14 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site/playable
-          cp prototypes/a1/playable/{index.html,style.css} _site/playable/
-          npx --yes esbuild@0.25.12 prototypes/a1/playable/app.mjs --bundle --platform=browser --format=iife --target=es2022 --outfile=_site/playable/app.js
-          sed -i 's|<script type="module" src="./app.mjs">|<script src="./app.js">|' _site/playable/index.html
-          grep -q 'src="./app.js"' _site/playable/index.html
+          revision="$(git rev-parse --short=12 HEAD)"
+          cp prototypes/a1/playable/style.css "_site/playable/style.${revision}.css"
+          npx --yes esbuild@0.25.12 prototypes/a1/playable/app.mjs --bundle --platform=browser --format=iife --target=es2022 --outfile="_site/playable/app.${revision}.js"
+          sed -e "s|<script type=\"module\" src=\"./app.mjs\">|<script src=\"./app.${revision}.js\">|" \
+              -e "s|./style.css|./style.${revision}.css|" \
+              -e "s|</head>|<meta name=\"urba-build\" content=\"${revision}\"></head>|" \
+              prototypes/a1/playable/index.html > _site/playable/index.html
+          grep -Fq "src=\"./app.${revision}.js\"" _site/playable/index.html
           cat > _site/index.html <<'HTML'
           <!doctype html>
           <html lang="es-AR">
@@ -52,7 +56,7 @@ jobs:
           </html>
           HTML
           test -f _site/playable/index.html
-          test -s _site/playable/app.js
+          test -s "_site/playable/app.${revision}.js"
           test ! -d _site/node_modules
       - name: Verify packaged site in Chromium
         run: |

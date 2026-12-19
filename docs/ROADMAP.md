@@ -1,2 +1,3 @@
-# Roadmap
-R000 fundación y validación V2; R001 consolidar fuentes, especificación y contratos comunes; R002 vertical slice jugable con datos sintéticos, partido determinista, calendario mínimo y guardado; R003 iterar realismo y datos verificados; R004 ampliar universo y UI. No son rondas activas ni autorizaciones automáticas. Antes de cada ronda fijar criterios y dependencias.
+# Hoja de ruta
+
+Consolidar el prototipo sintético jugable existente; validar persistencia, calendario, partidos, plantel y UI. Luego incorporar datos URBA verificados, reglas por edición y calibración; profundizar mundo amateur, entrenamiento, desarrollo y tácticas; ampliar universo e interfaz. Priorizar resultados jugables y evidencia. No son rondas ni mandatos. Consultar STATE.md para continuidad.

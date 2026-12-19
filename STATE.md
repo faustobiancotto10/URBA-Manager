@@ -3,15 +3,14 @@
 ## Continuidad
 Corcho único. PR23 `corcho/unified-portable` sigue abierto y pendiente de revisión humana. Main observado: `5135efda6f399f88ab7531babf08d13205c68736`. No reanudar mandatos históricos del foro que la migración retiró.
 
-## Versión jugable
-La consolidación está en `corcho/playable-consolidation`, propuesta en PR #24 contra PR23. Importa `prototypes/a1/**` del árbol PR22 `ad1431a291ccfdd5b19f33be895391ba571cd5f2`, sin reintroducir `coordination/`, ledger ni workflows históricos. Incluye opción LAN explícita, manteniendo localhost por defecto.
+## Versión jugable de gestión
 
-La CI de origen pasó en run [50391804226](https://github.com/faustobiancotto10/URBA-Manager/actions/runs/50391804226). La consolidación final pasó en el SHA exacto `e2daec3348bab2a337b66bb2d5c159cebbaab672`, run [50525528539](https://github.com/faustobiancotto10/URBA-Manager/actions/runs/50525528539): Node/typecheck, prueba LAN, UI Chromium (8/8, temporada de 6 fechas en 53 s), IndexedDB (11/11), integración fixture y carrera (9/9). La captura visual se quitó del test: Chromium la dejó colgada repetidamente por más de 90 s después de que el juego y la temporada ya habían pasado. La captura no era necesaria para comprobar las funciones y bloqueaba la CI.
+Rama `corcho/playable-consolidation`, PR #24, con [publicación por Actions](https://github.com/faustobiancotto10/URBA-Manager/actions/workflows/deploy-pages.yml). El punto de partida de la actualización es `adbc59e6`.
 
-Artefacto de fuentes ejecutables: [Descargar desde Actions](https://github.com/faustobiancotto10/URBA-Manager/actions/runs/50525528539/artifacts/17324843298), 138 KB, válido hasta el 19 de marzo de 2027. Descargar y extraer una vez; los archivos del proyecto quedan en la raíz extraída. Con Node 22.16.0, abrir esa carpeta en una terminal y ejecutar `npm ci --ignore-scripts --no-audit --no-fund`, luego `node playable/server.mjs`. Abrir `http://127.0.0.1:4173/`. Para iPhone en el mismo Wi-Fi, iniciar con `URBA_HOST=0.0.0.0` y abrir `http://IP-DE-TU-PC:4173/`.
+La demo de [GitHub Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/) sigue usando cuatro clubes ficticios, seis fechas y guardado IndexedDB. Esta actualización agrega club fijo, agenda, perfiles, elección de XV y banco por puesto, enfoques tácticos conectados al motor, entrenamiento de rivales, tabla y repetición desde eventos confirmados. Los guardados anteriores se abren y piden elegir club una vez. La preparación del XV y el enfoque de la próxima fecha se guardan localmente.
 
-## Límites
-El universo es ficticio (4 clubes, 6 fechas, 12 partidos, puntuación 4/2/0). Persistencia y recuperación son locales y cooperativas. La revisión de PR22 fue técnica y compartió login con el escritor; no equivale a QA independiente autenticada. No hay autorización para merge, publicación pública ni adopción como simulador real.
+Los catorce clubes del Top 14 2027 y su primera jornada figuran como consulta documental separada. El fixture y las fichas de URBA respaldan esa consulta. No se incorporaron jugadores reales ni activos de los clubes. Los módulos de captación, juveniles, staff, instalaciones y finanzas están indicados en la navegación como pendientes.
 
-## Próximo
-Conseguir una prueba de juego humana y anotar fricciones concretas. Después, elegir el siguiente incremento jugable pequeño. Mantener reglas oficiales y datos reales fuera del fixture sintético hasta validarlos por una fuente autorizada.
+## Próximo incremento
+
+Ampliar disponibilidad y puestos secundarios sin perder la elegibilidad de primera línea; dar consecuencias observables a los planes de partido; importar el fixture y los reglamentos verificados antes de habilitar carreras con clubes reales. Mantener la repetición como proyección de eventos, sin inventar rastreo de jugadores.

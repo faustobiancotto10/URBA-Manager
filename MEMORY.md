@@ -157,3 +157,10 @@ Las 15 lecciones originales se conservan íntegramente como evidencia histórica
 
 ## COR-016 — 2026-12-19
 Una identidad portable y un único escritor activo; persistir contexto y estado en Git, no depender de memoria de chat ni de un modelo. Decisión solicitada por operador; portabilidad entre proveedores aún no probada.
+
+
+## Corcho — continuidad de carrera y publicación web
+
+- El club gestionado nace en la partida nueva. En partidas anteriores queda fijado mediante una operación reproducible que conserva los resultados y el historial.
+- La interfaz consume proyecciones verificadas. La repetición utiliza posición longitudinal y eventos del motor; las estadísticas no se derivan de animaciones.
+- El artefacto de Pages se sirve como JavaScript empaquetado. Comprobar el artefacto en Chromium y el sitio público: un despliegue verde por sí solo no detecta una pantalla en blanco.

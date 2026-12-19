@@ -1,56 +1,407 @@
 import {openCareer} from '../career/career.mjs';
-const app=document.querySelector('#app'), feedback=document.querySelector('#feedback'), identity=document.querySelector('#identity');
-const db='urba-playable-v1', pref='urba-playable-pref:', last='urba-playable-last', attempts='urba-playable-attempts:';
-const tabs=['Inicio','Plantel','Entrenamiento','Partidos','Tabla','Historial'];
-const positions=['','Pilar izq.','Hooker','Pilar der.','Segunda línea','Segunda línea','Ala','Ala','Octavo','Medio scrum','Apertura','Wing','Centro','Centro','Wing','Fullback'];
-const focuses={SCRUM:'Scrum (forwards)',SKILLS:'Destrezas (backs)',DEFENSE:'Defensa (todos)',RECOVERY:'Recuperación (todos)'};
-let game,view,club,tab='Inicio',busy=false,pending=null,selection=null,filter='',idInput='',notice='',blocked=false;
-const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const e=escape, getPref=k=>{try{return localStorage.getItem(k)}catch{return null}},setPref=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}},clearPref=k=>{try{localStorage.removeItem(k);return true}catch{return false}};
+import {replayState, shell, status, tacticLabels} from './desk.mjs';
+
+const app=document.querySelector('#app');
+const feedback=document.querySelector('#feedback');
+const db='urba-playable-v1';
+const last='urba-playable-last';
+const attempts='urba-playable-attempts:';
+const legacyPref='urba-playable-pref:';
+const defaultTeam='fictional-club-01-first';
 const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
-const validAttempt=(c,id)=>c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&['TRAIN','PLAY','CLOSE_WEEK'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
-function storedAttempt(id){const raw=getPref(attempts+id);if(raw===null)return {kind:'NONE'};try{const c=JSON.parse(raw);return validAttempt(c,id)?{kind:'PENDING',command:c}:{kind:'INVALID'}}catch{return {kind:'INVALID'}}}
-function saveAttempt(c){if(storedAttempt(c.universeId).kind!=='NONE')throw Error('Ya existe una operación sin resolver en esta partida, posiblemente desde otra pestaña. Actualizá y reintentá el comando guardado; no se envió uno nuevo.');if(!setPref(attempts+c.universeId,JSON.stringify(c)))throw Error('No se pudo guardar el intento para recuperación. No se envió el comando. Habilitá el almacenamiento local y volvé a intentar.')}
-function clearAttempt(id){if(!clearPref(attempts+id))throw Error('No se pudo limpiar el intento persistido. No inicies otra operación hasta resolverlo.')}
-const seasonOver=()=>view&&view.day>=view.roundCount*7-1;
-const currentRound=()=>seasonOver()?view.roundCount:Math.floor((view.day+1)/7)+1;
-idInput=getPref(last)||'';
-const button=(label,action,extra='',primary=false,disabled=false)=>'<button type="button" data-action="'+e(action)+'" '+extra+(primary?' class="primary"':'')+((busy||disabled)?' disabled':'')+'>'+e(label)+'</button>';
-const currentFixtures=()=>view.fixtures.filter(f=>f.round===currentRound());
-const name=id=>view.clubs.find(c=>c.teamId===id)?.name??id;
-const score=f=>{const r=view.results.find(r=>r.fixtureId===f.fixtureId);return r?String(r.score[f.homeTeamId])+' – '+String(r.score[f.awayTeamId]):({PENDING:'Pendiente',NOT_PLAYED:'No jugado',BLOCKED:'Bloqueado',INTERRUPTED:'Interrumpido'}[f.status]??f.status)};
-const percent=x=>Math.round(100*x)+'%';
-const values=x=>Object.entries(x).map(([k,v])=>e(k)+': '+e(percent(v))).join(' · ');
-const playerName=id=>id; // The public model supplies IDs, not real names.
-function message(s){notice=s;feedback.textContent=s}
-function welcome(){return '<section class="panel welcome"><p class="eyebrow">Carrera experimental / guardado local</p><h1>Tu club. Tu temporada.</h1><p>Elegí una partida de cuatro clubes ficticios y prepará la próxima fecha. El motor resuelve los encuentros y guarda cada decisión en este navegador.</p><div class="field"><label for="universe">ID de partida</label><input id="universe" maxlength="32" value="'+e(idInput)+'" placeholder="mi-club" autocomplete="off"></div><div class="actions">'+button('Nueva partida','create','',true)+button('Continuar partida','load')+'</div><small>Competición experimental 4/2/0; sin reglamento oficial, bonus ni datos reales. No se sobrescribe una partida existente.</small></section>'}
-function fixtureRow(f,actions=false){return '<div class="fixture"><div><small>Fecha '+f.round+' · '+e(f.localDate)+' · '+e(f.localTime)+'</small><h3>'+e(name(f.homeTeamId))+' vs '+e(name(f.awayTeamId))+'</h3><strong data-result="'+e(f.fixtureId)+'">'+e(score(f))+'</strong></div>'+(actions&&f.status==='PENDING'?'<div class="actions">'+button('Ver XV','selection','data-fixture="'+e(f.fixtureId)+'"')+button('Disputar','play','data-fixture="'+e(f.fixtureId)+'"',true,blocked||!!pending)+'</div>':'')+'</div>'}
-function home(){const f=!seasonOver()&&view.fixtures.find(f=>f.round>=currentRound()&&f.status==='PENDING'&&[f.homeTeamId,f.awayTeamId].includes(club));return '<div class="grid"><section class="panel"><p class="eyebrow">Próximo encuentro</p>'+(f?fixtureRow(f):'<p>Sin encuentros pendientes en esta semana.</p>')+button('Ir a partidos','tab','data-tab="Partidos"',true)+'</section><section class="panel"><p class="eyebrow">Agenda</p><div class="big">'+(seasonOver()?'Temporada finalizada':'Semana '+currentRound())+'</div><p>'+currentFixtures().filter(f=>f.status==='PENDING').length+' encuentros pendientes</p>'+button('Planificar entrenamiento','tab','data-tab="Entrenamiento"')+'</section><section class="panel"><p class="eyebrow">Últimos resultados</p>'+(view.fixtures.filter(f=>f.status==='COMPLETED').slice(-3).reverse().map(f=>fixtureRow(f)).join('')||'<p>Todavía no hay resultados.</p>')+'</section></div>'}
-window.addEventListener('beforeunload',event=>{if(pending||busy){event.preventDefault();event.returnValue='';}});
-function roster(){const players=view.players.filter(p=>p.teamId===club&&(!filter||String(p.position)===filter));return '<section class="panel"><h2>Plantel superior</h2><p>Adultos sintéticos · identificadores de jugador · habilidades visibles del motor.</p><label for="position">Filtrar posición</label><select id="position"><option value="">Todas</option>'+positions.slice(1).map((p,i)=>'<option value="'+(i+1)+'" '+(filter===String(i+1)?'selected':'')+'>'+(i+1)+' · '+e(p)+'</option>').join('')+'</select><div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>Habilidades</th><th>Condición</th><th>Fatiga</th><th>Disponibilidad hoy</th></tr></thead><tbody>'+players.map(p=>'<tr><td>'+e(playerName(p.playerId))+'</td><td>'+p.position+' · '+e(positions[p.position])+'</td><td>'+p.age+'</td><td>'+Object.entries(p.attributes).map(([k,v])=>e(k)+': '+e(v)).join(' · ')+'</td><td>'+values(p.fitness)+'</td><td>'+values(p.fatigue)+'</td><td>'+e(p.availability.availability)+' · '+p.availability.allowedMinutes+' min</td></tr>').join('')+'</tbody></table></div></section>'}
-function training(){const days=seasonOver()?[]:[(currentRound()-1)*7+1,(currentRound()-1)*7+3].filter(d=>d>view.day);return '<section class="panel"><h2>Plan de entrenamiento</h2><p>Una sesión por día. El motor valida asistencia, carga y disponibilidad. Los demás clubes pueden recibir su propio plan en la misma sesión.</p><label for="training-day">Día de entrenamiento</label><select id="training-day">'+days.map(d=>'<option value="'+d+'">'+(d%7===1?'Martes':'Jueves')+'</option>').join('')+'</select><div class="field"><label for="minutes">Minutos (1–100)</label><input id="minutes" type="number" min="1" max="100" step="1" value="60"></div>'+view.clubs.map(c=>'<div class="field"><label for="focus-'+e(c.teamId)+'">'+e(c.name)+'</label><select id="focus-'+e(c.teamId)+'" data-team="'+e(c.teamId)+'"><option value="">Sin sesión</option>'+Object.entries(focuses).map(([k,v])=>'<option value="'+k+'" '+(c.teamId===club&&k==='DEFENSE'?'selected':'')+'>'+e(v)+'</option>').join('')+'</select></div>').join('')+(days.length&&!seasonOver()?button('Guardar entrenamiento','train','',true,blocked||!!pending):'<p>No quedan sesiones futuras en esta semana.</p>')+'</section>'}
-function lineup(){if(!selection)return '';if(selection.status!=='READY')return '<section class="panel"><h2>Selección no disponible</h2><p>'+e(selection.reason??selection.status)+'</p></section>';return '<section class="panel" id="lineup"><h2>XV sugerido automáticamente</h2><p>Solo lectura: el motor vuelve a preparar el equipo al disputar el encuentro.</p><div class="lineup">'+selection.teams.map(t=>'<div><h3>'+e(name(t.teamId))+'</h3><ol>'+t.starters.map(p=>'<li>'+e(playerName(p.playerId))+' · '+e(positions[p.position])+'</li>').join('')+'</ol><h3>Banco ('+t.bench.length+')</h3><ul>'+t.bench.map(p=>'<li>'+e(playerName(p.playerId))+'</li>').join('')+'</ul></div>').join('')+'</div></section>'}
-function matches(){const pendingCount=seasonOver()?0:currentFixtures().filter(f=>f.status==='PENDING').length;return '<section class="panel"><h2>'+(seasonOver()?'Temporada finalizada':'Fecha '+currentRound())+'</h2>'+currentFixtures().map(f=>fixtureRow(f,!seasonOver())).join('')+(!seasonOver()?'<p>'+pendingCount+' pendientes. Si cerrás sin jugarlos, quedarán sin resultado.</p>'+button('Cerrar semana','close','',true,blocked||!!pending):'<p>Temporada de prueba finalizada.</p>')+'</section>'+lineup()}
-function table(){return '<section class="panel"><h2>Tabla de posiciones</h2><p>Sistema experimental 4/2/0 · sin bonus.</p><div class="tablewrap" tabindex="0"><table><thead><tr><th>#</th><th>Club</th><th>PJ</th><th>PF</th><th>PC</th><th>Dif.</th><th>Pts.</th></tr></thead><tbody>'+view.table.map((r,i)=>'<tr data-team-row="'+e(r.teamId)+'"><td>'+(i+1)+'</td><td>'+e(r.name)+'</td><td>'+r.played+'</td><td>'+r.pointsFor+'</td><td>'+r.pointsAgainst+'</td><td>'+(r.pointsFor-r.pointsAgainst)+'</td><td>'+r.points+'</td></tr>').join('')+'</tbody></table></div></section>'}
-function history(){return '<section class="panel"><h2>Calendario e historial</h2>'+view.fixtures.map(f=>fixtureRow(f)).join('')+'</section>'}
-function render(){app.setAttribute('aria-busy',String(busy));identity.textContent=view?name(club)+' · '+view.universeId:'Demo local · 4 clubes ficticios';if(!view){app.innerHTML=welcome();return}app.innerHTML='<p class="eyebrow">Carrera ficticia · '+e(view.simDate)+' · revisión '+view.revision+'</p><h1>'+e(name(club))+'</h1><div class="actions"><label for="managed">Club gestionado</label><select id="managed" '+(busy||pending?'disabled':'')+'>'+view.clubs.map(c=>'<option value="'+e(c.teamId)+'" '+(c.teamId===club?'selected':'')+'>'+e(c.name)+'</option>').join('')+'</select>'+button('Actualizar','refresh')+button('Cambiar partida','leave','',false,!!pending||blocked)+(pending?button('Reintentar misma operación','retry','',true):'')+'</div><nav aria-label="Navegación principal">'+tabs.map(t=>button(t,'tab','data-tab="'+t+'" '+(t===tab?'aria-current="page"':''))).join('')+'</nav>'+({Inicio:home,Plantel:roster,Entrenamiento:training,Partidos:matches,Tabla:table,Historial:history}[tab]());if(busy)app.querySelectorAll('input,select').forEach(x=>x.disabled=true)}
-function focusAction(action){app.querySelector('[data-action="'+action+'"]')?.focus()}
-async function task(label,fn,focus){if(busy)return;busy=true;render();message(label+'…');try{await fn()}catch(err){message('Error: '+(err?.message??err)+'. No se sobrescribieron partidas desde la interfaz.')}finally{busy=false;render();if(focus)focusAction(focus);else feedback.focus()}}
-async function init(create,id){if(!validId(id)){message('Ingresá un ID válido (letras, números, punto, guion).');return}idInput=id;await task(create?'Creando partida':'Cargando y verificando partida',async()=>{game??=await openCareer(db);let loaded;if(create){try{await game.read(id);message('La partida ya existe. Usá Continuar.');return}catch(err){if(err.message!=='UNIVERSE_NOT_FOUND')throw err}const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');loaded=await game.create({edition:{universeId:id,clubCount:4},seed,constraints:[]})}else{try{loaded=await game.read(id)}catch(err){if(err.message==='UNIVERSE_NOT_FOUND'){message('No existe esa partida. Podés crearla.');return}throw err}}view=loaded;const saved=storedAttempt(id);pending=saved.kind==='PENDING'?saved.command:null;blocked=saved.kind==='INVALID'||saved.kind==='PENDING';if(saved.kind==='INVALID'){message('Intento guardado dañado: no se ejecutan operaciones ni se borran datos. Revisá el almacenamiento local.');}club=view.clubs.some(c=>c.teamId===getPref(pref+id))?getPref(pref+id):view.clubs[0].teamId;setPref(last,id);tab='Inicio';if(saved.kind==='PENDING')message('Operación pendiente recuperada después de la recarga. Reintentá exactamente la misma operación antes de continuar.');else if(saved.kind==='NONE')message('Partida verificada y abierta.')})}
-async function refresh(){blocked=true;const v=await game.read(view.universeId);view=v;selection=null;blocked=storedAttempt(v.universeId).kind!=='NONE'}
-async function execute(command){if(!pending){try{saveAttempt(command)}catch(err){message(err.message);return}pending=command}await task('Guardando y verificando operación',async()=>{let out;try{out=await game.execute(command)}catch(err){blocked=true;message('No se pudo confirmar la operación ('+err.message+'). Reintentá con el mismo comando; no crees otro.');return}blocked=true;try{await refresh()}catch(err){message('Respuesta '+out.kind+' recibida; no se pudo actualizar la vista. Usá Actualizar. '+err.message);return}if(!['COMMITTED','REPLAY','REJECTED','STALE_REVISION','IDEMPOTENCY_CONFLICT'].includes(out.kind)){message('Respuesta no reconocida; conservamos el intento original para reintentar.');return}clearAttempt(command.universeId);pending=null;blocked=false;message(({COMMITTED:'Guardado confirmado',REPLAY:'Operación ya registrada; vista actualizada',REJECTED:'Operación rechazada: '+(out.receipt?.reasonCodes??[]).join(', '),STALE_REVISION:'La partida cambió en otra pestaña. Revisá la vista actualizada.',IDEMPOTENCY_CONFLICT:'Conflicto de identificador. Revisá la vista actualizada.'})[out.kind]??out.kind)})}
-function command(type,payload){return {universeId:view.universeId,commandId:crypto.randomUUID(),expectedRevision:view.revision,type,payload}}
-app.addEventListener('change',ev=>{const t=ev.target;if(t.id==='managed'){club=t.value;setPref(pref+view.universeId,club);selection=null;render();document.querySelector('#managed')?.focus()}if(t.id==='position'){filter=t.value;render();document.querySelector('#position')?.focus()}});
-app.addEventListener('click',async ev=>{const b=ev.target.closest('button[data-action]');if(!b||busy)return;const a=b.dataset.action;
- if(a==='create'||a==='load'){await init(a==='create',document.querySelector('#universe').value.trim());return}
- if(a==='tab'){tab=b.dataset.tab;selection=null;render();app.querySelector('[aria-current=page]')?.focus();return}
- if(a==='leave'){if(pending||blocked){message('Hay una operación sin resolver o la partida está bloqueada. Reintentá o verificá antes de salir.');return}view=null;selection=null;blocked=false;message('');render();document.querySelector('#universe')?.focus();return}
- if(a==='refresh'){await task('Verificando guardado',async()=>{await refresh();const saved=storedAttempt(view.universeId);if(saved.kind==='INVALID'){blocked=true;message('Intento local dañado. No se habilitan cambios.')}else if(saved.kind==='PENDING'){pending=saved.command;blocked=true;message('Operación pendiente: reintentá el mismo comando.')}else{pending=null;message('Vista actualizada.')}},'refresh');return}
- if(a==='retry'){if(pending)await execute(pending);return}
- if(a==='selection'){if(blocked||pending){message('Resolvé primero la operación pendiente.');return}await task('Preparando selección',async()=>{await refresh();if(!currentFixtures().some(f=>f.fixtureId===b.dataset.fixture&&f.status==='PENDING')){message('El encuentro cambió; revisá la fecha actual.');return}selection=await game.selection(view.universeId,b.dataset.fixture);if(selection.status==='READY'&&selection.revision!==view.revision){await refresh();message('La partida cambió durante la consulta. Volvé a pedir el XV.');return}message('Selección automática consultada.')});return}
- if(blocked||pending)return;
- if(a==='train'){const day=Number(document.querySelector('#training-day').value),minutes=Number(document.querySelector('#minutes').value),plans=[...app.querySelectorAll('select[data-team]')].filter(x=>x.value).map(x=>({teamId:x.dataset.team,focus:x.value,minutes}));if(!Number.isInteger(minutes)||minutes<1||minutes>100||!plans.length||!Number.isInteger(day)||day<=view.day){message('Revisá día, minutos enteros entre 1 y 100 y al menos un equipo.');return}await execute(command('TRAIN',{day,plans}));return}
- if(a==='play'){await execute(command('PLAY',{fixtureId:b.dataset.fixture}));return}
- if(a==='close'){if(seasonOver()){message('La temporada ya finalizó.');return}const missing=currentFixtures().filter(f=>f.status==='PENDING');if(missing.length&&!confirm('¿Cerrar la semana sin disputar '+missing.length+' partidos? Quedarán sin resultado.'))return;await execute(command('CLOSE_WEEK',{day:(currentRound()-1)*7+6,dispositions:missing.map(f=>({fixtureId:f.fixtureId,status:'NOT_PLAYED',reason:'Cierre explícito de semana por usuario'}))}));return}
+const errorLabels={
+  MANAGER_SCOPE:'La acción queda fuera del club que dirigís',
+  MANAGER_POSITION:'Revisá el puesto de cada titular',
+  MANAGER_LINEUP:'Revisá el XV y los ocho suplentes',
+  ROSTER_UNAVAILABLE:'Hay jugadores sin disponibilidad para el partido',
+  MINUTES_SHORTFALL:'El equipo no puede cubrir los minutos del partido',
+  MATCH_INTERRUPTED:'El partido quedó interrumpido y no se confirmó un resultado',
+  PENDING_WEEK_CLOSURE:'Primero cerrá la fecha actual',
+  PLAYER_CLOCK:'Ese día ya pasó'
+};
+const getPref=key=>{try{return localStorage.getItem(key)}catch{return null}};
+const setPref=(key,value)=>{try{localStorage.setItem(key,value);return true}catch{return false}};
+const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return false}};
+
+const ctx={
+  view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
+  idInput:getPref(last)||'',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
+  tactic:'balanced',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false
+};
+let game;
+let replayTimer;
+
+function storedAttempt(id) {
+  const raw=getPref(attempts+id);
+  if(raw===null)return {kind:'NONE'};
+  try{
+    const c=JSON.parse(raw);
+    const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
+      c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
+      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+    return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
+  }catch{return {kind:'INVALID'}}
+}
+
+function saveAttempt(command) {
+  if(storedAttempt(command.universeId).kind!=='NONE')throw Error('Ya existe una operación sin resolver en esta partida. Actualizá y reintentá el comando guardado.');
+  if(!setPref(attempts+command.universeId,JSON.stringify(command)))throw Error('Habilitá el almacenamiento local para guardar la operación.');
+}
+
+function render(focus) {
+  app.setAttribute('aria-busy',String(ctx.busy));
+  app.innerHTML=shell(ctx);
+  if(ctx.report){
+    const ball=app.querySelector('#ball');
+    if(ball)ball.style.left=(replayState(ctx.report).frame.x/100)+'%';
+  }
+  if(focus)app.querySelector(focus)?.focus({preventScroll:true});
+}
+
+function message(text) {
+  feedback.textContent=text;
+}
+
+function friendly(error) {
+  return errorLabels[error?.message]??error?.message??String(error);
+}
+
+async function task(label,fn,focus) {
+  if(ctx.busy)return;
+  ctx.busy=true;
+  render();
+  message(label+'…');
+  try{return await fn()}
+  catch(error){message('Error: '+friendly(error))}
+  finally{
+    ctx.busy=false;
+    render(focus);
+  }
+}
+
+function syncAttempt() {
+  const saved=storedAttempt(ctx.view.universeId);
+  ctx.pending=saved.kind==='PENDING'?saved.command:null;
+  ctx.blocked=saved.kind!=='NONE';
+  return saved;
+}
+
+function draftKey() {
+  return 'urba-manager-draft:'+ctx.view.universeId;
+}
+
+function readDraft() {
+  try{return JSON.parse(getPref(draftKey()))}
+  catch{return null}
+}
+
+function saveDraft() {
+  if(ctx.lineup)setPref(draftKey(),JSON.stringify({...ctx.lineup,tactic:ctx.tactic}));
+}
+
+function updateCareer(view) {
+  ctx.view=view;
+  ctx.club=view.managedTeamId;
+  if(ctx.lineup&&!view.fixtures.some(f=>f.fixtureId===ctx.lineup.fixtureId&&f.status==='PENDING'))ctx.lineup=null;
+}
+
+async function init(create) {
+  const id=(app.querySelector('#universe')?.value??ctx.idInput).trim();
+  if(!validId(id)){
+    message('Ingresá un nombre de hasta 32 caracteres, sin espacios ni tildes. Ejemplo: mi-primera-temporada.');
+    return;
+  }
+  ctx.idInput=id;
+  await task(create?'Creando partida':'Cargando partida',async()=>{
+    game??=await openCareer(db);
+    let view;
+    try{view=await game.read(id)}
+    catch(error){if(error.message!=='UNIVERSE_NOT_FOUND')throw error}
+    if(create&&view){message('La partida ya existe. Usá Continuar partida.');return}
+    if(!create&&!view){message('No existe esa partida. Podés crearla.');return}
+    if(create){
+      const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+      view=await game.create({edition:{universeId:id,clubCount:4},seed,constraints:[],managedTeamId:ctx.teamChoice});
+    }
+    updateCareer(view);
+    if(!ctx.club){
+      const previous=getPref(legacyPref+id);
+      ctx.teamChoice=view.clubs.some(c=>c.teamId===previous)?previous:view.clubs[0].teamId;
+    }
+    const saved=syncAttempt();
+    setPref(last,id);
+    const draft=readDraft();
+    ctx.tactic=Object.hasOwn(tacticLabels,draft?.tactic)?draft.tactic:'balanced';
+    ctx.tab='Inicio';
+    if(saved.kind==='PENDING')message('Operación pendiente recuperada. Reintentala antes de continuar.');
+    else if(saved.kind==='INVALID')message('El intento guardado está dañado. La partida queda protegida contra cambios.');
+    else message('');
+  });
+}
+
+async function refresh() {
+  updateCareer(await game.read(ctx.view.universeId));
+  return syncAttempt();
+}
+
+async function execute(command) {
+  if(ctx.blocked&&!ctx.pending)return false;
+  if(!ctx.pending){
+    try{saveAttempt(command)}
+    catch(error){message(error.message);return false}
+    ctx.pending=command;
+  }
+  return task('Guardando y verificando operación',async()=>{
+    let outcome;
+    try{outcome=await game.execute(command)}
+    catch(error){
+      ctx.blocked=true;
+      message('No se pudo confirmar la operación ('+friendly(error)+'). Reintentá el mismo comando.');
+      return false;
+    }
+    ctx.blocked=true;
+    try{await refresh()}
+    catch(error){
+      message('No se pudo actualizar la partida. Reintentá la operación guardada.');
+      return false;
+    }
+    if(!['COMMITTED','REPLAY','REJECTED','STALE_REVISION','IDEMPOTENCY_CONFLICT'].includes(outcome.kind)){
+      message('Respuesta desconocida. El intento se conservó para reintentar.');
+      return false;
+    }
+    if(!clearPref(attempts+command.universeId)){
+      message('No se pudo limpiar el intento persistido. No inicies otra operación.');
+      return false;
+    }
+    ctx.pending=null;
+    ctx.blocked=false;
+    const notices={
+      COMMITTED:'Guardado confirmado',REPLAY:'Operación ya registrada. Vista actualizada.',
+      REJECTED:'Operación rechazada: '+(outcome.receipt?.reasonCodes??[]).map(code=>errorLabels[code]??code).join(', '),
+      STALE_REVISION:'La partida cambió en otra pestaña. Revisá la vista actualizada.',
+      IDEMPOTENCY_CONFLICT:'La operación entró en conflicto con otra pestaña.'
+    };
+    message(notices[outcome.kind]);
+    return outcome.kind==='COMMITTED'||outcome.kind==='REPLAY'&&outcome.receipt?.accepted;
+  });
+}
+
+function command(type,payload) {
+  return {universeId:ctx.view.universeId,commandId:crypto.randomUUID(),expectedRevision:ctx.view.revision,type,payload};
+}
+
+function stopReplay() {
+  clearInterval(replayTimer);
+  if(ctx.report)ctx.report.running=false;
+}
+
+function toTab(tab,focus=true) {
+  stopReplay();
+  ctx.profile=null;
+  ctx.report=null;
+  ctx.tab=tab;
+  ctx.menu=false;
+  render(focus?'[aria-current="page"]':undefined);
+  window.scrollTo(0,0);
+}
+
+async function selectFixture(fixtureId) {
+  if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de preparar el equipo.');return}
+  if(status(ctx).own?.fixtureId!==fixtureId){message('Prepará el XV cuando se abra esa fecha.');return}
+  toTab('Táctica',false);
+  await task('Preparando el XV',async()=>{
+    await refresh();
+    if(ctx.blocked||status(ctx).own?.fixtureId!==fixtureId)throw Error('La fecha cambió. Revisá el calendario.');
+    const selection=await game.selection(ctx.view.universeId,fixtureId);
+    if(selection.status!=='READY')throw Error(selection.reason??selection.status);
+    if(selection.revision!==ctx.view.revision){await refresh();throw Error('Actualizá el XV para esta fecha.')}
+    const own=selection.teams.find(t=>t.teamId===ctx.club);
+    const starters=own.starters.map(p=>p.playerId);
+    const bench=own.bench.map(p=>p.playerId);
+    const draft=readDraft();
+    const squad=ctx.view.players.filter(p=>p.teamId===ctx.club);
+    if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===8){
+      const ids=new Set([...draft.starters,...draft.bench]);
+      if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
+        ctx.lineup={fixtureId,starters:draft.starters,bench:draft.bench};
+        message('XV cargado.');
+        return;
+      }
+    }
+    ctx.lineup={fixtureId,starters,bench};
+    saveDraft();
+    message('XV sugerido listo para editar.');
+  });
+}
+
+async function showReport(fixtureId,replay=false) {
+  const f=ctx.view.fixtures.find(row=>row.fixtureId===fixtureId&&row.status==='COMPLETED');
+  if(!f)return;
+  stopReplay();
+  ctx.profile=null;
+  await task('Cargando el informe',async()=>{
+    const report=await game.matchReport(ctx.view.universeId,fixtureId);
+    ctx.report={f,...report,index:replay?0:report.frames.length-1,running:false};
+    message(replay?'Guardado confirmado':'');
+  });
+  if(replay&&ctx.report?.f.fixtureId===fixtureId)startReplay();
+  window.scrollTo(0,0);
+}
+
+function startReplay() {
+  const report=ctx.report;
+  if(report.index===report.frames.length-1)report.index=0;
+  report.running=true;
+  render('[data-action="replay-toggle"]');
+  replayTimer=setInterval(()=>{
+    if(!ctx.report||ctx.busy||!report.running){stopReplay();return}
+    report.index=Math.min(report.index+3,report.frames.length-1);
+    if(report.index===report.frames.length-1)stopReplay();
+    const focus=document.activeElement?.dataset.action;
+    render(focus?.startsWith('replay-')?'[data-action="'+focus+'"]':undefined);
+  },360);
+}
+
+async function play(f,manual) {
+  if(!f||ctx.pending||ctx.blocked)return;
+  if(status(ctx).training.length){
+    toTab('Entrenamiento');
+    message('Resolvé los entrenamientos de la fecha antes de jugar.');
+    return;
+  }
+  const payload={fixtureId:f.fixtureId};
+  if(manual){
+    if(ctx.lineup?.fixtureId!==f.fixtureId){await selectFixture(f.fixtureId);return}
+    const {starters,bench}=ctx.lineup;
+    payload.selection={starters,bench};
+    payload.tactic=ctx.tactic;
+  }
+  if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);
+}
+
+async function closeRound() {
+  const info=status(ctx);
+  if(info.finished||ctx.pending||ctx.blocked)return;
+  if(info.pending.length&&!confirm('¿Cerrar la fecha con '+info.pending.length+' partidos pendientes? Quedarán sin resultado.'))return;
+  const dispositions=info.pending.map(f=>({fixtureId:f.fixtureId,status:'NOT_PLAYED',reason:'Cierre explícito de fecha'}));
+  await execute(command('CLOSE_WEEK',{day:(info.round-1)*7+6,dispositions}));
+}
+
+async function advance() {
+  if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de continuar.');return}
+  const info=status(ctx);
+  if(info.finished)return;
+  if(info.training.length){toTab('Entrenamiento');return}
+  if(info.own){
+    if(ctx.tab==='Táctica'&&ctx.lineup?.fixtureId===info.own.fixtureId&&!ctx.report){await play(info.own,true);return}
+    await selectFixture(info.own.fixtureId);
+    return;
+  }
+  const rival=info.pending[0];
+  if(rival){
+    toTab('Calendario',false);
+    await play(rival,false);
+    return;
+  }
+  stopReplay();
+  ctx.report=null;
+  await closeRound();
+  toTab('Inicio');
+}
+
+app.addEventListener('input',event=>{
+  const input=event.target;
+  if(input.id==='universe')ctx.idInput=input.value;
+  if(input.id==='minutes')ctx.minutes=input.value;
+});
+app.addEventListener('change',event=>{
+  const input=event.target;
+  if(input.id==='replay-range'&&ctx.report){
+    stopReplay();
+    ctx.report.index=Number(input.value);
+    render('#replay-range');
+    return;
+  }
+  if(input.id==='minutes')ctx.minutes=input.value;
+  if(input.name==='career-team')ctx.teamChoice=input.value;
+  if(input.id==='position'){ctx.filter=input.value;render('#position')}
+  if(input.id==='training-focus')ctx.focus=input.value;
+  if(input.id==='training-day')ctx.trainingDay=Number(input.value);
+  if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
+  if(input.dataset.slot!==undefined&&ctx.lineup){
+    const index=Number(input.dataset.slot);
+    const benchIndex=ctx.lineup.bench.indexOf(input.value);
+    if(benchIndex<0)return;
+    [ctx.lineup.starters[index],ctx.lineup.bench[benchIndex]]=[input.value,ctx.lineup.starters[index]];
+    saveDraft();
+    render('[data-slot="'+index+'"]');
+  }
+});
+
+app.addEventListener('click',async event=>{
+  const button=event.target.closest('button[data-action]');
+  if(!button||ctx.busy)return;
+  const action=button.dataset.action;
+  if(action==='create'||action==='load'){await init(action==='create');return}
+  if(action==='retry'){if(ctx.pending)await execute(ctx.pending);return}
+  if(action==='leave'){
+    if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de cambiar de partida.');return}
+    stopReplay();
+    Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,menu:false,filter:'',allDates:false,trainingDay:0});
+    message('');
+    render('#universe');
+    return;
+  }
+  if(action==='claim'){await execute(command('MANAGE',{teamId:ctx.teamChoice}));return}
+  if(action==='refresh'){await task('Verificando guardado',async()=>{const saved=await refresh();message(saved.kind==='NONE'?'Vista actualizada.':'Hay una operación pendiente o dañada.')});return}
+  if(action==='menu'){ctx.menu=!ctx.menu;render('[data-action="menu"]');return}
+  if(action==='tab'){toTab(button.dataset.tab);return}
+  if(action==='advance'){await advance();return}
+  if(action==='profile'){ctx.profile=button.dataset.player;render();window.scrollTo(0,0);return}
+  if(action==='profile-back'){ctx.profile=null;render();return}
+  if(action==='selection'){await selectFixture(button.dataset.fixture);return}
+  if(action==='position'){
+    const slot=Number(button.dataset.position)-1;
+    if(!ctx.lineup){const f=status(ctx).own;if(f)await selectFixture(f.fixtureId)}
+    const select=app.querySelector('[data-slot="'+slot+'"]');
+    select?.scrollIntoView({block:'nearest'});select?.focus();
+    return;
+  }
+  if(action==='bench'){
+    const i=Number(button.dataset.index), j=i+Number(button.dataset.step);
+    [ctx.lineup.bench[i],ctx.lineup.bench[j]]=[ctx.lineup.bench[j],ctx.lineup.bench[i]];
+    saveDraft();render();return;
+  }
+  if(action==='all-dates'){ctx.allDates=!ctx.allDates;render('[data-action="all-dates"]');return}
+  if(action==='report'){await showReport(button.dataset.fixture);return}
+  if(action==='report-back'){toTab(ctx.tab);return}
+  if(action==='replay-toggle'){
+    if(ctx.report.running){stopReplay();render('[data-action="replay-toggle"]')}
+    else startReplay();
+    return;
+  }
+  if(action==='replay-end'){stopReplay();ctx.report.index=ctx.report.frames.length-1;render('[data-action="replay-end"]');return}
+  if(ctx.pending||ctx.blocked)return;
+  if(action==='train'||action==='skip-training'){
+    const day=Number(app.querySelector('#training-day')?.value);
+    ctx.minutes=app.querySelector('#minutes')?.value??ctx.minutes;
+    const minutes=Number(ctx.minutes);
+    if(!status(ctx).training.includes(day)||action==='train'&&(!Number.isInteger(minutes)||minutes<1||minutes>100)){
+      message('Ingresá entre 1 y 100 minutos para una sesión pendiente.');return;
+    }
+    const completed=await execute(command('TRAIN',{day,plan:action==='train'?{focus:ctx.focus,minutes}:null}));
+    if(completed)ctx.trainingDay=0;
+    return;
+  }
+  if(action==='play'){await play(status(ctx).own,true);return}
+  if(action==='simulate-rival'){
+    if(status(ctx).own){message('Disputá primero el partido de tu club.');return}
+    await play(status(ctx).pending[0],false);return;
+  }
+  if(action==='close')await closeRound();
+});
+
+window.addEventListener('beforeunload',event=>{
+  if(ctx.pending||ctx.busy){event.preventDefault();event.returnValue=''}
 });
 render();

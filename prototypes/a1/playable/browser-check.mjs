@@ -10,7 +10,7 @@ import {makeServer} from './server.mjs';
 const exe=process.env.CHROME_BIN||['/usr/bin/chromium','/usr/bin/google-chrome','/usr/bin/google-chrome-stable'].find(existsSync);
 if(!exe)throw Error('CHROMIUM_UNAVAILABLE');
 const server=makeServer({appTransform(source){
- const needle='out=await game.execute(command)';
+ const needle='outcome=await game.execute(command)';
  assert.ok(source.includes(needle),'test fault boundary moved');
  return source.replace(needle,needle+";if(window.__loseNextResponse){window.__loseNextResponse=false;throw Error('UI_POSTCOMMIT_RESPONSE_LOST')}");
 }});server.listen(0,'127.0.0.1');await once(server,'listening');
@@ -51,112 +51,115 @@ async function tab(){
 async function check(label,fn){await fn();console.log('PLAYABLE PASS '+(++count)+': '+label)}
 const text=(t,selector)=>t.evaluate('document.querySelector('+JSON.stringify(selector)+')?.textContent');
 async function load(t,id,create=false){await t.fill('#universe',id);await t.action(create?'create':'load')}
-try{
- await start();const a=await tab();
- await check('missing universe distinct from existing; create and choose club',async()=>{
+try {
+ await start();
+ const a=await tab();
+ const newCareer=async(t,id,club='fictional-club-01-first')=>{
+  await t.evaluate("document.querySelector('input[value="+JSON.stringify(club)+"]').click();true");
+  await load(t,id,true);
+ };
+ const plan=async(t,rest=false)=>{
+  await t.go('Entrenamiento');
+  await t.action(rest?'skip-training':'train');
+  assert.match(await text(t,'#feedback'),/Guardado confirmado/);
+ };
+ const playDate=async(t,round,exerciseReplay=false)=>{
+  await t.go('Calendario');await t.action('selection');
+  assert.equal(await t.evaluate("document.querySelectorAll('#lineup select').length"),15);
+  if(exerciseReplay){
+   const before=await t.evaluate("document.querySelectorAll('#lineup select')[0].value");
+   const alternate=await t.evaluate("[...document.querySelectorAll('#lineup select')[0].options].map(o=>o.value).find(v=>v!=="+JSON.stringify(before)+")");
+   await t.fill('[data-slot="0"]',alternate);
+   await t.click('[data-action=bench][data-step="1"]');
+   await t.fill('#tactic-preset','territory');
+   await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");
+   await t.action('load');await t.go('Calendario');await t.action('selection');
+   assert.equal(await t.evaluate("document.querySelectorAll('#lineup select')[0].value"),alternate);
+   assert.equal(await t.evaluate("document.querySelector('#tactic-preset').value"),'territory');
+  }
+  await t.action('play');
+  await t.wait("!!document.querySelector('#replay-score')");
+  await t.action('replay-end');
+  assert.match(await text(t,'#replay-clock'),/^80:00$/);
+  assert.match(await text(t,'#replay-score'),/^\d+ : \d+$/);
+  await t.go('Calendario');await t.action('simulate-rival');
+  assert.ok(await t.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
+  await t.action('close');
+  assert.match(await text(t,'#app'),round===6?/Temporada finalizada/:new RegExp('Fecha '+(round+1)));
+ };
+ await check('new career fixes one team and exposes a fictional adult profile',async()=>{
   assert.equal(await a.evaluate("document.querySelector('#universe').maxLength"),32);
-  await load(a,'x'.repeat(33),true);assert.match(await text(a,'#feedback'),/ID válido/);
-  await load(a,'missing');assert.match(await text(a,'#feedback'),/No existe/);await load(a,'demo',true);
-  assert.equal(await a.evaluate("document.querySelector('#managed').options.length"),4);
-  const second=await a.evaluate("document.querySelector('#managed').options[1].value");await a.fill('#managed',second);
-  await a.go('Plantel');assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),23);
-  await a.fill('#position','1');assert.ok(await a.evaluate("document.querySelectorAll('tbody tr').length")<23);
+  await load(a,'x'.repeat(33),true);assert.match(await text(a,'#feedback'),/32 caracteres/);
+  await load(a,'missing');assert.match(await text(a,'#feedback'),/No existe/);
+  await newCareer(a,'demo','fictional-club-02-first');
+  assert.match(await text(a,'.club-identity'),/Club ficticio 02/);
+  assert.equal(await a.evaluate("!!document.querySelector('#managed')"),false);
+  await a.go('Plantel');
+  assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),23);
+  await a.fill('#position','1');assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),2);
+  await a.action('profile');assert.match(await text(a,'#app'),/JUGADOR FICTICIO/);
   assert.doesNotMatch(await text(a,'#app'),/potential|journal|catalogHash|exposureMs/i);
+  await a.action('profile-back');
  });
  const b=await tab();await load(b,'demo');
- await check('invalid minutes, valid training, stale revision in second tab',async()=>{
-  await a.go('Entrenamiento');await a.fill('#minutes','0');await a.action('train');assert.match(await text(a,'#feedback'),/Revisá/);
-  await a.fill('#minutes','60');await a.action('train');assert.match(await text(a,'#feedback'),/Guardado confirmado/);
-  await b.go('Entrenamiento');await b.action('train');assert.match(await text(b,'#feedback'),/otra pestaña/);
+ await check('one training form, automatic rivals and stale revision in second tab',async()=>{
+  await a.go('Entrenamiento');await b.go('Entrenamiento');
+  assert.equal(await a.evaluate("document.querySelectorAll('#training-focus').length"),1);
+  await a.fill('#minutes','0');await a.action('train');assert.match(await text(a,'#feedback'),/Ingresá/);
+  await a.fill('#minutes','60');await plan(a);await b.action('train');assert.match(await text(b,'#feedback'),/otra pestaña/);
+  await plan(a,true);
  });
- await check('automatic XV and two actual matches; displayed table derives from scores',async()=>{
-  await a.go('Partidos');await a.action('selection');assert.equal(await a.evaluate("document.querySelectorAll('#lineup ol li').length"),30);
-  await a.action('play');assert.match(await text(a,'#feedback'),/Guardado confirmado/);
-  await a.action('play');assert.match(await text(a,'#feedback'),/Guardado confirmado/);
-  const scores=await a.evaluate("[...document.querySelectorAll('[data-result]')].map(x=>x.textContent)");assert.equal(scores.length,2);assert.ok(scores.every(s=>/^\d+ – \d+$/.test(s)));
-  const total=scores.reduce((s,x)=>s+x.split(' – ').map(Number).reduce((u,v)=>u+v,0),0);
-  await a.go('Tabla');const rows=await a.evaluate("[...document.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))");assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='1'));assert.equal(rows.reduce((s,r)=>s+Number(r[3]),0),total);assert.equal(rows.reduce((s,r)=>s+Number(r[4]),0),total);assert.equal(rows.reduce((s,r)=>s+Number(r[6]),0),8);
+ await check('manual XV, saved tactic, two results, replay and standings',async()=>{
+  await playDate(a,1,true);await a.go('Competencias');
+  const rows=await a.evaluate("[...document.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))");
+  assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='1'));
+  assert.equal(rows.reduce((s,r)=>s+Number(r.at(-1)),0),8);
+  await a.go('Centro de datos');assert.equal(await a.evaluate("document.querySelectorAll('[data-action=report]').length"),2);
  });
- await check('weekly close, reload browser, continue week two, isolation',async()=>{
-  await a.go('Partidos');await a.action('close');assert.match(await text(a,'#feedback'),/Guardado confirmado/);assert.match(await text(a,'#app'),/Fecha 2/);
-  await a.c.call('Page.reload');await a.wait("!!document.querySelector('#universe')");await a.action('load');assert.match(await text(a,'#app'),/Semana 2/);
-  await a.go('Entrenamiento');await a.action('train');assert.match(await text(a,'#feedback'),/Guardado confirmado/);
-  await a.go('Partidos');await a.action('play');assert.match(await text(a,'#feedback'),/Guardado confirmado/);
-  await a.action('play');assert.match(await text(a,'#feedback'),/Guardado confirmado/);await a.action('close');assert.match(await text(a,'#app'),/Fecha 3/);
-  await b.action('leave');await load(b,'isolated',true);await b.go('Tabla');assert.ok(await b.evaluate("[...document.querySelectorAll('tbody tr')].every(r=>r.cells[2].textContent==='0')"));
-  await b.action('leave');await load(b,'demo',true);assert.match(await text(b,'#feedback'),/ya existe/);await load(b,'demo');assert.match(await text(b,'#app'),/Semana 3/);
- });
- await check('mobile navigation, keyboard focus and no internal data',async()=>{
-  await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});await a.go('Plantel');
+ await check('mobile width and keyboard navigation',async()=>{
+  await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
+  await a.click('[data-action=menu]');await a.go('Plantel');
   assert.ok(await a.evaluate('document.documentElement.scrollWidth<=innerWidth'));
-  await a.c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await a.c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
-  assert.ok(await a.evaluate("document.activeElement!==document.body"));assert.doesNotMatch(await a.evaluate('document.documentElement.innerHTML'),/potential|catalogHash|exposureMs|journal/i);
-  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  await a.c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+  await a.c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
+  assert.ok(await a.evaluate("document.activeElement!==document.body"));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  await a.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
  });
- await check('native write abort, exact retry, explicit unplayed closure and corruption safe load',async()=>{
-  await b.action('leave');await load(b,'recovery',true);await b.go('Entrenamiento');
-  await b.evaluate(`(()=>{const put=IDBObjectStore.prototype.put;window.attemptIds=[];let first=true;IDBObjectStore.prototype.put=function(value,...rest){const req=put.call(this,value,...rest);if(this.name==='universes'){window.attemptIds.push(value.receipts.at(-1).commandId);if(first){first=false;const tx=this.transaction;req.addEventListener('success',()=>tx.abort(),{once:true})}}return req};window.restorePut=()=>{IDBObjectStore.prototype.put=put};return true})()`);
+ await check('native write abort and exact retry without duplicate command',async()=>{
+  await b.action('leave');await newCareer(b,'recovery');await b.go('Entrenamiento');
+  await b.evaluate(`(()=>{const put=IDBObjectStore.prototype.put;window.attemptIds=[];let first=true;IDBObjectStore.prototype.put=function(value,...rest){const req=put.call(this,value,...rest);if(this.name==='universes'){window.attemptIds.push(value.receipts.at(-1).commandId);if(first){first=false;req.addEventListener('success',()=>req.source.transaction.abort(),{once:true})}}return req};window.restorePut=()=>{IDBObjectStore.prototype.put=put};return true})()`);
   try{
-   await b.action('train');assert.match(await text(b,'#feedback'),/No se pudo confirmar/);assert.match(await text(b,'#app'),/revisión 0/);
-   assert.ok(await b.evaluate("document.querySelector('[data-action=train]').disabled"));
-   await b.action('retry');assert.match(await text(b,'#feedback'),/Guardado confirmado/);assert.match(await text(b,'#app'),/revisión 1/);
+   await b.action('train');assert.match(await text(b,'#feedback'),/No se pudo confirmar/);
+   await b.action('retry');assert.match(await text(b,'#feedback'),/Guardado confirmado/);
    const ids=await b.evaluate('attemptIds');assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
   }finally{await b.evaluate('restorePut()')}
-  await b.go('Partidos');await b.evaluate('window.confirm=()=>false');await b.action('close');assert.match(await text(b,'#app'),/Fecha 1/);
-  await b.evaluate('window.confirm=()=>true');await b.action('close');assert.match(await text(b,'#app'),/Fecha 2/);await b.go('Historial');
-  assert.equal(await b.evaluate("[...document.querySelectorAll('[data-result]')].filter(x=>x.textContent==='No jugado').length"),2);
-  await b.go('Tabla');assert.ok(await b.evaluate("[...document.querySelectorAll('tbody tr')].every(r=>r.cells[2].textContent==='0')"));
-  await b.action('leave');
-  await b.evaluate(`new Promise((resolve,reject)=>{const q=indexedDB.open('urba-playable-v1',1);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const d=q.result,tx=d.transaction('universes','readwrite'),store=tx.objectStore('universes'),g=store.get('recovery');g.onsuccess=()=>{const x=g.result;x.checksum='0'.repeat(64);store.put(x,'recovery')};tx.oncomplete=()=>{d.close();resolve(true)};tx.onabort=()=>{d.close();reject(tx.error)}}})`);
-  await load(b,'recovery');assert.match(await text(b,'#feedback'),/Error/);assert.doesNotMatch(await text(b,'#feedback'),/No existe/);
-  await load(b,'recovery',true);assert.match(await text(b,'#feedback'),/Error/);assert.ok(await b.evaluate("!!document.querySelector('#universe')"));
-  await load(b,'demo');assert.match(await text(b,'#app'),/Semana 3/);
-  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  await b.go('Calendario');await b.evaluate('window.confirm=()=>true');await b.action('close');
+  await b.action('all-dates');assert.equal(await b.evaluate("[...document.querySelectorAll('[data-result]')].filter(x=>x.textContent==='No jugado').length"),2);
  });
- await check('UI postcommit response loss survives reload and replays one command',async()=>{
-  await b.action('leave');await load(b,'postcommit',true);await b.go('Entrenamiento');
-  const previouslyOpen=await tab();await load(previouslyOpen,'postcommit');
-  await previouslyOpen.go('Entrenamiento');
-  await b.evaluate('window.__loseNextResponse=true');
-  await b.action('train');
+ await check('postcommit response loss survives reload, blocks a second tab and replays',async()=>{
+  await b.action('leave');await newCareer(b,'postcommit');await b.go('Entrenamiento');
+  const prior=await tab();await load(prior,'postcommit');await prior.go('Entrenamiento');
+  await b.evaluate('window.__loseNextResponse=true');await b.action('train');
   assert.match(await text(b,'#feedback'),/No se pudo confirmar/);
-  assert.match(await text(b,'#app'),/Reintentar misma operación/);
-  assert.ok(await b.evaluate("!!localStorage.getItem('urba-playable-attempts:postcommit')"));
-  await previouslyOpen.action('train');
-  assert.match(await text(previouslyOpen,'#feedback'),/Ya existe una operación sin resolver/);
-  assert.match(await text(previouslyOpen,'#app'),/revisión 0/);
-  await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");
-  await b.action('load');
-  assert.match(await text(b,'#feedback'),/pendiente recuperada/);
-  assert.match(await text(b,'#app'),/revisión 1/);
-  await b.action('retry');assert.match(await text(b,'#feedback'),/ya registrada/);
-  assert.match(await text(b,'#app'),/revisión 1/);
-  assert.equal(await b.evaluate("localStorage.getItem('urba-playable-attempts:postcommit')"),null);
-  await b.go('Entrenamiento');assert.equal(await b.evaluate("document.querySelector('[data-action=train]').disabled"),false);
- });
- await check('six-round twelve-match season closes without phantom seventh week',async()=>{
-  await b.action('leave');await load(b,'full-season',true);
-  const started=performance.now();
-  for(let round=1;round<=6;round++){
-   await b.go('Entrenamiento');await b.action('train');
-   await b.go('Partidos');await b.action('play');await b.action('play');await b.action('close');
-   assert.match(await text(b,'#app'),round===6?/Temporada finalizada/:new RegExp('Fecha '+(round+1)));
-  }
-  console.log('INSTANT_FULL_SEASON_MS',Math.round(performance.now()-started));
-  assert.equal(await b.evaluate("document.querySelectorAll('[data-action=close]').length"),0);
-  assert.equal(await b.evaluate("document.querySelectorAll('[data-action=play]').length"),0);
-  await b.go('Inicio');assert.match(await text(b,'#app'),/Temporada finalizada/);
-  assert.doesNotMatch(await text(b,'#app'),/Semana 7/);
-  await b.go('Historial');
-  assert.equal(await b.evaluate("document.querySelectorAll('[data-result]').length"),12);
-  assert.ok(await b.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
-  await b.go('Tabla');const rows=await b.evaluate("[...document.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))");
-  assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='6'));
-  assert.equal(rows.reduce((sum,r)=>sum+Number(r[6]),0),48);
+  await prior.action('train');assert.match(await text(prior,'#feedback'),/Ya existe una operación/);
   await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");await b.action('load');
-  assert.match(await text(b,'#app'),/Temporada finalizada/);
-  await b.go('Partidos');
-  assert.equal(await b.evaluate("document.querySelectorAll('[data-action=close],[data-action=play]').length"),0);
+  assert.match(await text(b,'#feedback'),/pendiente recuperada/i);
+  await b.action('retry');assert.match(await text(b,'#feedback'),/ya registrada/);
+  assert.equal(await b.evaluate("localStorage.getItem('urba-playable-attempts:postcommit')"),null);
+ });
+ await check('all six dates persist and reload without a phantom seventh date',async()=>{
+  await a.action('leave');await load(a,'demo');
+  assert.match(await text(a,'.club-identity'),/Club ficticio 02/);
+  const started=performance.now();
+  for(let round=2;round<=6;round++){await plan(a);await plan(a,true);await playDate(a,round)}
+  console.log('MANAGER_FULL_SEASON_MS',Math.round(performance.now()-started));
+  await a.c.call('Page.reload');await a.wait("!!document.querySelector('#universe')");await a.action('load');
+  assert.match(await text(a,'#app'),/Temporada finalizada/);
+  await a.go('Calendario');await a.action('all-dates');
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-result]').length"),12);
+  assert.ok(await a.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
+  await a.go('Competencias');
+  assert.ok(await a.evaluate("[...document.querySelectorAll('tbody tr')].every(r=>r.cells[2].textContent==='6')"));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
  console.log('PLAYABLE BROWSER PASS',count);

@@ -145,7 +145,18 @@ function effective(p){
  return Object.fromEntries(ATTRS.map(k=>{const w=weight[k],t=DOMAINS.reduce((a,d,i)=>a+w[i]*f[d],0),v=DOMAINS.reduce((a,d,i)=>a+w[i]*fit[d],0);return [k,skill(p.attributes[k]*(1-.30*t+.08*(v-.65))*(.90+.10*p.familiarity))]}));
 }
 // Pure adapter. Existing catalog has precisely 23 players: fail closed for a missing roster member.
-export function preparePlayerFixture(s,edition,fixtureId){
+function selectedRoster(players, selection) {
+ if (!selection) return null;
+ const {starters, bench} = selection;
+ ok(exact(selection,['starters','bench'])&&Array.isArray(starters)&&starters.length===15&&Array.isArray(bench)&&bench.length===8,'MANAGER_LINEUP');
+ const ids = [...starters,...bench];
+ ok(new Set(ids).size===23&&players.every(p=>ids.includes(p.playerId)),'MANAGER_LINEUP');
+ const byId = new Map(players.map(p=>[p.playerId,p]));
+ ok(starters.every((id,i)=>byId.get(id).position===i+1),'MANAGER_POSITION');
+ return {starters,bench};
+}
+
+export function preparePlayerFixture(s,edition,fixtureId,manager){
  const e=validateEdition(edition);scope(s,e);const f=e.fixtures.find(x=>x.fixtureId===fixtureId);ok(f,'UNKNOWN_FIXTURE');
  ok(!own(s.confirmed,fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
  const n=advance(s,dayFor(f),e),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
@@ -155,6 +166,8 @@ export function preparePlayerFixture(s,edition,fixtureId){
   const ps=c.players.map(x=>n.players[x.playerId]);
   for(const p of ps){const a=availability(n,p,n.day);if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
    ok(p.teamId===team.teamId&&p.origin==='SYNTHETIC_ADULT'&&p.position===c.players.find(x=>x.playerId===p.playerId).position,'PLAYER_CATALOG');}
+  const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection):null;
+  if (team.teamId===manager?.teamId&&manager.tactics) m.tactics[team.teamId]={...manager.tactics};
   if(blocked.length)continue;
   // For the three front-row positions and other duplicate positions use the fitter
   // eligible player if fully available; schedule the partial player only when feasible.
@@ -164,7 +177,9 @@ export function preparePlayerFixture(s,edition,fixtureId){
    ok(candidates.length>0,'POSITION_OR_FRONT_ROW_SHORTFALL');
    candidates.sort((a,b)=>availability(n,b,n.day).allowedMinutes-availability(n,a,n.day).allowedMinutes||
     (effective(b).carry+effective(b).defense)-(effective(a).carry+effective(a).defense)|| (a.playerId<b.playerId?-1:1));
-   const a=candidates[0],b=candidates[1],cap=availability(n,a,n.day).allowedMinutes;
+   const a=manual?candidates.find(p=>p.playerId===manual.starters[pos-1]):candidates[0];
+   const b=candidates.find(p=>p.playerId!==a.playerId);
+   const cap=availability(n,a,n.day).allowedMinutes;
    starters.push({playerId:a.playerId,position:pos});
    if(b){
     bench.push({playerId:b.playerId,eligiblePositions:[pos]});
@@ -180,6 +195,7 @@ export function preparePlayerFixture(s,edition,fixtureId){
    }
   }
   ok(bench.length===8,'ROSTER_OR_FRONT_ROW_SHORTFALL');
+  if(manual)bench.sort((a,b)=>manual.bench.indexOf(a.playerId)-manual.bench.indexOf(b.playerId));
   team.starters=starters;team.bench=bench;team.plannedSubstitutions=changes.sort((a,b)=>a.period-b.period||a.notBeforeClockMs-b.notBeforeClockMs||(a.outPlayerId<b.outPlayerId?-1:1));
   team.selectionRevision=rev;m.pins.selectionRevisions[team.teamId]=rev;
  }
@@ -205,13 +221,13 @@ function exposures(result,confirmed){
  }
  return out;
 }
-export async function applyPlayerMatch(s,edition,match,result){
+export async function applyPlayerMatch(s,edition,match,result,manager){
  s=captureState(s);match=capture(match);result=capture(result);const e=validateEdition(edition);scope(s,e);
  ok(match?.input?.universeId===s.universeId&&result?.universeId===s.universeId&&result.fixtureId===match.input.fixtureId&&result.resultRevision===match.resultRevision,'MATCH_EXPOSURE_SCOPE');
  const fixtureId=match.input.fixtureId,key=receiptKey('match',fixtureId),digest=await canonicalHash({match,result});
  if(prior(s,key,digest))return s;
  ok(result.status==='COMPLETED','MATCH_NOT_CONFIRMED');
- const prepared=preparePlayerFixture(s,e,fixtureId);ok(prepared.status==='READY'&&equal(prepared.match,match),'MATCH_PINS_MISMATCH');
+ const prepared=preparePlayerFixture(s,e,fixtureId,manager);ok(prepared.status==='READY'&&equal(prepared.match,match),'MATCH_PINS_MISMATCH');
  ok(result.logHash===await canonicalHash(result.events)&&result.inputHash===await canonicalHash(match),'MATCH_HASH_MISMATCH');
  ok(result.engineVersion===match.engineVersion&&result.rngVersion===match.rngVersion,'MATCH_VERSION_MISMATCH');
  const env={universeId:s.universeId,state:initialState(s.universeId,[pinned(match)]),simDate:windowDate(e,prepared.day),eventCursor:0,log:[],cursors:{}};

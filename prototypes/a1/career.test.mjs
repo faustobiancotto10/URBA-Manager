@@ -83,3 +83,45 @@ test('12 weeks, eight clubs, sealed command stream and cold domain replay',{time
  assert.equal(totals.table.reduce((s,t)=>s+t.played,0),96);
  console.log('CAREER_SEASON',JSON.stringify({weeks:12,clubs:8,players:Object.keys(b.state.cycle.players).length,confirmed:totals.results.length,events:b.log.length,revision:b.revision,checksum:b.checksum,canonicalBytes:Buffer.byteLength(canonicalJSON(b)),buildMs:Math.round(buildMs),coldReplayMs:Math.round(performance.now()-replayStart),rssBytes:process.memoryUsage().rss}));
 });
+
+test('managed career locks the club, trains rivals and pins a manual XV and tactic',async()=>{
+ const teamId='fictional-club-02-first';
+ let b=await initialEnvelope(MANIFEST,'career-test',await createCareerInitial({
+  edition:{clubCount:4,universeId:'career-test'},seed,constraints:[],managedTeamId:teamId
+ }));
+ assert.equal((await transition(b,train(b,1))).reasonCodes[0],'MANAGER_SCOPE');
+ assert.equal((await transition(b,cmd(b,'MANAGE',{teamId:'fictional-club-01-first'}))).reasonCodes[0],'MANAGER_SCOPE');
+ assert.equal((await transition(b,cmd(b,'TRAIN',{day:1,plan:{teamId:'fictional-club-01-first',minutes:40,focus:'DEFENSE'}}))).reasonCodes[0],'MANAGER_SCOPE');
+ const trained=await step(b,cmd(b,'TRAIN',{day:1,plan:null}));
+ b=trained.envelope;
+ const players=Object.values(b.state.cycle.players);
+ assert.ok(players.filter(p=>p.teamId===teamId).every(p=>p.trainingMinutes===0));
+ assert.ok(players.filter(p=>p.teamId!==teamId).some(p=>p.trainingMinutes>0));
+ const fixtures=b.state.edition.fixtures.slice(0,2);
+ const f=fixtures.find(row=>row.homeTeamId===teamId||row.awayTeamId===teamId);
+ const other=fixtures.find(row=>row!==f);
+ const club=b.state.edition.clubs.find(c=>c.teamId===teamId);
+ const starters=club.players.slice(0,15).map(p=>p.playerId);
+ const bench=club.players.slice(15).map(p=>p.playerId);
+ [starters[0],bench[0]]=[bench[0],starters[0]];
+ const payload={fixtureId:f.fixtureId,selection:{starters,bench},tactic:'territory'};
+ assert.equal((await transition(b,cmd(b,'PLAY',{...payload,fixtureId:other.fixtureId}))).reasonCodes[0],'MANAGER_SCOPE');
+ assert.equal((await transition(b,cmd(b,'PLAY',{...payload,selection:{bench,starters:[starters[1],starters[0],...starters.slice(2)]}}))).reasonCodes[0],'MANAGER_POSITION');
+ const played=await step(b,cmd(b,'PLAY',payload));
+ assert.equal(played.decision.accepted,true);
+ const pinned=played.envelope.state.cycle.confirmed[f.fixtureId].pinned;
+ assert.deepEqual(pinned.input.teams.find(t=>t.teamId===teamId).starters.map(p=>p.playerId),starters);
+ assert.equal(played.envelope.state.journal.at(-1).payload.tactic,'territory');
+ assert.equal((await createVerifier()(played.envelope)).totals.results.length,1);
+});
+
+test('existing save can lock one club without changing earlier simulation history',async()=>{
+ const before=(await step(await initial(),train(await initial(),1))).envelope;
+ const claimed=await step(before,cmd(before,'MANAGE',{teamId:'fictional-club-04-first'}));
+ assert.equal(claimed.decision.accepted,true);
+ assert.equal(claimed.envelope.state.managedTeamId,'fictional-club-04-first');
+ assert.deepEqual(claimed.envelope.state.cycle.players,before.state.cycle.players);
+ assert.deepEqual(claimed.envelope.state.journal.slice(0,-1),before.state.journal);
+ assert.deepEqual(claimed.envelope.log,before.log);
+ assert.equal((await createVerifier()(claimed.envelope)).envelope.revision,2);
+});

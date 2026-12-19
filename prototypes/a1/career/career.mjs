@@ -1,7 +1,7 @@
 // Experimental career composition. UI never supplies pins, logs, reducers or decisions.
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
 import {makeEdition,validateEdition} from '../competition/catalog.mjs';
-import {ENGINE_VERSION,RNG_VERSION,simulateMatch} from '../match/engine.mjs';
+import {ENGINE_VERSION,RNG_VERSION,simulateMatch,summarize} from '../match/engine.mjs';
 import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayerFixture,applyPlayerMatch,restDay,playerReadModel} from '../players/cycle.mjs';
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
@@ -10,15 +10,38 @@ const eq=(a,b)=>canonicalJSON(a)===canonicalJSON(b);
 const own=(o,k)=>Object.hasOwn(o,k);
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>own(v,k));
 const reject=code=>({accepted:false,reasonCodes:[code]});
+const managedTeam = state => state.managedTeamId ?? state.genesis.managedTeamId ?? null;
+const clubExists = (edition, id) => edition.clubs.some(club => club.teamId === id);
+const includesTeam = (fixture, id) => fixture.homeTeamId === id || fixture.awayTeamId === id;
+export const TACTICS = Object.freeze(Object.fromEntries(Object.entries({
+  balanced: {carryBias:.5,width:.5,defensivePressure:.5,pace:.5,kickBias:.5},
+  territory: {carryBias:.48,width:.38,defensivePressure:.56,pace:.42,kickBias:.84},
+  carries: {carryBias:.84,width:.30,defensivePressure:.64,pace:.40,kickBias:.27},
+  wide: {carryBias:.27,width:.86,defensivePressure:.54,pace:.74,kickBias:.32}
+}).map(([id,tactics])=>[id,Object.freeze(tactics)])));
+
+function rivalPlans(cycle, edition, day, teamId) {
+  return edition.clubs.filter(club=>club.teamId!==teamId).map((club,index)=>{
+    const squad=Object.values(cycle.players).filter(p=>p.teamId===club.teamId);
+    const contactFatigue=squad.reduce((sum,p)=>sum+p.fatigue.CONTACT,0)/squad.length;
+    const focus=contactFatigue>.20?'RECOVERY':day%7===3?'SKILLS':['DEFENSE','SCRUM','SKILLS'][(index+Math.floor(day/7))%3];
+    return {teamId:club.teamId,focus,minutes:focus==='RECOVERY'?35:day%7===3?45:60};
+  });
+}
 export const MANIFEST=Object.freeze({schemaVersion:'career-v1',catalogVersion:'synthetic-clubs-v1',contractsVersion:'career-experimental-v1',engineVersion:ENGINE_VERSION,rulesetId:'synthetic-match-v2',rulesetVersion:'v2',rngVersion:RNG_VERSION,configVersion:VERSION,calibrationVersion:'synthetic-uncalibrated-v1',hashVersion:'restricted-json-sha256-v1'});
 const dateFor=(e,day)=>{const d=new Date(e.startDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+day-5);return d.toISOString().slice(0,10)};
-const businessErrors=new Set(['TRAINING_SCOPE','TRAINING_PLAN','TRAINING_FOCUS','TRAINING_SESSION','TRAINING_ATTENDANCE','MISSING_ATTENDANCE','PLAYER_IDEMPOTENCY_CONFLICT','PLAYER_CLOCK','PENDING_FIXTURES','PENDING_WEEK_CLOSURE','REST_WINDOW','FIXTURE_DISPOSITIONS','FIXTURE_DISPOSITION','FIXTURE_DISPOSITION_SCOPE','UNKNOWN_FIXTURE','FIXTURE_ALREADY_APPLIED','FIXTURE_CLOSED_UNPLAYED','POSITION_OR_FRONT_ROW_SHORTFALL','ROSTER_OR_FRONT_ROW_SHORTFALL']);
-const rejectionCodes=new Set([...businessErrors,'INVALID_CAREER_COMMAND','NO_DOMAIN_CHANGE','ROSTER_UNAVAILABLE','MINUTES_SHORTFALL','MATCH_INTERRUPTED']);
+const businessErrors=new Set(['TRAINING_SCOPE','TRAINING_PLAN','TRAINING_FOCUS','TRAINING_SESSION','TRAINING_ATTENDANCE','MISSING_ATTENDANCE','PLAYER_IDEMPOTENCY_CONFLICT','PLAYER_CLOCK','PENDING_FIXTURES','PENDING_WEEK_CLOSURE','REST_WINDOW','FIXTURE_DISPOSITIONS','FIXTURE_DISPOSITION','FIXTURE_DISPOSITION_SCOPE','UNKNOWN_FIXTURE','FIXTURE_ALREADY_APPLIED','FIXTURE_CLOSED_UNPLAYED','POSITION_OR_FRONT_ROW_SHORTFALL','ROSTER_OR_FRONT_ROW_SHORTFALL','MANAGER_LINEUP','MANAGER_POSITION']);
+const rejectionCodes=new Set([...businessErrors,'INVALID_CAREER_COMMAND','NO_DOMAIN_CHANGE','ROSTER_UNAVAILABLE','MINUTES_SHORTFALL','MATCH_INTERRUPTED','MANAGER_SCOPE','MANAGER_TACTICS']);
 export async function createCareerInitial(options){
   const x=snapshot(options);
-  ok(exact(x,['edition','seed','constraints']),'CAREER_OPTIONS');
+  ok(exact(x,['edition','seed','constraints'])||exact(x,['edition','seed','constraints','managedTeamId']),'CAREER_OPTIONS');
   const e=makeEdition(x.edition), cycle=await createPlayerCycle(e,{seed:x.seed,constraints:x.constraints});
-  return {simDate:dateFor(e,0),seed:cycle.seed,state:{edition:e,genesis:{seed:cycle.seed,constraints:x.constraints},cycle,journal:[]}};
+  const genesis={seed:cycle.seed,constraints:x.constraints};
+  if (own(x,'managedTeamId')) {
+    ok(clubExists(e,x.managedTeamId),'MANAGER_SCOPE');
+    genesis.managedTeamId=x.managedTeamId;
+  }
+  return {simDate:dateFor(e,0),seed:cycle.seed,state:{edition:e,genesis,cycle,journal:[]}};
 }
 // A single deterministic accepted transition; caller passes a verified snapshot.
 // Command is captured before await. No externally supplied match data.
@@ -26,22 +49,50 @@ export async function transition(base,input){
   const b=snapshot(base),c=snapshot(input),{edition:e,cycle:s,journal}=b.state;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null;
+  let claimedTeam=b.state.managedTeamId;
+  const teamId=managedTeam(b.state);
   try{
-    if(c.type==='TRAIN'&&exact(c.payload,['day','plans'])&&Array.isArray(c.payload.plans)){
-      next=await applyTraining(s,e,makeTrainingWindow(s,e,c.payload.day,c.payload.plans));
-    }else if(c.type==='PLAY'&&exact(c.payload,['fixtureId'])&&typeof c.payload.fixtureId==='string'){
-      const p=preparePlayerFixture(s,e,c.payload.fixtureId);
+    if(c.type==='MANAGE'&&exact(c.payload,['teamId'])){
+      if(teamId||!clubExists(e,c.payload.teamId))return reject('MANAGER_SCOPE');
+      claimedTeam=c.payload.teamId;
+      next={...s,revision:s.revision+1};
+    }else if(c.type==='TRAIN'){
+      const {day,plan}=c.payload;
+      let plans;
+      if(teamId){
+        if(!exact(c.payload,['day','plan'])||(plan!==null&&!exact(plan,['focus','minutes'])))return reject('MANAGER_SCOPE');
+        plans=rivalPlans(s,e,day,teamId);
+        if(plan) plans.push({...plan,teamId});
+        if(!plans.length)return reject('TRAINING_PLAN');
+      }else{
+        if(!exact(c.payload,['day','plans'])||!Array.isArray(c.payload.plans))return reject('INVALID_CAREER_COMMAND');
+        plans=c.payload.plans;
+      }
+      next=await applyTraining(s,e,makeTrainingWindow(s,e,day,plans));
+    }else if(c.type==='PLAY'&&typeof c.payload.fixtureId==='string'){
+      const {fixtureId,selection,tactic}=c.payload;
+      let manager;
+      if(!exact(c.payload,['fixtureId'])){
+        if(!exact(c.payload,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
+        const f=e.fixtures.find(x=>x.fixtureId===fixtureId);
+        if(!teamId||!f||!includesTeam(f,teamId))return reject('MANAGER_SCOPE');
+        if(!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
+        manager={teamId,selection,tactics:TACTICS[tactic]};
+      }
+      const p=preparePlayerFixture(s,e,fixtureId,manager);
       if(p.status!=='READY')return reject(p.reason);
       const result=await simulateMatch(p.match);
       if(result.status!=='COMPLETED')return reject('MATCH_INTERRUPTED');
-      next=await applyPlayerMatch(s,e,p.match,result);events=result.events;resultRef=c.payload.fixtureId;
+      next=await applyPlayerMatch(s,e,p.match,result,manager);events=result.events;resultRef=fixtureId;
     }else if(c.type==='CLOSE_WEEK'&&exact(c.payload,['day','dispositions'])){
       next=await restDay(s,e,c.payload.day,c.payload.dispositions);
     }else return reject('INVALID_CAREER_COMMAND');
   }catch(error){if(businessErrors.has(error.message))return reject(error.message);throw error;}
   if(next.revision===s.revision)return reject('NO_DOMAIN_CHANGE');
   ok(next.revision===s.revision+1,'CAREER_REVISION');
-  return {accepted:true,state:{edition:e,genesis:b.state.genesis,cycle:next,journal:[...journal,c]},simDate:dateFor(e,next.day),appendEvents:events,cursors:{commands:next.revision,fixtureEvents:b.log.length+events.length},resultRef};
+  const state={...b.state,cycle:next,journal:[...journal,c]};
+  if(claimedTeam)state.managedTeamId=claimedTeam;
+  return {accepted:true,state,simDate:dateFor(e,next.day),appendEvents:events,cursors:{commands:next.revision,fixtureEvents:b.log.length+events.length},resultRef};
 }
 function aggregates(e,s,log){
   const pins=Object.values(s.confirmed).map(x=>x.pinned);
@@ -59,8 +110,10 @@ export function createVerifier(){
   return async function verify(raw){
     const id=raw.universeId;
     const b=await verifyEnvelope(raw,MANIFEST,id),{state}=b;
-    ok(exact(state,['edition','genesis','cycle','journal'])&&exact(state.genesis,['seed','constraints'])&&Array.isArray(state.journal),'CAREER_STATE');
+    ok((exact(state,['edition','genesis','cycle','journal'])||exact(state,['edition','genesis','cycle','journal','managedTeamId']))&&
+      (exact(state.genesis,['seed','constraints'])||exact(state.genesis,['seed','constraints','managedTeamId']))&&Array.isArray(state.journal),'CAREER_STATE');
     const e=validateEdition(state.edition);
+    if(own(state.genesis,'managedTeamId'))ok(clubExists(e,state.genesis.managedTeamId)&&!own(state,'managedTeamId'),'MANAGER_SCOPE');
     ok(e.universeId===id&&state.genesis.seed===b.seed&&state.cycle.catalogHash===await canonicalHash(e)&&state.cycle.catalogIdentity===canonicalJSON(e),'CAREER_CATALOG_PIN');
     ok(state.journal.length===b.revision&&state.cycle.revision===b.revision,'CAREER_REVISION');
     let rev=0,idx=0;
@@ -88,7 +141,7 @@ export function createVerifier(){
 }
 function model({envelope:b,totals}){
   const {edition:e,cycle:s}=b.state;
-  return snapshot({universeId:b.universeId,revision:b.revision,simDate:b.simDate,day:s.day,week:Math.min(e.roundCount,Math.floor(s.day/7)+1),season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
+  return snapshot({universeId:b.universeId,managedTeamId:managedTeam(b.state),revision:b.revision,simDate:b.simDate,day:s.day,week:Math.min(e.roundCount,Math.floor(s.day/7)+1),season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 const baseChanged=()=>Error('CAREER_BASE_CHANGED');
 // Public API: local career store, narrow UI projection. The adapter remains
@@ -106,6 +159,27 @@ export async function openCareer(name,{signal}={}){
     if(p.status!=='READY')return snapshot({status:p.status,fixtureId,reason:p.reason,blocked:p.blocked});
     return snapshot({status:'READY',fixtureId,revision:b.revision,teams:p.match.input.teams.map(({teamId,starters,bench,plannedSubstitutions})=>({teamId,starters,bench,plannedSubstitutions}))});
   }
+  async function matchReport(id,fixtureId){
+    const {envelope:b}=await checked(id);
+    const confirmed=b.state.cycle.confirmed[fixtureId];
+    if(!own(b.state.cycle.confirmed,fixtureId))throw Error('UNKNOWN_RESULT');
+    const events=b.log.filter(event=>event.fixtureId===fixtureId);
+    const {pins}=confirmed.pinned;
+    const frames=[];
+    let frame;
+    for(const event of events){
+      if(!frame||frame.period!==event.period||frame.clockMs!==event.clockMs){
+        frame={period:event.period,clockMs:event.clockMs,x:event.fieldAfter.x,teamId:event.possessionAfter,events:[]};
+        frames.push(frame);
+      }
+      frame.x=event.fieldAfter.x;
+      frame.teamId=event.possessionAfter;
+      if(['SCORE','SUBSTITUTION','KICK','CARRY','PASS','TURNOVER','SCRUM','LINEOUT','RESTART','PERIOD_END','MATCH_END'].includes(event.type)){
+        frame.events.push({type:event.type,teamId:event.teamId,actorIds:event.actorIds,points:event.type==='SCORE'?event.payload.points:0,kind:event.payload.kind??null});
+      }
+    }
+    return snapshot({frames,stats:summarize(events,pins)});
+  }
   async function execute(input,fault='NONE'){
     const prepared=await prepareCommand(input),c=prepared.command;
     for(let i=0;i<16;i++){
@@ -122,5 +196,5 @@ export async function openCareer(name,{signal}={}){
     }
     throw Error('CAREER_RETRY_LIMIT');
   }
-  return {create,read,selection,execute,close:()=>store.close()};
+  return {create,read,selection,matchReport,execute,close:()=>store.close()};
 }

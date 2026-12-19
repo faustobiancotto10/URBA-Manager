@@ -1,9 +1,17 @@
 # Estado actual — 2026-12-19
 
-Migración a Corcho único. Base main 5135efda6f399f88ab7531babf08d13205c68736. El prototipo jugable NO está en main. No reiniciar desde cero.
+## Continuidad
+Corcho único. PR23 `corcho/unified-portable` está abierto y pendiente de revisión humana. Main observado: `5135efda6f399f88ab7531babf08d13205c68736`. No reanudar mandatos históricos del foro que la migración retiró.
 
-Última entrega de producto: [PR22](https://github.com/faustobiancotto10/URBA-Manager/pull/22), rama experiment/instant-01-juane, SHA ad1431a291ccfdd5b19f33be895391ba571cd5f2, contiene la cadena PR5/6/8/11/12/14/16–22. Handoff histórico [evidencia](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7854022700): CI 50391804226 reportada SUCCESS, temporada sintética 4 clubes, 6 fechas/12 partidos, guardado, recuperación postcommit y UI. Verificar directamente antes de integrar; no se certifica producto ni realismo. Riesgos: intención localStorage y control entre pestañas cooperativos, rendimiento largo, reglas reales y catálogo pendientes. PR10 investigación Top14 2027 ec9a706e4a5f52e1d23428cee0c7c6101f29b0a2 separado.
+## Versión jugable
+Consolidación en curso en `corcho/playable-consolidation`, basada en PR23 `036b525ab106a5444e82b2a90b8c0467c079ba60`. Se importan fuentes, fixtures, pruebas y evidencias de `prototypes/a1/**` del árbol PR22 `ad1431a291ccfdd5b19f33be895391ba571cd5f2`, sin copiar su coordinación ni workflows históricos que dependen de ella. Se añade un workflow unificado para ejecutar la suite del prototipo y un artefacto descargable; la app sigue aislada bajo `prototypes/a1`.
 
-Siguiente objetivo: consolidar la cadena jugable en una rama desde main actualizado, preservando código y pruebas sin reintroducir coordinación retirada. Revisar diferencias, contratos, CI exacta y riesgos; corregir problemas y preparar PR humano. No fusionar automáticamente. Verificar ramas y PR actuales antes de actuar. Después ampliar datos verificados y realismo por prioridades de producto.
+INSTANT-01 CI del árbol de origen verificada: run [50391804226](https://github.com/faustobiancotto10/URBA-Manager/actions/runs/50391804226), SUCCESS sobre el SHA fuente exacto. Verificación del árbol consolidado y CI exacta de esta rama: pendiente.
 
-No quedan agentes que activar. El último escritor Juane declaró CESE; la orden posterior de auditoría queda sustituida al aprobar esta migración. No cerrar ni borrar ramas/PR históricos hasta verificar que su contenido útil está preservado. Estado de migración: candidato pendiente de aprobación humana; actualizar este archivo al integrarlo.
+El servidor conserva localhost como valor predeterminado y permite acceso LAN solo con `URBA_HOST=0.0.0.0`. Esto sirve para probar desde un dispositivo en el mismo Wi-Fi; no es despliegue público.
+
+## Límites
+El universo es ficticio (4 clubes, 6 fechas, 12 partidos, puntuación 4/2/0). Persistencia y recuperación son locales y cooperativas. La revisión de PR22 fue técnica y compartió login con el escritor; no equivale a QA independiente autenticada. No hay autorización para merge, publicación pública ni adopción como simulador real.
+
+## Próximo
+Verificar alcance y pruebas en el candidato exacto; corregir fallos hasta CI verde. Después, ofrecer al usuario el zip producido por Actions y continuar con el siguiente incremento jugable pequeño, manteniendo fuentes y reglas oficiales separadas del fixture sintético.

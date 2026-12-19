@@ -1,6 +1,7 @@
-# Decisiones de fundación (propuestas)
-- Chat-first; Work/Codex bajo necesidad, no cuota garantizada.
-- GitHub privado y un único repositorio; ramas por tarea; visibilidad/publicación solo humana.
-- V2 importado en piloto, no se adopta hasta pruebas adversariales.
-- Separar coordinación del producto, contratos de simulación de su representación visual, datos reales adultos verificados de contenido sintético; juveniles ficticios.
-- Stack del juego por decidir en ronda de diseño; no se impone motor gráfico ni arquitectura de producto en esta fundación.
+# Decisiones
+
+- 2026-12-19: propuesta de migración solicitada por operador a Corcho único, identidad independiente de modelo/proveedor/cuenta. Retirar coordinación multiagente, conservar memoria, historia, contratos, código y pruebas. Aprobación humana pendiente de integración.
+- GitHub privado; ramas revisables; visibilidad, gasto y publicación bajo autorización humana.
+- Separar contratos de simulación y representación visual, datos adultos verificados y contenido sintético; juveniles ficticios.
+- Stack de producto candidato en PR5 y prototipos posteriores, no certificado ni adoptado definitivamente.
+- Las decisiones anteriores de coordinación V2 quedan como historia en Git, no como reglas operativas.

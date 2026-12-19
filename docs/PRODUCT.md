@@ -1,0 +1,15 @@
+# Especificación viva de producto
+Dirección expresada por los propietarios en diciembre de 2026. Implementar incrementalmente, no esperar a cerrar todo el diseño. Los detalles no decididos son hipótesis reversibles, no requisitos aprobados.
+- Carrera: edad, nacionalidad, experiencia y clubes previos; avatar económico con caras, pelo, piel y ropa predefinidos. Sin sistema de idiomas por ahora. Reputación dinámica afecta confianza, expectativas y ofertas; edad no equivale a habilidad.
+- Club: gestión de primera, intermedia y preintermedias; rotación y promoción. Juveniles como fuente principal de renovación, seguimiento de camadas y transición; incorporaciones del interior y otros clubes bajo lógica amateur, no mercado profesional ficticio.
+- Partido: representación 2D ligera para web, causal y legible, con movimientos y fases que permitan reconocer efectos tácticos. Estadísticas coherentes con eventos; sustituciones, ajustes, decisiones de penal (palos, lineout, rápido, otras opciones legales) o delegación al capitán. Velocidad y resúmenes configurables como propuesta.
+- Tácticas: investigar estructuras de ataque y defensa, presión de backs, territorio, cajones, juego aéreo, salida propia, scrum, lineout y breakdown. Editor acotado de jugadas preparadas con movimientos y opciones, aprendizaje por entrenamiento y respuesta rival; no LLM en ejecución.
+- Entrenamiento: distribuir tiempo entre gimnasio, preparación física, técnica, rugby colectivo, táctica y recuperación; cargas y disponibilidad amateur, sin convertir más carga en mejora automática.
+- Vestuario: grupos, liderazgo positivo/negativo, capitán, presión, confianza, relación entrenador-jugador, integración juvenil y cohesión. Efectos explicables, no penalizaciones arbitrarias.
+- Finanzas: socios, cuotas, patrocinio, eventos, instalaciones, mantenimiento, formación y staff; restricciones amateur. No salarios de jugadores asumidos sin investigación.
+- Internacional: convocatorias, ausencias, franquicias, selecciones y competiciones principales; carrera de seleccionador y Mundial más adelante.
+- Historia: conservar títulos reales verificados y registrar títulos simulados; prestigio dinámico afecta socios, atracción y formación, con límites y posibilidad de declive. Evitar ventaja acumulativa irreversible.
+- Datos: adultos reales públicos verificables donde existan; completar huecos con ficticios identificados como tales. Juveniles siempre ficticios; generación de identidades, nombres coherentes, posiciones, personalidad y potencial, persistentes durante la carrera. No inventar datos reales.
+- Interfaz: diseño definitivo pendiente de elección humana; usar interfaz provisional funcional, accesible y ligera. Referencias visuales futuras no bloquean desarrollo.
+## Aceptación transversal
+Cada función debe producir decisiones comprensibles, efectos observables, persistencia y pruebas. Separar verdad simulada de conocimiento del usuario. Registrar hipótesis y feedback. No presentar prototipo como realismo validado.

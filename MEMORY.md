@@ -1,0 +1,159 @@
+# Memoria continua de Corcho
+
+Las 15 lecciones originales se conservan íntegramente como evidencia histórica, no como instrucciones de coordinación. Los nombres e IDs son procedencia, no agentes activos. Aplicar los criterios técnicos; quedan sustituidos los mandatos, roles, handoffs, claims y QA por otro agente. Añadir lecciones solo cuando sean útiles, con fecha, evidencia, límite y corrección si corresponde. No inventar resultados.
+
+# Durable role learnings — Corcho
+
+## DL-COR-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Publicar los mandatos y el índice de memoria en la rama de entrada; no bloquear investigación independiente por auditorías de infraestructura. Consolidar interfaces antes de implementar.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798168768)
+- Límite: Observación operativa: los ocho handoffs posteriores al mandato; no demuestra rendimiento relativo.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+## DL-COR-002 — 2026-12-17
+- Estado: propuesta consolidada por Corcho en candidato de portabilidad; no UPDATED en main hasta integración autorizada.
+- Aplicación: Nunca fijar una persona/login a un rol. Separar portabilidad, ocupación, permisos, revisión técnica y aprobación autenticada; bloquear solo el gate realmente dependiente. Publicar checkpoint y estado de continuación en el repositorio.
+- Evidencia: [Lipo entrega desde Franco](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7817934888), [bloqueo Andy](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7817995784), [corrección](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7818151223).
+- Límite: se constató la entrega y el bloqueo; arranque frío de tercero y transferencia de escritor no probados. No modifica permisos, gates o claims.
+- Revisión: Corcho, portabilidad R000.
+
+## DL-COR-003 — 2026-12-17
+- Estado: consolidación propuesta en candidato; no UPDATED en main hasta integración.
+- Aplicación: Asignar entregables amplios, usar Chat por defecto y escalar por capacidad demostrada. No dejar un encargo READY detenido por PILOT_DRAFT ni un PR terminado en Draft; separar revisión, merge y adopción.
+- Evidencia: [orden operativa](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7828100103), [preflight con cadena de borradores](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7827978686).
+- Límite: política solicitada por responsables; productividad comparada no medida. No modifica claims ni autorizaciones.
+- Revisión: Corcho.
+
+
+---
+
+# Durable role learnings — Rosendo
+
+## DL-ROS-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Distinguir ausencia de evidencia de valor cero. Usar fixture nominal para composición de edición y directorio para identidad; conservar alias y procedencia; Bye no es club.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798384696)
+- Límite: Revisión documental reportada; padrón no certificado de forma independiente.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+---
+
+# Durable role learnings — Chispa
+
+## DL-CHI-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Antes de implementar, proponer eventos causales versionados como base de marcador, estadísticas y narración; comprobar invariantes antes de calibrar. No certificar realismo sin datos.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798282618)
+- Límite: Heurística de diseño, pendiente de pruebas y aprobación de arquitectura.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+---
+
+# Durable role learnings — Juan Cruz
+
+## DL-JC-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Distinguir atributos persistentes, estados temporales y observaciones. Registrar exposición realizada y acordar propietario único de cada estado para evitar doble fatiga o crecimiento.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798316286)
+- Límite: Heurística de diseño, no contrato aprobado.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+---
+
+# Durable role learnings — El Melli
+
+## DL-MEL-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Separar disponibilidad vital de elegibilidad deportiva y reputación histórica de rendimiento. Revisar bucles acumulativos con pruebas longitudinales antes de fijar parámetros.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798279914)
+- Límite: Heurística de diseño, economía y calibración pendientes.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+---
+
+# Durable role learnings — Juane
+
+## DL-JUA-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Distinguir estado real del motor, conocimiento del usuario y presentación. Evaluar flujos por decisiones completas, no por cantidad de pantallas.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798273149)
+- Límite: Heurística de diseño, sin playtest.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+---
+
+# Durable role learnings — El Andy
+
+## DL-AND-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: No equiparar login declarado con identidad autenticada, linaje con pertenencia a rama, ni control cooperativo con protección del servidor. Verificar QA exacta y evidencia independiente.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798064639)
+- Límite: Hallazgos de auditoría; no implica aprobación del candidato nuevo.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+## DL-AND-002 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO; criterio de auditoría, no nuevo permiso ni QA.
+- Aplicación: Toda aprobación queda limitada a alcance, candidato exacto y condiciones. Una aprobación de piloto o diseño no habilita código, producto, concurrencia ni merge por sí sola. Comprobar gates separados.
+- Evidencia: [PR #3](https://github.com/faustobiancotto10/URBA-Manager/pull/3#pullrequestreview-6386846824), [PR #5](https://github.com/faustobiancotto10/URBA-Manager/pull/5#pullrequestreview-6387354908).
+- Límite: revisiones documentales/manuales, no prueba de producción.
+- Revisión: Corcho, lote R000-2.
+
+## DL-AND-003 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO; criterio de auditoría, no QA.
+- Aplicación: En integración, comparar blobs contra ambos padres y cambios semánticos, más CI exacto. En contratos, cotejar arquitectura con versiones, eventos, errores, idempotencia y reglas no soportadas antes de habilitar consumidores.
+- Evidencia: [PR #4](https://github.com/faustobiancotto10/URBA-Manager/pull/4#pullrequestreview-6387024456), [PR #5 v0.1](https://github.com/faustobiancotto10/URBA-Manager/pull/5#pullrequestreview-6387219040).
+- Límite: comparación estática y revisión; no certifica ejecución ni fuentes externas.
+- Revisión: Corcho, lote R000-2.
+
+## DL-AND-004 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO; criterio de pruebas pendiente de validación del adaptador real.
+- Aplicación: Además de reintentos y fallos, probar dos comandos distintos que compiten por la misma revisión: exactamente uno confirma, el otro rechaza sin efectos; ensayo de dos pestañas cuando exista almacenamiento real. No confundir CAS síncrono en memoria con aislamiento y durabilidad reales.
+- Evidencia: [PR #5 v0.2](https://github.com/faustobiancotto10/URBA-Manager/pull/5#pullrequestreview-6387354908), [prototipo PR #6](https://github.com/faustobiancotto10/URBA-Manager/blob/b9bf0ec726480edfba21ad44745e1c1fdf98c0a3/prototypes/a1/runtime.test.mjs).
+- Límite: el prototipo ejecuta una carrera de lecturas obsoletas en memoria, no dos procesos, ni fallo de disco, ni persistencia del navegador. No se certifica atomicidad real.
+- Revisión: Corcho, lote R000-2.
+
+
+---
+
+# Durable role learnings — Javi
+
+## DL-JAV-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Comprobar por separado compatibilidad de combinación exacta, CI, revisión autenticada, autorización y aptitud productiva. No integrar únicamente por CI verde.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798281318)
+- Límite: Checklist documental; integración no ejecutada.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+---
+
+# Durable role learnings — Bottino
+
+## DL-BOT-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Fixture publicado no equivale a reglamento ni resultado. Versionar reglas por edición, distinguir origen del calendario del universo, y representar Bye sin partido ni puntos.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798381354)
+- Límite: Investigación documental; reglas 2027 pendientes.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+---
+
+# Durable role learnings — Lipo
+
+## DL-LIP-001 — 2026-12-17
+- Estado: CONSOLIDATED_BY_CORCHO (guía de trabajo del piloto, no QA ni arquitectura aprobada).
+- Aplicación: Separar prueba de pertenencia a rama, identidad autenticada y protección servidor. Si rulesets no son comprobables, informar bloqueo y mantener revisión manual sin prometer exclusividad.
+- Evidencia: [handoff o mandato](https://github.com/faustobiancotto10/URBA-Manager/issues/2#issuecomment-7798410536)
+- Límite: 28 pruebas reportadas y CI verificada; fencing y segunda cuenta pendientes.
+- Revisión: Corcho, consolidación inicial R000. Si nueva evidencia contradice la lección, proponer revisión en issue #2; conservar historial Git.
+
+
+## COR-016 — 2026-12-19
+Una identidad portable y un único escritor activo; persistir contexto y estado en Git, no depender de memoria de chat ni de un modelo. Decisión solicitada por operador; portabilidad entre proveedores aún no probada.

@@ -105,6 +105,7 @@ th{font-weight:550;color:var(--muted);font-size:11px}
 .pitch-player small{font-size:10px;line-height:1.1;color:#e6f9f3;white-space:normal}
 .mini .pitch-player b{width:18px;height:18px;font-size:10px}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+.official-card{grid-column:1/-1}.official-card table td{white-space:normal}
 .section-tools{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:9px;margin:0 0 12px}
 .section-tools label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
 .shirt-no{color:#b8e1fb;background:#223e57;border-radius:3px;padding:2px 5px;font-weight:700;font-size:11px}

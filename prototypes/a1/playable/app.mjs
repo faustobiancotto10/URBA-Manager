@@ -27,7 +27,7 @@ const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
   idInput:getPref(last)||'',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
-  shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:2
+  shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:2,officialRound:1,officialClub:null
 };
 let game;
 let replayTimer;
@@ -325,11 +325,28 @@ async function closeRound() {
   await execute(command('CLOSE_WEEK',{day:(info.round-1)*7+6,dispositions}));
 }
 
+async function saveTraining(rest) {
+  if(ctx.pending||ctx.blocked)return;
+  const day=Number(app.querySelector('#training-day')?.value);
+  ctx.minutes=app.querySelector('#minutes')?.value??ctx.minutes;
+  const minutes=Number(ctx.minutes);
+  if(!status(ctx).training.includes(day)||!rest&&(!Number.isInteger(minutes)||minutes<1||minutes>100)){
+    message('Ingresá entre 1 y 100 minutos para una sesión pendiente.');
+    return;
+  }
+  const plan=rest?null:{focus:ctx.focus,minutes};
+  if(await execute(command('TRAIN',{day,plan})))ctx.trainingDay=0;
+}
+
 async function advance() {
   if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de continuar.');return}
   const info=status(ctx);
   if(info.finished)return;
-  if(info.training.length){toTab('Entrenamiento');return}
+  if(info.training.length){
+    if(ctx.tab==='Entrenamiento'&&!ctx.report)await saveTraining(false);
+    else toTab('Entrenamiento');
+    return;
+  }
   if(info.own){
     if(ctx.tab==='Táctica'&&ctx.lineup?.fixtureId===info.own.fixtureId&&!ctx.report){await play(info.own,true);return}
     await selectFixture(info.own.fixtureId);
@@ -368,6 +385,8 @@ app.addEventListener('change',event=>{
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
   if(input.name==='career-team')ctx.teamChoice=input.value;
   if(input.id==='position'){ctx.filter=input.value;render('#position')}
+  if(input.id==='official-club'){ctx.officialClub=input.value===''?null:Number(input.value);render('#official-club')}
+  if(input.id==='official-round'){ctx.officialRound=Number(input.value);render('#official-round')}
   if(input.id==='scout-team'){ctx.scoutTeam=input.value;render('#scout-team')}
   if(input.id==='scout-position'){ctx.scoutPosition=input.value;render('#scout-position')}
   if(input.id==='scout-shortlist'){ctx.onlyShortlist=input.checked;render('#scout-shortlist')}
@@ -430,17 +449,7 @@ app.addEventListener('click',async event=>{
   }
   if(action==='replay-end'){stopReplay();ctx.report.index=ctx.report.frames.length-1;render('[data-action="replay-end"]');return}
   if(ctx.pending||ctx.blocked)return;
-  if(action==='train'||action==='skip-training'){
-    const day=Number(app.querySelector('#training-day')?.value);
-    ctx.minutes=app.querySelector('#minutes')?.value??ctx.minutes;
-    const minutes=Number(ctx.minutes);
-    if(!status(ctx).training.includes(day)||action==='train'&&(!Number.isInteger(minutes)||minutes<1||minutes>100)){
-      message('Ingresá entre 1 y 100 minutos para una sesión pendiente.');return;
-    }
-    const completed=await execute(command('TRAIN',{day,plan:action==='train'?{focus:ctx.focus,minutes}:null}));
-    if(completed)ctx.trainingDay=0;
-    return;
-  }
+  if(action==='train'||action==='skip-training'){await saveTraining(action==='skip-training');return}
   if(action==='play'){await play(status(ctx).own,true);return}
   if(action==='simulate-rival'){
     if(status(ctx).own){message('Disputá primero el partido de tu club.');return}

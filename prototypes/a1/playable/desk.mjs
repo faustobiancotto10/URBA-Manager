@@ -1,4 +1,4 @@
-import {realClubs, directorySource, fixtureSource, openingDate, openingFixtures} from './reference.mjs';
+import {realClubs, directorySource, fixtureSource, officialRounds} from './reference.mjs';
 
 export const positions = [
   '', 'Pilar izquierdo', 'Hooker', 'Pilar derecho', 'Segunda línea', 'Segunda línea',
@@ -96,7 +96,7 @@ export function shell(ctx) {
   else body={
     Inicio:dashboard,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Club:clubPage,'Centro de datos':dataCentre
   }[ctx.tab](ctx);
-  const stepText=info.finished?'Temporada finalizada':info.training.length?'Próximo paso · entrenamiento':info.own?'Próximo paso · previa del partido':info.pending.length?'Próximo paso · jornada rival':'Próximo paso · cerrar fecha';
+  const stepText=info.finished?'Temporada finalizada':info.training.length?(ctx.tab==='Entrenamiento'?'Continuar confirma la sesión':'Próximo paso · entrenamiento'):info.own?'Próximo paso · previa del partido':info.pending.length?'Próximo paso · jornada rival':'Próximo paso · cerrar fecha';
   return `<div class="shell ${ctx.menu?'menu-open':''}"><aside id="sidebar" class="sidebar"><div class="side-brand">${brand()}</div><nav aria-label="Secciones principales">${sidebar}</nav>
     <div class="side-foot"><span>UNIVERSO FICTICIO</span>${btn(ctx,icon('exit')+' Cambiar partida','leave','','nav-link')}</div></aside>
     <div class="workspace"><header class="topbar">
@@ -298,13 +298,22 @@ function calendar(ctx) {
 function competition(ctx) {
   return `<div class="split">${section('Tabla de posiciones',table(ctx))}
     ${section('Formato de la liga','<p>Cuatro clubes ficticios, ida y vuelta. El ganador suma 4 puntos, el empate da 2 por equipo y la derrota no suma. Esta competición experimental no aplica los bonus del reglamento oficial.</p>'+nav(ctx,'Ver calendario '+icon('arrow'),'Calendario'))}
-    ${section('Top 14 2027 · Fixture oficial',officialRound())}</div>`;
+    ${section('Top 14 2027 · Fixture oficial',officialRound(ctx),'official-card')}</div>`;
 }
 
-function officialRound() {
-  return `<p class="muted">Fecha 1 · ${esc(date(openingDate))} · calendario de referencia</p>
-    <ul class="agenda">${openingFixtures.map(([home,away])=>`<li>${icon('calendar')}<span>${esc(home)} vs. ${esc(away)}</span></li>`).join('')}</ul>
-    <a href="${fixtureSource}" target="_blank" rel="noopener noreferrer">Ver las 26 fechas en el fixture de URBA</a>`;
+function officialRound(ctx) {
+  const showClub=ctx.officialClub!==null;
+  const selected=officialRounds.find(round=>round.round===ctx.officialRound)??officialRounds[0];
+  const rounds=showClub?officialRounds:[selected];
+  return `<p class="muted">Calendario publicado por URBA. Hora general anunciada: 15:30.</p>
+    <div class="section-tools">
+      <label>Club <select id="official-club"><option value="">Todos</option>${realClubs.map((club,index)=>`<option value="${index}" ${ctx.officialClub===index?'selected':''}>${esc(club.name)}</option>`).join('')}</select></label>
+      ${showClub?'':`<label>Fecha <select id="official-round">${officialRounds.map(round=>`<option value="${round.round}" ${round.round===selected.round?'selected':''}>${round.round} · ${esc(date(round.date))}</option>`).join('')}</select></label>`}
+    </div>
+    <div class="tablewrap" tabindex="0"><table aria-label="Fixture oficial Top 14 2027"><thead><tr><th>Fecha</th><th>Local</th><th>Visitante</th></tr></thead><tbody>
+    ${rounds.flatMap(round=>round.games.filter(pair=>!showClub||pair.includes(ctx.officialClub))
+      .map(([home,away])=>`<tr><td>${round.round} · ${esc(date(round.date))}</td><td>${esc(realClubs[home].name)}</td><td>${esc(realClubs[away].name)}</td></tr>`)).join('')}
+    </tbody></table></div><p class="muted"><a href="${fixtureSource}" target="_blank" rel="noopener noreferrer">Fixture original de URBA</a></p>`;
 }
 
 function directory() {

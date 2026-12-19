@@ -9,7 +9,7 @@ Rama `corcho/playable-consolidation`, PR #24, con [publicación por Actions](htt
 
 La demo de [GitHub Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/) sigue usando cuatro clubes ficticios, seis fechas y guardado IndexedDB. Esta actualización agrega club fijo, agenda, perfiles, elección de XV y banco por puesto, enfoques tácticos conectados al motor, entrenamiento de rivales, tabla, asistencia prevista y repetición desde eventos confirmados. Captación permite guardar y filtrar una lista de seguimiento de rivales ficticios. Los guardados anteriores se abren y piden elegir club una vez. La preparación del XV y el enfoque de la próxima fecha se guardan localmente.
 
-Los catorce clubes del Top 14 2027 y su primera jornada figuran como consulta documental separada. El fixture y las fichas de URBA respaldan esa consulta. No se incorporaron jugadores reales ni activos de los clubes. Los módulos de juveniles, staff, instalaciones y finanzas están indicados en la navegación como pendientes.
+Los catorce clubes del Top 14 2027 y sus 182 cruces de fase regular figuran como consulta documental separada, filtrable por club o fecha. El fixture y las fichas de URBA respaldan esa consulta. No se incorporaron jugadores reales ni activos de los clubes. Los módulos de juveniles, staff, instalaciones y finanzas están indicados en la navegación como pendientes.
 
 ## Próximo incremento
 

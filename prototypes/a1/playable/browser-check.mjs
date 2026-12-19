@@ -113,7 +113,7 @@ try {
  });
  await check('manual XV, saved tactic, two results, replay and standings',async()=>{
   await playDate(a,1,true);await a.go('Competencias');
-  const rows=await a.evaluate("[...document.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))");
+  const rows=await a.evaluate("[...document.querySelectorAll('[data-team-row]')].map(r=>[...r.cells].map(c=>c.textContent))");
   assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='1'));
   assert.equal(rows.reduce((s,r)=>s+Number(r.at(-1)),0),8);
   await a.go('Centro de datos');assert.equal(await a.evaluate("document.querySelectorAll('[data-action=report]').length"),2);
@@ -127,6 +127,14 @@ try {
   await a.go('Captación');await a.click('#scout-shortlist');
   assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),1);
   assert.equal(await a.evaluate("document.querySelector('[data-action=shortlist]').getAttribute('aria-pressed')"),'true');
+ });
+ await check('official schedule filters a date or a full club calendar',async()=>{
+  await a.go('Competencias');await a.fill('#official-round','26');
+  assert.equal(await a.evaluate("document.querySelectorAll('[aria-label^=Fixture] tbody tr').length"),7);
+  await a.fill('#official-club','10');
+  assert.equal(await a.evaluate("document.querySelectorAll('[aria-label^=Fixture] tbody tr').length"),26);
+  assert.ok(await a.evaluate("[...document.querySelectorAll('[aria-label^=Fixture] tbody tr')].every(row=>row.textContent.includes('San Cirano'))"));
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-team-row]').length"),4);
  });
  await check('mobile width and keyboard navigation',async()=>{
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
@@ -171,7 +179,7 @@ try {
   assert.equal(await a.evaluate("document.querySelectorAll('[data-result]').length"),12);
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await a.go('Competencias');
-  assert.ok(await a.evaluate("[...document.querySelectorAll('tbody tr')].every(r=>r.cells[2].textContent==='6')"));
+  assert.ok(await a.evaluate("[...document.querySelectorAll('[data-team-row]')].every(r=>r.cells[2].textContent==='6')"));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
  console.log('PLAYABLE BROWSER PASS',count);

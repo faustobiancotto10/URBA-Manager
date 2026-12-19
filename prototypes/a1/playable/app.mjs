@@ -1,5 +1,5 @@
 import {openCareer} from '../career/career.mjs';
-import {replayState, shell, status, tacticLabels} from './desk.mjs';
+import {replayDisplay, replayState, shell, status, tacticLabels, trainingAttendance} from './desk.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -26,7 +26,8 @@ const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return 
 const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
   idInput:getPref(last)||'',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
-  tactic:'balanced',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false
+  tactic:'balanced',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
+  shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:2
 };
 let game;
 let replayTimer;
@@ -95,6 +96,27 @@ function readDraft() {
   catch{return null}
 }
 
+function scoutKey() {
+  return 'urba-manager-shortlist:'+ctx.view.universeId;
+}
+
+function readShortlist() {
+  try {
+    const ids=JSON.parse(getPref(scoutKey()));
+    return Array.isArray(ids)?[...new Set(ids.filter(id=>ctx.view.players.some(player=>player.playerId===id)))]:[];
+  } catch {
+    return [];
+  }
+}
+
+function toggleShortlist(id) {
+  if(!ctx.view.players.some(p=>p.playerId===id&&p.teamId!==ctx.club))return;
+  const ids=ctx.shortlist.includes(id)?ctx.shortlist.filter(value=>value!==id):[...ctx.shortlist,id];
+  if(!setPref(scoutKey(),JSON.stringify(ids))){message('No se pudo guardar el seguimiento.');return}
+  ctx.shortlist=ids;
+  render();
+}
+
 function saveDraft() {
   if(ctx.lineup)setPref(draftKey(),JSON.stringify({...ctx.lineup,tactic:ctx.tactic}));
 }
@@ -131,6 +153,10 @@ async function init(create) {
     const saved=syncAttempt();
     setPref(last,id);
     const draft=readDraft();
+    ctx.shortlist=readShortlist();
+    ctx.scoutTeam='';
+    ctx.scoutPosition='';
+    ctx.onlyShortlist=false;
     ctx.tactic=Object.hasOwn(tacticLabels,draft?.tactic)?draft.tactic:'balanced';
     ctx.tab='Inicio';
     if(saved.kind==='PENDING')message('Operación pendiente recuperada. Reintentala antes de continuar.');
@@ -255,10 +281,22 @@ function startReplay() {
   render('[data-action="replay-toggle"]');
   replayTimer=setInterval(()=>{
     if(!ctx.report||ctx.busy||!report.running){stopReplay();return}
-    report.index=Math.min(report.index+3,report.frames.length-1);
-    if(report.index===report.frames.length-1)stopReplay();
-    const focus=document.activeElement?.dataset.action;
-    render(focus?.startsWith('replay-')?'[data-action="'+focus+'"]':undefined);
+    report.index=Math.min(report.index+ctx.replaySpeed,report.frames.length-1);
+    if(report.index===report.frames.length-1){
+      stopReplay();
+      const focus=document.activeElement;
+      render(focus?.id?'#'+focus.id:focus?.dataset.action?'[data-action="'+focus.dataset.action+'"]':undefined);
+      return;
+    }
+    const {clock,frame,sideName,events,scores,ballClass}=replayDisplay(ctx);
+    app.querySelector('#replay-clock').textContent=clock;
+    app.querySelector('#replay-side').textContent=sideName;
+    app.querySelector('#replay-score').textContent=scores[report.f.homeTeamId]+' : '+scores[report.f.awayTeamId];
+    app.querySelector('#replay-events').innerHTML=events;
+    app.querySelector('#replay-range').value=report.index;
+    const ball=app.querySelector('#ball');
+    ball.className=ballClass;
+    ball.style.left=(frame.x/100)+'%';
   },360);
 }
 
@@ -309,10 +347,15 @@ async function advance() {
   toTab('Inicio');
 }
 
+function updateAttendance() {
+  const panel=app.querySelector('#training-attendance');
+  if(panel)panel.innerHTML=trainingAttendance(ctx);
+}
+
 app.addEventListener('input',event=>{
   const input=event.target;
   if(input.id==='universe')ctx.idInput=input.value;
-  if(input.id==='minutes')ctx.minutes=input.value;
+  if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
 });
 app.addEventListener('change',event=>{
   const input=event.target;
@@ -322,11 +365,15 @@ app.addEventListener('change',event=>{
     render('#replay-range');
     return;
   }
-  if(input.id==='minutes')ctx.minutes=input.value;
+  if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
   if(input.name==='career-team')ctx.teamChoice=input.value;
   if(input.id==='position'){ctx.filter=input.value;render('#position')}
-  if(input.id==='training-focus')ctx.focus=input.value;
-  if(input.id==='training-day')ctx.trainingDay=Number(input.value);
+  if(input.id==='scout-team'){ctx.scoutTeam=input.value;render('#scout-team')}
+  if(input.id==='scout-position'){ctx.scoutPosition=input.value;render('#scout-position')}
+  if(input.id==='scout-shortlist'){ctx.onlyShortlist=input.checked;render('#scout-shortlist')}
+  if(input.id==='replay-speed'){ctx.replaySpeed=Number(input.value);return}
+  if(input.id==='training-focus'){ctx.focus=input.value;updateAttendance()}
+  if(input.id==='training-day'){ctx.trainingDay=Number(input.value);updateAttendance()}
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
   if(input.dataset.slot!==undefined&&ctx.lineup){
     const index=Number(input.dataset.slot);
@@ -359,6 +406,7 @@ app.addEventListener('click',async event=>{
   if(action==='advance'){await advance();return}
   if(action==='profile'){ctx.profile=button.dataset.player;render();window.scrollTo(0,0);return}
   if(action==='profile-back'){ctx.profile=null;render();return}
+  if(action==='shortlist'){toggleShortlist(button.dataset.player);return}
   if(action==='selection'){await selectFixture(button.dataset.fixture);return}
   if(action==='position'){
     const slot=Number(button.dataset.position)-1;

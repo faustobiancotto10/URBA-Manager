@@ -134,6 +134,18 @@ export async function restDay(s,edition,day,dispositions=[]){
  const roundNumber=(day+1)/7,byes=e.byes.filter(b=>b.round===roundNumber).map(b=>({teamId:b.teamId,localDate:b.localDate,status:'BYE'}));
  return complete(advance(n,day,e),key,digest,{day,round:roundNumber,closed:dispositions,byes});
 }
+export function teamTrainingAvailability(s,edition,teamId){
+ if(!teamId||s.day>=edition.roundCount*7-1)return [];
+ const firstDay=Math.floor((s.day+1)/7)*7;
+ const roster=values(s).filter(player=>player.teamId===teamId);
+ return [firstDay+1,firstDay+3].filter(day=>day>s.day).map(day=>({
+  day, players:roster.map(player=>{
+   const allowedMinutes=trainingCap(s,player,day);
+   const reason=constraint(s,player,day)?.kind??(allowedMinutes===0&&player.job==='STUDENT'?'STUDY':allowedMinutes===0?'WORK':null);
+   return {playerId:player.playerId,position:player.position,allowedMinutes,reason};
+  })
+ }));
+}
 // Explicit projection: no potential, RNG seed, private profile or raw state.
 export function playerReadModel(s){
  return freeze(values(s).map(p=>({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,

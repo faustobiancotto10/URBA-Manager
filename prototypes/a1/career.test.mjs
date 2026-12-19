@@ -116,7 +116,8 @@ test('managed career locks the club, trains rivals and pins a manual XV and tact
 });
 
 test('existing save can lock one club without changing earlier simulation history',async()=>{
- const before=(await step(await initial(),train(await initial(),1))).envelope;
+ const b=await initial();
+ const before=(await step(b,train(b,1))).envelope;
  const claimed=await step(before,cmd(before,'MANAGE',{teamId:'fictional-club-04-first'}));
  assert.equal(claimed.decision.accepted,true);
  assert.equal(claimed.envelope.state.managedTeamId,'fictional-club-04-first');

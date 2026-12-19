@@ -164,3 +164,5 @@ Una identidad portable y un único escritor activo; persistir contexto y estado 
 - El club gestionado nace en la partida nueva. En partidas anteriores queda fijado mediante una operación reproducible que conserva los resultados y el historial.
 - La interfaz consume proyecciones verificadas. La repetición utiliza posición longitudinal y eventos del motor; las estadísticas no se derivan de animaciones.
 - El artefacto de Pages se sirve como JavaScript empaquetado. Comprobar el artefacto en Chromium y el sitio público: un despliegue verde por sí solo no detecta una pantalla en blanco.
+
+- La primera proyección de disponibilidad muestra límites de práctica por estudio o trabajo desde las reglas del ciclo de jugadores. F01 distingue esta disponibilidad de salarios y pases profesionales.

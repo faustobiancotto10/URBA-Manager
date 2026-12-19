@@ -2,7 +2,7 @@
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
 import {makeEdition,validateEdition} from '../competition/catalog.mjs';
 import {ENGINE_VERSION,RNG_VERSION,simulateMatch,summarize} from '../match/engine.mjs';
-import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayerFixture,applyPlayerMatch,restDay,playerReadModel} from '../players/cycle.mjs';
+import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayerFixture,applyPlayerMatch,restDay,playerReadModel,teamTrainingAvailability} from '../players/cycle.mjs';
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
 import {openPersistence} from '../persistence/indexeddb.mjs';
@@ -76,7 +76,7 @@ export async function transition(base,input){
         if(!exact(c.payload,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
         const f=e.fixtures.find(x=>x.fixtureId===fixtureId);
         if(!teamId||!f||!includesTeam(f,teamId))return reject('MANAGER_SCOPE');
-        if(!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
+        if(typeof tactic!=='string'||!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
         manager={teamId,selection,tactics:TACTICS[tactic]};
       }
       const p=preparePlayerFixture(s,e,fixtureId,manager);
@@ -141,14 +141,24 @@ export function createVerifier(){
 }
 function model({envelope:b,totals}){
   const {edition:e,cycle:s}=b.state;
-  return snapshot({universeId:b.universeId,managedTeamId:managedTeam(b.state),revision:b.revision,simDate:b.simDate,day:s.day,week:Math.min(e.roundCount,Math.floor(s.day/7)+1),season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
+  const teamId=managedTeam(b.state);
+  return snapshot({universeId:b.universeId,managedTeamId:teamId,trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:Math.min(e.roundCount,Math.floor(s.day/7)+1),season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 const baseChanged=()=>Error('CAREER_BASE_CHANGED');
 // Public API: local career store, narrow UI projection. The adapter remains
 // private; test fault injection is separate from the command payload.
 export async function openCareer(name,{signal}={}){
   const store=await openPersistence(name,MANIFEST,{signal}),verify=createVerifier();
-  const checked=async id=>verify(await store.read(id));
+  let latest;
+  const checked=async id=>{
+    // The adapter verifies the stored bytes on every read. Reuse the domain
+    // replay and aggregates only for the same verified snapshot.
+    const stored=await store.read(id);
+    if(latest?.envelope.universeId===id&&latest.envelope.checksum===stored.checksum)return latest;
+    const verified=await verify(stored);
+    latest=verified;
+    return verified;
+  };
   async function create(options){
     const initial=await createCareerInitial(options);
     return model(await verify(await store.create(initial.state.edition.universeId,initial)));

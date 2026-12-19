@@ -105,6 +105,8 @@ try {
  await check('one training form, automatic rivals and stale revision in second tab',async()=>{
   await a.go('Entrenamiento');await b.go('Entrenamiento');
   assert.equal(await a.evaluate("document.querySelectorAll('#training-focus').length"),1);
+  assert.match(await text(a,'#training-attendance'),/Estudio/);
+  assert.doesNotMatch(await text(a,'#training-attendance'),/Club ficticio/);
   await a.fill('#minutes','0');await a.action('train');assert.match(await text(a,'#feedback'),/Ingresá/);
   await a.fill('#minutes','60');await plan(a);await b.action('train');assert.match(await text(b,'#feedback'),/otra pestaña/);
   await plan(a,true);
@@ -115,6 +117,16 @@ try {
   assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='1'));
   assert.equal(rows.reduce((s,r)=>s+Number(r.at(-1)),0),8);
   await a.go('Centro de datos');assert.equal(await a.evaluate("document.querySelectorAll('[data-action=report]').length"),2);
+ });
+ await check('scouting filters rivals and persists the shortlist',async()=>{
+  await a.go('Captación');
+  await a.fill('#scout-team','fictional-club-01-first');await a.fill('#scout-position','1');
+  assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),2);
+  await a.action('shortlist');
+  await a.c.call('Page.reload');await a.wait("!!document.querySelector('#universe')");await a.action('load');
+  await a.go('Captación');await a.click('#scout-shortlist');
+  assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),1);
+  assert.equal(await a.evaluate("document.querySelector('[data-action=shortlist]').getAttribute('aria-pressed')"),'true');
  });
  await check('mobile width and keyboard navigation',async()=>{
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});

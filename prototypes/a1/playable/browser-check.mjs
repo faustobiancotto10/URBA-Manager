@@ -91,7 +91,7 @@ try{
   assert.ok(await a.evaluate('document.documentElement.scrollWidth<=innerWidth'));
   await a.c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});await a.c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
   assert.ok(await a.evaluate("document.activeElement!==document.body"));assert.doesNotMatch(await a.evaluate('document.documentElement.innerHTML'),/potential|catalogHash|exposureMs|journal/i);
-  await capture(a,'mobile.png');assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
  await check('native write abort, exact retry, explicit unplayed closure and corruption safe load',async()=>{
   await b.action('leave');await load(b,'recovery',true);await b.go('Entrenamiento');

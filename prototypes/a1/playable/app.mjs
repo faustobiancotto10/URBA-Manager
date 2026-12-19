@@ -1,5 +1,7 @@
 import {openCareer} from '../career/career.mjs';
-import {replayDisplay, replayState, shell, status, tacticLabels, trainingAttendance} from './desk.mjs';
+import {TOP14,realTeamId} from '../competition/catalog.mjs';
+import {projectPhase,updatePitch} from './pitch.mjs';
+import {replayDisplay, shell, status, tacticLabels, trainingAttendance} from './desk.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -7,7 +9,7 @@ const db='urba-playable-v1';
 const last='urba-playable-last';
 const attempts='urba-playable-attempts:';
 const legacyPref='urba-playable-pref:';
-const defaultTeam='fictional-club-01-first';
+const defaultTeam=realTeamId(10);
 const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const errorLabels={
   MANAGER_SCOPE:'La acción queda fuera del club que dirigís',
@@ -25,7 +27,7 @@ const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return 
 
 const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
-  idInput:getPref(last)||'',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
+  idInput:getPref(last)||'',mode:'TOP14',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:2,officialRound:1,officialClub:null
 };
@@ -39,7 +41,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -52,10 +54,7 @@ function saveAttempt(command) {
 function render(focus) {
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
-  if(ctx.report){
-    const ball=app.querySelector('#ball');
-    if(ball)ball.style.left=(replayState(ctx.report).frame.x/100)+'%';
-  }
+  if(ctx.report)updatePitch(app,projectPhase(ctx.report));
   if(focus)app.querySelector(focus)?.focus({preventScroll:true});
 }
 
@@ -143,7 +142,8 @@ async function init(create) {
     if(!create&&!view){message('No existe esa partida. Podés crearla.');return}
     if(create){
       const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-      view=await game.create({edition:{universeId:id,clubCount:4},seed,constraints:[],managedTeamId:ctx.teamChoice});
+      const edition=ctx.mode==='TOP14'?{universeId:id,mode:TOP14}:{universeId:id,clubCount:4};
+      view=await game.create({edition,seed,constraints:[],managedTeamId:ctx.teamChoice});
     }
     updateCareer(view);
     if(!ctx.club){
@@ -157,6 +157,7 @@ async function init(create) {
     ctx.scoutTeam='';
     ctx.scoutPosition='';
     ctx.onlyShortlist=false;
+    ctx.clubDetail=null;
     ctx.tactic=Object.hasOwn(tacticLabels,draft?.tactic)?draft.tactic:'balanced';
     ctx.tab='Inicio';
     if(saved.kind==='PENDING')message('Operación pendiente recuperada. Reintentala antes de continuar.');
@@ -281,22 +282,24 @@ function startReplay() {
   render('[data-action="replay-toggle"]');
   replayTimer=setInterval(()=>{
     if(!ctx.report||ctx.busy||!report.running){stopReplay();return}
-    report.index=Math.min(report.index+ctx.replaySpeed,report.frames.length-1);
+    const limit=Math.min(report.index+ctx.replaySpeed,report.frames.length-1);
+    let next=report.index+1;
+    const keyEvents=['EVASION','TRY','PENALTY_DECISION','GOAL_ATTEMPT','SCORE','TURNOVER'];
+    while(next<limit&&!keyEvents.includes(report.frames[next].events[0].type))next++;
+    report.index=Math.min(next,limit);
     if(report.index===report.frames.length-1){
       stopReplay();
       const focus=document.activeElement;
       render(focus?.id?'#'+focus.id:focus?.dataset.action?'[data-action="'+focus.dataset.action+'"]':undefined);
       return;
     }
-    const {clock,frame,sideName,events,scores,ballClass}=replayDisplay(ctx);
+    const {clock,sideName,events,scores}=replayDisplay(ctx);
     app.querySelector('#replay-clock').textContent=clock;
     app.querySelector('#replay-side').textContent=sideName;
     app.querySelector('#replay-score').textContent=scores[report.f.homeTeamId]+' : '+scores[report.f.awayTeamId];
     app.querySelector('#replay-events').innerHTML=events;
     app.querySelector('#replay-range').value=report.index;
-    const ball=app.querySelector('#ball');
-    ball.className=ballClass;
-    ball.style.left=(frame.x/100)+'%';
+    updatePitch(app,projectPhase(report));
   },360);
 }
 
@@ -317,12 +320,18 @@ async function play(f,manual) {
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);
 }
 
+async function playRivals(info) {
+  if(ctx.view.mode!=='TOP14'){await play(info.pending[0],false);return}
+  if(info.own){message('Disputá primero el partido de tu club.');return}
+  await execute(command('RIVALS',{round:info.round}));
+}
+
 async function closeRound() {
   const info=status(ctx);
   if(info.finished||ctx.pending||ctx.blocked)return;
   if(info.pending.length&&!confirm('¿Cerrar la fecha con '+info.pending.length+' partidos pendientes? Quedarán sin resultado.'))return;
   const dispositions=info.pending.map(f=>({fixtureId:f.fixtureId,status:'NOT_PLAYED',reason:'Cierre explícito de fecha'}));
-  await execute(command('CLOSE_WEEK',{day:(info.round-1)*7+6,dispositions}));
+  await execute(command('CLOSE_WEEK',{day:info.closeDay,dispositions}));
 }
 
 async function saveTraining(rest) {
@@ -355,7 +364,7 @@ async function advance() {
   const rival=info.pending[0];
   if(rival){
     toTab('Calendario',false);
-    await play(rival,false);
+    await playRivals(info);
     return;
   }
   stopReplay();
@@ -384,6 +393,12 @@ app.addEventListener('change',event=>{
   }
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
   if(input.name==='career-team')ctx.teamChoice=input.value;
+  if(input.id==='career-mode'){
+    ctx.mode=input.value;
+    ctx.teamChoice=ctx.mode==='TOP14'?defaultTeam:'fictional-club-01-first';
+    render('#career-mode');
+  }
+  if(input.id==='club-detail'){ctx.clubDetail=input.value;render('#club-detail')}
   if(input.id==='position'){ctx.filter=input.value;render('#position')}
   if(input.id==='official-club'){ctx.officialClub=input.value===''?null:Number(input.value);render('#official-club')}
   if(input.id==='official-round'){ctx.officialRound=Number(input.value);render('#official-round')}
@@ -447,17 +462,26 @@ app.addEventListener('click',async event=>{
     else startReplay();
     return;
   }
+  if(action==='replay-next'||action==='replay-prev'){
+    stopReplay();
+    ctx.report.index=Math.max(0,Math.min(ctx.report.frames.length-1,ctx.report.index+(action==='replay-next'?1:-1)));
+    render('[data-action="'+action+'"]');
+    return;
+  }
   if(action==='replay-end'){stopReplay();ctx.report.index=ctx.report.frames.length-1;render('[data-action="replay-end"]');return}
   if(ctx.pending||ctx.blocked)return;
   if(action==='train'||action==='skip-training'){await saveTraining(action==='skip-training');return}
   if(action==='play'){await play(status(ctx).own,true);return}
   if(action==='simulate-rival'){
     if(status(ctx).own){message('Disputá primero el partido de tu club.');return}
-    await play(status(ctx).pending[0],false);return;
+    await playRivals(status(ctx));return;
   }
   if(action==='close')await closeRound();
 });
 
+app.addEventListener('error',event=>{
+  if(event.target.matches?.('.real-crest img'))event.target.hidden=true;
+},true);
 window.addEventListener('beforeunload',event=>{
   if(ctx.pending||ctx.busy){event.preventDefault();event.returnValue=''}
 });

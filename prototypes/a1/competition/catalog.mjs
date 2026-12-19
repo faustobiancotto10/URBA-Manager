@@ -1,21 +1,47 @@
 import {canonicalJSON} from '../deterministic.ts';
 import {ENGINE_VERSION,RNG_VERSION} from '../match/engine.mjs';
 import {STRICT_SPORT_PROFILE} from '../sport-validation.mjs';
+import {realClubs,officialRounds} from './top14-data.mjs';
+export const TOP14='urba-top14-2027-v1';
+export const isTop14=e=>e.catalogVersion===TOP14;
+export const realTeamId=i=>'urba-'+realClubs[i].url.split('/').at(-1)+'-first';
 export const requireThat=(ok,code)=>{if(!ok)throw Error(code)};
 export const freeze=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){Object.values(x).forEach(freeze);Object.freeze(x)}return x};
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,31}$/.test(x);
 const date=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const days=(d,n)=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
 const pad=n=>String(n).padStart(2,'0'),clamp=x=>Math.min(19,Math.max(2,x));
-function club(i){
- const clubId='fictional-club-'+pad(i),teamId=clubId+'-first',strength=(i%7)-3;
+function club(i,identity){
+ const clubId=identity?.clubId??'fictional-club-'+pad(i),teamId=clubId+'-first',strength=(i%7)-3;
  const players=Array.from({length:23},(_,j)=>{
   const n=j+1,position=n<=15?n:n-15;
   return {playerId:teamId+'-p'+pad(n),position,attributes:{carry:clamp(12+strength+(n%4)-1),defense:clamp(12+strength+(n%4)-1),passing:clamp(11+strength+(n%5)-2),goalKicking:clamp((position===10?16:8)+strength),kicking:clamp((position>=9?14:7)+Math.sign(strength)),ruck:clamp(12+strength+(n%4)-1)}};
  });
- return {clubId,teamId,name:'Club ficticio '+pad(i),origin:'SYNTHETIC',category:'ADULT_FIRST_XV',strength,players,tactics:{carryBias:.35+(i%5)*.075,width:.35+(i%4)*.1,defensivePressure:.35+(i%3)*.15,pace:.35+(i%5)*.075,kickBias:.35+(i%4)*.1}};
+ return {clubId,teamId,name:identity?.name??'Club ficticio '+pad(i),origin:identity?'DOCUMENTED_CLUB':'SYNTHETIC',category:'ADULT_FIRST_XV',strength,players,tactics:{carryBias:.35+(i%5)*.075,width:.35+(i%4)*.1,defensivePressure:.35+(i%3)*.15,pace:.35+(i%5)*.075,kickBias:.35+(i%4)*.1}};
+}
+function makeTop14(options){
+ const {universeId='urba-career'}=options;
+ requireThat(id(universeId)&&Object.keys(options).every(k=>['mode','universeId'].includes(k)),'EDITION_INPUT');
+ const editionId='top14-2027',stageId=editionId+'-regular';
+ const clubs=realClubs.map((source,index)=>club(index+1,{clubId:realTeamId(index).slice(0,-6),name:source.name}));
+ const fixtures=officialRounds.flatMap(date=>date.games.map(([home,away],index)=>({
+  universeId,editionId,stageId,round:date.round,localDate:date.date,timezone:'America/Argentina/Buenos_Aires',
+  fixtureId:stageId+'-r'+pad(date.round)+'-p'+pad(index+1),localTime:'15:30',scheduleRevision:1,resultRevision:1,
+  homeTeamId:clubs[home].teamId,awayTeamId:clubs[away].teamId,origin:'DOCUMENTED_FIXTURE'
+ })));
+ return freeze({catalogVersion:TOP14,origin:'DOCUMENTED_FIXTURE',universeId,editionId,season:2027,clubCount:clubs.length,
+  startDate:officialRounds[0].date,stageId,roundCount:officialRounds.length,clubs,fixtures,byes:[]});
+}
+
+export function fixtureDay(edition,fixture){
+ return isTop14(edition)?5+(Date.parse(fixture.localDate)-Date.parse(edition.startDate))/86400000:(fixture.round-1)*7+5;
+}
+export function seasonDays(edition){
+ if(!isTop14(edition))return Array.from({length:edition.roundCount},(_,index)=>index*7+5);
+ return officialRounds.map(row=>fixtureDay(edition,{round:row.round,localDate:row.date}));
 }
 export function makeEdition(options={}){
+ if(options.mode===TOP14)return makeTop14(options);
  const {universeId='synthetic-u',editionId='synthetic-2027',season=2027,clubCount=14,startDate='2027-03-13'}=options;
  requireThat(Object.keys(options).every(k=>['universeId','editionId','season','clubCount','startDate'].includes(k)),'EDITION_OPTIONS');
  requireThat(id(universeId)&&id(editionId)&&Number.isInteger(season)&&season>=2000&&season<=2099&&Number.isInteger(clubCount)&&clubCount>=2&&clubCount<=32&&date(startDate)&&Number(startDate.slice(0,4))===season,'EDITION_INPUT');
@@ -40,7 +66,7 @@ export function makeEdition(options={}){
 }
 export function validateEdition(e){
  requireThat(e&&typeof e==='object','EDITION_INPUT');
- const expected=makeEdition({universeId:e.universeId,editionId:e.editionId,season:e.season,clubCount:e.clubCount,startDate:e.startDate});
+ const expected=isTop14(e)?makeTop14({mode:TOP14,universeId:e.universeId}):makeEdition({universeId:e.universeId,editionId:e.editionId,season:e.season,clubCount:e.clubCount,startDate:e.startDate});
  requireThat(canonicalJSON(expected)===canonicalJSON(e),'CATALOG_MISMATCH');return expected;
 }
 export function matchInput(e,fixtureId,seed='00112233445566778899aabbccddeeff'){return buildMatch(validateEdition(e),fixtureId,seed)}
@@ -59,6 +85,7 @@ export function buildMatch(e,fixtureId,seed){
   teams.push({teamId,fixtureId,windowId:scope.windowId,selectionRevision:1,starters,bench,plannedSubstitutions:[{outPlayerId:starters[0].playerId,inPlayerId:bench[0].playerId,period:1,notBeforeClockMs:1200000}]});
   selectionRevisions[teamId]=1;tactics[teamId]={...c.tactics};
  }
- return {input:{...scope,teams,snapshots,sportProfile:STRICT_SPORT_PROFILE},pins:{...scope,sportProfile:STRICT_SPORT_PROFILE,homeTeamId:f.homeTeamId,awayTeamId:f.awayTeamId,snapshotRevisions,selectionRevisions},resultRevision:f.resultRevision,seed,tactics,engineVersion:ENGINE_VERSION,rngVersion:RNG_VERSION};
+ const phaseModel=isTop14(e)?{phaseModel:'top14-phase-v1'}:{};
+ return {input:{...scope,...phaseModel,teams,snapshots,sportProfile:STRICT_SPORT_PROFILE},pins:{...scope,...phaseModel,sportProfile:STRICT_SPORT_PROFILE,homeTeamId:f.homeTeamId,awayTeamId:f.awayTeamId,snapshotRevisions,selectionRevisions},resultRevision:f.resultRevision,seed,tactics,engineVersion:ENGINE_VERSION,rngVersion:RNG_VERSION};
 }
 export const pinned=f=>({input:f.input,pins:f.pins,resultRevision:f.resultRevision});

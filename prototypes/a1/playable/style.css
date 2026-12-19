@@ -164,3 +164,31 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
  .lineup-row{grid-template-columns:minmax(87px,.9fr) minmax(0,1.1fr);font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+.real-crest{width:36px;height:42px;flex:none;vertical-align:middle;display:inline-grid;place-items:center;position:relative;color:#b9d7eb}
+.real-crest b,.real-crest img{grid-area:1/1}.real-crest b{font-size:.62rem;border:1px solid #4d7898;border-radius:4px;padding:2px}
+.real-crest img{position:relative;width:100%;height:100%;object-fit:contain;background:#102137;border-radius:3px}.real-crest img[hidden]{display:none}
+.real-crest.tiny{width:19px;height:21px;margin-right:3px}.real-crest.tiny b{font-size:6px;padding:0}
+.real-crest.large{width:52px;height:59px}
+.club-option .real-crest{width:27px;height:31px}.club-options{max-height:235px;overflow:auto;padding:3px;scrollbar-color:#406d90 #102137}
+#career-mode{width:100%;margin-bottom:13px}.identity-note{color:#a9cce7;font-size:10px;margin-left:4px}.club-detail{display:flex;gap:9px;align-items:center;margin:14px 0}
+.kits{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.kit{margin:0;padding:9px;background:#081725;border:1px solid #28445b;border-radius:8px;text-align:center}
+.kit svg{display:block;width:min(100%,105px);height:auto;margin:5px auto}
+.kit figcaption{margin:7px 0 0;font-size:13px;font-weight:700}
+.replay-pitch{height:clamp(215px,34vw,355px);background:#145143}
+.replay-pitch:before{display:none}
+.phase-field{position:absolute;inset:8px;border:1px solid #b3dcc392;background:repeating-linear-gradient(90deg,#124a3f 0 10%,#165749 10% 20%);overflow:hidden}
+.phase-field:before,.phase-field:after{content:"";width:8%;height:100%;position:absolute;top:0;background:#224b45}
+.phase-field:before{left:0}.phase-field:after{right:0}
+.field-line{height:100%;position:absolute;border-left:1px solid #c3e7cdb5;z-index:1}
+.line-8{left:8%}.line-22{left:26%;border-left-style:dashed}.line-40{left:42%;border-left-style:dashed}
+.line-50{left:50%}.line-60{left:58%;border-left-style:dashed}.line-78{left:74%;border-left-style:dashed}.line-92{left:92%}
+.posts{height:16%;width:6px;border:1px solid #f5fbf2;border-inline-end:0;position:absolute;top:42%;z-index:1}.posts.left{left:7%}.posts.right{right:7%;transform:scaleX(-1)}
+.half-dot{position:absolute;left:calc(50% - 2px);top:calc(50% - 2px);height:4px;width:4px;background:white;border-radius:50%}
+.rugby-dot{position:absolute;width:clamp(13px,1.72vw,23px);height:clamp(13px,1.72vw,23px);transform:translate(-50%,-50%);z-index:2;border-radius:50%;display:grid;place-items:center;background:var(--home-dot,#7bd0ff);color:#101a2c;border:1px solid #142736;box-shadow:0 2px 3px #03170f80;transition:left .28s ease,top .28s ease;font-size:clamp(8px,1vw,11px);line-height:1}
+.rugby-dot.away{background:var(--away-dot,#ef8965);border:1px dashed #182438}.rugby-dot.in-play{z-index:3;box-shadow:0 0 0 2px #fff,0 3px 10px #122b27}.rugby-dot.beaten{opacity:.53;transform:translate(-50%,-50%) rotate(25deg)}
+.oval-ball{position:absolute;width:14px;height:8px;transform:translate(-50%,-50%) rotate(-26deg);z-index:4;background:#fff5cf;border:1px solid #493425;border-radius:65% 45%;box-shadow:0 1px 4px #0a2723;transition:left .26s ease,top .26s ease}
+.oval-ball::after{content:"";position:absolute;width:6px;border-top:1px solid #5b442e;left:3px;top:3px}
+.pitch-overlay{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;border:1px solid #d6f1e3;background:#10263ff0;padding:3px 8px;font-weight:800;border-radius:4px;pointer-events:none}
+.pitch-overlay:empty{display:none}.phase-note{display:grid;gap:3px;margin:8px 0;color:#e1f5ff}.phase-note span{color:var(--muted);font-size:12px}
+@media(max-width:680px){.club-identity>.real-crest{display:none}.real-crest.large{width:40px;height:47px}.club-options{max-height:205px}}

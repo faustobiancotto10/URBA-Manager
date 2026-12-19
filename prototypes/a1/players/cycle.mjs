@@ -1,5 +1,5 @@
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
-import {validateEdition,buildMatch,pinned,freeze,requireThat as ok} from '../competition/catalog.mjs';
+import {validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
 import {confirmFixture,initialState} from '../integration/confirm.mjs';
 
@@ -25,7 +25,7 @@ const config=freeze({
  RECOVERY:{targets:[],load:vector(0,0,0),group:'ALL'}
 });
 const blockDays=(job)=>job==='STUDENT'?[1]:job==='WORKER'?[3]:[];
-const dayFor=f=>(f.round-1)*7+5;
+
 const windowDate=(edition,day)=>{const t=new Date(edition.startDate+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+day-5);return t.toISOString().slice(0,10)};
 const group=(p,g)=>g==='ALL'||(g==='FORWARDS'&&p.position<=8)||(g==='BACKS'&&p.position>=9);
 const scope=(s,e)=>{
@@ -34,13 +34,16 @@ const scope=(s,e)=>{
  ok(values(s).length===e.clubs.length*23,'PLAYER_CATALOG');
 };
 const fixturePin=(s,e,f)=>({catalogHash:s.catalogHash,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,fixtureId:f.fixtureId,windowId:f.fixtureId+'-window',localDate:f.localDate,localTime:f.localTime,timezone:f.timezone,scheduleRevision:f.scheduleRevision,resultRevision:f.resultRevision,round:f.round});
-const unresolvedBefore=(s,e,day)=>e.fixtures.filter(f=>dayFor(f)<day&&!own(s.confirmed,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId));
+const unresolvedBefore=(s,e,day)=>e.fixtures.filter(f=>fixtureDay(e,f)<day&&!own(s.confirmed,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId)&&!own(s.rivalResults??{},f.fixtureId));
 const receiptKey=(kind,id)=>kind+':'+id;
 function prior(s,key,digest){const p=s.receipts[key];if(!p)return null;ok(p.requestHash===digest,'PLAYER_IDEMPOTENCY_CONFLICT');return p}
 function advance(s,day,e){
  ok(integer(day,0,366)&&day>=s.day,'PLAYER_CLOCK');
  ok(unresolvedBefore(s,e,day).length===0,'PENDING_FIXTURES');
- for(let previous=6;previous<day;previous+=7)ok(own(s.receipts,'rest:'+previous),'PENDING_WEEK_CLOSURE');
+ for(const matchDay of seasonDays(e)){
+  const previous=matchDay+1;
+  if(previous<day)ok(own(s.receipts,'rest:'+previous),'PENDING_WEEK_CLOSURE');
+ }
  const n=copy(s), elapsed=day-s.day;n.day=day;
  if(elapsed)for(const p of values(n)){
   for(const d of DOMAINS){p.fatigue[d]=unit(p.fatigue[d]*Math.pow(d==='CONTACT'?.72:d==='RUNNING'?.62:.58,elapsed));p.fitness[d]=unit(p.fitness[d]-(.0008*elapsed))}
@@ -63,7 +66,7 @@ export async function createPlayerCycle(edition,{seed='00112233445566778899aabbc
  }
  const seen=new Set();
  for(const x of constraints){ok(exact(x,['playerId','day','kind','allowedMinutes'])&&own(players,x.playerId)&&integer(x.day,0,366)&&['WORK','STUDY'].includes(x.kind)&&integer(x.allowedMinutes,0,100),'LIFE_CONSTRAINT');const k=x.playerId+':'+x.day;ok(!seen.has(k),'DUPLICATE_LIFE_CONSTRAINT');seen.add(k)}
- return freeze({version:VERSION,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,catalogVersion:e.catalogVersion,catalogIdentity,catalogHash,seed,day:0,revision:0,players,constraints,receipts:{},confirmed:{},closedFixtures:{}});
+ return freeze({...(isTop14(e)?{rivalResults:{}}:{}),version:VERSION,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,catalogVersion:e.catalogVersion,catalogIdentity,catalogHash,seed,day:0,revision:0,players,constraints,receipts:{},confirmed:{},closedFixtures:{}});
 }
 function constraint(s,p,day){return s.constraints.find(x=>x.playerId===p.playerId&&x.day===day)}
 function trainingCap(s,p,day){const x=constraint(s,p,day);return x?x.allowedMinutes:p.blockedTrainingDays.includes(day%7)?0:100}
@@ -86,7 +89,7 @@ export function makeTrainingWindow(s,edition,day,plans){
 }
 export async function applyTraining(s,edition,w){
  s=captureState(s);w=capture(w);const e=validateEdition(edition);scope(s,e);
- ok(exact(w,['universeId','editionId','stageId','catalogHash','day','windowId','sessions','attendance'])&&w.universeId===s.universeId&&w.editionId===s.editionId&&w.stageId===s.stageId&&w.catalogHash===s.catalogHash&&integer(w.day,0,e.roundCount*7-1)&&[1,3].includes(w.day%7)&&w.windowId==='training-'+w.day,'TRAINING_SCOPE');
+ ok(exact(w,['universeId','editionId','stageId','catalogHash','day','windowId','sessions','attendance'])&&w.universeId===s.universeId&&w.editionId===s.editionId&&w.stageId===s.stageId&&w.catalogHash===s.catalogHash&&integer(w.day,0,seasonDays(e).at(-1)+1)&&seasonDays(e).some(day=>w.day===day-4||w.day===day-2)&&w.windowId==='training-'+w.day,'TRAINING_SCOPE');
  const key=receiptKey('training',w.windowId),digest=await canonicalHash(w);if(prior(s,key,digest))return s;
  ok(Array.isArray(w.sessions)&&w.sessions.length>0&&Array.isArray(w.attendance),'TRAINING_PLAN');
  const teams=new Set(),expected=new Map();
@@ -119,7 +122,8 @@ export async function applyTraining(s,edition,w){
 // P0 no rescheduling: deferred/interrupted/blocked fixtures remain visibly unplayed.
 export async function restDay(s,edition,day,dispositions=[]){
  s=captureState(s);dispositions=capture(dispositions);const e=validateEdition(edition);scope(s,e);
- ok(integer(day,0,366)&&day%7===6&&day<=e.roundCount*7-1,'REST_WINDOW');
+ const roundNumber=seasonDays(e).indexOf(day-1)+1;
+ ok(integer(day,0,366)&&roundNumber>0,'REST_WINDOW');
  ok(Array.isArray(dispositions),'FIXTURE_DISPOSITIONS');
  const key=receiptKey('rest',String(day)),digest=await canonicalHash({universeId:s.universeId,editionId:s.editionId,stageId:s.stageId,catalogHash:s.catalogHash,day,dispositions});
  if(prior(s,key,digest))return s;
@@ -127,18 +131,18 @@ export async function restDay(s,edition,day,dispositions=[]){
  for(const x of dispositions){
   ok(exact(x,['fixtureId','status','reason'])&&['BLOCKED','INTERRUPTED','NOT_PLAYED'].includes(x.status)&&typeof x.reason==='string'&&x.reason.trim().length>0&&x.reason.length<=500&&!seen.has(x.fixtureId),'FIXTURE_DISPOSITION');
   const f=pending.find(f=>f.fixtureId===x.fixtureId);
-  ok(f&&dayFor(f)===day-1,'FIXTURE_DISPOSITION_SCOPE');seen.add(x.fixtureId);
+  ok(f&&fixtureDay(e,f)===day-1,'FIXTURE_DISPOSITION_SCOPE');seen.add(x.fixtureId);
   n.closedFixtures[x.fixtureId]={...x,day,pin:fixturePin(s,e,f)};
  }
  ok(pending.every(f=>seen.has(f.fixtureId)),'PENDING_FIXTURES');
- const roundNumber=(day+1)/7,byes=e.byes.filter(b=>b.round===roundNumber).map(b=>({teamId:b.teamId,localDate:b.localDate,status:'BYE'}));
+ const byes=e.byes.filter(b=>b.round===roundNumber).map(b=>({teamId:b.teamId,localDate:b.localDate,status:'BYE'}));
  return complete(advance(n,day,e),key,digest,{day,round:roundNumber,closed:dispositions,byes});
 }
 export function teamTrainingAvailability(s,edition,teamId){
- if(!teamId||s.day>=edition.roundCount*7-1)return [];
- const firstDay=Math.floor((s.day+1)/7)*7;
+ const nextMatch=seasonDays(edition).find(day=>day+1>s.day);
+ if(!teamId||nextMatch===undefined)return [];
  const roster=values(s).filter(player=>player.teamId===teamId);
- return [firstDay+1,firstDay+3].filter(day=>day>s.day).map(day=>({
+ return [nextMatch-4,nextMatch-2].filter(day=>day>s.day).map(day=>({
   day, players:roster.map(player=>{
    const allowedMinutes=trainingCap(s,player,day);
    const reason=constraint(s,player,day)?.kind??(allowedMinutes===0&&player.job==='STUDENT'?'STUDY':allowedMinutes===0?'WORK':null);
@@ -146,6 +150,38 @@ export function teamTrainingAvailability(s,edition,teamId){
   })
  }));
 }
+// Rival fixtures use short results to keep 26-date saves small. The managed
+// fixture still runs through the full event engine and validates its minutes.
+export async function playRivalRound(s,edition,round,managedTeamId){
+ const e=validateEdition(edition);
+ scope(s,e);
+ const day=seasonDays(e)[round-1];
+ ok(isTop14(e)&&day!==undefined,'RIVAL_ROUND');
+ const fixtures=e.fixtures.filter(f=>f.round===round&&
+  f.homeTeamId!==managedTeamId&&f.awayTeamId!==managedTeamId&&
+  !own(s.rivalResults,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId));
+ ok(fixtures.length>0,'RIVAL_ROUND');
+ const next=advance(s,day,e);
+ for(const f of fixtures){
+  const random=await deriveStream(s.seed,RNG,s.universeId,'top14',f.fixtureId,'regular','rivals-v1');
+  const roll=()=>random()/4294967296;
+  const teams=[f.homeTeamId,f.awayTeamId];
+  const tries={},score={};
+  for(const [index,id] of teams.entries()){
+   const squad=values(s).filter(p=>p.teamId===id);
+   const attack=squad.reduce((sum,p)=>sum+effective(p).carry+effective(p).passing,0)/(squad.length*2);
+   const opportunity=Math.max(.16,Math.min(.55,.34+(attack-12)*.037+(index===0?.035:0)));
+   let scored=0,converted=0,goals=0;
+   for(let i=0;i<11;i++)if(roll()<opportunity){scored++;if(roll()<.68)converted++;}
+   for(let i=0;i<5;i++)if(roll()<.29)goals++;
+   tries[id]=scored;score[id]=5*scored+2*converted+3*goals;
+  }
+  next.rivalResults[f.fixtureId]={fixtureId:f.fixtureId,resultRevision:f.resultRevision,tries,score,detail:'SUMMARY'};
+ }
+ const digest=await canonicalHash({round,managedTeamId});
+ return complete(next,'rivals:'+round,digest,{round,count:fixtures.length});
+}
+
 // Explicit projection: no potential, RNG seed, private profile or raw state.
 export function playerReadModel(s){
  return freeze(values(s).map(p=>({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
@@ -170,8 +206,8 @@ function selectedRoster(players, selection) {
 
 export function preparePlayerFixture(s,edition,fixtureId,manager){
  const e=validateEdition(edition);scope(s,e);const f=e.fixtures.find(x=>x.fixtureId===fixtureId);ok(f,'UNKNOWN_FIXTURE');
- ok(!own(s.confirmed,fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
- const n=advance(s,dayFor(f),e),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
+ ok(!own(s.confirmed,fixtureId)&&!own(s.rivalResults??{},fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
+ const n=advance(s,fixtureDay(e,f),e),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
  const pin=fixturePin(s,e,f);m.input.catalogPin=pin;m.pins.catalogPin={...pin};
  for(const team of m.input.teams){
   const c=e.clubs.find(x=>x.teamId===team.teamId);

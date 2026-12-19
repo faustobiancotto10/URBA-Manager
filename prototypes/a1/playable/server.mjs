@@ -4,7 +4,7 @@ import {stripTypeScriptTypes} from 'node:module';
 import {pathToFileURL} from 'node:url';
 const root=new URL('../',import.meta.url);
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8',ts:'text/javascript; charset=utf-8'};
-const served=new Set(['/playable/index.html','/playable/style.css','/playable/app.mjs','/playable/desk.mjs','/playable/reference.mjs','/deterministic.ts','/persistence/envelope.mjs','/persistence/indexeddb.mjs','/sport-validation.mjs','/integration/confirm.mjs','/competition/catalog.mjs','/match/engine.mjs','/players/cycle.mjs','/career/career.mjs']);
+const served=new Set(['/playable/index.html','/playable/style.css','/playable/app.mjs','/playable/desk.mjs','/playable/reference.mjs','/competition/top14-data.mjs','/competition/rules.mjs','/playable/pitch.mjs','/playable/club-media.mjs','/deterministic.ts','/persistence/envelope.mjs','/persistence/indexeddb.mjs','/sport-validation.mjs','/integration/confirm.mjs','/competition/catalog.mjs','/match/engine.mjs','/players/cycle.mjs','/career/career.mjs']);
 export function makeServer({appTransform}={}){return createServer(async(req,res)=>{
  try{const p=new URL(req.url,'http://localhost').pathname;
  if(p==='/'){res.writeHead(302,{Location:'/playable/index.html'}).end();return}
@@ -13,7 +13,7 @@ export function makeServer({appTransform}={}){return createServer(async(req,res)
  let source=await readFile(new URL(p.slice(1),root),'utf8');
  if(p==='/playable/app.mjs'&&appTransform)source=appTransform(source);
  const ext=p.split('.').at(-1);if(ext==='ts')source=stripTypeScriptTypes(source);
- res.writeHead(200,{'Content-Type':types[ext],'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}).end(source);
+ res.writeHead(200,{'Content-Type':types[ext],'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' https://urba.org.ar; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}).end(source);
  }catch(e){res.writeHead(500).end('Error de servidor local')}
 })}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

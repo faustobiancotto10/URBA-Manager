@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {makeServer} from './server.mjs';
+import {clubMedia} from './club-media.mjs';
 const exe=process.env.CHROME_BIN||['/usr/bin/chromium','/usr/bin/google-chrome','/usr/bin/google-chrome-stable'].find(existsSync);
 if(!exe)throw Error('CHROMIUM_UNAVAILABLE');
 const server=makeServer({appTransform(source){
@@ -18,11 +19,12 @@ const origin='http://127.0.0.1:'+server.address().port;
 const profile=await mkdtemp(join(tmpdir(),'urba-playable-'));
 let proc,endpoint,clients=[],count=0;
 const errors=[],external=[];
+const approvedImages=new Set(Object.values(clubMedia).map(media=>new URL(media.crest).href));
 async function cdp(url){
  const ws=new WebSocket(url);await once(ws,'open');let n=0;const pending=new Map();
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
  if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.text);
- if(m.method==='Network.requestWillBeSent'&&!m.params.request.url.startsWith(origin)&&!m.params.request.url.startsWith('data:'))external.push(m.params.request.url);
+ if(m.method==='Network.requestWillBeSent'&&!m.params.request.url.startsWith(origin)&&!m.params.request.url.startsWith('data:')&&!approvedImages.has(m.params.request.url))external.push(m.params.request.url);
  const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(m.error.message)):p.resolve(m.result)});
  ws.addEventListener('close',()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('CDP_CLOSED'))}pending.clear()});
  const call=(method,params={})=>new Promise((resolve,reject)=>{const id=++n,timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout '+method))},90000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}))});
@@ -55,6 +57,7 @@ try {
  await start();
  const a=await tab();
  const newCareer=async(t,id,club='fictional-club-01-first')=>{
+  await t.fill('#career-mode','CLASSIC');
   await t.evaluate("document.querySelector('input[value="+JSON.stringify(club)+"]').click();true");
   await load(t,id,true);
  };
@@ -180,6 +183,32 @@ try {
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await a.go('Competencias');
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-team-row]')].every(r=>r.cells[2].textContent==='6')"));
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ });
+ await check('Top 14 starts with real clubs, verifies a full match and simulates six rivals',async()=>{
+  const t=await tab();
+  assert.equal(await t.evaluate("document.querySelectorAll('input[name=career-team]').length"),14);
+  assert.equal(await t.evaluate("document.querySelectorAll('.club-option img').length"),14);
+  await load(t,'top14-browser',true);
+  assert.match(await text(t,'.club-identity'),/San Cirano/);
+  await t.go('Club');assert.equal(await t.evaluate("document.querySelectorAll('.kit svg').length"),2);
+  await t.go('Plantel');assert.match(await text(t,'#app'),/Patricio Crovella/);
+  await plan(t);await plan(t,true);
+  await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);
+  await t.action('selection');await t.fill('#tactic-preset','wide');
+  await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
+  assert.equal(await t.evaluate("document.querySelectorAll('.rugby-dot').length"),30);
+  await t.action('replay-next');
+  assert.ok(await t.evaluate("document.querySelector('#phase-title').textContent.length>0"));
+  await t.action('replay-end');
+  assert.equal(await text(t,'#replay-clock'),'80:00');
+  await t.go('Calendario');await t.action('simulate-rival');
+  assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
+  await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');
+  assert.match(await text(t,'#app'),/Fecha 2 de 26/);
+  await t.go('Competencias');
+  assert.equal(await t.evaluate("document.querySelectorAll('[data-team-row]').length"),14);
+  assert.ok(await t.evaluate("[...document.querySelectorAll('[data-team-row]')].every(row=>row.cells[2].textContent==='1')"));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
  console.log('PLAYABLE BROWSER PASS',count);

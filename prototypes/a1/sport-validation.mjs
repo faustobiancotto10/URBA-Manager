@@ -64,6 +64,8 @@ export function validateSportSelection(input,pins){
 export function validateSportLog(input,pins,scope,events){
   const {players,rosters,nominalShortfalls}=validateSportSelection(input,pins);
   const strict=input.sportProfile===STRICT_SPORT_PROFILE;
+  const tactical=input.phaseModel==='top14-phase-v1';
+  ok(input.phaseModel===pins.phaseModel&&(input.phaseModel===undefined||strict&&tactical),'PHASE_MODEL');
   ok(strict?pins.sportProfile===STRICT_SPORT_PROFILE:input.sportProfile===undefined&&pins.sportProfile===undefined,'SPORT_PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&int(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events)&&(strict||events.length>0),'LOG_SCOPE');
   const tids=[pins.homeTeamId,pins.awayTeamId],score=new Map(tids.map(t=>[t,0])),seen=new Map(),played=new Map([...players.keys()].map(p=>[p,0]));
@@ -84,7 +86,7 @@ export function validateSportLog(input,pins,scope,events){
     if(strict){
       ok(e.phaseId==='phase-'+e.period+'-'+e.clockMs,'PHASE_ID');
       ok(e.causeEventIds.length===(prev?1:0)&&(!prev||e.causeEventIds[0]===prev.eventId),'CAUSAL_PREDECESSOR');
-      ok(!required||type===required,'REQUIRED_NEXT_EVENT');
+      ok(!required||type===required||tactical&&required==='TACKLE'&&prev?.type==='CARRY'&&type==='EVASION','REQUIRED_NEXT_EVENT');
     }
     const before=e.ballStatusBefore,after=e.ballStatusAfter,pb=e.possessionBefore,pa=e.possessionAfter;
     if(!prev)ok(e.period===1&&e.clockMs===0&&type==='RESTART'&&before==='DEAD','START_EVENT');
@@ -114,11 +116,19 @@ export function validateSportLog(input,pins,scope,events){
       // Synthetic pitch: x=0..10000 represents 100m; signed metres in fixed coordinates.
       ok(e.fieldAfter.y===e.fieldBefore.y&&Math.abs(p.metersDelta-(e.fieldAfter.x-e.fieldBefore.x)/100)<1e-9&&Math.abs(p.metersDelta)<=12*delta/1000,'CARRY_KINEMATICS');
     }else if(type==='PASS'){
-      shape('actorId','targetId','outcome','metersDelta');actors(p.actorId,p.targetId);state('LIVE','LIVE',t,t);still();ok(p.actorId!==p.targetId&&p.outcome==='RETAINED'&&p.metersDelta===0&&delta>0,'PASS_PAYLOAD');
+      shape('actorId','targetId','outcome','metersDelta',...(tactical?['pattern']:[]));
+      if(tactical)ok(['WIDE','LINK','POD'].includes(p.pattern),'PASS_PATTERN');
+      actors(p.actorId,p.targetId);state('LIVE','LIVE',t,t);still();ok(p.actorId!==p.targetId&&p.outcome==='RETAINED'&&p.metersDelta===0&&delta>0,'PASS_PAYLOAD');
       if(strict){ok(p.actorId===carrier,'CARRIER_CONTINUITY');carrier=p.targetId;}
-     }else if(strict&&type==='TACKLE'){
+    }else if(tactical&&type==='EVASION'){
+      shape('carrierId','defenderId');actors(p.carrierId);state('LIVE','LIVE',t,t);still();
+      const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;
+      ok(delta===0&&prev?.type==='CARRY'&&prev.payload.metersDelta*dir>=5&&
+        p.carrierId===carrier&&rosters.get(other(t))?.active.has(p.defenderId),'EVASION_PAYLOAD');
+      required='TACKLE';
+    }else if(strict&&type==='TACKLE'){
       shape('carrierId','tacklerIds','outcome');ok(t===other(pb)&&p.carrierId===carrier&&rosters.get(pb)?.active.has(carrier)&&unique(p.tacklerIds)&&p.tacklerIds.length===1&&p.outcome==='GROUNDED','TACKLE_PAYLOAD');
-      actors(...p.tacklerIds);state('LIVE','LIVE',pb,pb);still();ok(delta===0&&prev?.type==='CARRY','TACKLE_CAUSE');required='RUCK';
+      actors(...p.tacklerIds);state('LIVE','LIVE',pb,pb);still();ok(delta===0&&(prev?.type==='CARRY'||tactical&&prev?.type==='EVASION'&&p.tacklerIds[0]!==prev.payload.defenderId),'TACKLE_CAUSE');required='RUCK';
     }else if(strict&&type==='RUCK'){
       shape('retainedByTeamId','outcome');actors(carrier);state('LIVE','LIVE',t,t);still();
       ok(delta===0&&prev?.type==='TACKLE'&&['RETAINED','LOST'].includes(p.outcome)&&p.retainedByTeamId===(p.outcome==='RETAINED'?t:other(t)),'RUCK_PAYLOAD');required=p.outcome==='LOST'?'TURNOVER':null;

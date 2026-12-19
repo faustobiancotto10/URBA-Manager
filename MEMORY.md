@@ -167,3 +167,5 @@ Una identidad portable y un único escritor activo; persistir contexto y estado 
 
 - La primera proyección de disponibilidad muestra límites de práctica por estudio o trabajo desde las reglas del ciclo de jugadores. F01 distingue esta disponibilidad de salarios y pases profesionales.
 - Los nombres del JavaScript y CSS publicados incluyen la revisión. Esto evita reutilizar código o estilos de una versión anterior después de cargar el HTML nuevo en Pages.
+
+- En Top 14, la fecha lógica deriva del día real del fixture. No se debe forzar una progresión semanal continua: el fixture publicado incluye recesos. La repetición táctica reconstruye apoyo y dibujo desde eventos confirmados, sin atribuir el movimiento ilustrativo a datos reales.

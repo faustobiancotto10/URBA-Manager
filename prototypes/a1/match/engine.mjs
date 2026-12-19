@@ -27,12 +27,28 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   assert(input.sportProfile===STRICT_SPORT_PROFILE&&pins.sportProfile===STRICT_SPORT_PROFILE,'SPORT_PROFILE');
   const scope={universeId:input.universeId,fixtureId:input.fixtureId,resultRevision};
   const inputHash=await canonicalHash(snapshot), prefix=(await canonicalHash(scope)).slice(0,24);
-  const random=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),'phases-v2');
+  const tactical=input.phaseModel==='top14-phase-v1';
+  const random=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),tactical?'top14-phases-v1':'phases-v2');
   const rand=()=>random()/4294967296, pick=xs=>xs[Math.floor(rand()*xs.length)];
   const events=[], played=new Map([...players.keys()].map(id=>[id,0]));
   let period=1,clock=0,x=5000,ball='DEAD',poss=null,carrier=null,phase=0;
   const active=t=>[...rosters.get(t).active.keys()].sort();
   const attr=(id,k)=>players.get(id).attributes[k];
+  const position=(t,id)=>rosters.get(t).active.get(id);
+  const selectPosition=(t,positions)=>active(t).filter(id=>positions.includes(position(t,id)));
+  function receiver(t,carrier,attack){
+    const pos=position(t,carrier);
+    let role,desired;
+    if(pos<=8){
+      role='LINK';desired=[9,10];
+    }else if(attack.width>.62||(attack.width>.45&&rand()<.33)){
+      role='WIDE';desired=pos===9?[10,12,13]:[11,12,13,14,15];
+    }else{
+      role='POD';desired=phase%2===0?[1,2,4]:[3,5,8];
+    }
+    const candidates=selectPosition(t,desired).filter(id=>id!==carrier);
+    return {target:pick(candidates.length?candidates:active(t).filter(id=>id!==carrier)),pattern:role};
+  }
   const avg=(t,k)=>active(t).reduce((s,id)=>s+attr(id,k),0)/15;
   const emit=(type,t,payload,actors=[],causes=[],nx=x,nb=ball,np=poss)=>{
     const sequence=events.length+1,eventId='m-'+prefix+'-'+sequence;
@@ -91,10 +107,14 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
         emit('KICK',t,{actorId:carrier,targetId:null,outcome:touch?'TOUCH':'IN_FIELD',metersDelta:(nx-x)/100},[carrier],last(),nx,touch?'DEAD':'LIVE',touch?null:t);
         if(touch){restartFor=o;formation='LINEOUT';carrier=null}else winBall('KICK_RECEIPT');
       }else if(rand()<clamp(.13+attack.width*.30-attack.carryBias*.14+(attr(carrier,'passing')-10)*.008,.03,.60)){
-        const target=pick(active(t).filter(id=>id!==carrier));
-        emit('PASS',t,{actorId:carrier,targetId:target,outcome:'RETAINED',metersDelta:0},[carrier,target],last());carrier=target;
+        const pass=tactical?receiver(t,carrier,attack):{target:pick(active(t).filter(id=>id!==carrier))};
+        const {target}=pass;
+        emit('PASS',t,{actorId:carrier,targetId:target,outcome:'RETAINED',metersDelta:0,...(tactical?{pattern:pass.pattern}:{})},[carrier,target],last());carrier=target;
       }else{
-        const gain=clamp(Math.round((MODEL.carryBase+rand()*MODEL.carrySpread+(attr(carrier,'carry')-avg(o,'defense'))*.32+attack.pace)*100),-400,1500);
+        const gainSample=MODEL.carryBase+rand()*MODEL.carrySpread+(attr(carrier,'carry')-avg(o,'defense'))*.32+attack.pace;
+        const initialDefender=tactical?pick(selectPosition(o,position(t,carrier)<=8?[4,5,6,7,8]:[10,11,12,13,14])):null;
+        const dodge=tactical&&remaining>gainSample+5&&rand()<clamp(.14+(attr(carrier,'carry')-attr(initialDefender,'defense'))*.018+attack.width*.10,.04,.37);
+        const gain=clamp(Math.round((gainSample+(dodge?5:0))*100),-400,tactical?1850:1500);
         const nx=clamp(x+dir*gain,0,10000),metres=(nx-x)/100;
         const c=emit('CARRY',t,{actorId:carrier,targetId:null,outcome:'RETAINED',metersDelta:metres},[carrier],last(),nx);
         if(nx===(dir===1?10000:0)){
@@ -104,7 +124,8 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
           if(success)emit('SCORE',t,{kind:'CONVERSION',points:2,scorerId:k,tryEventId:tr},[k],[a]);
           restartFor=o;kind='SCORE_RESTART';carrier=null;
         }else{
-          const defender=pick(active(o));
+          if(dodge)emit('EVASION',t,{carrierId:carrier,defenderId:initialDefender},[carrier],last());
+          const defender=tactical?(dodge?pick(active(o).filter(id=>id!==initialDefender)):initialDefender):pick(active(o));
           emit('TACKLE',o,{carrierId:carrier,tacklerIds:[defender],outcome:'GROUNDED'},[defender],last());
           const risk=clamp(MODEL.contactLoss+(attr(defender,'defense')-attr(carrier,'ruck'))*.009+def.defensivePressure*.06-attack.carryBias*.035,.045,.42);
           const lost=rand()<risk;
@@ -155,6 +176,7 @@ export function summarize(events,pins){
     const d=prev?.period===e.period?e.clockMs-prev.clockMs:e.clockMs;
     if(e.possessionBefore!==null)data[e.possessionBefore].possessionMs+=d;
     const row=data[e.teamId];
+    if(e.type==='EVASION'&&row)row.defendersBeaten=(row.defendersBeaten??0)+1;
     if(row){if(d>0)row.phases++;if(e.type==='KICK')row.kicks++;else if(e.type==='SCRUM')row.scrumsWon++;else if(e.type==='LINEOUT')row.lineoutsWon++;else if(e.type==='TACKLE')row.tackles++;else if(e.type==='RUCK')row.rucks++;else if(e.type==='PENALTY_DECISION')row.penalties++;else if(e.type==='SCORE'&&e.payload.kind==='PENALTY_GOAL')row.penaltyGoals++;else if(e.type==='CARRY'){row.carries++;row.meters+=Math.round(e.payload.metersDelta*100)*direction(e.teamId,pins,e.period)}else if(e.type==='PASS')row.passes++;else if(e.type==='TURNOVER')row.turnoversWon++;else if(e.type==='SCORE'&&e.payload.kind==='TRY')row.tries++}
     prev=e;
   }

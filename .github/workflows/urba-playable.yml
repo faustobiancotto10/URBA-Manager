@@ -6,7 +6,6 @@ on:
       - '.github/workflows/urba-playable.yml'
       - 'prototypes/a1/**'
       - 'README.md'
-      - 'STATE.md'
 permissions:
   contents: read
 jobs:
@@ -44,14 +43,12 @@ jobs:
       - name: Native career browser scenarios
         working-directory: prototypes/a1
         run: node career/browser-check.mjs
-      - name: Package local playable build
-        if: success()
-        run: zip -qr "$RUNNER_TEMP/urba-manager-playable.zip" prototypes/a1 -x '*/node_modules/*' '*/playable/screenshots/*'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success()
         with:
           name: urba-manager-playable
-          path: |
-            ${{ runner.temp }}/urba-manager-playable.zip
-            prototypes/a1/playable/screenshots/
-          if-no-files-found: ignore
+          path: prototypes/a1
+          exclude: |
+            **/node_modules/**
+            **/playable/screenshots/**
+          include-hidden-files: true

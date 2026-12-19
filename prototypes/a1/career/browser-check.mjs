@@ -13,7 +13,19 @@ import {setTimeout as delay} from 'node:timers/promises';
 const exe=process.env.CHROME_BIN||['/usr/bin/chromium','/usr/bin/google-chrome','/usr/bin/google-chrome-stable'].find(existsSync);
 if(!exe)throw Error('CHROMIUM_UNAVAILABLE');
 const root=new URL('../',import.meta.url);
-const served=new Set(['/deterministic.ts','/persistence/envelope.mjs','/persistence/indexeddb.mjs','/sport-validation.mjs','/integration/confirm.mjs','/competition/catalog.mjs','/match/engine.mjs','/players/cycle.mjs','/career/career.mjs']);
+const served=new Set([
+  '/deterministic.ts',
+  '/persistence/envelope.mjs',
+  '/persistence/indexeddb.mjs',
+  '/sport-validation.mjs',
+  '/integration/confirm.mjs',
+  '/competition/catalog.mjs',
+  '/competition/rules.mjs',
+  '/competition/top14-data.mjs',
+  '/match/engine.mjs',
+  '/players/cycle.mjs',
+  '/career/career.mjs',
+]);
 const server=createServer(async(req,res)=>{
   try{
     if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>URBA IDB prototype test</title>');return;}

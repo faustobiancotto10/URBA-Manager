@@ -7,6 +7,8 @@ import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayer
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
 import {openPersistence} from '../persistence/indexeddb.mjs';
+import {academyReadModel,playAcademyMatch,promoteAcademyPlayer} from '../players/academy.mjs';
+import {RUGBY_PHASE_MODEL} from '../sport-validation.mjs';
 const eq=(a,b)=>canonicalJSON(a)===canonicalJSON(b);
 const own=(o,k)=>Object.hasOwn(o,k);
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>own(v,k));
@@ -32,6 +34,7 @@ function rivalPlans(cycle, edition, day, teamId) {
 export const MANIFEST=Object.freeze({schemaVersion:'career-v1',catalogVersion:'synthetic-clubs-v1',contractsVersion:'career-experimental-v1',engineVersion:ENGINE_VERSION,rulesetId:'synthetic-match-v2',rulesetVersion:'v2',rngVersion:RNG_VERSION,configVersion:VERSION,calibrationVersion:'synthetic-uncalibrated-v1',hashVersion:'restricted-json-sha256-v1'});
 const dateFor=(e,day)=>{const d=new Date(e.startDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+day-5);return d.toISOString().slice(0,10)};
 const businessErrors=new Set(['TRAINING_SCOPE','TRAINING_PLAN','TRAINING_FOCUS','TRAINING_SESSION','TRAINING_ATTENDANCE','MISSING_ATTENDANCE','PLAYER_IDEMPOTENCY_CONFLICT','PLAYER_CLOCK','PENDING_FIXTURES','PENDING_WEEK_CLOSURE','REST_WINDOW','FIXTURE_DISPOSITIONS','FIXTURE_DISPOSITION','FIXTURE_DISPOSITION_SCOPE','UNKNOWN_FIXTURE','FIXTURE_ALREADY_APPLIED','FIXTURE_CLOSED_UNPLAYED','POSITION_OR_FRONT_ROW_SHORTFALL','ROSTER_OR_FRONT_ROW_SHORTFALL','MANAGER_LINEUP','MANAGER_POSITION','RIVAL_ROUND']);
+for(const code of ['ACADEMY_FOCUS','ACADEMY_FIXTURE','ACADEMY_PROMOTION'])businessErrors.add(code);
 const rejectionCodes=new Set([...businessErrors,'INVALID_CAREER_COMMAND','NO_DOMAIN_CHANGE','ROSTER_UNAVAILABLE','MINUTES_SHORTFALL','MATCH_INTERRUPTED','MANAGER_SCOPE','MANAGER_TACTICS']);
 export async function createCareerInitial(options){
   const x=snapshot(options);
@@ -60,6 +63,12 @@ async function transitionSnapshot(b,c){
       if(teamId||!clubExists(e,c.payload.teamId))return reject('MANAGER_SCOPE');
       claimedTeam=c.payload.teamId;
       next={...s,revision:s.revision+1};
+    }else if(c.type==='ACADEMY_PLAY'&&exact(c.payload,['round','focus'])){
+      if(!teamId)return reject('MANAGER_SCOPE');
+      next=await playAcademyMatch(s,e,teamId,c.payload);
+    }else if(c.type==='ACADEMY_PROMOTE'&&exact(c.payload,['prospectId','replacesId'])){
+      if(!teamId)return reject('MANAGER_SCOPE');
+      next=promoteAcademyPlayer(s,e,teamId,c.payload);
     }else if(c.type==='TRAIN'){
       const {day,plan}=c.payload;
       let plans;
@@ -81,16 +90,21 @@ async function transitionSnapshot(b,c){
       if(!own(s.confirmed,ownFixture.fixtureId)&&!own(s.closedFixtures,ownFixture.fixtureId))return reject('PENDING_FIXTURES');
       next=await playRivalRound(s,e,current,teamId);
     }else if(c.type==='PLAY'&&typeof c.payload.fixtureId==='string'){
-      const {fixtureId,selection,tactic}=c.payload;
+      const {fixtureId,selection,tactic,phaseModel,penalty}=c.payload;
       const f=e.fixtures.find(x=>x.fixtureId===fixtureId);
       if(isTop14(e)&&(!f||!includesTeam(f,teamId)))return reject('MANAGER_SCOPE');
       if(isTop14(e)&&f.round!==seasonDays(e).findIndex(day=>day+1>s.day)+1)return reject('PENDING_WEEK_CLOSURE');
       let manager;
       if(!exact(c.payload,['fixtureId'])){
-        if(!exact(c.payload,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
+        const enhanced=exact(c.payload,['fixtureId','selection','tactic','phaseModel','penalty']);
+        if(!enhanced&&!exact(c.payload,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
         if(!teamId||!f||!includesTeam(f,teamId))return reject('MANAGER_SCOPE');
         if(typeof tactic!=='string'||!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
         manager={teamId,selection,tactics:TACTICS[tactic]};
+        if(enhanced){
+          if(phaseModel!==RUGBY_PHASE_MODEL||!['AUTO','GOAL','TOUCH','TAP'].includes(penalty))return reject('MANAGER_TACTICS');
+          Object.assign(manager,{phaseModel,penalty});
+        }
       }
       const p=preparePlayerFixture(s,e,fixtureId,manager);
       if(p.status!=='READY')return reject(p.reason);
@@ -186,7 +200,7 @@ export function createVerifier(){
 function model({envelope:b,totals}){
   const {edition:e,cycle:s}=b.state;
   const teamId=managedTeam(b.state);
-  return snapshot({universeId:b.universeId,managedTeamId:teamId,trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
+  return snapshot({universeId:b.universeId,managedTeamId:teamId,academy:academyReadModel(s,e,teamId),trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 const baseChanged=()=>Error('CAREER_BASE_CHANGED');
 // Public API: local career store, narrow UI projection. The adapter remains
@@ -226,7 +240,8 @@ export async function openCareer(name,{signal}={}){
         kind:event.payload.kind??null,pattern:event.payload.pattern??null,outcome:event.payload.outcome??null,
         choice:event.payload.choice??null,success:event.payload.success??null,meters:event.payload.metersDelta??null,
         defenderId:event.payload.defenderId??null,
-        position:event.payload.position??null}]
+        position:event.payload.position??null,carrierId:event.payload.carrierId??null,contenderId:event.payload.contenderId??null,
+        reason:event.payload.reason??null}]
     }));
     const teams=confirmed.pinned.input.teams.map(({teamId,starters,bench})=>({teamId,starters,bench}));
     const play=b.state.journal.find(c=>c.type==='PLAY'&&c.payload.fixtureId===fixtureId);

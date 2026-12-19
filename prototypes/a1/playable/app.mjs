@@ -1,7 +1,8 @@
 import {openCareer} from '../career/career.mjs';
 import {TOP14,realTeamId} from '../competition/catalog.mjs';
 import {projectPhase,updatePitch} from './pitch.mjs';
-import {replayDisplay, shell, status, tacticLabels, trainingAttendance} from './desk.mjs';
+import {replayDisplay, shell, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
+import {RUGBY_PHASE_MODEL} from '../sport-validation.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -19,7 +20,9 @@ const errorLabels={
   MINUTES_SHORTFALL:'El equipo no puede cubrir los minutos del partido',
   MATCH_INTERRUPTED:'El partido quedó interrumpido y no se confirmó un resultado',
   PENDING_WEEK_CLOSURE:'Primero cerrá la fecha actual',
-  PLAYER_CLOCK:'Ese día ya pasó'
+  PLAYER_CLOCK:'Ese día ya pasó',
+  ACADEMY_FIXTURE:'La fecha de Juveniles ya se jugó o cambió',
+  ACADEMY_PROMOTION:'Ese jugador o puesto ya no está disponible para la promoción',
 };
 const getPref=key=>{try{return localStorage.getItem(key)}catch{return null}};
 const setPref=(key,value)=>{try{localStorage.setItem(key,value);return true}catch{return false}};
@@ -28,7 +31,7 @@ const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return 
 const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
   idInput:getPref(last)||'',mode:'TOP14',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
-  tactic:'balanced',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
+  tactic:'balanced',penalty:'AUTO',academyFocus:'SKILLS',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:2,officialRound:1,officialClub:null
 };
 let game;
@@ -41,7 +44,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -117,13 +120,17 @@ function toggleShortlist(id) {
 }
 
 function saveDraft() {
-  if(ctx.lineup)setPref(draftKey(),JSON.stringify({...ctx.lineup,tactic:ctx.tactic}));
+  if(ctx.lineup)setPref(draftKey(),JSON.stringify({...ctx.lineup,tactic:ctx.tactic,penalty:ctx.penalty}));
 }
 
 function updateCareer(view) {
   ctx.view=view;
   ctx.club=view.managedTeamId;
-  if(ctx.lineup&&!view.fixtures.some(f=>f.fixtureId===ctx.lineup.fixtureId&&f.status==='PENDING'))ctx.lineup=null;
+  if(ctx.lineup){
+    const ids=new Set([...ctx.lineup.starters,...ctx.lineup.bench]);
+    if(!view.fixtures.some(f=>f.fixtureId===ctx.lineup.fixtureId&&f.status==='PENDING')||
+      !view.players.filter(p=>p.teamId===ctx.club).every(p=>ids.has(p.playerId)))ctx.lineup=null;
+  }
 }
 
 async function init(create) {
@@ -159,6 +166,8 @@ async function init(create) {
     ctx.onlyShortlist=false;
     ctx.clubDetail=null;
     ctx.tactic=Object.hasOwn(tacticLabels,draft?.tactic)?draft.tactic:'balanced';
+    ctx.penalty=Object.hasOwn(penaltyLabels,draft?.penalty)?draft.penalty:'AUTO';
+    ctx.academyFocus='SKILLS';
     ctx.tab='Inicio';
     if(saved.kind==='PENDING')message('Operación pendiente recuperada. Reintentala antes de continuar.');
     else if(saved.kind==='INVALID')message('El intento guardado está dañado. La partida queda protegida contra cambios.');
@@ -316,6 +325,8 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
+    payload.phaseModel=RUGBY_PHASE_MODEL;
+    payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);
 }
@@ -409,6 +420,8 @@ app.addEventListener('change',event=>{
   if(input.id==='training-focus'){ctx.focus=input.value;updateAttendance()}
   if(input.id==='training-day'){ctx.trainingDay=Number(input.value);updateAttendance()}
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
+  if(input.id==='penalty-choice'){ctx.penalty=input.value;saveDraft()}
+  if(input.id==='academy-focus'){ctx.academyFocus=input.value}
   if(input.dataset.slot!==undefined&&ctx.lineup){
     const index=Number(input.dataset.slot);
     const benchIndex=ctx.lineup.bench.indexOf(input.value);
@@ -468,8 +481,28 @@ app.addEventListener('click',async event=>{
     render('[data-action="'+action+'"]');
     return;
   }
+  if(action==='replay-event'){
+    stopReplay();
+    const type=button.dataset.event;
+    const frames=ctx.report.frames;
+    const matches=frame=>frame.events[0].type===type||type==='GOAL_ATTEMPT'&&frame.events[0].type==='CONVERSION_ATTEMPT';
+    const next=frames.findIndex((frame,index)=>index>ctx.report.index&&matches(frame));
+    ctx.report.index=next<0?frames.findIndex(matches):next;
+    render('[data-action="replay-event"][data-event="'+type+'"]');return;
+  }
   if(action==='replay-end'){stopReplay();ctx.report.index=ctx.report.frames.length-1;render('[data-action="replay-end"]');return}
   if(ctx.pending||ctx.blocked)return;
+  if(action==='academy-play'){
+    const next=ctx.view.academy?.next;
+    if(next)await execute(command('ACADEMY_PLAY',{round:next.round,focus:ctx.academyFocus}));
+    return;
+  }
+  if(action==='academy-promote'){
+    const prospectId=button.dataset.player;
+    const replacesId=button.closest('form')?.querySelector('select')?.value;
+    if(replacesId&&confirm('¿Subir a este juvenil al plantel superior y liberar el lugar elegido?'))await execute(command('ACADEMY_PROMOTE',{prospectId,replacesId}));
+    return;
+  }
   if(action==='train'||action==='skip-training'){await saveTraining(action==='skip-training');return}
   if(action==='play'){await play(status(ctx).own,true);return}
   if(action==='simulate-rival'){

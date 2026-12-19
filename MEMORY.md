@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Perfiles de partido en carreras existentes — 2026-12-19
+
+Guardar el perfil deportivo en el comando de cada partido permite agregar jugadas a una carrera empezada. La reapertura mantiene las transiciones anteriores y valida las nuevas con sus propias reglas de causa, posesión y actores. El flujo de promoción usa IDs distintos para los juveniles y conserva las convocatorias históricas del plantel superior. Las pruebas de referencia están en `prototypes/a1/rugby-academy.test.mjs`.
+
 ## Reapertura de una temporada Top 14 — 2026-12-19
 
 La reproducción completa ya trabaja sobre un guardado copiado y verificado. Dentro de ese recorrido se pueden aplicar los comandos sin volver a serializar el historial completo para cada revisión. La entrada pública conserva la copia de sus argumentos antes de esperar. El mismo guardado de 26 fechas pasó de 30,4 s a 10,2 s de reconstrucción en Node. Conservar las pruebas de comparación completa y corrupción, y medir en navegador antes de extrapolar a otros dispositivos. [Método y límites](docs/TOP14-CONTINUITY.md).

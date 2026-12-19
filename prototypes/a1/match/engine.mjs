@@ -1,6 +1,6 @@
 // Experimental synthetic-v2 match generator. Score-distribution fit only; no official rules or validated realism.
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
-import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE} from '../sport-validation.mjs';
+import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,RUGBY_PHASE_MODEL} from '../sport-validation.mjs';
 export const ENGINE_VERSION='synthetic-match-v2', RNG_VERSION='xoshiro128ss-v1';
 const HALF=2400000;
 // Version-pinned parameters, selected on a 50-seed development sample.
@@ -27,8 +27,9 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   assert(input.sportProfile===STRICT_SPORT_PROFILE&&pins.sportProfile===STRICT_SPORT_PROFILE,'SPORT_PROFILE');
   const scope={universeId:input.universeId,fixtureId:input.fixtureId,resultRevision};
   const inputHash=await canonicalHash(snapshot), prefix=(await canonicalHash(scope)).slice(0,24);
-  const tactical=input.phaseModel==='top14-phase-v1';
-  const random=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),tactical?'top14-phases-v1':'phases-v2');
+  const enhanced=input.phaseModel===RUGBY_PHASE_MODEL;
+  const tactical=enhanced||input.phaseModel==='top14-phase-v1';
+  const random=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),enhanced?RUGBY_PHASE_MODEL:tactical?'top14-phases-v1':'phases-v2');
   const rand=()=>random()/4294967296, pick=xs=>xs[Math.floor(rand()*xs.length)];
   const events=[], played=new Map([...players.keys()].map(id=>[id,0]));
   let period=1,clock=0,x=5000,ball='DEAD',poss=null,carrier=null,phase=0;
@@ -101,7 +102,17 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
       let restartFor=t,kind='DEAD_BALL_RESTART',formation=null;
       const kicker=()=>active(t).sort((a,b)=>attr(b,'goalKicking')-attr(a,'goalKicking')||(a<b?-1:a>b?1:0))[0];
       const winBall=(reason)=>{const winner=pick(active(o));emit('TURNOVER',o,{fromTeamId:t,toTeamId:o,reason},[winner],last(),x,'LIVE',o);carrier=winner;restartFor=o};
-      if(remaining>25&&rand()<clamp(MODEL.kickBase+.19*attack.kickBias+(remaining>65?.07:0),.05,.40)){
+      if(enhanced&&remaining>34&&events.at(-1).type==='RUCK'&&events.at(-1).payload.outcome==='RETAINED'&&rand()<.12+attack.kickBias*.16){
+        const k=selectPosition(t,[9])[0];
+        const distance=Math.round(clamp(12+rand()*13+(attr(k,'kicking')-10)*.4,8,29)*100);
+        const nx=x+dir*distance;
+        emit('BOX_KICK',t,{kickerId:k,metersDelta:(nx-x)/100},[k],last(),nx);
+        const chaser=pick(selectPosition(t,[11,14,15])),receiver=pick(selectPosition(o,[11,14,15]));
+        const regained=rand()<clamp(.27+(attr(chaser,'defense')-attr(receiver,'passing'))*.018+(attr(k,'kicking')-10)*.014,.09,.52);
+        const winnerTeam=regained?t:o;
+        carrier=regained?chaser:receiver;
+        emit('HIGH_BALL',winnerTeam,{kickingTeamId:t,winnerId:carrier,contenderId:regained?receiver:chaser,outcome:regained?'REGAINED':'RECEIVED'},[carrier],last(),x,'LIVE',winnerTeam);
+      }else if(remaining>25&&rand()<clamp(MODEL.kickBase+.19*attack.kickBias+(remaining>65?.07:0),.05,.40)){
         const distance=Math.min(remaining-1,clamp(18+rand()*20+(attr(carrier,'kicking')-10)*.5,8,45));
         const nx=clamp(x+dir*Math.round(distance*100),0,10000),touch=rand()<.25;
         emit('KICK',t,{actorId:carrier,targetId:null,outcome:touch?'TOUCH':'IN_FIELD',metersDelta:(nx-x)/100},[carrier],last(),nx,touch?'DEAD':'LIVE',touch?null:t);
@@ -114,7 +125,7 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
         const gainSample=MODEL.carryBase+rand()*MODEL.carrySpread+(attr(carrier,'carry')-avg(o,'defense'))*.32+attack.pace;
         const initialDefender=tactical?pick(selectPosition(o,position(t,carrier)<=8?[4,5,6,7,8]:[10,11,12,13,14])):null;
         const dodge=tactical&&remaining>gainSample+5&&rand()<clamp(.14+(attr(carrier,'carry')-attr(initialDefender,'defense'))*.018+attack.width*.10,.04,.37);
-        const gain=clamp(Math.round((gainSample+(dodge?5:0))*100),-400,tactical?1850:1500);
+        const gain=clamp(Math.round((gainSample*(enhanced?.75:1)+(dodge?5:0))*100),-400,tactical?1850:1500);
         const nx=clamp(x+dir*gain,0,10000),metres=(nx-x)/100;
         const c=emit('CARRY',t,{actorId:carrier,targetId:null,outcome:'RETAINED',metersDelta:metres},[carrier],last(),nx);
         if(nx===(dir===1?10000:0)){
@@ -126,25 +137,41 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
         }else{
           if(dodge)emit('EVASION',t,{carrierId:carrier,defenderId:initialDefender},[carrier],last());
           const defender=tactical?(dodge?pick(active(o).filter(id=>id!==initialDefender)):initialDefender):pick(active(o));
-          emit('TACKLE',o,{carrierId:carrier,tacklerIds:[defender],outcome:'GROUNDED'},[defender],last());
-          const risk=clamp(MODEL.contactLoss+(attr(defender,'defense')-attr(carrier,'ruck'))*.009+def.defensivePressure*.06-attack.carryBias*.035,.045,.42);
-          const lost=rand()<risk;
-          emit('RUCK',t,{retainedByTeamId:lost?o:t,outcome:lost?'LOST':'RETAINED'},[carrier],last());
-          if(lost)winBall('CONTACT_LOSS');
-          else if(rand()<MODEL.penaltyBase){
-            emit('INFRINGEMENT',o,{offendingTeamId:o,reason:'RUCK_OFFSIDE'},[defender],last(),x,'DEAD',null);
-            const distance=(dir===1?10000-x:x)/100;
-            const goal=distance<=45&&rand()<.68;
-            emit('PENALTY_DECISION',t,{awardedTeamId:t,choice:goal?'GOAL':'TAP'},[],last());
-            if(goal){
-              const k=kicker(),success=rand()<clamp(.44+attr(k,'goalKicking')*.025-distance*.008,.10,.92);
-              emit('GOAL_ATTEMPT',t,{kickerId:k,success},[k],last());
-              if(success){emit('SCORE',t,{kind:'PENALTY_GOAL',points:3,scorerId:k,tryEventId:null},[k],last());kind='SCORE_RESTART'}
-              restartFor=o;
+          const dominant=enhanced&&!dodge&&rand()<clamp(.20+(attr(defender,'defense')-attr(carrier,'carry'))*.024+def.defensivePressure*.08,.07,.45);
+          const offload=enhanced&&!dominant&&rand()<clamp(.11+(attr(carrier,'passing')-10)*.012+attack.width*.09,.04,.30);
+          emit('TACKLE',o,{carrierId:carrier,tacklerIds:[defender],outcome:dominant?'DOMINANT':offload?'HELD':'GROUNDED'},[defender],last());
+          if(offload){
+            const {target}=receiver(t,carrier,attack);
+            emit('OFFLOAD',t,{carrierId:carrier,targetId:target},[carrier,target],last());
+            carrier=target;
+          }else{
+            const risk=clamp(MODEL.contactLoss+(attr(defender,'defense')-attr(carrier,'ruck'))*.009+def.defensivePressure*.06-attack.carryBias*.035+(dominant?.10:0),.045,.42);
+            const lost=rand()<risk;
+            emit('RUCK',t,{retainedByTeamId:lost?o:t,outcome:lost?'LOST':'RETAINED'},[carrier],last());
+            if(lost)winBall('CONTACT_LOSS');
+            else if(rand()<MODEL.penaltyBase){
+              emit('INFRINGEMENT',o,{offendingTeamId:o,reason:'RUCK_OFFSIDE'},[defender],last(),x,'DEAD',null);
+              const distance=(dir===1?10000-x:x)/100;
+              const pref=enhanced&&input.penaltyPlan?.teamId===t?input.penaltyPlan.choice:'AUTO';
+              const choice=pref==='AUTO'
+                ? distance<=45&&rand()<.68?'GOAL':enhanced&&distance>10&&rand()<.68?'TOUCH':'TAP'
+                : pref==='GOAL'&&distance>45?'TOUCH':pref;
+              emit('PENALTY_DECISION',t,{awardedTeamId:t,choice},[],last());
+              if(choice==='GOAL'){
+                const k=kicker(),success=rand()<clamp(.44+attr(k,'goalKicking')*.025-distance*.008,.10,.92);
+                emit('GOAL_ATTEMPT',t,{kickerId:k,success},[k],last());
+                if(success){emit('SCORE',t,{kind:'PENALTY_GOAL',points:3,scorerId:k,tryEventId:null},[k],last());kind='SCORE_RESTART'}
+                restartFor=o;
+              }else if(choice==='TOUCH'){
+                const k=kicker(),gain=Math.min(distance-5,22+attr(k,'kicking')*.65+rand()*8);
+                const nx=x+dir*Math.round(gain*100);
+                emit('PENALTY_TOUCH',t,{kickerId:k,metersDelta:(nx-x)/100},[k],last(),nx);
+                formation='LINEOUT';
+              }
+              carrier=null;
+            }else if(rand()<MODEL.knockOn){
+              emit('STOPPAGE',null,{reason:'KNOCK_ON'},[],last(),x,'DEAD',null);restartFor=o;formation='SCRUM';carrier=null;
             }
-            carrier=null;
-          }else if(rand()<MODEL.knockOn){
-            emit('STOPPAGE',null,{reason:'KNOCK_ON'},[],last(),x,'DEAD',null);restartFor=o;formation='SCRUM';carrier=null;
           }
         }
       }
@@ -171,12 +198,23 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
 // No attempt to infer unobserved tackle, ruck, or player tracking statistics.
 export function summarize(events,pins){
   const data=Object.fromEntries([pins.homeTeamId,pins.awayTeamId].map(t=>[t,{tries:0,carries:0,passes:0,turnoversWon:0,meters:0,possessionMs:0,kicks:0,tackles:0,rucks:0,penalties:0,penaltyGoals:0,phases:0,scrumsWon:0,lineoutsWon:0}]));
+  if(pins.phaseModel===RUGBY_PHASE_MODEL)for(const row of Object.values(data)){
+    Object.assign(row,{boxKicks:0,highBallsWon:0,tacklesDominant:0,goalAttempts:0,offloads:0});
+  }
   let prev=null;
   for(const e of events){
     const d=prev?.period===e.period?e.clockMs-prev.clockMs:e.clockMs;
     if(e.possessionBefore!==null)data[e.possessionBefore].possessionMs+=d;
     const row=data[e.teamId];
     if(e.type==='EVASION'&&row)row.defendersBeaten=(row.defendersBeaten??0)+1;
+    if(row&&pins.phaseModel===RUGBY_PHASE_MODEL){
+      if(e.type==='BOX_KICK'){row.kicks++;row.boxKicks++;}
+      if(e.type==='PENALTY_TOUCH')row.kicks++;
+      if(e.type==='HIGH_BALL')row.highBallsWon++;
+      if(e.type==='TACKLE'&&e.payload.outcome==='DOMINANT')row.tacklesDominant++;
+      if(e.type==='OFFLOAD')row.offloads++;
+      if(e.type==='GOAL_ATTEMPT'||e.type==='CONVERSION_ATTEMPT')row.goalAttempts++;
+    }
     if(row){if(d>0)row.phases++;if(e.type==='KICK')row.kicks++;else if(e.type==='SCRUM')row.scrumsWon++;else if(e.type==='LINEOUT')row.lineoutsWon++;else if(e.type==='TACKLE')row.tackles++;else if(e.type==='RUCK')row.rucks++;else if(e.type==='PENALTY_DECISION')row.penalties++;else if(e.type==='SCORE'&&e.payload.kind==='PENALTY_GOAL')row.penaltyGoals++;else if(e.type==='CARRY'){row.carries++;row.meters+=Math.round(e.payload.metersDelta*100)*direction(e.teamId,pins,e.period)}else if(e.type==='PASS')row.passes++;else if(e.type==='TURNOVER')row.turnoversWon++;else if(e.type==='SCORE'&&e.payload.kind==='TRY')row.tries++}
     prev=e;
   }

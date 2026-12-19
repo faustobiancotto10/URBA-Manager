@@ -209,11 +209,20 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
  ok(!own(s.confirmed,fixtureId)&&!own(s.rivalResults??{},fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
  const n=advance(s,fixtureDay(e,f),e),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
  const pin=fixturePin(s,e,f);m.input.catalogPin=pin;m.pins.catalogPin={...pin};
+ if(manager?.phaseModel){
+  m.input.phaseModel=manager.phaseModel;m.pins.phaseModel=manager.phaseModel;
+  m.input.penaltyPlan={teamId:manager.teamId,choice:manager.penalty};
+ }
+ const seniorId=id=>n.academy?.seniorSlots[id]??id;
  for(const team of m.input.teams){
   const c=e.clubs.find(x=>x.teamId===team.teamId);
-  const ps=c.players.map(x=>n.players[x.playerId]);
-  for(const p of ps){const a=availability(n,p,n.day);if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
-   ok(p.teamId===team.teamId&&p.origin==='SYNTHETIC_ADULT'&&p.position===c.players.find(x=>x.playerId===p.playerId).position,'PLAYER_CATALOG');}
+  const ps=c.players.map(slot=>{
+   const id=seniorId(slot.playerId),p=n.players[id];
+   ok(p?.teamId===team.teamId&&p.position===slot.position&&p.origin===(id===slot.playerId?'SYNTHETIC_ADULT':'ACADEMY_GRADUATE'),'PLAYER_CATALOG');
+   const a=availability(n,p,n.day);
+   if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
+   return p;
+  });
   const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection):null;
   if (team.teamId===manager?.teamId&&manager.tactics) m.tactics[team.teamId]={...manager.tactics};
   if(blocked.length)continue;
@@ -249,6 +258,8 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
  }
  if(blocked.length)return freeze({status:'BLOCKED',fixtureId,reason:'ROSTER_UNAVAILABLE',blocked});
  for(const x of m.input.snapshots){
+  const id=seniorId(x.playerId);
+  if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
   const p=n.players[x.playerId],a=availability(n,p,n.day);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(p),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
@@ -265,7 +276,7 @@ function exposures(result,confirmed){
  for(const event of result.events)for(const id of new Set(event.actorIds)){
   if(!own(out,id))continue;
   if(['TACKLE','RUCK','SCRUM','CARRY'].includes(event.type))out[id].contactActions++;
-  if(['PASS','KICK','CARRY','RESTART'].includes(event.type))out[id].runningActions++;
+  if(['PASS','KICK','BOX_KICK','HIGH_BALL','CARRY','RESTART'].includes(event.type))out[id].runningActions++;
  }
  return out;
 }

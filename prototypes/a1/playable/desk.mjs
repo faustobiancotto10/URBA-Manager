@@ -2,6 +2,7 @@ import {realTeamId} from '../competition/catalog.mjs';
 import {clubMedia,documentedPlayers} from './club-media.mjs';
 import {pitchMarkup,projectPhase} from './pitch.mjs';
 import {realClubs, directorySource, fixtureSource, officialRounds} from './reference.mjs';
+import {academyName} from '../players/academy.mjs';
 
 export const positions = [
   '', 'Pilar izquierdo', 'Hooker', 'Pilar derecho', 'Segunda línea', 'Segunda línea',
@@ -15,10 +16,14 @@ export const tacticLabels = {
   wide: ['Juego abierto', 'Aumentá los pases, la amplitud y el ritmo de ataque.']
 };
 const namePool = ['Simón','Nicolás','Lautaro','Benjamín','Ramiro','Facundo','Valentín','Ignacio','Tomás','Juan','Enzo','Mateo','Dante','Pedro','Julián','Bruno','Marcos','Lisandro','Manuel','Santiago','Martín','Joaquín','Emilio'];
+export const penaltyLabels={AUTO:'Decide el capitán',GOAL:'A los palos si está a tiro',TOUCH:'Al touch y lineout',TAP:'Jugar rápido'};
+const academyFocuses={SKILLS:'Pase y patadas',DEFENSE:'Defensa y tackle',CONTACT:'Contacto y ruck'};
 const surnamePool = ['Quiroga','Almada','Aguirre','Ríos','Paz','Funes','Salvatierra','Roldán','Costa','Ibarra','Crespo','Acosta','Pereyra','Correa','Núñez','Beltrán','Montes','Ferrer','Roca','Bravo','Ponce','Olmedo','Aranda'];
 
 export function playerName(id) {
   if(documentedPlayers[id])return documentedPlayers[id].name;
+  const juvenile=academyName(id);
+  if(juvenile)return juvenile;
   const parts=/^(.+-first)-p(\d+)$/.exec(id);
   if(!parts)return id;
   const club=num(parts[1]), player=Number(parts[2]);
@@ -30,7 +35,7 @@ export const focusLabels = {DEFENSE:'Defensa colectiva',SCRUM:'Scrum · forwards
 const availabilityLabels = {AVAILABLE:'Disponible',PARTIAL:'Disponibilidad parcial',UNAVAILABLE:'No disponible'};
 export const sections = [
   ['Inicio','home'],['Plantel','people'],['Táctica','target'],['Entrenamiento','pulse'],['Calendario','calendar'],
-  ['Competencias','trophy'],['Captación','search'],['Juveniles','flag',true],['Staff','people',true],
+  ['Competencias','trophy'],['Captación','search'],['Juveniles','flag'],['Staff','people',true],
   ['Club','shield'],['Instalaciones','stadium',true],['Finanzas','wallet',true],['Centro de datos','chart']
 ];
 const paths = {
@@ -105,7 +110,7 @@ export function shell(ctx) {
   if(ctx.profile)body=profileView(ctx,ctx.profile);
   else if(ctx.report)body=reportView(ctx);
   else body={
-    Inicio:dashboard,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Club:clubPage,'Centro de datos':dataCentre
+    Inicio:dashboard,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Juveniles:academyPage,Club:clubPage,'Centro de datos':dataCentre
   }[ctx.tab](ctx);
   const stepText=info.finished?'Temporada finalizada':info.training.length?(ctx.tab==='Entrenamiento'?'Continuar confirma la sesión':'Próximo paso · entrenamiento'):info.own?'Próximo paso · previa del partido':info.pending.length?'Próximo paso · jornada rival':'Próximo paso · cerrar fecha';
   return `<div class="shell ${ctx.menu?'menu-open':''}"><aside id="sidebar" class="sidebar"><div class="side-brand">${brand()}</div><nav aria-label="Secciones principales">${sidebar}</nav>
@@ -195,13 +200,35 @@ function dashboard(ctx) {
   </div>`;
 }
 
+function academyPage(ctx) {
+  const {players,next,results}=ctx.view.academy;
+  const option=(id,name,selected)=>'<option value="'+esc(id)+'" '+(selected?'selected':'')+'>'+esc(name)+'</option>';
+  const nextMatch=next?`<p>Fecha ${next.round} · ${next.home?'Local':'Visitante'} ante ${esc(teamName(ctx,next.opponent))}</p>
+    <label for="academy-focus">Trabajo semanal</label><select id="academy-focus">${Object.entries(academyFocuses).map(([id,name])=>option(id,name,ctx.academyFocus===id)).join('')}</select>
+    <div class="actions">${btn(ctx,'Jugar fecha M19','academy-play',ctx.blocked?'disabled':'','primary')}</div>`
+    :'<p class="muted">No hay un partido M19 pendiente en esta fecha.</p>';
+  const rows=players.map(p=>{
+    let movement=p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
+    if(p.replacements.length)movement=`<form class="academy-promotion"><label>Lugar a liberar <select aria-label="Lugar para ${esc(playerName(p.playerId))}">${p.replacements.map((id,index)=>option(id,playerName(id),index===0)).join('')}</select></label>
+      ${btn(ctx,'Subir a Primera','academy-promote',`data-player="${esc(p.playerId)}" ${ctx.blocked?'disabled':''}`,'subtle')}</form>`;
+    const average=Math.round(mean(p.attributes)*10)/10;
+    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td><td>${average}/20</td><td>${movement}</td></tr>`;
+  }).join('');
+  const history=results.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Rival</th><th>Resultado</th><th>Foco</th></tr></thead><tbody>
+    ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.score} – ${row.against}</td><td>${academyFocuses[row.focus]}</td></tr>`).join('')}</tbody></table></div>`
+    :'<p class="muted">Todavía no se jugaron partidos M19.</p>';
+  return `<div class="split">${section('Próximo partido M19',nextMatch)}${section('Resultados M19',history)}</div>
+    ${section('Plantel M19',`<p class="muted">Jugadores ficticios. Cada fecha desarrolla el foco elegido. Las promociones ocupan un lugar del mismo puesto en el plantel superior.</p>
+    <div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th><th>Nivel medio</th><th>Promoción</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
+}
+
 function roster(ctx) {
   const players=ctx.view.players.filter(p=>p.teamId===ctx.club&&(!ctx.filter||p.position===Number(ctx.filter)));
   return section('Plantel superior',`<div class="section-tools"><span class="muted">${players.length} jugadores · ${ctx.view.mode==='TOP14'?'Plantel de la simulación':'Ficticios'}</span>
     <label>Posición <select id="position"><option value="">Todas</option>${positions.slice(1).map((p,i)=>`<option value="${i+1}" ${ctx.filter===String(i+1)?'selected':''}>${i+1} · ${p}</option>`).join('')}</select></label></div>
     <div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>Estado</th><th>Condición</th><th>Fatiga</th><th>Min. jugados</th></tr></thead><tbody>
     ${players.map(p=>`<tr><td>${btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+(documentedPlayers[p.playerId]?'Real · 2026':'Ficticio')+'</small>':''}</td>
-    <td><span class="shirt-no">${p.position}</span> ${positions[p.position]}</td><td>${documentedPlayers[p.playerId]?'—':p.age}</td><td><span class="status ${available(p)?'good':''}">${availabilityLabels[p.availability.availability]}</span></td><td>${pct(mean(p.fitness))}</td><td>${pct(mean(p.fatigue))}</td><td>${Math.round(p.matchMinutes)}</td></tr>`).join('')}
+    <td><span class="shirt-no">${p.position}</span> ${positions[p.position]}</td><td>${documentedPlayers[p.playerId]?'—':p.age}</td><td><span class="status ${available(p)?'good':''}">${availabilityLabels[p.availability.availability]}</span>${p.origin==='ACADEMY_GRADUATE'?'<small class="identity-note">De juveniles</small>':''}</td><td>${pct(mean(p.fitness))}</td><td>${pct(mean(p.fatigue))}</td><td>${Math.round(p.matchMinutes)}</td></tr>`).join('')}
     </tbody></table></div>`);
 }
 
@@ -238,6 +265,7 @@ function tactics(ctx) {
     <select data-slot="${i}" aria-label="Titular ${i+1} · ${positions[i+1]}" ${ctx.busy?'disabled':''}>${squad.filter(p=>p.position===i+1).map(p=>`<option value="${esc(p.playerId)}" ${id===p.playerId?'selected':''}>${esc(playerName(p.playerId))}${available(p)?'':' · '+availabilityLabels[p.availability.availability]}</option>`).join('')}</select></label>`).join(''):'';
   return `<div class="split">
     ${section('Mapa del XV',pitch(ctx)+`<label for="tactic-preset">Plan de juego</label><select id="tactic-preset" ${ctx.busy?'disabled':''}>${Object.entries(tacticLabels).map(([id,[name]])=>`<option value="${id}" ${ctx.tactic===id?'selected':''}>${name}</option>`).join('')}</select><p class="muted">${choice[1]}</p>
+    <label for="penalty-choice">Plan ante penales</label><select id="penalty-choice" ${ctx.busy?'disabled':''}>${Object.entries(penaltyLabels).map(([id,name])=>`<option value="${id}" ${ctx.penalty===id?'selected':''}>${name}</option>`).join('')}</select>
     ${f?`<p>Fecha ${f.round} · vs. ${esc(teamName(ctx,opp(f,ctx.club)))}</p>${lineup?btn(ctx,'Disputar partido '+icon('arrow'),'play',`data-fixture="${esc(f.fixtureId)}" ${ctx.blocked?' disabled':''}`,'primary'):jump(ctx,f,'Cargar XV sugerido','selection')}`:'<p class="muted">El XV se prepara para cada fecha pendiente.</p>'}`)}
     ${section('Titulares y suplentes',lineup?`<p class="muted">Elegí al titular de cada puesto. El otro jugador elegible pasa al banco. Ordená el banco con las flechas.</p><div class="lineup" id="lineup">${players}</div>
     <h3>Banco · 8 suplentes</h3><ol class="bench">${lineup.bench.map((id,i)=>`<li><span>${esc(playerName(id))} <small>${positions[squad.find(p=>p.playerId===id)?.position]}</small></span>
@@ -377,7 +405,7 @@ function clubPage(ctx) {
     </div>`;
 }
 
-const statLabels={defendersBeaten:'Defensores superados',tries:'Tries',penaltyGoals:'Penales a los palos',carries:'Acarreos',passes:'Pases',meters:'Metros de acarreo',kicks:'Patadas',tackles:'Tackles',turnoversWon:'Recuperaciones',scrumsWon:'Scrums ganados',lineoutsWon:'Lineouts ganados',possessionMs:'Posesión (min)'};
+const statLabels={offloads:'Pases en el contacto',boxKicks:'Cajones',highBallsWon:'Pelotas aéreas ganadas',tacklesDominant:'Tackles dominantes',goalAttempts:'Patadas a los palos',defendersBeaten:'Defensores superados',tries:'Tries',penaltyGoals:'Penales a los palos',carries:'Acarreos',passes:'Pases',meters:'Metros de acarreo',kicks:'Patadas',tackles:'Tackles',turnoversWon:'Recuperaciones',scrumsWon:'Scrums ganados',lineoutsWon:'Lineouts ganados',possessionMs:'Posesión (min)'};
 function dataCentre(ctx) {
   const confirmed=ctx.view.fixtures.filter(f=>f.status==='COMPLETED');
   const allScores=ctx.view.results.flatMap(r=>Object.values(r.score));
@@ -385,7 +413,7 @@ function dataCentre(ctx) {
     ${section('Informes de partido',confirmed.length?confirmed.slice().reverse().map(f=>fixtureRow(ctx,f)).join(''):'<p class="muted">Los informes aparecen al simular el primer encuentro.</p>')}</div>`;
 }
 
-const eventText={EVASION:'Evasión',GOAL_ATTEMPT:'Penal a los palos',PENALTY_DECISION:'Decisión de penal',TACKLE:'Tackle',RUCK:'Ruck',INFRINGEMENT:'Infracción',CONVERSION_ATTEMPT:'Conversión',STOPPAGE:'Detención',TRY:'Try',CONVERSION:'Conversión',PENALTY_GOAL:'Penal a los palos',KICK:'Patada',KICKOFF:'Kick-off',SUBSTITUTION:'Cambio',CARRY:'Acarreo',TURNOVER:'Recuperación',SCRUM:'Scrum',LINEOUT:'Lineout',PASS:'Pase',PERIOD_END:'Fin del tiempo',MATCH_END:'Fin del partido',RESTART:'Reinicio'};
+const eventText={BOX_KICK:'Cajón',HIGH_BALL:'Disputa aérea',PENALTY_TOUCH:'Penal al touch',OFFLOAD:'Pase en el contacto',EVASION:'Evasión',GOAL_ATTEMPT:'Penal a los palos',PENALTY_DECISION:'Decisión de penal',TACKLE:'Tackle',RUCK:'Ruck',INFRINGEMENT:'Infracción',CONVERSION_ATTEMPT:'Conversión',STOPPAGE:'Detención',TRY:'Try',CONVERSION:'Conversión',PENALTY_GOAL:'Penal a los palos',KICK:'Patada',KICKOFF:'Kick-off',SUBSTITUTION:'Cambio',CARRY:'Acarreo',TURNOVER:'Recuperación',SCRUM:'Scrum',LINEOUT:'Lineout',PASS:'Pase',PERIOD_END:'Fin del tiempo',MATCH_END:'Fin del partido',RESTART:'Reinicio'};
 export function replayState(report) {
   const {f,frames,index}=report;
   const frame=frames[index];
@@ -418,6 +446,8 @@ function reportView(ctx) {
     <div class="phase-note"><b id="phase-title">${esc(live.title)}</b><span id="phase-outcome">${esc(live.outcome)}</span></div>
     <label for="replay-range">Momento del partido</label><input id="replay-range" type="range" min="0" max="${frames.length-1}" value="${index}">
     <div class="actions">${btn(ctx,running?'Pausar':'Reproducir','replay-toggle','','primary')}${btn(ctx,'Anterior','replay-prev','','subtle')}${btn(ctx,'Siguiente','replay-next','','subtle')}${btn(ctx,'Ir al final','replay-end','','subtle')}
+    ${[['GOAL_ATTEMPT','Palos'],['BOX_KICK','Cajones'],['TACKLE','Tackles'],['HIGH_BALL','Juego aéreo']].filter(([type])=>frames.some(frame=>frame.events[0].type===type||type==='GOAL_ATTEMPT'&&frame.events[0].type==='CONVERSION_ATTEMPT'))
+      .map(([type,title])=>btn(ctx,title,'replay-event',`data-event="${type}"`,'subtle')).join('')}
     <label class="replay-speed">Velocidad <select id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
     ${btn(ctx,'Volver','report-back','','subtle')}</div>
     <p class="muted">Repetición del partido simulado. La posición lateral y los movimientos de apoyo ilustran los eventos del motor.</p>

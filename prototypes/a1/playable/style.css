@@ -189,6 +189,9 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 .rugby-dot.away{background:var(--away-dot,#ef8965);border:1px dashed #182438}.rugby-dot.in-play{z-index:3;box-shadow:0 0 0 2px #fff,0 3px 10px #122b27}.rugby-dot.beaten{opacity:.53;transform:translate(-50%,-50%) rotate(25deg)}
 .oval-ball{position:absolute;width:14px;height:8px;transform:translate(-50%,-50%) rotate(-26deg);z-index:4;background:#fff5cf;border:1px solid #493425;border-radius:65% 45%;box-shadow:0 1px 4px #0a2723;transition:left .26s ease,top .26s ease}
 .oval-ball::after{content:"";position:absolute;width:6px;border-top:1px solid #5b442e;left:3px;top:3px}
+.kick-flight{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.kick-flight path{fill:none;stroke:#fff5cf;stroke-width:2;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.academy-promotion{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
 .pitch-overlay{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;border:1px solid #d6f1e3;background:#10263ff0;padding:3px 8px;font-weight:800;border-radius:4px;pointer-events:none}
 .pitch-overlay:empty{display:none}.phase-note{display:grid;gap:3px;margin:8px 0;color:#e1f5ff}.phase-note span{color:var(--muted);font-size:12px}
 @media(max-width:680px){.club-identity>.real-crest{display:none}.real-crest.large{width:40px;height:47px}.club-options{max-height:205px}}

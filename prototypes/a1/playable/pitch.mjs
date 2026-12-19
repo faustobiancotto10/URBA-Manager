@@ -5,8 +5,9 @@ const lanes=[0,38,42,46,52,57,29,70,51,48,59,12,64,77,88,50];
 const phases=[0,27,31,35,56,60,66,71,74,49,55,18,65,77,89,50];
 const patterns={
   POD:'Trío de forwards',WIDE:'Apertura hacia los backs',LINK:'Enlace con el medio scrum',
-  CARRY:'Acarreo',EVASION:'Defensor superado',TACKLE:'Tackle',RUCK:'Ruck',TURNOVER:'Cambio de posesión',
-  KICK:'Juego al pie',LINEOUT:'Lineout',SCRUM:'Scrum',RESTART:'Reinicio',INFRINGEMENT:'Infracción en el ruck',
+  CARRY:'Acarreo',EVASION:'Defensor superado',TACKLE:'Tackle',OFFLOAD:'Pase en el contacto',RUCK:'Ruck',TURNOVER:'Cambio de posesión',
+  KICK:'Juego al pie',BOX_KICK:'Cajón del medio scrum',HIGH_BALL:'Disputa aérea',PENALTY_TOUCH:'Penal al touch',
+  LINEOUT:'Lineout',SCRUM:'Scrum',RESTART:'Reinicio',INFRINGEMENT:'Infracción en el ruck',
   TRY:'Try',CONVERSION:'Conversión',PENALTY_GOAL:'Penal convertido',
   PENALTY_DECISION:'Decisión de penal',GOAL_ATTEMPT:'Patada a los palos',CONVERSION_ATTEMPT:'Intento de conversión',
   PERIOD_END:'Fin del tiempo',MATCH_END:'Final del partido',STOPPAGE:'Juego detenido',SUBSTITUTION:'Cambio'
@@ -17,6 +18,7 @@ export function pitchMarkup({teams}){
   return '<div class="phase-field">'+lines+'<i class="posts left"></i><i class="posts right"></i><i class="half-dot"></i>'+
     teams.flatMap((team,i)=>team.starters.map(({position})=>'<span class="rugby-dot '+(i?'away':'home')+
       '" data-dot="'+i+'-'+position+'"><b>'+position+'</b></span>')).join('')+
+    '<svg class="kick-flight" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg>'+
     '<span id="ball" class="oval-ball"></span><span class="pitch-overlay" id="pitch-overlay"></span></div>';
 }
 
@@ -44,9 +46,14 @@ function outcomeFor(event,frame,home){
     case 'EVASION':return 'El portador supera al primer defensor. Llega una segunda cobertura.';
     case 'RUCK':return event.outcome==='LOST'?'Posesión perdida en el contacto.':'Posesión asegurada en el contacto. El ataque puede reorganizarse.';
     case 'TURNOVER':return 'Cambia la posesión. El equipo que defendía pasa al ataque.';
-    case 'TACKLE':return 'El defensor frena al portador y se prepara el ruck.';
+    case 'TACKLE':return event.outcome==='DOMINANT'?'El defensor domina el contacto y pone la pelota bajo presión en el ruck.':
+      event.outcome==='HELD'?'El defensor sujeta al portador, que todavía tiene opción de pase.':'El defensor lleva al portador al piso. El apoyo llega a disputar el ruck.';
+    case 'OFFLOAD':return 'El portador suelta la pelota en el contacto y el apoyo mantiene vivo el ataque.';
     case 'KICK':return event.outcome==='TOUCH'?('+'+gain+' m. Sale al touch.'):'Patada de '+gain+' m. El rival puede recuperar.';
-    case 'PENALTY_DECISION':return event.choice==='GOAL'?'El equipo elige patear a los palos.':'El equipo elige jugar rápido.';
+    case 'BOX_KICK':return 'El medio scrum levanta un cajón de '+gain+' m desde el ruck.';
+    case 'HIGH_BALL':return event.outcome==='REGAINED'?'El perseguidor recupera la pelota en el aire.':'El receptor rival gana la disputa aérea.';
+    case 'PENALTY_TOUCH':return gain>0?'Gana '+gain+' m y conserva el lanzamiento del lineout.':'Lineout propio a cinco metros del ingoal.';
+    case 'PENALTY_DECISION':return event.choice==='GOAL'?'El equipo elige patear a los palos.':event.choice==='TOUCH'?'El equipo busca el lineout con lanzamiento propio.':'El equipo elige jugar rápido.';
     case 'GOAL_ATTEMPT':case 'CONVERSION_ATTEMPT':return event.success?'La pelota pasa entre los palos.':'La patada queda afuera.';
     case 'SCORE':return '+'+event.points+' puntos.';
     case 'SCRUM':case 'LINEOUT':return event.outcome==='STOLEN'?'El rival roba la pelota.':'La pelota sale para el equipo que tenía la introducción.';
@@ -69,7 +76,7 @@ export function projectPhase(report){
   const lane=clamp(lanes[positions.get(target??main)??0]||50,12,88);
   const ballLane=event.type==='PASS'?lane:
     event.type==='GOAL_ATTEMPT'||event.type==='CONVERSION_ATTEMPT'?50:
-    event.type==='KICK'&&event.outcome==='TOUCH'?5:
+    event.type==='PENALTY_TOUCH'||event.type==='KICK'&&event.outcome==='TOUCH'?5:
     event.type==='EVASION'?clamp(lane+(lane>50?-10:10),8,92):lane;
   const setPiece=event.type==='SCRUM'||event.type==='LINEOUT';
   const dots=active.flatMap((group,i)=>[...group].map(([slot,player])=>{
@@ -92,15 +99,20 @@ export function projectPhase(report){
       dx=x-direction*(2+Math.floor((slot-1)/3)*2.2);
       dy=event.type==='LINEOUT'?11+slot*5:ballLane+(slot%3-1)*6;
     }
-    if(event.type==='PASS'&&player.id===target){dx=x-direction*1.2;dy=ballLane}
-    if(['CARRY','EVASION','SCORE','KICK','GOAL_ATTEMPT','CONVERSION_ATTEMPT'].includes(event.type)&&player.id===main){
-      dx=event.type==='KICK'?beforeX:x;
+    if(['PASS','OFFLOAD'].includes(event.type)&&player.id===target){dx=x-direction*1.2;dy=ballLane}
+    if(['CARRY','EVASION','SCORE','KICK','BOX_KICK','PENALTY_TOUCH','GOAL_ATTEMPT','CONVERSION_ATTEMPT'].includes(event.type)&&player.id===main){
+      dx=['KICK','BOX_KICK','PENALTY_TOUCH'].includes(event.type)?beforeX:x;
       dy=event.type==='EVASION'?ballLane:lane;
     }
     if(event.type==='TACKLE'&&player.id===main){dx=x+direction*.7;dy=ballLane+3}
+    if(event.type==='TACKLE'&&player.id===event.carrierId){dx=x;dy=ballLane-2}
+    if(event.type==='HIGH_BALL'&&(player.id===main||player.id===event.contenderId)){
+      dx=x+direction*(player.id===main?0:1.8);dy=ballLane+(player.id===main?-2:4);
+    }
     if(player.id===event.defenderId){dx=x+direction*6;dy=ballLane+(lane>50?10:-10)}
     return {key:i+'-'+slot,x:clamp(dx,3,97),y:clamp(dy,5,95),number:player.number,
-      active:event.actorIds.includes(player.id),beaten:player.id===event.defenderId};
+      active:event.actorIds.includes(player.id)||player.id===event.contenderId||event.type==='TACKLE'&&player.id===event.carrierId,
+      beaten:player.id===event.defenderId};
   }));
   const color=report.teams.map((team,i)=>clubMedia[team.teamId]?.color??(i?'#ee9a62':'#7bd0ff'));
   // Similar dominant colours need a clearly different away marker.
@@ -111,8 +123,10 @@ export function projectPhase(report){
   const kick=['GOAL_ATTEMPT','CONVERSION_ATTEMPT'].includes(event.type);
   const ballX=kick?(direction===1?94:6):x;
   const ballY=kick?(event.success?50:34):ballLane;
-  const title=patterns[event.kind]??patterns[event.pattern]??patterns[event.type]??'Fase de juego';
-  return {dots,color,ballX,ballY,title,outcome:outcomeFor(event,frame,report.teams[0].teamId),
+  const title=event.type==='TACKLE'&&event.outcome==='DOMINANT'?'Tackle dominante':patterns[event.kind]??patterns[event.pattern]??patterns[event.type]??'Fase de juego';
+  const flight=(kick||['KICK','BOX_KICK','PENALTY_TOUCH'].includes(event.type))
+    ?`M ${beforeX} ${lane} Q ${(beforeX+ballX)/2} ${Math.max(4,Math.min(lane,ballY)-18)} ${ballX} ${ballY}`:'';
+  return {dots,color,ballX,ballY,title,flight,outcome:outcomeFor(event,frame,report.teams[0].teamId),
     overlay:event.type==='SCORE'?patterns[event.kind]:event.type==='EVASION'?'Evasión':kick?(event.success?'¡Adentro!':'Afuera'):''};
 }
 
@@ -131,6 +145,7 @@ export function updatePitch(root,phase){
   }
   const ball=field.querySelector('#ball');
   ball.style.left=phase.ballX+'%';ball.style.top=phase.ballY+'%';
+  field.querySelector('.kick-flight path').setAttribute('d',phase.flight);
   field.querySelector('#pitch-overlay').textContent=phase.overlay;
   root.querySelector('#phase-title').textContent=phase.title;
   root.querySelector('#phase-outcome').textContent=phase.outcome;

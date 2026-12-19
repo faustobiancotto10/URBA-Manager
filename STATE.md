@@ -10,3 +10,13 @@ Rama `corcho/playable-consolidation`, [PR #24](https://github.com/faustobiancott
 El Top 14 de 2027 es el modo principal. La demo conserva el modo clásico y sus guardados. Desde la raíz, `cd prototypes/a1`, `npm ci` y `node playable/server.mjs` con Node 22.16.0. El trabajo, las pruebas y los pendientes están en [TOP14-CONTINUITY.md](docs/TOP14-CONTINUITY.md).
 
 Se verificó la primera fecha en Pages con Chromium: 14 escudos cargados, dos camisetas esquemáticas de San Cirano, 30 jugadores en la repetición, siete resultados guardados y reapertura en la fecha 2. La prueba nativa de carrera cubre IndexedDB y tiene un caso optativo para reabrir después de las 26 fechas. Corroborar CI y Pages para el SHA que esté en HEAD.
+
+## Candidato Juveniles y jugadas de partido
+
+Rama `corcho/juveniles-partidos`, basada en `35567ce` del PR #24. Juveniles permite jugar la fecha M19 contra el mismo rival del calendario superior, orientar la práctica semanal y promocionar jugadores ficticios de al menos 18 años tras dos partidos. El ascenso ocupa un lugar de Primera del mismo puesto y los egresados son elegibles para el XV.
+
+Los nuevos partidos dirigidos usan el perfil `rugby-phases-v2`. Incluye cajones desde el ruck, disputas aéreas, pases en el contacto, tackles dominantes y la consigna de penales antes del partido. Las partidas anteriores conservan su registro y las repeticiones originales. Los partidos M19 y de rivales del Top 14 se registran como resultados resumidos. Las probabilidades y el fixture espejo M19 son supuestos de simulación.
+
+En 36 partidos sintéticos con consigna automática, el nuevo perfil promedió 58,2 puntos, 8,4 tries, 10,1 cajones, 17,1 pases en el contacto y 23,5 tackles dominantes por partido. El perfil anterior promedió 75,9 puntos en las mismas combinaciones de fixtures y semillas. La muestra orienta el ajuste y no establece realismo validado.
+
+Pruebas de referencia: `npm run check` desde `prototypes/a1` y `node playable/browser-check.mjs` con Chromium. La prueba del Top 14 juega dos fechas M19, promueve un jugador, reabre el guardado y confirma que entra en el selector del XV.

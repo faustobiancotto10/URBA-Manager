@@ -1,5 +1,6 @@
 // Experimental sport layer. Synthetic profile only; no official-law claims.
 export const STRICT_SPORT_PROFILE='synthetic-match-v2';
+export const RUGBY_PHASE_MODEL='rugby-phases-v2';
 const HALF=2400000, EXTRA=600000, ID=/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ok=(v,c)=>{if(!v)throw Error(c)};
 const id=v=>typeof v==='string'&&ID.test(v);
@@ -64,8 +65,11 @@ export function validateSportSelection(input,pins){
 export function validateSportLog(input,pins,scope,events){
   const {players,rosters,nominalShortfalls}=validateSportSelection(input,pins);
   const strict=input.sportProfile===STRICT_SPORT_PROFILE;
-  const tactical=input.phaseModel==='top14-phase-v1';
+  const enhanced=input.phaseModel===RUGBY_PHASE_MODEL;
+  const tactical=enhanced||input.phaseModel==='top14-phase-v1';
   ok(input.phaseModel===pins.phaseModel&&(input.phaseModel===undefined||strict&&tactical),'PHASE_MODEL');
+  if(enhanced)ok(keys(input.penaltyPlan,['teamId','choice'])&&rosters.has(input.penaltyPlan.teamId)&&
+    ['AUTO','GOAL','TOUCH','TAP'].includes(input.penaltyPlan.choice),'PENALTY_PLAN');
   ok(strict?pins.sportProfile===STRICT_SPORT_PROFILE:input.sportProfile===undefined&&pins.sportProfile===undefined,'SPORT_PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&int(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events)&&(strict||events.length>0),'LOG_SCOPE');
   const tids=[pins.homeTeamId,pins.awayTeamId],score=new Map(tids.map(t=>[t,0])),seen=new Map(),played=new Map([...players.keys()].map(p=>[p,0]));
@@ -127,8 +131,13 @@ export function validateSportLog(input,pins,scope,events){
         p.carrierId===carrier&&rosters.get(other(t))?.active.has(p.defenderId),'EVASION_PAYLOAD');
       required='TACKLE';
     }else if(strict&&type==='TACKLE'){
-      shape('carrierId','tacklerIds','outcome');ok(t===other(pb)&&p.carrierId===carrier&&rosters.get(pb)?.active.has(carrier)&&unique(p.tacklerIds)&&p.tacklerIds.length===1&&p.outcome==='GROUNDED','TACKLE_PAYLOAD');
-      actors(...p.tacklerIds);state('LIVE','LIVE',pb,pb);still();ok(delta===0&&(prev?.type==='CARRY'||tactical&&prev?.type==='EVASION'&&p.tacklerIds[0]!==prev.payload.defenderId),'TACKLE_CAUSE');required='RUCK';
+      shape('carrierId','tacklerIds','outcome');ok(t===other(pb)&&p.carrierId===carrier&&rosters.get(pb)?.active.has(carrier)&&unique(p.tacklerIds)&&p.tacklerIds.length===1&&(p.outcome==='GROUNDED'||enhanced&&['DOMINANT','HELD'].includes(p.outcome)),'TACKLE_PAYLOAD');
+      actors(...p.tacklerIds);state('LIVE','LIVE',pb,pb);still();ok(delta===0&&(prev?.type==='CARRY'||tactical&&prev?.type==='EVASION'&&p.tacklerIds[0]!==prev.payload.defenderId),'TACKLE_CAUSE');
+      required=p.outcome==='HELD'?'OFFLOAD':'RUCK';
+    }else if(enhanced&&type==='OFFLOAD'){
+      shape('carrierId','targetId');actors(p.carrierId,p.targetId);state('LIVE','LIVE',t,t);still();
+      ok(prev?.type==='TACKLE'&&prev.payload.outcome==='HELD'&&p.carrierId===carrier&&delta===0,'OFFLOAD_PAYLOAD');
+      carrier=p.targetId;required=null;
     }else if(strict&&type==='RUCK'){
       shape('retainedByTeamId','outcome');actors(carrier);state('LIVE','LIVE',t,t);still();
       ok(delta===0&&prev?.type==='TACKLE'&&['RETAINED','LOST'].includes(p.outcome)&&p.retainedByTeamId===(p.outcome==='RETAINED'?t:other(t)),'RUCK_PAYLOAD');required=p.outcome==='LOST'?'TURNOVER':null;
@@ -138,6 +147,19 @@ export function validateSportLog(input,pins,scope,events){
       ok(e.fieldBefore.y===e.fieldAfter.y&&Number.isFinite(p.metersDelta)&&Math.abs(p.metersDelta-(e.fieldAfter.x-e.fieldBefore.x)/100)<1e-9&&p.metersDelta*dir>=0&&p.metersDelta*dir<=45,'KICK_KINEMATICS');
       ok((dir===1?10000-e.fieldAfter.x:e.fieldAfter.x)>=100,'KICK_GOAL_BOUNDARY');
       if(p.outcome==='TOUCH'){state('LIVE','DEAD',t,null);award=other(t);formation='LINEOUT';carrier=null;required=null;}else{state('LIVE','LIVE',t,t);required='TURNOVER';}
+    }else if(enhanced&&type==='BOX_KICK'){
+      shape('kickerId','metersDelta');actors(p.kickerId);state('LIVE','LIVE',t,t);
+      const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;
+      const gain=(e.fieldAfter.x-e.fieldBefore.x)*dir;
+      ok(prev?.type==='RUCK'&&prev.payload.outcome==='RETAINED'&&r.active.get(p.kickerId)===9&&delta>0&&
+        gain>=800&&gain<=2900&&(dir===1?10000-e.fieldAfter.x:e.fieldAfter.x)>=100&&
+        e.fieldBefore.y===e.fieldAfter.y&&p.metersDelta===(e.fieldAfter.x-e.fieldBefore.x)/100,'BOX_KICK_PAYLOAD');
+      required='HIGH_BALL';
+    }else if(enhanced&&type==='HIGH_BALL'){
+      shape('kickingTeamId','winnerId','contenderId','outcome');actors(p.winnerId);still();
+      ok(prev?.type==='BOX_KICK'&&p.kickingTeamId===prev.teamId&&rosters.get(other(t))?.active.has(p.contenderId)&&
+        p.outcome===(t===p.kickingTeamId?'REGAINED':'RECEIVED')&&delta===0,'HIGH_BALL_PAYLOAD');
+      state('LIVE','LIVE',p.kickingTeamId,t);carrier=p.winnerId;required=null;
     }else if(strict&&['SCRUM','LINEOUT'].includes(type)){
       shape('feedTeamId','winnerTeamId','receiverId','outcome');actors(p.receiverId);state('DEAD','LIVE',null,t);still();
       ok(formation===type&&p.feedTeamId===award&&p.winnerTeamId===t&&p.outcome===(t===award?'RETAINED':'STOLEN')&&delta===0&&e.clockMs<HALF,'FORMATION_PAYLOAD');
@@ -147,7 +169,24 @@ export function validateSportLog(input,pins,scope,events){
       shape('offendingTeamId','reason');actors(...e.actorIds);ok(e.actorIds.length===1&&p.offendingTeamId===t&&t===other(pb)&&p.reason==='RUCK_OFFSIDE'&&delta===0&&prev?.type==='RUCK'&&prev.payload.outcome==='RETAINED','INFRINGEMENT_PAYLOAD');
       state('LIVE','DEAD',pb,null);still();award=pb;carrier=null;required='PENALTY_DECISION';
     }else if(strict&&type==='PENALTY_DECISION'){
-      shape('awardedTeamId','choice');noActors();state('DEAD','DEAD',null,null);still();ok(t===award&&p.awardedTeamId===t&&['GOAL','TAP'].includes(p.choice)&&delta===0,'PENALTY_DECISION');if(p.choice==='GOAL'){const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;ok((dir===1?10000-e.fieldBefore.x:e.fieldBefore.x)<=4500,'PENALTY_GOAL_RANGE');}required=p.choice==='GOAL'?'GOAL_ATTEMPT':null;
+      shape('awardedTeamId','choice');noActors();state('DEAD','DEAD',null,null);still();
+      ok(t===award&&p.awardedTeamId===t&&(['GOAL','TAP'].includes(p.choice)||enhanced&&p.choice==='TOUCH')&&delta===0,'PENALTY_DECISION');
+      const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;
+      const withinRange=(dir===1?10000-e.fieldBefore.x:e.fieldBefore.x)<=4500;
+      if(p.choice==='GOAL')ok(withinRange,'PENALTY_GOAL_RANGE');
+      if(enhanced&&input.penaltyPlan.teamId===t&&input.penaltyPlan.choice!=='AUTO'){
+        const expected=input.penaltyPlan.choice==='GOAL'&&!withinRange?'TOUCH':input.penaltyPlan.choice;
+        ok(p.choice===expected,'PENALTY_PLAN_CHOICE');
+      }
+      required=p.choice==='GOAL'?'GOAL_ATTEMPT':p.choice==='TOUCH'?'PENALTY_TOUCH':null;
+    }else if(enhanced&&type==='PENALTY_TOUCH'){
+      shape('kickerId','metersDelta');actors(p.kickerId);state('DEAD','DEAD',null,null);
+      const dir=(t===pins.homeTeamId)===(e.period===1)?1:-1;
+      const gain=(e.fieldAfter.x-e.fieldBefore.x)*dir;
+      ok(t===award&&prev?.type==='PENALTY_DECISION'&&prev.payload.choice==='TOUCH'&&delta===0&&
+        gain>=-500&&gain<=4500&&(dir===1?10000-e.fieldAfter.x:e.fieldAfter.x)>=500&&
+        e.fieldBefore.y===e.fieldAfter.y&&p.metersDelta===(e.fieldAfter.x-e.fieldBefore.x)/100,'PENALTY_TOUCH_PAYLOAD');
+      formation='LINEOUT';required=null;
     }else if(strict&&type==='GOAL_ATTEMPT'){
       shape('kickerId','success');actors(p.kickerId);state('DEAD','DEAD',null,null);still();ok(t===award&&prev?.type==='PENALTY_DECISION'&&prev.payload.choice==='GOAL'&&typeof p.success==='boolean'&&delta===0,'GOAL_ATTEMPT');required=p.success?'SCORE':null;if(!p.success)award=other(t);
     }else if(type==='TURNOVER'){

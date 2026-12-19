@@ -1,7 +1,7 @@
 name: URBA Manager playable prototype
 on:
   pull_request:
-    branches: [corcho/unified-portable]
+    branches: [corcho/unified-portable, corcho/playable-consolidation]
     paths:
       - '.github/workflows/urba-playable.yml'
       - 'prototypes/a1/**'

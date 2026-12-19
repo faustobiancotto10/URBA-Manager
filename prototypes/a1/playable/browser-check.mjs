@@ -155,9 +155,12 @@ try{
   await b.go('Tabla');const rows=await b.evaluate("[...document.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))");
   assert.equal(rows.length,4);assert.ok(rows.every(r=>r[2]==='6'));
   assert.equal(rows.reduce((sum,r)=>sum+Number(r[6]),0),48);
-  await capture(b,'instant-season.png');
   await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");await b.action('load');
   assert.match(await text(b,'#app'),/Temporada finalizada/);
+  console.log('PLAYABLE_SCREENSHOT_CAPTURE_START after verified reload');
+  const screenshotStarted=Date.now();
+  await capture(b,'instant-season.png');
+  console.log('PLAYABLE_SCREENSHOT_MS',Date.now()-screenshotStarted);
   await b.go('Partidos');
   assert.equal(await b.evaluate("document.querySelectorAll('[data-action=close],[data-action=play]').length"),0);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);

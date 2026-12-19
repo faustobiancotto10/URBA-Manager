@@ -32,44 +32,11 @@ jobs:
       - name: Assemble static Pages site
         run: |
           rm -rf _site
-          mkdir -p _site
-          cp -R prototypes/a1/. _site/
-          rm -rf _site/node_modules _site/playable/screenshots
-          node --input-type=module <<'NODE'
-          import {readdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
-          import {join} from 'node:path';
-          import {stripTypeScriptTypes} from 'node:module';
-
-          const files = [];
-          async function walk(dir) {
-            for (const entry of await readdir(dir, {withFileTypes: true})) {
-              const path = join(dir, entry.name);
-              if (entry.isDirectory()) await walk(path);
-              else files.push(path);
-            }
-          }
-          await walk('_site');
-          for (const path of files.filter(file => file.endsWith('.ts') && !file.endsWith('.d.ts'))) {
-            const source = (await readFile(path, 'utf8')).replace(/\.ts(?=['"])/g, '.mjs');
-            const output = path.slice(0, -3) + '.mjs';
-            await writeFile(output, stripTypeScriptTypes(source, {mode: 'strip'}));
-            await rm(path);
-          }
-          for (const path of files.filter(file => file.endsWith('.mjs'))) {
-            const source = await readFile(path, 'utf8');
-            await writeFile(path, source.replace(/\.ts(?=['"])/g, '.mjs'));
-          }
-          const remaining = [];
-          async function check(dir) {
-            for (const entry of await readdir(dir, {withFileTypes: true})) {
-              const path = join(dir, entry.name);
-              if (entry.isDirectory()) await check(path);
-              else if (path.endsWith('.ts')) remaining.push(path);
-            }
-          }
-          await check('_site');
-          if (remaining.length) throw new Error('TypeScript sources remain in Pages artifact: ' + remaining.join(', '));
-          NODE
+          mkdir -p _site/playable
+          cp prototypes/a1/playable/{index.html,style.css} _site/playable/
+          npx --yes esbuild@0.25.12 prototypes/a1/playable/app.mjs --bundle --platform=browser --format=iife --target=es2022 --outfile=_site/playable/app.js
+          sed -i 's|<script type="module" src="./app.mjs">|<script src="./app.js">|' _site/playable/index.html
+          grep -q 'src="./app.js"' _site/playable/index.html
           cat > _site/index.html <<'HTML'
           <!doctype html>
           <html lang="es-AR">
@@ -85,10 +52,16 @@ jobs:
           </html>
           HTML
           test -f _site/playable/index.html
-          test -f _site/playable/app.mjs
-          test -f _site/career/career.mjs
-          test -f _site/deterministic.mjs
+          test -s _site/playable/app.js
           test ! -d _site/node_modules
+      - name: Verify packaged site in Chromium
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory _site > /tmp/urba-pages.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4173/playable/ >/dev/null && break; sleep 1; done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --dump-dom http://127.0.0.1:4173/playable/ > /tmp/urba-pages-dom.html
+          grep -q 'id="universe"' /tmp/urba-pages-dom.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

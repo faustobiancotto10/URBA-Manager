@@ -1,3 +1,16 @@
 <!doctype html>
 <html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>URBA Manager | Clubhouse</title><link rel="stylesheet" href="./style.css"></head>
-<body><header><div class="brand">UM <span>CLUBHOUSE</span></div><div id="identity">Demo local · 4 clubes ficticios</div></header><main id="app" aria-busy="false"></main><div id="feedback" role="status" aria-live="polite" tabindex="-1"></div><script type="module" src="./app.mjs"></script></body></html>
+<body><header><div class="brand">UM <span>CLUBHOUSE</span></div><div id="identity">Demo local · 4 clubes ficticios</div></header><main id="app" aria-busy="false"></main><div id="feedback" role="status" aria-live="polite" tabindex="-1"></div><script>
+window.addEventListener('error', event => {
+  const app = document.querySelector('#app');
+  if (!app || app.childElementCount) return;
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+  const title = document.createElement('h1');
+  title.textContent = 'No se pudo iniciar la demo';
+  const detail = document.createElement('p');
+  detail.textContent = event.message || 'Falló la carga de un módulo del juego.';
+  panel.append(title, detail);
+  app.replaceChildren(panel);
+});
+</script><script type="module" src="./app.mjs"></script></body></html>

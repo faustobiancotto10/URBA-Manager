@@ -3,7 +3,7 @@ import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,BREAKAWAY_PHASE_MODEL,enhancedPhases,opensRunningLane} from '../sport-validation.mjs';
 import {SPATIAL_PHASE_MODEL} from './spatial-laws.mjs';
 import {simulateSpatial} from './spatial.mjs';
-import {significantSequences} from './highlights.mjs';
+import {continuousTrack,significantSequences} from './highlights.mjs';
 export const ENGINE_VERSION='synthetic-match-v2', RNG_VERSION='xoshiro128ss-v1';
 const HALF=2400000;
 // Version-pinned parameters, selected on a 50-seed development sample.
@@ -41,7 +41,12 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
       stats:status==='COMPLETED'?summarize(events,pins):null,minutesPlayed:checked.minutesPlayed,
       diagnostics:reason?[reason]:checked.diagnostics,events,logHash:await canonicalHash(events)};
     if(track&&options.capture&&status==='COMPLETED'){
-      result.clips=significantSequences(events,pins.homeTeamId).map(clip=>{
+      const clips=significantSequences(events,pins.homeTeamId);
+      if(options.continuous){
+        result.segments=continuousTrack(track,clips);
+        return result;
+      }
+      result.clips=clips.map(clip=>{
         const rows=track[clip.period-1];
         const samples=rows.slice(clip.tickStart,clip.tickEnd+1);
         let previous=clip.tickStart;

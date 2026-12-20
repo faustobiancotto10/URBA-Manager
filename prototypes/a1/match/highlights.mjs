@@ -94,3 +94,63 @@ export function significantSequences(events,home){
   }
   return clips.map(clip=>({...clip,sampleMs:TICK_MS}));
 }
+
+// Partition an inclusive range into ordinary play and highlights. Intervals
+// may touch or overlap. The caller decides whether to share motion endpoints.
+export function playbackRanges(first,last,highlights,fastLimit=Infinity){
+  const ranges=[];
+  let cursor=first;
+  const fastThrough=end=>{
+    while(cursor<=end){
+      const boundary=Math.min(end,cursor+fastLimit-1);
+      ranges.push({start:cursor,end:boundary,fast:true});
+      cursor=boundary+1;
+    }
+  };
+  for(const {start,end} of [...highlights].sort((a,b)=>a.start-b.start)){
+    const from=Math.max(first,start),to=Math.min(last,end);
+    if(from>to)continue;
+    if(from<cursor){
+      const previous=ranges.at(-1);
+      previous.end=Math.max(previous.end,to);
+      cursor=previous.end+1;
+      continue;
+    }
+    fastThrough(from-1);
+    ranges.push({start:from,end:to,fast:false});
+    cursor=to+1;
+  }
+  fastThrough(last);
+  return ranges;
+}
+
+export function continuousTrack(track,clips){
+  return track.flatMap((rows,half)=>{
+    const ranges=playbackRanges(0,rows.length-1,clips.filter(clip=>clip.period===half+1)
+      .map(({tickStart,tickEnd})=>({start:tickStart,end:tickEnd})),1000);
+    return ranges.map(({start,end,fast},index)=>{
+      // Share a sample at transitions to keep the positions and clock continuous.
+      const first=index>0?start-1:start;
+      const step=fast?5:1;
+      const samples=[];
+      let shirts,previousShirts;
+      for(let row=first;row>=0;row--){
+        if(rows[row].length>97){shirts=rows[row].slice(97);break;}
+      }
+      for(let row=first;row<=end;row++){
+        const sample=rows[row];
+        if(sample.length>97)shirts=sample.slice(97);
+        if((row-first)%step===0||row===end){
+          const core=sample.slice(0,97);
+          if(!previousShirts||shirts.some((number,i)=>number!==previousShirts[i])){
+            core.push(...shirts);
+            previousShirts=shirts;
+          }
+          samples.push(core);
+        }
+      }
+      return {period:half+1,fast,samples,shirtNumbers:samples[0].slice(97),
+        sampleMs:step*TICK_MS,durationMs:(end-first)*TICK_MS};
+    });
+  });
+}

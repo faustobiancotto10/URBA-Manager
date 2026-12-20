@@ -1,5 +1,9 @@
 # Estado actual — 2026-12-19
 
+## Repetición continua y controles de partido
+
+La repetición recorre los dos tiempos completos. Entre destacados la cancha sigue en cámara rápida, con una pausa en el entretiempo. Las únicas opciones para saltar son el entretiempo y el final. Los nombres de las acciones aparecen como rótulos breves y la animación de try se activa después de la anotación. Los informes anteriores usan los eventos de su guardado y muestran sus trayectorias aproximadas. [Simulación y verificación](docs/SIMULACION-ESPACIAL.md).
+
 ## Selección de clubes e indumentaria — 2026-12-20
 
 Las nuevas partidas eligen uno de los 14 clubes del fixture URBA 2027. Los guardados clásicos se siguen abriendo con Continuar partida. En Club se incluyó el esquema de la camiseta alternativa de Biei a partir de la foto aportada al proyecto. La foto original se conserva fuera del repositorio. Se mantiene el candidato en el [PR #27](https://github.com/faustobiancotto10/URBA-Manager/pull/27).

@@ -1,9 +1,11 @@
+import {playbackRanges} from '../match/highlights.mjs';
+
 const boundaries=new Set(['PERIOD_END','MATCH_END','RESTART','SUBSTITUTION','STOPPAGE','SCRUM','LINEOUT']);
 const buildup=new Set(['PASS','OFFLOAD','CARRY','EVASION','TACKLE','RUCK','PENALTY_DECISION','BOX_KICK']);
 const limits={break:2,steal:2};
 
 export function matchClock(frame){
-  const seconds=Math.floor(frame.clockMs/1000)+(frame.period-1)*2400;
+  const seconds=Math.floor(Math.min(2400000,frame.clockMs)/1000)+(frame.period-1)*2400;
   return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
 }
 
@@ -72,59 +74,43 @@ export function replayScores(report,index){
   return score;
 }
 
-const descriptions={
-  PULLBACK:['Pase por la espalda','El forward conecta con el apoyo que viene en profundidad.'],
-  INSIDE:['Pase interno','El apoyo ataca por dentro de la carrera del portador.'],
-  OUTSIDE:['Pase externo','El portador encuentra al compañero abierto por fuera.'],
-  LINE_BREAK:['Quiebre de línea','El portador supera la primera línea. La cobertura intenta cerrar el espacio.'],
-  RECEPTION:['Recepción','El receptor llega a la pelota y continúa la fase.'],
-  PICKUP:['Pelota disponible','El apoyo levanta la pelota y vuelve a ponerla en juego.'],
-  FORMED:['Ruck formado','Los apoyos disputan la pelota de pie sobre el punto de contacto.'],
-  INTERCEPTION:['Intercepción','Un defensor corta la trayectoria del pase y sale con la pelota.'],
-  JACKAL:['Pesca','Un defensor que llegó de pie levanta la pelota antes de que se forme el ruck.'],
-  COUNTER_RUCK:['Contra-ruck','La defensa desplaza a los apoyos y gana la pelota.'],
-  HANDLING_ERROR:['Error de manejo','La recepción queda suelta.'],
-  KNOCK_ON:['Knock-on','La pelota cae hacia adelante. Introduce el equipo rival.'],
-  KICK_TOUCH:['Touch','La pelota cruza el lateral y se prepara el lineout.'],
-  POSTS_KICK:['Patada a los palos','La pelota sale hacia los postes.'],
-  DROP_ATTEMPT:['Drop a los palos','El apertura busca sumar tres puntos.'],
-  DROP_GOAL:['Drop convertido','Tres puntos.'],
-  PASS:['Pase','El receptor se ofrece detrás del portador.'],
-  POD:['Trío de forwards','Un receptor y dos apoyos ofrecen líneas cortas.'],
-  WIDE:['Ataque de backs','El portador abre la pelota. Los apoyos corren a distinta profundidad.'],
-  LINK:['Enlace','El medio conecta el juego cercano con la siguiente línea.'],
-  EVASION:['Evasión','El portador cambia de ángulo y deja atrás al primer defensor.'],
-  TACKLE:['Tackle','El defensor cierra el canal y lleva al portador al suelo.'],
-  HELD:['Contacto de pie','El portador sigue de pie y puede descargar.'],
-  DOMINANT:['Tackle positivo','El defensor gana el contacto y corta el avance.'],
-  OFFLOAD:['Descarga','El portador suelta la pelota antes de que se cierre el contacto.'],
-  RUCK:['Ruck','Los apoyos llegan por detrás y protegen la salida de la pelota.'],
-  LOST:['Ruck disputado','La defensa gana la carrera por la pelota.'],
-  CONTACT_LOSS:['Recuperación en el contacto','El equipo que defendía se queda con la pelota.'],
-  TURNOVER:['Cambio de posesión','El equipo que defendía sale con la pelota.'],
-  PENALTY_DECISION:['Penal','El equipo elige cómo reanudar.'],
-  GOAL_ATTEMPT:['Penal a los palos','La pelota vuela hacia los postes.'],
-  CONVERSION_ATTEMPT:['Conversión','Intento a los palos después del try.'],
-  PENALTY_TOUCH:['Penal al touch','El pateador busca el lateral.'],
-  BOX_KICK:['Cajón','El medio levanta la pelota y los perseguidores van a disputarla.'],
-  HIGH_BALL:['Disputa aérea','Perseguidor y receptor convergen en la recepción.'],
-  KICK:['Patada','Los perseguidores corren mientras la pelota viaja.'],
-  LINEOUT:['Lineout','El equipo disputa la salida desde el lateral.'],
-  TRY:['Try','La pelota se apoya en el ingoal.'],
-  PENALTY_GOAL:['Penal convertido','Tres puntos.'],
-  CONVERSION:['Conversión','Dos puntos.']
+const labels={
+  RESTART:'Salida', CARRY:'Acarreo', PASS:'Pase', OFFLOAD:'Descarga', LINE_BREAK:'Quiebre',
+  EVASION:'Evasión', TACKLE:'Tackle', RUCK:'Ruck', SCRUM:'Scrum', LINEOUT:'Lineout',
+  KICK:'Patada', BOX_KICK:'Cajón', HIGH_BALL:'Disputa aérea', KICK_TOUCH:'Touch',
+  INFRINGEMENT:'Penal', PENALTY_TOUCH:'Penal al touch', GOAL_ATTEMPT:'Patada a los palos',
+  DROP_ATTEMPT:'Drop a los palos', CONVERSION_ATTEMPT:'Conversión',
+  TRY:'Try', CONVERSION:'Conversión', PENALTY_GOAL:'Penal a los palos', DROP_GOAL:'Drop a los palos'
 };
 
 export function replayCue(report,index){
   const frame=report.frames[index],event=frame.events[0];
-  const direction=(event.teamId===report.teams[0].teamId)===(frame.period===1)?1:-1;
-  const meters=Math.round((frame.x-frame.fromX)/100*direction*10)/10;
-  const carry=['Acarreo',meters>0?'Avance de '+meters+' m.':meters<0?'El contacto le cuesta '+Math.abs(meters)+' m.':'La defensa sostiene la línea.'];
-  const [title,detail]=event.type==='CARRY'?carry:
-    event.type==='KICK_TOUCH'&&event.fifty?['50:22','Picó adentro y salió en las 22 rivales. El equipo que pateó conserva el lineout.']:
-    event.type==='POSTS_KICK'&&event.kind==='CONVERSION'?['Conversión','El pateador apunta desde la línea del apoyo del try.']:
-    event.type==='CONVERSION_ATTEMPT'||event.type==='GOAL_ATTEMPT'||event.type==='DROP_ATTEMPT'
-      ?[event.type==='CONVERSION_ATTEMPT'?'Conversión':event.type==='DROP_ATTEMPT'?'Drop a los palos':'Penal a los palos',event.success?'Adentro.':'Afuera.']:
-    descriptions[event.kind]??descriptions[event.pattern]??descriptions[event.outcome]??descriptions[event.reason]??descriptions[event.type]??['Fase de juego',''];
-  return {title,detail,clock:matchClock(frame),teamId:event.teamId??frame.teamId,score:replayScores(report,index)};
+  const title=event.type==='POSTS_KICK'?
+    (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):
+    event.type==='KICK_TOUCH'&&event.fifty?'50:22':
+    labels[event.kind]??labels[event.type]??'';
+  return {title,clock:matchClock(frame),score:replayScores(report,index)};
+}
+
+export function replayTimeline(report){
+  const {frames,segments}=report;
+  const half=frames.findIndex(frame=>frame.period===1&&frame.events[0].type==='PERIOD_END');
+  const end=frames.length-1;
+  const highlights=segments?null:matchHighlights(frames);
+  const timeline=[];
+  for(const [period,start,stop] of [[1,0,half],[2,half+1,end]]){
+    const parts=segments?segments.filter(segment=>segment.period===period):
+      playbackRanges(start,stop,highlights.filter(clip=>frames[clip.index].period===period),20)
+        .map(range=>({...range,period,continuous:true}));
+    timeline.push(...parts,{period,checkpoint:period===1?'Entretiempo':'Fin del partido',frameIndex:stop});
+  }
+  return {timeline,halfIndex:timeline.findIndex(item=>item.checkpoint&&item.period===1),endIndex:timeline.length-1};
+}
+
+export function scoringTry(frames,after,through){
+  for(let index=Math.max(0,after+1);index<=through;index++){
+    const event=frames[index].events[0];
+    if(event.type==='SCORE'&&event.kind==='TRY')return event.teamId;
+  }
+  return null;
 }

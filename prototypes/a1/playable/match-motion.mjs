@@ -75,30 +75,35 @@ function moveTo(p,target,pace){
   return p?gap(p,target)/pace:0;
 }
 
-export function prepareMotion(report,clip){
+export function prepareMotion(report,clip,previous){
   const {frames,teams}=report,first=frames[clip.start],period=first.period;
   const sideOf=id=>teams.findIndex(team=>team.teamId===id);
-  const players=avatars(report,clip.start);
+  const players=previous?.players??avatars(report,clip.start);
   const byId=new Map(players.map(p=>[p.id,p]));
   const get=id=>byId.get(id);
-  let owner=get(firstOwner(first));
-  let attacking=owner?.side??Math.max(0,sideOf(first.priorTeamId??first.teamId));
+  let owner=previous?previous.owner:get(firstOwner(first));
+  let attacking=previous?.attacking??owner?.side??Math.max(0,sideOf(first.priorTeamId??first.teamId));
   let direction=dirFor(attacking,period);
-  let ball={...point(first.fromX/100,first.events[0].type==='LINEOUT'?4:35),height:0};
-  let contact=null,pattern=null,samples=[];
-  if(owner&&owner.slot!==9)ball.y=clamp(direction>0?lanes[owner.slot]:width-lanes[owner.slot],8,62);
-  for(const player of players)Object.assign(player,formation(player,ball,player.side===attacking,period));
-  if(owner){Object.assign(owner,ball);ball=ballAt(owner,direction)}
-  function record(index,highlights,beaten,contest){
+  let ball=previous?.ball??{...point(first.fromX/100,first.events[0].type==='LINEOUT'?4:35),height:0};
+  let contact=previous?.contact??null,pattern=previous?.pattern??null;
+  const samples=[];
+  if(!previous){
+    if(owner&&owner.slot!==9)ball.y=clamp(direction>0?lanes[owner.slot]:width-lanes[owner.slot],8,62);
+    for(const player of players)Object.assign(player,formation(player,ball,player.side===attacking,period));
+    if(owner){Object.assign(owner,ball);ball=ballAt(owner,direction)}
+  }
+  function record(index,highlights,beaten,contest,clockMs=frames[index].clockMs){
     samples.push({
-      index,ball:{...ball},contest,
+      index,clockMs,ball:{...ball},contest,
       dots:players.map(({key,id,number,x,y,hold})=>({key,id,number,x,y,hold,active:highlights.has(id),beaten:id===beaten}))
     });
   }
-  record(clip.start,new Set(owner?[owner.id]:[]),null,null);
+  const beforeSegment=clip.continuous&&frames[clip.start-1]?.period===period?clip.start-1:clip.start;
+  record(beforeSegment,new Set(owner?[owner.id]:[]),null,null);
 
   for(let index=clip.start;index<=clip.end;index++){
     const frame=frames[index],event=frame.events[0],type=event.type;
+    const priorIndex=frames[index-1]?.period===period?index-1:index;
     const next=frames[index+1]?.period===period?frames[index+1].events[0]:null;
     const after=frames[index+2]?.period===period?frames[index+2].events[0]:null;
     const sameSide=sideOf(event.teamId);
@@ -291,7 +296,9 @@ export function prepareMotion(report,clip){
       }
       if(type==='RUCK'&&t>.65&&contact?.tackler)contact.tackler.hold=null;
       if(type==='RUCK'&&t>.86&&contact?.carrier)contact.carrier.hold=null;
-      record(index,highlights,beat&&t>.5?beat.id:null,contested);
+      const clock=clip.continuous?mix(frames[priorIndex].clockMs,frame.clockMs,t):frame.clockMs;
+      const visible=clip.continuous&&type==='SCORE'&&t<1?priorIndex:index;
+      record(visible,highlights,beat&&t>.5?beat.id:null,contested,clock);
     }
     if(passing)owner=receiver;
     if(kicking)owner=null;
@@ -310,13 +317,19 @@ export function prepareMotion(report,clip){
     }
   }
   const last=samples.at(-1);
-  for(let i=0;i<15;i++)samples.push(last);
-  return {samples,duration:(samples.length-1)*motionStep};
+  if(!clip.continuous)for(let i=0;i<15;i++)samples.push(last);
+  return {samples,duration:(samples.length-1)*motionStep,
+    state:{players,owner,attacking,ball,contact,pattern}};
 }
 
 export function motionAt(motion,seconds){
-  const tick=clamp(seconds/(motion.step??motionStep),0,motion.samples.length-1);
-  const i=Math.floor(tick),t=tick-i,a=motion.samples[i],b=motion.samples[i+1]??a;
+  const last=motion.samples.length-1;
+  if(seconds>=motion.duration)return motion.samples[last];
+  const step=motion.step??motionStep;
+  const i=Math.min(last-1,Math.floor(Math.max(0,seconds)/step));
+  const nextTime=i+1===last?motion.duration:(i+1)*step;
+  const t=clamp((seconds-i*step)/(nextTime-i*step),0,1);
+  const a=motion.samples[i],b=motion.samples[i+1];
   const between=(left,right)=>({...left,x:mix(left.x,right.x,t),y:mix(left.y,right.y,t)});
   const previous=motion.samples[i-1]??a,next=motion.samples[i+2]??b;
   const smooth=(p0,p1,p2,p3)=>{
@@ -324,7 +337,7 @@ export function motionAt(motion,seconds){
     const position=mix(p1,p2,curve)+v1*t*(t-1)*(t-1)+v2*t*t*(t-1);
     return clamp(position,Math.min(p1,p2),Math.max(p1,p2));
   };
-  return {...a,ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
+  return {...a,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
     dots:a.dots.map((dot,index)=>{
       if(!motion.step)return between(dot,b.dots[index]);
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
@@ -347,5 +360,5 @@ export function trackedMotion(clip){
         offside:!!(flags&2),hold:flags&1?'down':null};
     })};
   });
-  return {samples,duration:(samples.length-1)*clip.sampleMs/1000,step:clip.sampleMs/1000};
+  return {samples,duration:(clip.durationMs??(samples.length-1)*clip.sampleMs)/1000,step:clip.sampleMs/1000};
 }

@@ -156,3 +156,22 @@ test('50:22 requires own half, legal source of possession, bounce and exit in th
   assert.ok(!fiftyTwentyTwo({...start,x:51},end,1,{bounced:true,eligible:true}));
   assert.ok(!fiftyTwentyTwo(start,{...end,x:77},1,{bounced:true,eligible:true}));
 });
+
+
+test('continuous spatial playback spans both halves with shared pitch samples',async()=>{
+  const {match}=recap.get(0)??{match:fixture(0)};
+  const played=await simulateMatch(match,{capture:true,continuous:true});
+  assert.equal(played.status,'COMPLETED');
+  if(recap.has(0))assert.equal(played.logHash,recap.get(0).result.logHash);
+  for(const period of [1,2]){
+    const segments=played.segments.filter(segment=>segment.period===period);
+    assert.ok(segments.some(segment=>segment.fast)&&segments.some(segment=>!segment.fast));
+    assert.equal(segments[0].samples[0][6],0);
+    assert.equal(segments.at(-1).samples.at(-1)[6],2400000);
+    for(let i=1;i<segments.length;i++){
+      assert.deepEqual(segments[i-1].samples.at(-1).slice(0,97),segments[i].samples[0].slice(0,97));
+    }
+    const ending=trackedMotion(segments.at(-1));
+    assert.equal(motionAt(ending,ending.duration).clockMs,2400000);
+  }
+});

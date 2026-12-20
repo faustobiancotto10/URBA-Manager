@@ -251,22 +251,47 @@ try {
   await t.action('selection');await t.fill('#tactic-preset','wide');await t.fill('#penalty-choice','GOAL');
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("document.querySelectorAll('.rugby-dot').length"),30);
-  assert.equal(await t.evaluate("!!document.querySelector('[data-action=replay-next], #clip-time, [data-highlight]')"),false);
+  assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
+    ['replay-toggle','replay-half','replay-end','report-back']);
+  assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
   const position=await t.evaluate("document.querySelector('.rugby-dot').getAttribute('transform')");
   await t.wait("document.querySelector('.rugby-dot').getAttribute('transform')!=="+JSON.stringify(position));
   await t.action('replay-toggle');
-  const paused=await text(t,'#clip-clock');
+  const paused=await text(t,'#replay-clock');
   await delay(180);
-  assert.equal(await text(t,'#clip-clock'),paused);
+  assert.equal(await text(t,'#replay-clock'),paused);
   await t.action('replay-half');
   assert.equal(await text(t,'#replay-clock'),'40:00');
+  // Drive the real animation callbacks with a virtual clock. Only the
+  // half-time button is used to seek. The replay must reach 80 on its own.
+  await t.evaluate(`(()=>{
+    let pending;
+    window.requestAnimationFrame=fn=>{pending=fn;return 1};
+    window.cancelAnimationFrame=()=>{pending=null};
+    window.runReplay=()=>{
+      let time=performance.now(),late=false,fast=false,normal=false,tries=[];
+      for(let i=0;pending&&i<7500;i++){
+        const frame=pending;pending=null;time+=100;frame(time);
+        const clock=document.querySelector('#replay-clock').textContent;
+        const seconds=Number(clock.split(':')[0]);
+        late||=seconds>=70&&seconds<80;
+        fast||=document.querySelector('#replay-pace')?.textContent==='Cámara rápida';
+        normal||=document.querySelector('#replay-pace')?.textContent==='';
+        const banner=document.querySelector('#replay-try:not([hidden])');
+        if(banner&&!tries.includes(banner.dataset.tone))tries.push(banner.dataset.tone);
+      }
+      return {late,fast,normal,tries,clock:document.querySelector('#replay-clock').textContent};
+    };
+  })()`);
   await t.action('replay-toggle');
-  assert.ok(await t.evaluate("Number(document.querySelector('#replay-clock').textContent.split(':')[0])>=40"));
-  await t.action('replay-end');
-  assert.equal(await text(t,'#replay-clock'),'80:00');
+  const replay=await t.evaluate('window.runReplay()');
+  assert.equal(replay.clock,'80:00');
+  assert.ok(replay.late&&replay.fast&&replay.normal,JSON.stringify(replay));
+  assert.ok(replay.tries.every(tone=>['own','rival'].includes(tone)),JSON.stringify(replay));
   assert.match(await text(t,'#final-score'),/^Final \d+ : \d+$/);
-  assert.ok(await t.evaluate("document.querySelectorAll('.observed-highlight').length>1"));
+  await t.action('replay-toggle');await t.action('replay-end');
+  assert.equal(await text(t,'#replay-clock'),'80:00');
   await t.go('Calendario');await t.action('simulate-rival');
   assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');

@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## El final se deriva del reloj del partido
+
+El último destacado puede ocurrir varios minutos antes del cierre. La reproducción usa los cierres grabados de ambos tiempos, con tramos rápidos que completan los huecos y comparten una muestra de cancha con el tramo siguiente. El marcador sólo avanza con los eventos que ya se alcanzaron.
+
 ## Repetición a partir de posiciones del motor — 2026-12-20
 
 La interpolación de eventos antiguos suaviza la imagen pero no puede validar espacios entre jugadores, trayectoria de pases y habilitaciones. El perfil espacial guarda los hitos deportivos y recupera las posiciones a partir del mismo partido determinista, con verificación del hash. El selector de secuencias consume hitos y no genera acciones. Una prueba de continuidad por intervalos detectó una colocación instantánea tras un penal desviado, incluso con las trayectorias de los jugadores correctas. Se añadió movimiento de la pelota muerta antes del reinicio. [Método](docs/SIMULACION-ESPACIAL.md).

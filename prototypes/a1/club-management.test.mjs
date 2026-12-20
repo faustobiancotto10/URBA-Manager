@@ -5,7 +5,7 @@ import {financeAction,financeReadModel,settleFinances} from './club/finances.mjs
 import {createCareerInitial,createVerifier,transition,MANIFEST} from './career/career.mjs';
 import {seasonDays,TOP14} from './competition/catalog.mjs';
 import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
-import {matchHighlights,matchClock} from './playable/replay.mjs';
+import {matchHighlights,matchClock,replayTimeline,replayCue,scoringTry} from './playable/replay.mjs';
 
 test('a routine box kick is omitted and the try clip includes buildup and conversion',()=>{
   const frame=(period,seconds,type,extra={})=>({period,clockMs:seconds*1000,x:5300,fromX:5000,events:[{type,...extra}]});
@@ -19,6 +19,28 @@ test('a routine box kick is omitted and the try clip includes buildup and conver
   assert.deepEqual(clips.map(({start,end})=>[start,end]),[[5,8]]);
   assert.equal(matchClock(frames[7]),'40:34');
   assert.ok(clips.every(({start,end})=>frames[start].period===frames[end].period));
+});
+
+test('classic replays keep the closing minutes and reveal the try only on the scoring event',()=>{
+  const frame=(period,seconds,type,extra={})=>({
+    period,clockMs:seconds*1000,x:5000,fromX:5000,events:[{type,...extra}]
+  });
+  const frames=[frame(1,0,'RESTART'),frame(1,2400,'PERIOD_END'),frame(2,0,'RESTART'),
+    frame(2,1760,'BOX_KICK'),frame(2,1790,'CARRY'),
+    frame(2,1800,'SCORE',{kind:'TRY',teamId:'home',points:5}),frame(2,1810,'CONVERSION_ATTEMPT'),
+    frame(2,2160,'PASS'),frame(2,2340,'RUCK'),frame(2,2400,'PERIOD_END'),frame(2,2400,'MATCH_END')];
+  const report={frames,teams:[{teamId:'home'},{teamId:'away'}]};
+  const {timeline,halfIndex,endIndex}=replayTimeline(report);
+  assert.deepEqual(timeline.filter(item=>!item.checkpoint).flatMap(({start,end})=>
+    Array.from({length:end-start+1},(_,i)=>start+i)),frames.map((_,index)=>index));
+  assert.equal(timeline[halfIndex].frameIndex,1);
+  assert.equal(timeline[endIndex].frameIndex,10);
+  assert.equal(timeline[endIndex-1].fast,true);
+  assert.equal(scoringTry(frames,3,4),null);
+  assert.equal(scoringTry(frames,4,5),'home');
+  assert.equal(scoringTry(frames,5,6),null);
+  assert.equal(replayCue(report,4).score.home,0);
+  assert.equal(replayCue(report,5).score.home,5);
 });
 
 test('finance options have recurring effects and block duplicate or unaffordable decisions',()=>{

@@ -94,3 +94,34 @@ test('a break, tackle and contested ruck keep 30 continuous player trajectories'
  assert.ok(runner(mid).x>runner(motion.samples[0]).x+8);
  assert.ok(motion.duration<25);
 });
+
+test('a three-forward pod follows the carrier and arrives behind the tackle',()=>{
+ const teams=[0,1].map(side=>({
+  teamId:'team-'+side,
+  starters:Array.from({length:15},(_,j)=>({playerId:side+'-'+(j+1),position:j+1})),
+  bench:[]
+ }));
+ const frame=(type,x,fromX,teamId,actorIds,extra={})=>({period:1,clockMs:20000,x,fromX,teamId,
+   priorTeamId:'team-0',events:[{type,teamId,actorIds,...extra}]});
+ const frames=[
+  frame('PASS',3000,3000,'team-0',['0-9','0-2'],{pattern:'POD'}),
+  frame('CARRY',4600,3000,'team-0',['0-2']),
+  frame('TACKLE',4600,4600,'team-1',['1-6'],{carrierId:'0-2',outcome:'DOMINANT'}),
+  frame('RUCK',4600,4600,'team-0',['0-2'],{outcome:'RETAINED'})
+ ];
+ const {samples}=prepareMotion({teams,frames},{start:0,end:3});
+ const carry=samples.findLast(sample=>sample.index===1);
+ const tackle=samples.findLast(sample=>sample.index===2);
+ const ruck=samples.at(-1);
+ const player=(sample,id)=>sample.dots.find(dot=>dot.id===id);
+ assert.ok(carry.ball.x>tackle.ball.x+1);
+ assert.equal(player(tackle,'0-2').hold,'down');
+ const leading=player(carry,'0-2');
+ const inside=player(carry,'0-1'),outside=player(carry,'0-4');
+ assert.ok(inside.x<leading.x&&outside.x<leading.x);
+ assert.ok(inside.y<leading.y&&outside.y>leading.y);
+ for(const id of ['0-1','0-4']){
+  assert.ok(player(ruck,id).x<46);
+  assert.ok(Math.hypot(player(ruck,id).x-46,player(ruck,id).y-ruck.ball.y)<4.8);
+ }
+});

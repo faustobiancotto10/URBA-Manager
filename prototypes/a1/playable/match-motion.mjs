@@ -116,6 +116,7 @@ export function prepareMotion(report,clip){
     const plans=new Map();
     let seconds=.7,release=0,land=null,contested=null,passTarget=null,runner=null;
     let stageStart=0,impact=0;
+    let supportPod=null;
     const direct=(p,target,pace=6.2)=>{if(p)plans.set(p,{target,pace})};
     if(type==='PASS'&&event.pattern)pattern=event.pattern;
     if(passing){
@@ -130,6 +131,7 @@ export function prepareMotion(report,clip){
       seconds=clamp(.55+moveTo(receiver,passTarget,6.7)+gap(actor,passTarget)/28,1.05,4.1);
       release=clamp(1-gap(actor,passTarget)/(23*seconds)-.12,.28,.78);
       direct(receiver,passTarget,6.8);
+      if(pattern==='POD')supportPod=pods.find(group=>group.includes(selection));
       actor.hold=null;
       direct(actor,point(actor.x+direction*.55,actor.y),3.2);
       if(pattern==='WIDE'){
@@ -153,6 +155,7 @@ export function prepareMotion(report,clip){
       if(beat)direct(beat,point(bend.x+direction*1.3,bend.y-openSide*1.3),6.4);
       if(tackler)direct(tackler,point(contactX+direction*1.25,target.y-openSide*1.4),7.4);
       owner=carrier;
+      if(pattern==='POD')supportPod=pods.find(group=>group.includes(carrier.slot));
       contact=null;
     }else if(type==='TACKLE'&&carrier&&tackler){
       const held=event.outcome==='HELD';
@@ -164,11 +167,14 @@ export function prepareMotion(report,clip){
       direct(carrier,tacklePoint,4.5);
       impact=clamp(moveTo(tackler,meeting,7.4)/seconds,.32,.77);
       contact=held?null:{x:endX,y:lane,carrier,tackler};
+      if(pattern==='POD')supportPod=pods.find(group=>group.includes(carrier.slot));
       highlights.add(carrier.id);
     }else if(type==='RUCK'){
       if(!contact)contact={...point(endX,ball.y),carrier:owner,tackler:null};
+      const carryPod=pattern==='POD'?pods.find(group=>group.includes(contact.carrier?.slot)):null;
+      const distanceToClean=p=>gap(p,contact)+(p.slot>8?4:0)-(carryPod?.includes(p.slot)?5:0);
       const clean=players.filter(p=>p.side===attacking&&p!==contact.carrier&&p.slot!==9)
-        .sort((a,b)=>gap(a,contact)+(a.slot>8?4:0)-gap(b,contact)-(b.slot>8?4:0)).slice(0,2);
+        .sort((a,b)=>distanceToClean(a)-distanceToClean(b)).slice(0,2);
       const guard=players.find(p=>p.side===attacking&&p.slot===9&&p!==contact.carrier);
       const turnover=next?.type==='TURNOVER'&&next.reason==='CONTACT_LOSS'?get(next.actorIds[0]):null;
       const entry=point(contact.x-direction*2.9,contact.y);
@@ -226,12 +232,14 @@ export function prepareMotion(report,clip){
       const fieldAnchor=owner&&!land&&!contact?owner:ball;
       for(const player of players){
         const plan=plans.get(player);
-        const support=!plan&&passing&&pattern==='POD'&&pods.find(group=>group.includes(receiver.slot)&&group.includes(player.slot))&&player.side===actor.side;
+        const podLead=passing?receiver:carrier;
+        const supporting=!plan&&supportPod?.includes(player.slot)&&player.side===podLead?.side&&player!==podLead;
         let target=plan?.target??formation(player,fieldAnchor,player.side===attacking,period);
         let pace=plan?.pace??(player.side===attacking?4.2:4.7);
-        if(support){
-          target=point(passTarget.x-direction*2.2,passTarget.y+(player.slot<receiver.slot?-4.5:4.5));
-          pace=5.5;
+        if(supporting){
+          const leader=passing?passTarget:podLead;
+          target=point(leader.x-direction*2.5,leader.y+(player.slot<podLead.slot?-4.2:4.2));
+          pace=6.5;
         }
         if(player===runner?.player){
           // Ease into the change of angle without holding or resetting the runner's velocity.
@@ -242,7 +250,7 @@ export function prepareMotion(report,clip){
         }
         if(player===beat&&step>count*.52)target=point(player.x+direction*.22,player.y);
         if(player===contact?.carrier&&type==='RUCK')target=point(contact.x,contact.y);
-        if(!plan&&!support){
+        if(!plan&&!supporting){
           // Give off-ball runners room without shifting the contact or the ball carrier.
           for(const other of players)if(other!==player&&gap(player,other)<2.6){
             target=point(target.x,target.y+(player.y>=other.y?1:-1)*1.5);

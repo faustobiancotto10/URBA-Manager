@@ -87,7 +87,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     carrier=p;mode='OPEN';flight=null;contest=null;attempt=null;openAt=tick;ready=tick+3;
     previousDodge=null;breakUntil=0;breakCandidate=null;p.footwork=null;p.attemptedSkill=false;carryStart=spot(p);carryClock=clock;recycled=fromRuck;
     if(collective){
+      // A playmaker who saw the pass coming can redistribute on the catch.
       if(fromRuck)ready=tick+2;
+      else if(!newPossession&&plan&&plan.side===p.side){
+        const role=plan.roles.get(p)?.job;
+        const read=p.profile.decisions+p.profile.vision-p.load*10;
+        if(['pivot','sweep','tip','unders','wrap'].includes(role)||read>=26)
+          ready=tick+(read>=21?1:2);
+      }
       if(newPossession||!plan||plan.side!==p.side){
         organise(p.side,p,false);
         canClear=progress(p.x,dir(p.side))<=22;
@@ -361,7 +368,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(value>best){best=value;bestLane=y;}
       }
     }
-    const halfback=recycled&&age()<7&&(p.slot===9||p.slot===10);
+    const halfback=recycled&&age()<(collective?3:7)&&(p.slot===9||p.slot===10);
     if(halfback)send(p,pitch(p.x,p.y),.45);
     else send(p,{x:clamp(p.x+axisDir*(breakUntil>tick?13:9),0,100),y:bestLane},.91+attack.pace*.09);
     const defender=nearest(defenders.filter(q=>q.down<=tick&&q.checked<=tick&&!q.offside),p)[0];
@@ -487,8 +494,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const {p,q,started}=contest,side=p.side,sign=dir(side),past=tick-started;
     attackTargets(side,mark,true);defensiveTargets(1-side,mark,true);
     const available=group=>nearest(group.filter(actor=>actor!==p&&actor!==q&&actor.down<=tick&&!actor.offside),mark);
-    const friendly=available(attackers).filter(a=>a.slot!==9&&sign*(a.x-mark.x)<=.9);
-    const rival=available(defenders).filter(a=>sign*(a.x-mark.x)>=-.45);
+    const friendly=available(attackers).filter(a=>a.slot!==9&&sign*(a.x-mark.x)<=.9&&
+      (!collective||a.checked<=tick&&!(p.slot===9&&a.slot===10)));
+    const rival=available(defenders).filter(a=>sign*(a.x-mark.x)>=-.45&&(!collective||a.checked<=tick));
     if(collective){
       // Commit the closest cleaner and a second if the other side contests.
       // Once bound, they cannot simultaneously be first receiver or tackler.
@@ -618,7 +626,13 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const f=flight,ratio=clamp((tick-f.start)/(f.end-f.start),0,1);
     if(f.kind==='KICK')chase(f);
     if(f.kind==='PASS'){
-      attackTargets(f.side,f.land);defensiveTargets(1-f.side,f.land);
+      attackTargets(f.side,f.land);
+      // The defence can read the ball and receiver, never the exact catch
+      // before release. Recognition improves as the ball crosses the line.
+      if(collective&&!f.setPiece){
+        const anticipation=ratio+.24*ratio*(1-ratio);
+        defensiveTargets(1-f.side,point(mix(f.from.x,f.land.x,anticipation),mix(f.from.y,f.land.y,anticipation)));
+      }else defensiveTargets(1-f.side,f.land);
       if(collective&&!f.setPiece){
         const through=pitch(f.land.x+dir(f.side)*5.4,f.land.y+f.receiver.vy*.38);
         send(f.receiver,through,.98);
@@ -745,6 +759,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const touchdown=spot(p),side=p.side;
     const ref=emit('SCORE',side,{kind:'TRY',points:5,scorerId:p.id,tryEventId:null},[p],touchdown,null);
     scores[side]+=5;
+    if(collective){ball={...touchdown,z:0};p.down=tick+5;}
     const deep=17+Math.abs(touchdown.y-goalY)*.36;
     startPosts('CONVERSION',specialist(side),point(into(side,100-deep),touchdown.y),ref);
   }
@@ -758,15 +773,22 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(kind==='DROP'){
       attackTargets(side,where);defensiveTargets(1-side,where);
     }else{
-      for(const p of own(side))send(p,pitch(where.x-sign*4,lanes[p.slot]),.68);
+      for(const p of own(side)){
+        const behind=collective?6+(p.slot*7%11)*.86:4;
+        const width=collective?lanes[p.slot]*.68+((p.slot*13)%63+3)*.32:lanes[p.slot];
+        send(p,pitch(where.x-sign*behind,width),.68);
+      }
       for(const p of own(1-side)){
         const line=kind==='CONVERSION'?into(side,100):where.x+sign*10;
-        send(p,pitch(line,lanes[p.slot]),.72);
+        const retreat=collective?Math.min(100,Math.max(0,line+sign*(p.slot%4)*1.7)):line;
+        send(p,pitch(retreat,collective?4+(p.slot-1)*4.4:lanes[p.slot]),.72);
       }
     }
-    send(kicker,where,.78);
+    if(collective&&kind!=='DROP'&&tick<at-7){
+      send(kicker,pitch(where.x-sign*3.6,where.y+(where.y<35?1:-1)*1.6),.78);
+    }else send(kicker,where,.78);
     if(kind==='CONVERSION'){
-      const ratio=clamp((tick-started)/Math.max(1,Math.ceil(distance(where,initial)/1.35)),0,1);
+      const ratio=clamp((tick-started-(collective?5:0))/Math.max(1,Math.ceil(distance(where,initial)/1.35)),0,1);
       ball={x:mix(initial.x,where.x,ratio),y:where.y,z:Math.sin(ratio*Math.PI)*1.5};
     }else if(kind==='DROP')ball={...spot(kicker),z:Math.max(0,.7-(tick-started)*.245)};
     if(tick<at||distance(kicker,where)>.58)return;

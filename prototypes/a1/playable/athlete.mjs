@@ -39,10 +39,12 @@ export function poseAt({heading,speed,stride,action,age,carrier,model}){
     action==='BODY_FEINT'?Math.sin(t*Math.PI*2):action==='SWERVE'?pulse*.54:0;
   const kick=action==='KICK'?Math.sin(Math.PI*clamp(t*1.9,0,1)):0;
   const push=action==='DUMMY_PASS'?pulse:action==='PASS'?1-t:0;
-  const phase=stride+(action==='PACE'?t*4:0);
-  const drive=Math.sin(phase)*run;
+  const phase=stride+(action==='PACE'?t*4:0)-goose*1.1;
+  // A planted foot stays low while the opposite knee drives through.
+  const gait=Math.sin(phase);
+  const drive=gait*run;
   const lift=goose*5.4+jump*8+Math.abs(drive)*1.7;
-  const pelvis=blend(13.5+lift-(brace?4:0)-Math.abs(sweep)*2,3,ground);
+  const pelvis=blend(14.5+lift-(brace?4:0)-Math.abs(sweep)*2,3,ground);
   const lean=blend(brace?8.5:1.2+run*2.5-goose*3.8-kick*3,10,ground);
   const chest=pelvis+blend(brace?4.4:9.2,0,ground);
   const point=(f,s,z)=>[f*forward-s*lateral,(f*lateral+s*forward)*.6-z*model.height];
@@ -62,12 +64,12 @@ export function poseAt({heading,speed,stride,action,age,carrier,model}){
     const high=Math.max(0,Math.cos(phase)*side)*run;
     const origin=point(0,side*2.1,pelvis);
     const knee=point(blend(2+swing*5+(front?kick*4:0),-5,ground),side*(2+Math.abs(sweep)),blend(pelvis-6+high*4+kneeLift,2,ground));
-    const toe=point(blend(swing*8-high*4+extend-(brace?4:0),-11,ground),
-      side*(2.4+Math.abs(sweep)*2),blend(1.5+lift+high*4.6+kneeLift,2,ground));
+    const toe=point(blend(swing*9.8-high*5+extend-(brace?4:0),-11,ground),
+      side*(2.4+Math.abs(sweep)*2),blend(1.4+goose*5.4+jump*8+high*6.1+kneeLift,2,ground));
     const shoulder=point(lean,sweep*3+side*4.1*model.width,chest-.5);
     const elbow=point(lean+(armsBusy?1.2:-swing*5-1.4),side*5.7+sweep*3,chest+(overhead?4:armsBusy?-4:-5));
     const hand=armsBusy?[grip[0]+side*1.8,grip[1]+side*1.6]:
-      point(lean+(brace?5.8:2.7-swing*6),side*3.8,chest-(brace?3:6+swing*3));
+      point(lean+(brace?5.8:2.7-swing*6),side*3.8,chest-(brace?3:4+swing*4));
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});
   }
   if(forward<0)limbs.reverse();
@@ -76,9 +78,14 @@ export function poseAt({heading,speed,stride,action,age,carrier,model}){
 
 function jersey(c,kit,x,y,w,h){
   const {base,accent,trim,pattern,shade,light}=kit;
-  c.fillStyle=ink;c.fillRect(x-1,y-1,w+2,h+2);
+  // Broad shoulders taper to the waistband.
+  c.beginPath();
+  c.moveTo(x+1,y-1);c.lineTo(x+w-1,y-1);c.lineTo(x+w+1,y+2);
+  c.lineTo(x+w-.6,y+h+1);c.lineTo(x+.6,y+h+1);c.lineTo(x-1,y+2);c.closePath();
+  c.lineWidth=1.4;c.strokeStyle=ink;c.stroke();
+  c.save();c.clip();
   const patch=(color,a,b,width,height)=>{c.fillStyle=color;c.fillRect(x+a,y+b,width,height);};
-  patch(base,0,0,w,h);
+  patch(base,-1,-1,w+2,h+2);
   if(pattern.startsWith('hoops')||pattern==='sic'){
     for(let i=1;i<h;i+=4)patch(pattern==='sic'&&i===5?ink:accent,0,i,w,2);
   }else if(pattern.startsWith('halves')||pattern==='quarters'){
@@ -94,7 +101,10 @@ function jersey(c,kit,x,y,w,h){
     patch(accent,0,0,w,1);patch(trim,0,h-1,w,1);
   }
   patch(shade,w-2,0,2,h);patch(light,0,0,1,h-1);
-  patch(trim,w/2-1,0,3,1);
+  patch(trim,w/2-1.5,0,3,1);
+  patch(shade,1,h-1,w-2,1);
+  patch(light,1,0,2,1);
+  c.restore();
 }
 
 export function drawBody(c,pose,model,kit,number){
@@ -131,13 +141,19 @@ export function drawBody(c,pose,model,kit,number){
   }
   c.restore();
   c.save();c.translate(...head);
-  c.fillStyle=ink;c.fillRect(-3.9,-4,7.8,8);
-  c.fillStyle=face;c.fillRect(-3.3,-3.1,6.6,6.7);
-  c.fillStyle=hair;c.fillRect(-3.4,-4.2,6.8,1.6+cut*.5);
-  if(lateral<-.55)c.fillRect(-3.3,-2.5,6.6,5.3);
+  c.fillStyle=ink;c.fillRect(-3.9,-2.8,7.8,5.8);c.fillRect(-2.9,-4,5.8,8);
+  c.fillStyle=face;c.fillRect(-3.3,-2.8,6.6,5.4);c.fillRect(-2.3,-3.4,4.6,6.9);
+  c.fillStyle='#47231155';c.fillRect(-3.1,-2.5,1.2,4.9);c.fillRect(-2.1,2.1,4.2,1.3);
+  c.fillStyle=hair;c.fillRect(-3.4,-3.8,6.8,1.4+cut*.43);
+  c.fillRect(-2.5,-4.2-cut*.23,5.1,1.4+cut*.23);
+  if(cut)c.fillRect(forward>0?-3.5:2.2,-2.7,1.3,3.4);
+  if(cut===3){c.fillStyle='#f7f6e7';c.fillRect(-3.6,-2.7,7.2,1.1);}
+  if(lateral<-.55){c.fillStyle=hair;c.fillRect(-3.3,-2.1,6.6,4.4);}
   else{
     c.fillStyle=face;c.fillRect(forward*3-1,-.7,2.5,2.2);
-    c.fillStyle=ink;c.fillRect(forward*2.1-.6,-.9,1.4,1.3);
+    c.fillStyle=ink;
+    if(lateral>.67){c.fillRect(-2,-.9,1,1.3);c.fillRect(1,-.9,1,1.3);}
+    else c.fillRect(forward*2.1-.6,-.9,1.4,1.3);
     if(cut===2)c.fillRect(-2.6,2,5.2,1.6);
   }
   c.restore();arm(limbs[1]);

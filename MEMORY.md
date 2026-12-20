@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Medir el avance de la fase completa
+
+El acarreo empieza después del pase. Medir solo los metros del portador ocultaba retrocesos acumulados al distribuir. Comparar rucks retenidos del mismo equipo hasta la próxima patada, cambio de posesión o interrupción, invirtiendo el eje al cambiar de lado. Evaluar el receptor por el puesto que ocupa en el tick de recepción, incluidos los cambios. El primer puesto habilitado del plantel puede ser otro. Correr `node --test collective.test.mjs` desde prototypes/a1.
+
 ## Comparar tácticas requiere condicionar por zona
 
 Se probaron Territorio y Juego abierto con ocho pares de fixture y semilla. El equipo con Territorio pateó más fuera de sus 22. Juego abierto terminó exponiéndose a más patadas de salida. La cifra total de patadas invierte la comparación y oculta esa diferencia. Medir decisiones por zona, y separar exposición al riesgo de la preferencia con pelota. [Prueba y resultados](docs/SIMULACION-ESPACIAL.md#motor-contextual-y-visor-2d).

@@ -48,6 +48,13 @@ export function significantSequences(events,home){
       opportunity=null;
     }else if(event.type==='HIGH_BALL'&&p.contenderId&&p.outcome==='REGAINED'&&territory(event)>60){
       add(i,'Disputa aérea ganada en ataque',6);
+      const clip=ranges.at(-1);
+      for(let j=i+1;j<events.length&&events[j].period===event.period;j++){
+        const next=events[j];
+        clip.end=j;
+        clip.tickEnd=next.payload.tick+5;
+        if(resolution.has(next.type)||next.type==='SCORE'||next.type==='RUCK'&&next.payload.outcome==='RETAINED')break;
+      }
     }else if(event.type==='STOPPAGE'&&p.reason==='KNOCK_ON'&&event.possessionBefore&&territory(event,event.possessionBefore)>79){
       add(i,'Knock-on en zona de definición',7);
     }else if(event.type==='KICK_TOUCH'&&p.fifty){

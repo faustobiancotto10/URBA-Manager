@@ -43,6 +43,15 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous){
     const cost=p=>distance(p,metres(mark.x-sign*7,lane(first+3)))+(p.slot===10?0:5)+(available(p,tick)?0:20);
     return cost(a)-cost(b);
   })[0];
+  // Wider pods still need an option on the short side. If the touchline
+  // blocks the nominal second pod, fold it across the breakdown instead.
+  if(!wide&&room<second+5){
+    const opposite=sideWidth(mark.y,-way);
+    const fold=channels.filter(r=>r.job!=='edge'&&r.delay===5);
+    for(const role of fold)role.y=lane(-Math.min(10,opposite*.52))+(role.y-lane(second));
+    channels.sort((a,b)=>a.y-b.y);
+    pack.forEach((p,i)=>roles.set(p,channels[i]));
+  }
   const farWing=way===1?14:11;
   const runners=backs.filter(p=>p!==link&&[10,12,13].includes(p.slot)).sort(byChannel);
   if(way<0)runners.reverse();
@@ -94,7 +103,9 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   const {sign}=plan;
   const ready=group.filter(p=>available(p,tick));
   const remaining=100-progress(ref.x,sign);
-  const deep=ready.filter(p=>p.slot===15||p.slot===(ref.y<35?14:11));
+  // Avoid swapping the two backfield wings on every crossing of midfield.
+  if(!plan.deepWing||ref.y<26||ref.y>44)plan.deepWing=ref.y<35?14:11;
+  const deep=ready.filter(p=>p.slot===15||p.slot===plan.deepWing);
   const line=ready.filter(p=>!deep.includes(p)).sort(byChannel);
   const threats=attack.filter(p=>available(p,tick)&&sign*(p.x-ref.x)<2&&Math.abs(p.x-ref.x)<15).sort(byChannel);
   const roles=new Map();
@@ -109,12 +120,13 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   }
   // Keep a post on each shoulder of the breakdown even if a cleaner drops out.
   if(guard&&centres.length>=2){
-    const index=clamp(centres.findIndex(y=>y>=ref.y),1,centres.length-1);
+    const right=centres.findIndex(y=>y>=ref.y);
+    const index=clamp(right===-1?centres.length-1:right,1,centres.length-1);
     centres[index-1]=ref.y-2.35;centres[index]=ref.y+2.35;
     centres.sort((a,b)=>a-b);
   }
   line.forEach((p,i)=>add(p,guard&&Math.abs(centres[i]-ref.y)<3?'post':'line',centres[i]));
-  for(const p of deep)add(p,p.slot===15?'safety':'pendulum',p.slot===15?ref.y*.6+14:ref.y<35?57:13);
+  for(const p of deep)add(p,p.slot===15?'safety':'pendulum',p.slot===15?ref.y*.6+14:plan.deepWing===14?57:13);
   plan.defence=roles;
   plan.readAt=tick+5;
   plan.guard=guard;
@@ -125,6 +137,7 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
   const {sign,mark}=plan,pressure=tactic.defensivePressure;
   const gain=sign*(ref.x-mark.x);
   const live=plan.released===null?0:tick-plan.released;
+  const broken=gain>6||!guard&&group.filter(p=>available(p,tick)&&sign*(p.x-ref.x)>0).length<6;
   const lead=runner?clamp(sign*runner.vx,0,8):3;
   const lane=clamp(ref.y+(runner?.vy??0)*.48,1,69);
   const threat=group.filter(p=>available(p,tick));
@@ -153,7 +166,7 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
     }else if(p===plan.press){
       const time=clamp(distance(p,ref)/(p.speed+lead),.06,1.25);
       x=ref.x+sign*lead*time*read;y=ref.y+(runner?.vy??0)*time*read;pace=1;
-    }else if(depth<-.8&&!guard){
+    }else if(depth<-.8&&!guard&&broken){
       // On a turnover the former support line has to turn and recover inside.
       x=ref.x+sign*clamp(lead*1.35+4,5,15);y=lane+clamp((p.y-lane)*.57,-13,13);pace=1;
     }else if(p===plan.cover){
@@ -166,9 +179,12 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       if(beaten)y=safety?lane:lane+clamp(y-lane,-10,10);
       pace=.96;
     }else if(!guard){
+      // Track the line alongside the next receiver. Outside defenders cannot
+      // drift into the same hole while their own channel is threatened.
       const offset=clamp((lane-y)*.15,-2.2,2.2);
       y+=offset;
       if(Math.abs(y-lane)<8)x=ref.x+sign*(1.4+Math.abs(y-lane)*.17);
+      if(depth<-.8)x=ref.x+sign*5;
     }
     send(p,pitch(x,y),pace*(.84+.16*read));
   }

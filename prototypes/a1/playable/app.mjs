@@ -374,10 +374,9 @@ function startReplay(){
     last=now;
     if(report.celebration){
       report.celebration.remaining-=elapsed;
-      if(report.celebration.remaining>0){replayFrame=requestAnimationFrame(tick);return;}
-      report.celebration=null;
+      if(report.celebration.remaining<=0)report.celebration=null;
     }
-    const speed=ctx.replaySpeed*(ctx.replayMode==='director'&&report.segment.fast?(report.segments?38:12):1);
+    const speed=report.celebration?.56:ctx.replaySpeed*(ctx.replayMode==='director'&&report.segment.fast?(report.segments?38:12):1);
     report.elapsed=Math.min(report.motion.duration,report.elapsed+elapsed*speed);
     const sample=motionAt(report.motion,report.elapsed);
     const tryTeam=scoringTry(report.frames,report.seen,sample.index);

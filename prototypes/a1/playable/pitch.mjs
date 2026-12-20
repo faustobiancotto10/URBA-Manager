@@ -69,7 +69,7 @@ const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED']);
 const kicks=new Set(['KICK','BOX_KICK','POSTS_KICK']);
 function actionFor(event,prior,id,age,runner){
   const [actor,recipient]=event.actorIds;
-  if(age<.95){
+  if(age<1){
     if(event.kind==='TRY'&&actor===id)return 'TRY';
     if(event.type==='SKILL'&&actor===id)return event.move;
     if(kicks.has(event.type)&&actor===id)return 'KICK';
@@ -114,11 +114,14 @@ function updateCamera(camera,sample,view,sign,airborne,dt,cut){
 function projectBall(sample,event,age,actors,project,scale){
   const {ball}=sample;
   const [x,y]=project(ball);
-  const owner=actors.find(p=>p.runner.active);
+  const owner=actors.find(p=>p.runner.active&&!p.runner.id);
   const [from,to]=event.actorIds;
   const player=id=>actors.find(p=>p.id===id);
   const held=actor=>({x:actor.grip[0],y:actor.grip[1],angle:-.46*actor.pose.forward,state:'held'});
-  if(event.kind==='TRY'&&age<.85&&player(from))return {...held(player(from)),state:'grounding'};
+  if(event.kind==='TRY'&&age<1&&player(from)){
+    const grip=held(player(from)),down=clamp((age-.45)/.55,0,1);
+    return {...grip,x:mix(grip.x,x,down),y:mix(grip.y,y,down),state:'grounding'};
+  }
   if(owner)return held(owner);
   if(passes.has(event.type)&&event.airMs){
     const a=player(from),b=player(to);
@@ -167,14 +170,15 @@ export function bindPitch(root,report,playerName){
     const age=Math.max(0,(sample.clockMs-frame.clockMs)/1000);
     const actors=sample.dots.map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
-      const id=runner.id??lineups[team].get(runner.number);
+      const id=runner.id??lineups[team].get(runner.number)??runner.key;
       if(!models.has(id))models.set(id,buildAthlete(id,slot));
       const model=models.get(id),prev=cut?null:tracks.get(id);
       const dx=runner.x-(prev?.x??runner.x),dy=runner.y-(prev?.y??runner.y);
       const dist=Math.hypot(dx,dy);
       const speed=dt>0?Math.min(9,dist/dt):prev?.speed??0;
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
-      const desired=speed>.65?Math.atan2(dy,dx):facing;
+      const desired=event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
+        speed>.65?Math.atan2(dy,dx):facing;
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       const heading=facing+turn*Math.min(1,dt*9);
       const stride=(prev?.stride??slot*.67)+dist*1.94;

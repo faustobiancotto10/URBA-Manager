@@ -1,5 +1,5 @@
 import {rugbyProfile} from './rugby-profile.mjs';
-import {TACTICAL_SPATIAL_MODEL} from '../match/spatial-laws.mjs';
+import {isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
@@ -263,7 +263,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const id=seniorId(x.playerId);
   if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
   const p=n.players[x.playerId],a=availability(n,p,n.day);
-  if(manager?.phaseModel===TACTICAL_SPATIAL_MODEL)x.rugby=rugbyProfile(p);
+  if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(p);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(p),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }

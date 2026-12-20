@@ -1,0 +1,180 @@
+import {playerVariation} from '../players/rugby-profile.mjs';
+
+const skin=['#f1bd91','#cb895d','#a56a47','#75472f','#e2a374'];
+const hair=['#282015','#39271c','#553021','#181923','#ab7747'];
+const ink='#11252a';
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+const blend=(a,b,t)=>a+(b-a)*t;
+const dye=(hex,amount)=>{
+  const n=parseInt(hex.slice(1),16);
+  return '#'+[16,8,0].map(shift=>clamp(((n>>shift)&255)+amount,0,255).toString(16).padStart(2,'0')).join('');
+};
+
+export function uniform(kit){
+  const [base,accent,pattern,trim=accent]=kit;
+  const bright=parseInt(base.slice(1,3),16)*.3+parseInt(base.slice(3,5),16)*.6+parseInt(base.slice(5),16)*.1>165;
+  return {base,accent,pattern,trim,light:dye(base,32),shade:dye(base,-34),
+    shorts:bright?'#172a42':'#edf0e8',socks:pattern==='solid'?base:accent};
+}
+export function buildAthlete(id,position){
+  const seed=playerVariation(id);
+  const broad=position<=3?1.19:position<=8?1.09:1;
+  const tall=position===4||position===5?1.1:1;
+  return {face:skin[seed%5],hair:hair[(seed>>>8)%5],cut:(seed>>>20)%4,
+    width:broad+((seed>>>6)%5-2)*.025,height:tall+((seed>>>12)%5-2)*.018};
+}
+
+// Joint coordinates are relative to the pelvis: forward, lateral, height.
+// Turning rotates a body's local axes before projecting them onto the pitch.
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0}){
+  const forward=Math.cos(heading),lateral=Math.sin(heading);
+  const run=clamp(speed/5.8,0,1);
+  const t=clamp(age,0,1),pulse=Math.sin(t*Math.PI);
+  const fall=action==='DOWN'||action==='TRY';
+  const ground=action==='DOWN'?1:action==='TRY'?clamp(t*2.8,0,1):0;
+  const maul=action==='MAUL',wrap=action==='WRAP'||action==='TACKLE',bind=action==='SCRUM';
+  const brace=['RUCK','SCRUM','TACKLE','WRAP','MAUL'].includes(action);
+  const drive=brace?Math.sin(age*12)*.85:0;
+  const settle=wrap?clamp(t*2,0,1):0;
+  const goose=action==='GOOSE_STEP'?Math.sin(Math.PI*clamp(t/.66,0,1)):0;
+  const jump=action==='LINEOUT'?Math.sin(Math.PI*clamp(t/.7,0,1)):0;
+  const sweep=action==='SIDE_STEP'?pulse:action==='DOUBLE_STEP'?Math.sin(t*Math.PI*3):
+    action==='BODY_FEINT'?Math.sin(t*Math.PI*2):action==='SWERVE'?pulse*.54:0;
+  const kick=action==='KICK'?Math.sin(Math.PI*clamp(t*1.9,0,1)):0;
+  const push=action==='DUMMY_PASS'?pulse:action==='PASS'?1-t:0;
+  const phase=stride+(action==='PACE'?t*4:0)-goose*1.1;
+  // A planted foot stays low while the opposite knee drives through.
+  const gait=Math.sin(phase);
+  const gaitDrive=gait*run;
+  const lift=goose*5.4+jump*8+Math.abs(gaitDrive)*1.7;
+  const pelvis=blend(14.5+lift-(maul?2:brace?5:0)-Math.abs(sweep)*2-settle*3-brake,3,ground);
+  const lean=blend(maul?5.3+drive:brace?8.5+drive:1.2+run*2.5-goose*3.8-kick*3-brake*2.5,10,ground);
+  const chest=pelvis+blend(maul?7:bind?2.7:brace?4.4:9.2,0,ground);
+  const point=(f,s,z)=>[f*forward-s*lateral,(f*lateral+s*forward)*.6-z*model.height];
+  const hip=point(0,0,pelvis),neck=point(lean,sweep*3,chest);
+  const head=point(lean+1.3+ground*3.5,sweep*3,chest+5.1*(1-ground)+.9);
+  const armsBusy=carrier||action==='LIFT'||['PASS','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
+  const overhead=action==='THROW'||action==='LINEOUT'||action==='LIFT';
+  const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
+  const grip=point(lean+4.5+reach+push*1.1,1.7+sweep*2+push*(sidePass||-1)*5,
+    fall?blend(chest-2,1.8,ground):overhead?chest+(action==='LIFT'?5:9):chest-2.4+reach*.48);
+  const limbs=[];
+  for(const side of [-1,1]){
+    const front=side===1;
+    // The lead leg folds and reaches regardless of the stride on entry.
+    // The trailing foot supplies the takeoff instead of mirroring that knee.
+    const swing=blend((brace?drive*.29:gaitDrive)*side,front?.49:-.46,goose);
+    const kneeLift=front?goose*7+kick*7:goose*3;
+    const extend=front?goose*7+kick*11:-goose*3;
+    const high=Math.max(0,Math.cos(phase)*side)*run*(1-goose);
+    const origin=point(0,side*2.1,pelvis);
+    const knee=point(blend(2+swing*5+(front?kick*4:0),-5,ground),side*(2+Math.abs(sweep)),blend(pelvis-6+high*4+kneeLift,2,ground));
+    const toe=point(blend(swing*9.8-high*5+extend-(brace?4:0),-11,ground),
+      side*(2.4+Math.abs(sweep)*2)+(side*sweep<0?-sweep*3:0),blend(1.4+goose*5.4+jump*8+high*6.1+kneeLift,2,ground));
+    const shoulder=point(lean,sweep*3+side*4.1*model.width,chest-.5);
+    const elbow=point(lean+(wrap?6:armsBusy?1.2:-swing*5-1.4),side*5.7+sweep*3,chest+(overhead?4:armsBusy?-4:-5));
+    const hand=armsBusy?[grip[0]+side*1.8,grip[1]+side*1.6]:
+      point(lean+(wrap?8:brace?4.4:2.7-swing*6),side*(wrap?2:3.8),
+        chest-(wrap?6:maul?1:brace?3:4+swing*4));
+    limbs.push({side,origin,knee,toe,shoulder,elbow,hand});
+  }
+  if(forward<0)limbs.reverse();
+  return {hip,neck,head,limbs,grip,forward,lateral,ground,boot:limbs.find(l=>l.side===1).toe};
+}
+
+function jersey(c,kit,x,y,w,h){
+  const {base,accent,trim,pattern,shade,light}=kit;
+  // Broad shoulders taper to the waistband.
+  c.beginPath();
+  c.moveTo(x+1,y-1);c.lineTo(x+w-1,y-1);c.lineTo(x+w+1,y+2);
+  c.lineTo(x+w-.6,y+h+1);c.lineTo(x+.6,y+h+1);c.lineTo(x-1,y+2);c.closePath();
+  c.lineWidth=1.4;c.strokeStyle=ink;c.stroke();
+  c.save();c.clip();
+  const patch=(color,a,b,width,height)=>{c.fillStyle=color;c.fillRect(x+a,y+b,width,height);};
+  patch(base,-1,-1,w+2,h+2);
+  if(pattern.startsWith('hoops')||pattern==='sic'){
+    for(let i=1;i<h;i+=4)patch(pattern==='sic'&&i===5?ink:accent,0,i,w,2);
+  }else if(pattern.startsWith('halves')||pattern==='quarters'){
+    patch(accent,0,0,w/2,pattern==='quarters'?h/2:h);
+    if(pattern==='quarters')patch(accent,w/2,h/2,w/2,h/2);
+  }else if(pattern==='vertical'){
+    patch(accent,1,0,2,h);patch(accent,w-3,0,2,h);
+  }else if(pattern==='biei-topography'){
+    patch(trim,0,0,2,2);patch(trim,w-2,0,2,2);
+    for(let i=0;i<w;i++)patch('#d4dae1',i,3+Math.round(Math.sin(i*.7)),1,1);
+    patch(accent,w/2-2,0,4,1);
+  }else if(pattern==='cuba-chevron'){
+    for(let i=0;i<w;i++)patch(accent,i,1+Math.floor(Math.min(i,w-i-1)*.75),1,2);
+  }else if(pattern==='yoke'){
+    patch('#244f88',0,0,w,4);patch(accent,0,4,w,1);
+  }else if(pattern!=='solid'){
+    patch(accent,0,0,w,1);patch(trim,0,h-1,w,1);
+  }
+  patch(shade,w-2,0,2,h);patch(light,0,0,1,h-1);
+  patch(pattern==='biei-topography'?accent:trim,w/2-1.5,0,3,1);
+  patch(shade,1,h-1,w-2,1);
+  patch(light,1,0,2,1);
+  c.restore();
+}
+
+export function drawBody(c,pose,model,kit,number){
+  const {hip,neck,head,limbs,forward,lateral,ground}=pose;
+  const {face,hair,cut}=model;
+  const segment=(a,b,width,color)=>{
+    c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
+  };
+  const joint=(a,b,width,color)=>{segment(a,b,width+1.2,ink);segment(a,b,width,color);};
+  const arm=limb=>{
+    const {shoulder,elbow,hand,side}=limb;
+    joint(shoulder,elbow,3.8,kit.pattern==='sleeves'?(side===1?kit.accent:kit.trim):kit.base);
+    segment(shoulder,shoulder.map((v,i)=>blend(v,elbow[i],.31)),3.1,kit.pattern==='biei-topography'?kit.trim:kit.light);
+    joint(elbow,hand,2.6,face);
+    c.fillStyle=face;c.fillRect(hand[0]-1.5,hand[1]-1.5,3,3);
+  };
+  c.lineCap='round';
+  arm(limbs[0]);
+  for(const {origin,knee,toe} of limbs){
+    joint(origin,knee,4.5,face);
+    segment(origin,origin.map((v,i)=>blend(v,knee[i],.51)),5.4,kit.shorts);
+    joint(knee,toe,3.1,kit.socks);
+    segment(knee,knee.map((v,i)=>blend(v,toe[i],.26)),3.2,face);
+    segment(knee.map((v,i)=>blend(v,toe[i],.32)),knee.map((v,i)=>blend(v,toe[i],.44)),3.4,kit.trim);
+    segment(toe,[toe[0]+forward*2.9,toe[1]+lateral*1.5],3,ink);
+  }
+  const w=Math.round(4.6*model.width)*2;
+  c.save();c.translate(...hip);
+  c.rotate(Math.atan2(neck[0]-hip[0],hip[1]-neck[1]));
+  const h=Math.max(7,Math.round(Math.hypot(neck[0]-hip[0],hip[1]-neck[1])));
+  jersey(c,kit,-w/2,-h,w,h);
+  c.fillStyle=kit.shorts;c.fillRect(-w/2+.5,0,w-1,2.5);
+  if(ground<.5){
+    c.font='bold 7px monospace';c.lineWidth=1.5;c.strokeStyle='#0c1726';c.fillStyle='#fff';c.textAlign='center';
+    c.strokeText(number,0,-h+7);c.fillText(number,0,-h+7);
+  }
+  c.restore();
+  c.save();c.translate(...head);
+  c.fillStyle=ink;c.fillRect(-3.9,-2.8,7.8,5.8);c.fillRect(-2.9,-4,5.8,8);
+  c.fillStyle=face;c.fillRect(-3.3,-2.8,6.6,5.4);c.fillRect(-2.3,-3.4,4.6,6.9);
+  c.fillStyle='#47231155';c.fillRect(-3.1,-2.5,1.2,4.9);c.fillRect(-2.1,2.1,4.2,1.3);
+  c.fillStyle=hair;c.fillRect(-3.4,-3.8,6.8,1.4+cut*.43);
+  c.fillRect(-2.5,-4.2-cut*.23,5.1,1.4+cut*.23);
+  if(cut)c.fillRect(forward>0?-3.5:2.2,-2.7,1.3,3.4);
+  if(cut===3){c.fillStyle='#f7f6e7';c.fillRect(-3.6,-2.7,7.2,1.1);}
+  if(lateral<-.55){c.fillStyle=hair;c.fillRect(-3.3,-2.1,6.6,4.4);}
+  else{
+    c.fillStyle=face;c.fillRect(forward*3-1,-.7,2.5,2.2);
+    c.fillStyle=ink;
+    if(lateral>.67){c.fillRect(-2,-.9,1,1.3);c.fillRect(1,-.9,1,1.3);}
+    else c.fillRect(forward*2.1-.6,-.9,1.4,1.3);
+    if(cut===2)c.fillRect(-2.6,2,5.2,1.6);
+  }
+  c.restore();arm(limbs[1]);
+}
+
+export function drawBall(c,x,y,angle,scale){
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(scale,scale);
+  c.beginPath();c.ellipse(0,0,5.8,3.25,0,0,Math.PI*2);
+  c.fillStyle='#fff7d0';c.fill();c.strokeStyle='#162834';c.lineWidth=1.25;c.stroke();
+  c.fillStyle='#cf5026';c.fillRect(-3.8,-2.1,1.6,4.2);c.fillRect(2.2,-2.1,1.6,4.2);
+  c.fillStyle='#564435';c.fillRect(-1.6,-.5,3.2,.9);c.restore();
+}

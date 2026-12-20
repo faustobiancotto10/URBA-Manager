@@ -1,4 +1,12 @@
-# Estado actual — 2026-12-19
+# Estado actual — 2026-12-20
+
+## Primera · motor XV v4
+
+Rama corcho/lectura-xv, código 6b058a98813cd689d384ce85f1ce2bad218786d2, continuación de la v3 de 37c044fd7dcd. [Cambios, pruebas, capturas y pendientes](docs/MOTOR-XV-V4.md). Se probaron seis encuentros comparables, otros 32 partidos y dos recorridos de Canvas. Consultar CI y Pages para confirmar el estado de integración. La publicación se hace por PR hacia corcho/playable-consolidation, sin tocar main. Comparar urba-build con los primeros doce caracteres del merge publicado.
+
+## Primera · motor colectivo v3
+
+Los nuevos partidos dirigidos usan `rugby-spatial-v3`. El informe recompone los partidos anteriores con su versión original. Se integraron responsabilidades por fase, recepción en movimiento, transición defensiva, decisión territorial, visor articulado, anclajes y cámara. Ver [continuación, evidencia y límites](docs/CONTINUIDAD-MOTOR-V3.md) y [fuentes](docs/SIMULACION-ESPACIAL.md#motor-colectivo-v3). La rama de publicación sigue siendo `corcho/playable-consolidation` del PR 24. Verificar el SHA que sirve Pages en la etiqueta urba-build.
 
 ## Repetición continua y controles de partido
 
@@ -17,7 +25,7 @@ Corcho único. PR23 `corcho/unified-portable` sigue abierto y pendiente de revis
 
 ## Motor y visor de Primera
 
-La demo incorpora `rugby-spatial-v2` para los partidos dirigidos. La decisión con pelota usa presión, apoyos, metros disponibles, territorio, marcador, tiempo, cansancio e instrucciones. El visor usa Canvas 2D con jugadores procedurales, uniformes del catálogo y controles de reproducción. Los informes anteriores siguen usando el motor fijado al jugar. [Pruebas, fuentes y continuación](docs/SIMULACION-ESPACIAL.md#motor-contextual-y-visor-2d).
+La versión anterior incorporó `rugby-spatial-v2` para los partidos dirigidos. La decisión con pelota usa presión, apoyos, metros disponibles, territorio, marcador, tiempo, cansancio e instrucciones. El visor usa Canvas 2D con jugadores procedurales, uniformes del catálogo y controles de reproducción. Los informes anteriores siguen usando el motor fijado al jugar. [Pruebas, fuentes y continuación](docs/SIMULACION-ESPACIAL.md#motor-contextual-y-visor-2d).
 
 ## Versión jugable de gestión
 

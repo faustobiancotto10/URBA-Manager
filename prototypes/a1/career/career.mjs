@@ -252,12 +252,12 @@ export async function openCareer(name,{signal}={}){
     const events=b.log.filter(event=>event.fixtureId===fixtureId);
     const {pins}=confirmed.pinned;
     const frames=events.map(event=>({
-      period:event.period,clockMs:event.clockMs,x:event.fieldAfter.x,fromX:event.fieldBefore.x,
+      period:event.period,clockMs:event.clockMs,tick:event.payload.tick??null,x:event.fieldAfter.x,fromX:event.fieldBefore.x,
       teamId:event.possessionAfter,priorTeamId:event.possessionBefore,
       events:[{type:event.type,teamId:event.teamId,actorIds:event.actorIds,points:event.type==='SCORE'?event.payload.points:0,
         kind:event.payload.kind??null,pattern:event.payload.pattern??null,outcome:event.payload.outcome??null,
         choice:event.payload.choice??null,success:event.payload.success??null,meters:event.payload.metersDelta??null,
-        defenderId:event.payload.defenderId??null,
+        defenderId:event.payload.defenderId??null,airMs:event.payload.airMs??null,intent:event.payload.intent??null,
         position:event.payload.position??null,carrierId:event.payload.carrierId??null,contenderId:event.payload.contenderId??null,
         reason:event.payload.reason??null,move:event.payload.move??null,fifty:event.payload.fifty===true,gap:event.payload.gap??null}]
     }));

@@ -250,6 +250,7 @@ export function summarize(events,pins){
       if(['GOAL_ATTEMPT','CONVERSION_ATTEMPT','DROP_ATTEMPT'].includes(e.type))row.goalAttempts++;
     }
     if(row&&spatial){
+      if(e.type==='MAUL')row.mauls=(row.mauls??0)+1;
       if(e.type==='SKILL')row.skills=(row.skills??0)+1;
       if(['KICK','BOX_KICK'].includes(e.type)&&e.payload.intent==='EXIT')row.exits=(row.exits??0)+1;
       if(e.type==='LINE_BREAK')row.lineBreaks=(row.lineBreaks??0)+1;

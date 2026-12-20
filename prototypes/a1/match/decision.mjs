@@ -6,19 +6,26 @@ export function openPlayOptions(context){
   const late=remaining<600,protect=late&&score>0,chase=late&&score<0;
   const underPressure=Math.max(0,5-gap);
   const exposed=own22?1.8:ownHalf?.65:0;
+  const quick=context.collective&&context.ruckSpeed>0&&context.ruckSpeed<5;
+  const {stalled=0,openField=false,unit=false}=context;
+  const reset=unit&&ownHalf?Math.min(stalled,4)*(.45+tactic.kickBias):0;
   const gain=space*.37+support*.32+tactic.carryBias*1.55-underPressure*.33-load;
   const reads=[{kind:'CARRY',value:gain+(redZone?1.15:0)+(protect&&field>=50?.9:0)}];
   if(pass){
     const {value,depth,kickingOutlet,backtracking=0}=pass;
-    reads.push({kind:'PASS',value:gain+value*.55+(tactic.width-.5)*2.4-depth*(own22?.39:.19)
+    reads.push({kind:'PASS',value:gain+value*.55-(unit&&!context.distributing?(openField?3.1:1.25)+Math.max(0,space-4)*.4:0)+(tactic.width-.5)*2.4-depth*(own22?.39:.19)
       -backtracking*.27+(own22&&kickingOutlet?1.75:0)+(own22&&!kickingOutlet?-1.1:0)+underPressure*.18
-      +(chase?.65:0)});
+      +(chase?.65:0)+(quick?.55:0)});
   }
   if(canKick){
     const territorial=exposed*2.6+(tactic.kickBias-.4)*4.8+grass*.32+(kicking-10)*.11
       +pressure*.8+load*.6-(chase&&!own22?2.1:0)+(protect&&ownHalf?1.7:0)-(own22?Math.max(0,space-6)*.32+Math.max(0,support-2)*.26:0);
-    reads.push({kind:'KICK',value:territorial+(own22?1.5:-2.55)});
-    if(box)reads.push({kind:'BOX',value:territorial+support*.23+(own22?-.2:ownHalf?-1.3:-2.4)-grass*.1});
+    const territoryRead=context.collective&&!own22&&ownHalf?
+      (tactic.kickBias-.25)*3.1+Math.max(0,3-support)*.3-(quick?.6:0):0;
+    const exitPlatform=context.collective&&box&&ownHalf?
+      (50-field)*.043+Math.max(0,context.ruckSpeed-4)*.32:0;
+    reads.push({kind:'KICK',value:territorial+reset+territoryRead+exitPlatform+(own22?1.5:-2.55)});
+    if(box)reads.push({kind:'BOX',value:territorial+reset*.55+exitPlatform+support*.23+(own22?-.2:ownHalf?-1.3:-2.4)-grass*.1});
   }
   const certainty=.9+vision*.029+decision*.039;
   const best=Math.max(...reads.map(item=>item.value));

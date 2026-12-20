@@ -11,7 +11,17 @@ export function significantSequences(events,home){
     const event=events[i],end=event.payload.tick;
     const phase=phases.at(-3)??phases[0]??since;
     const once=events[phase]?.payload.tick??end;
-    const start=Math.max(events[since].payload.tick-20,once-18);
+    // Include the origin of a scoring turnover and kicks that open up the
+    // field. Keep the restart and distribution together on first phase.
+    let start=Math.max(events[since].payload.tick-20,once-18);
+    if(phases.length<=2&&['TURNOVER','RECEPTION','HIGH_BALL'].includes(events[since].type)){
+      let back=since;
+      while(back>0&&events[back-1].period===event.period&&events[since].payload.tick-events[back-1].payload.tick<=50){
+        const prior=events[--back];
+        start=Math.min(start,prior.payload.tick);
+        if(['KICK','BOX_KICK','SCRUM','LINEOUT','RESTART','STOPPAGE','RUCK'].includes(prior.type))break;
+      }
+    }
     const minute=Math.max(1,Math.ceil(event.clockMs/60000))+(event.period-1)*40;
     ranges.push({period:event.period,tickStart:Math.max(0,start),tickEnd:end+9,start:phase,end:i,index:i,
       minute,title,group:priority>=10?'score':'chance',priority,teamId:event.teamId,actorId:event.actorIds[0]??null});
@@ -21,7 +31,7 @@ export function significantSequences(events,home){
     if(event.type==='RESTART'||event.type==='SCRUM'||event.type==='LINEOUT'){
       since=i;phases=[];opportunity=null;
     }
-    if(event.type==='RUCK')phases.push(i);
+    if(event.type==='RUCK'&&p.outcome==='RETAINED')phases.push(i);
     if(event.type==='LINE_BREAK'&&p.gap>=3.5){
       opportunity={event,near:territory(event)>=78};
     }
@@ -46,6 +56,20 @@ export function significantSequences(events,home){
       const clip=ranges.at(-1);
       if(p.success){clip.end=i+1;clip.tickEnd=events[i+1].payload.tick+6;}
       opportunity=null;
+    }else if(event.type==='HIGH_BALL'&&p.contenderId&&p.outcome==='REGAINED'&&territory(event)>60){
+      add(i,'Disputa aérea ganada en ataque',6);
+      const clip=ranges.at(-1);
+      for(let j=i+1;j<events.length&&events[j].period===event.period;j++){
+        const next=events[j];
+        clip.end=j;
+        clip.tickEnd=next.payload.tick+5;
+        if(resolution.has(next.type)||next.type==='SCORE'||next.type==='RUCK'&&next.payload.outcome==='RETAINED')break;
+      }
+    }else if(event.type==='STOPPAGE'&&p.reason==='HELD_UP'){
+      add(i,'Pelota arriba en el ingoal',9);
+      opportunity=null;
+    }else if(event.type==='STOPPAGE'&&p.reason==='KNOCK_ON'&&event.possessionBefore&&territory(event,event.possessionBefore)>79){
+      add(i,'Knock-on en zona de definición',7);
     }else if(event.type==='KICK_TOUCH'&&p.fifty){
       add(i,'50:22',9);
       opportunity=null;
@@ -131,7 +155,7 @@ export function continuousTrack(track,clips){
     return ranges.map(({start,end,fast},index)=>{
       // Share a sample at transitions to keep the positions and clock continuous.
       const first=index>0?start-1:start;
-      const step=fast?5:1;
+      const step=1;
       const samples=[];
       let shirts,previousShirts;
       for(let row=first;row>=0;row--){

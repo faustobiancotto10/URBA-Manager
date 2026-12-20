@@ -337,7 +337,7 @@ export function motionAt(motion,seconds){
     const position=mix(p1,p2,curve)+v1*t*(t-1)*(t-1)+v2*t*t*(t-1);
     return clamp(position,Math.min(p1,p2),Math.max(p1,p2));
   };
-  return {...a,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
+  return {...a,playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
     dots:a.dots.map((dot,index)=>{
       if(!motion.step)return between(dot,b.dots[index]);
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
@@ -351,13 +351,13 @@ export function motionAt(motion,seconds){
 // neighbouring samples only, with no tactical decisions or selected actors.
 export function trackedMotion(clip){
   let shirts=clip.shirtNumbers;
-  const samples=clip.samples.map(row=>{
+  const samples=clip.samples.map((row,i)=>{
     if(row.length>97)shirts=row.slice(97);
     const [index,x,y,height,ruckX,ruckY,clockMs]=row;
-    return {index,clockMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+    return {index,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
-        offside:!!(flags&2),hold:flags&1?'down':null};
+        offside:!!(flags&2),hold:flags&1?'down':flags&256?'lift':flags&128?'drive':flags&64?'maul':flags&32?'ruck':flags&16?'scrum':flags&8?'lineout':null};
     })};
   });
   return {samples,duration:(clip.durationMs??(samples.length-1)*clip.sampleMs)/1000,step:clip.sampleMs/1000};

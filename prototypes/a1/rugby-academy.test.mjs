@@ -143,10 +143,12 @@ test('a logged breakaway has a playable highlight from before the run',async()=>
   const highlights=matchHighlights(frames);
   const run=highlights.find(item=>item.title.startsWith('Escapada de '));
   assert.ok(run,'the fixed fixture has a long carry ending in a try');
-  assert.equal(frames[run.end].events[0].kind,'TRY');
+  assert.equal(frames[run.index].events[0].kind,'TRY');
+  assert.equal(frames[run.index+1].events[0].type,'CONVERSION_ATTEMPT');
+  assert.ok(run.end>run.index);
   assert.ok(run.start<run.end-1);
   assert.ok(highlights.filter(item=>item.group==='break').length<=4);
   assert.ok(highlights.filter(item=>item.group==='steal').length<=2);
-  assert.equal(highlights.filter(item=>frames[item.end].events[0].kind==='TRY').length,
+  assert.equal(highlights.filter(item=>frames[item.index].events[0].kind==='TRY').length,
     game.events.filter(event=>event.type==='SCORE'&&event.payload.kind==='TRY').length);
 });

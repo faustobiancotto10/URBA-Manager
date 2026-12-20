@@ -1,6 +1,9 @@
 // Experimental synthetic-v2 match generator. Score-distribution fit only; no official rules or validated realism.
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,BREAKAWAY_PHASE_MODEL,enhancedPhases,opensRunningLane} from '../sport-validation.mjs';
+import {SPATIAL_PHASE_MODEL} from './spatial-laws.mjs';
+import {simulateSpatial} from './spatial.mjs';
+import {significantSequences} from './highlights.mjs';
 export const ENGINE_VERSION='synthetic-match-v2', RNG_VERSION='xoshiro128ss-v1';
 const HALF=2400000;
 // Version-pinned parameters, selected on a 50-seed development sample.
@@ -17,7 +20,7 @@ function validateConfig(input,tactics){
   assert(tactics&&Object.keys(tactics).length===2,'MATCH_TACTICS');
   for(const t of input.teams){const x=tactics[t.teamId];assert(x&&Object.keys(x).length===tacticKeys.length&&tacticKeys.every(k=>finite(x[k],0,1)),'MATCH_TACTICS')}
 }
-export async function simulateMatch({input,pins,resultRevision,seed,tactics,engineVersion=ENGINE_VERSION,rngVersion=RNG_VERSION}){
+export async function simulateMatch({input,pins,resultRevision,seed,tactics,engineVersion=ENGINE_VERSION,rngVersion=RNG_VERSION},options={}){
   // Snapshot all caller data before awaiting. Canonical domain rejects non-JSON.
   const snapshot=JSON.parse(canonicalJSON({input,pins,resultRevision,seed,tactics,engineVersion,rngVersion}));
   ({input,pins,resultRevision,seed,tactics,engineVersion,rngVersion}=snapshot);
@@ -27,6 +30,27 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   assert(input.sportProfile===STRICT_SPORT_PROFILE&&pins.sportProfile===STRICT_SPORT_PROFILE,'SPORT_PROFILE');
   const scope={universeId:input.universeId,fixtureId:input.fixtureId,resultRevision};
   const inputHash=await canonicalHash(snapshot), prefix=(await canonicalHash(scope)).slice(0,24);
+  if(input.phaseModel===SPATIAL_PHASE_MODEL){
+    const rnd=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),SPATIAL_PHASE_MODEL);
+    const simulated=nominalShortfalls.length?{events:[],track:null,reason:'NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(',')}:
+      simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,rand:()=>rnd()/4294967296,capture:options.capture===true});
+    const {events,track,reason}=simulated;
+    const checked=validateSportLog(input,pins,scope,events);
+    const status=checked.status;
+    const result={...scope,engineVersion,rngVersion,inputHash,status,score:checked.score,
+      stats:status==='COMPLETED'?summarize(events,pins):null,minutesPlayed:checked.minutesPlayed,
+      diagnostics:reason?[reason]:checked.diagnostics,events,logHash:await canonicalHash(events)};
+    if(track&&options.capture&&status==='COMPLETED'){
+      result.clips=significantSequences(events,pins.homeTeamId).map(clip=>{
+        const rows=track[clip.period-1];
+        const samples=rows.slice(clip.tickStart,clip.tickEnd+1);
+        let previous=clip.tickStart;
+        while(rows[previous].length===97)previous--;
+        return {...clip,samples,shirtNumbers:rows[previous].slice(97)};
+      });
+    }
+    return result;
+  }
   const enhanced=enhancedPhases(input.phaseModel);
   const breakaways=input.phaseModel===BREAKAWAY_PHASE_MODEL;
   const tactical=enhanced||input.phaseModel==='top14-phase-v1';
@@ -202,7 +226,8 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
 // No attempt to infer unobserved tackle, ruck, or player tracking statistics.
 export function summarize(events,pins){
   const data=Object.fromEntries([pins.homeTeamId,pins.awayTeamId].map(t=>[t,{tries:0,carries:0,passes:0,turnoversWon:0,meters:0,possessionMs:0,kicks:0,tackles:0,rucks:0,penalties:0,penaltyGoals:0,phases:0,scrumsWon:0,lineoutsWon:0}]));
-  if(enhancedPhases(pins.phaseModel))for(const row of Object.values(data)){
+  const spatial=pins.phaseModel===SPATIAL_PHASE_MODEL;
+  if(spatial||enhancedPhases(pins.phaseModel))for(const row of Object.values(data)){
     Object.assign(row,{boxKicks:0,highBallsWon:0,tacklesDominant:0,goalAttempts:0,offloads:0});
   }
   let prev=null;
@@ -210,16 +235,21 @@ export function summarize(events,pins){
     const d=prev?.period===e.period?e.clockMs-prev.clockMs:e.clockMs;
     if(e.possessionBefore!==null)data[e.possessionBefore].possessionMs+=d;
     const row=data[e.teamId];
-    if(e.type==='EVASION'&&row)row.defendersBeaten=(row.defendersBeaten??0)+1;
-    if(row&&enhancedPhases(pins.phaseModel)){
+    if(['EVASION','LINE_BREAK'].includes(e.type)&&row)row.defendersBeaten=(row.defendersBeaten??0)+1;
+    if(row&&(spatial||enhancedPhases(pins.phaseModel))){
       if(e.type==='BOX_KICK'){row.kicks++;row.boxKicks++;}
       if(e.type==='PENALTY_TOUCH')row.kicks++;
       if(e.type==='HIGH_BALL')row.highBallsWon++;
       if(e.type==='TACKLE'&&e.payload.outcome==='DOMINANT')row.tacklesDominant++;
       if(e.type==='OFFLOAD')row.offloads++;
-      if(e.type==='GOAL_ATTEMPT'||e.type==='CONVERSION_ATTEMPT')row.goalAttempts++;
+      if(['GOAL_ATTEMPT','CONVERSION_ATTEMPT','DROP_ATTEMPT'].includes(e.type))row.goalAttempts++;
     }
-    if(row){if(d>0)row.phases++;if(e.type==='KICK')row.kicks++;else if(e.type==='SCRUM')row.scrumsWon++;else if(e.type==='LINEOUT')row.lineoutsWon++;else if(e.type==='TACKLE')row.tackles++;else if(e.type==='RUCK')row.rucks++;else if(e.type==='PENALTY_DECISION')row.penalties++;else if(e.type==='SCORE'&&e.payload.kind==='PENALTY_GOAL')row.penaltyGoals++;else if(e.type==='CARRY'){row.carries++;row.meters+=Math.round(e.payload.metersDelta*100)*direction(e.teamId,pins,e.period)}else if(e.type==='PASS')row.passes++;else if(e.type==='TURNOVER')row.turnoversWon++;else if(e.type==='SCORE'&&e.payload.kind==='TRY')row.tries++}
+    if(row&&spatial){
+      if(e.type==='LINE_BREAK')row.lineBreaks=(row.lineBreaks??0)+1;
+      if(e.type==='KICK_TOUCH'&&e.payload.fifty)row.fiftyTwentyTwos=(row.fiftyTwentyTwos??0)+1;
+      if(e.type==='SCORE'&&e.payload.kind==='DROP_GOAL')row.drops=(row.drops??0)+1;
+    }
+    if(row){if(spatial?e.type==='RUCK'&&e.payload.outcome!=='FORMED':d>0)row.phases++;if(e.type==='KICK')row.kicks++;else if(e.type==='SCRUM')row.scrumsWon++;else if(e.type==='LINEOUT')row.lineoutsWon++;else if(e.type==='TACKLE')row.tackles++;else if(e.type==='RUCK'&&(!spatial||e.payload.outcome!=='FORMED'))row.rucks++;else if(e.type==='PENALTY_DECISION')row.penalties++;else if(e.type==='SCORE'&&e.payload.kind==='PENALTY_GOAL')row.penaltyGoals++;else if(e.type==='CARRY'){row.carries++;row.meters+=Math.round(e.payload.metersDelta*100)*direction(e.teamId,pins,e.period)}else if(e.type==='PASS')row.passes++;else if(e.type==='TURNOVER')row.turnoversWon++;else if(e.type==='SCORE'&&e.payload.kind==='TRY')row.tries++}
     prev=e;
   }
   for(const row of Object.values(data))row.meters/=100;

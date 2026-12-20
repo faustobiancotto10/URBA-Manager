@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Repetición a partir de posiciones del motor — 2026-12-20
+
+La interpolación de eventos antiguos suaviza la imagen pero no puede validar espacios entre jugadores, trayectoria de pases y habilitaciones. El perfil espacial guarda los hitos deportivos y recupera las posiciones a partir del mismo partido determinista, con verificación del hash. El selector de secuencias consume hitos y no genera acciones. Una prueba de continuidad por intervalos detectó una colocación instantánea tras un penal desviado, incluso con las trayectorias de los jugadores correctas. Se añadió movimiento de la pelota muerta antes del reinicio. [Método](docs/SIMULACION-ESPACIAL.md).
+
 ## Resultados históricos y guardados — 2026-12-19
 
 El archivo público que usa el selector de URBA expone temporadas, campeonatos y posiciones. El juego guarda únicamente agregados por equipo con el año y el ID de su tabla. El ID del campeonato puede empezar con el año anterior al de la temporada, por lo que el año se toma del selector. Las notas técnicas y el faltante de Rosario están en [TOP14-CONTINUITY.md](docs/TOP14-CONTINUITY.md). Las valoraciones de Primera cambian el catálogo de las partidas nuevas; conservar el catálogo anterior y los perfiles deportivos previos para validar las partidas empezadas.

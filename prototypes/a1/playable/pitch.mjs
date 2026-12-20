@@ -1,8 +1,15 @@
 import {clubMedia} from './club-media.mjs';
 
 function teamColors(teams){
-  const colors=teams.map((team,i)=>clubMedia[team.teamId]?.color??(i?'#eea56e':'#7bd0ff'));
   const rgb=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16));
+  const colors=teams.map((team,i)=>{
+    const color=clubMedia[team.teamId]?.color??(i?'#eea56e':'#7bd0ff');
+    const raw=rgb(color);
+    const brightness=raw[0]*.213+raw[1]*.715+raw[2]*.072;
+    if(brightness>=155)return color;
+    const tint=(155-brightness)/(255-brightness);
+    return '#'+raw.map(value=>Math.round(value+(255-value)*tint).toString(16).padStart(2,'0')).join('');
+  });
   const a=rgb(colors[0]),b=rgb(colors[1]);
   if(Math.hypot(...a.map((value,index)=>value-b[index]))<86)colors[1]='#ef8965';
   return colors;
@@ -46,6 +53,7 @@ export function bindPitch(root,teams){
       dot.classList.toggle('in-play',player.active);
       dot.classList.toggle('beaten',player.beaten);
       dot.classList.toggle('on-ground',player.hold==='down');
+      dot.classList.toggle('kick-offside',!!player.offside);
       dot.classList.toggle('in-contact',player.hold==='tackle');
     }
     const {x,y,height}=sample.ball;

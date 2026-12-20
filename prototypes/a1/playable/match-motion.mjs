@@ -315,9 +315,37 @@ export function prepareMotion(report,clip){
 }
 
 export function motionAt(motion,seconds){
-  const tick=clamp(seconds/motionStep,0,motion.samples.length-1);
+  const tick=clamp(seconds/(motion.step??motionStep),0,motion.samples.length-1);
   const i=Math.floor(tick),t=tick-i,a=motion.samples[i],b=motion.samples[i+1]??a;
   const between=(left,right)=>({...left,x:mix(left.x,right.x,t),y:mix(left.y,right.y,t)});
+  const previous=motion.samples[i-1]??a,next=motion.samples[i+2]??b;
+  const smooth=(p0,p1,p2,p3)=>{
+    const v1=(p2-p0)/2,v2=(p3-p1)/2,curve=t*t*(3-2*t);
+    const position=mix(p1,p2,curve)+v1*t*(t-1)*(t-1)+v2*t*t*(t-1);
+    return clamp(position,Math.min(p1,p2),Math.max(p1,p2));
+  };
   return {...a,ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
-    dots:a.dots.map((dot,index)=>between(dot,b.dots[index]))};
+    dots:a.dots.map((dot,index)=>{
+      if(!motion.step)return between(dot,b.dots[index]);
+      const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
+      if(dot.number!==end.number)return between(dot,end);
+      return {...dot,x:smooth(prior.x,dot.x,end.x,after.x),y:smooth(prior.y,dot.y,end.y,after.y)};
+    })};
+}
+
+
+// The motor emits physical samples in field metres. The renderer interpolates
+// neighbouring samples only, with no tactical decisions or selected actors.
+export function trackedMotion(clip){
+  let shirts=clip.shirtNumbers;
+  const samples=clip.samples.map(row=>{
+    if(row.length>97)shirts=row.slice(97);
+    const [index,x,y,height,ruckX,ruckY,clockMs]=row;
+    return {index,clockMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+      const [x,y,flags]=row.slice(7+3*i,10+3*i);
+      return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
+        offside:!!(flags&2),hold:flags&1?'down':null};
+    })};
+  });
+  return {samples,duration:(samples.length-1)*clip.sampleMs/1000,step:clip.sampleMs/1000};
 }

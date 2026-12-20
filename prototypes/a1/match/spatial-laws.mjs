@@ -1,0 +1,24 @@
+export const SPATIAL_PHASE_MODEL='rugby-spatial-v1';
+export const TICK_MS=200;
+export const LENGTH=100;
+export const WIDTH=70;
+export const HALF_MS=2400000;
+export const clamp=(n,min,max)=>Math.max(min,Math.min(n,max));
+export const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+export const progress=(x,dir)=>dir===1?x:LENGTH-x;
+export const point=(x,y)=>({x,y});
+export const pitch=(x,y)=>point(clamp(x,.1,99.9),clamp(y,.1,69.9));
+export const coordinates=p=>({x:Math.round(clamp(p.x,0,100)*100),y:Math.round(clamp(p.y,0,70)/70*10000)});
+export const metres=p=>point(p.x/100,p.y*70/10000);
+export const direction=(id,home,period)=>(id===home)===(period===1)?1:-1;
+export const passRange=skill=>8+skill*.55;
+export const kickOffside=(player,kicker,dir)=>dir*(player.x-kicker.x)>.05;
+export function passIsLegal(from,to,dir,skill){
+  return dir*(to.x-from.x)<=.05&&distance(from,to)<=passRange(skill)+.03;
+}
+export function fiftyTwentyTwo(from,end,dir,{bounced,eligible}){
+  return eligible&&bounced&&progress(from.x,dir)<=50&&progress(end.x,dir)>=78&&(end.y===0||end.y===WIDTH);
+}
+export function kickRetreat(kick,dir){
+  return dir===1?Math.min(kick.from.x-.15,kick.land.x-10):Math.max(kick.from.x+.15,kick.land.x+10);
+}

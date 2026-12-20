@@ -1,3 +1,5 @@
+import {SPATIAL_PHASE_MODEL} from './match/spatial-laws.mjs';
+import {validateSpatialLog} from './match/spatial-validation.mjs';
 // Experimental sport layer. Synthetic profile only; no official-law claims.
 export const STRICT_SPORT_PROFILE='synthetic-match-v2';
 export const RUGBY_PHASE_MODEL='rugby-phases-v2';
@@ -66,7 +68,9 @@ export function validateSportSelection(input,pins){
 // Additional validation, not a simulation. Unsupported discriminants fail closed.
 // Explicit input pins and ordered events are not a substitute for hash validation.
 export function validateSportLog(input,pins,scope,events){
-  const {players,rosters,nominalShortfalls}=validateSportSelection(input,pins);
+  const selection=validateSportSelection(input,pins);
+  if(input.phaseModel===SPATIAL_PHASE_MODEL)return validateSpatialLog(input,pins,scope,events,selection);
+  const {players,rosters,nominalShortfalls}=selection;
   const strict=input.sportProfile===STRICT_SPORT_PROFILE;
   const enhanced=enhancedPhases(input.phaseModel);
   const tactical=enhanced||input.phaseModel==='top14-phase-v1';

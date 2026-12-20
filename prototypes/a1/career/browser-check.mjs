@@ -17,7 +17,7 @@ const served=new Set([
   '/deterministic.ts',
   '/persistence/envelope.mjs',
   '/persistence/indexeddb.mjs',
-  '/sport-validation.mjs',
+  '/sport-validation.mjs','/match/spatial-laws.mjs','/match/spatial-validation.mjs','/match/spatial.mjs','/match/highlights.mjs',
   '/integration/confirm.mjs',
   '/competition/catalog.mjs','/competition/urba-ratings.mjs','/competition/urba-results-2024-26.mjs',
   '/competition/rules.mjs',

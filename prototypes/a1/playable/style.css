@@ -223,3 +223,8 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 @media(max-width:520px){.replay-score>span{font-size:.69rem}.replay-layout>.panel{padding:10px}.clip-controls .subtle{font-size:.76rem}.rugby-dot text{font-size:2.5px}}
 
 .form-reference{margin:10px 0;padding:10px 14px;border:1px solid var(--border,#25425a);border-radius:8px;background:#0e1c2c}.form-reference summary{cursor:pointer}
+
+.rugby-dot.kick-offside { opacity: .48; }
+.spatial-timing { display:flex; justify-content:space-between; min-height:1.5rem; font-size:.82rem; color:var(--muted); }
+.observed-highlight { display:flex; gap:.8rem; align-items:center; padding:.48rem .35rem; }
+.observed-highlight b { min-width:2.3rem; color:var(--muted); }

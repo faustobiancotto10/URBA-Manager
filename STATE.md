@@ -1,5 +1,9 @@
 # Estado actual — 2026-12-19
 
+## Candidato de simulación espacial — 2026-12-20
+
+Rama `corcho/simulacion-espacial`, basada en `84a590c`. Los nuevos partidos dirigidos tienen trayectorias del motor compartidas por la simulación y el visor. El reloj, el marcador y los clips se reconstruyen desde los insumos confirmados. El motor y la interfaz no cambian economía, juveniles, instalaciones ni datos del plantel. El candidato queda separado de la publicación de Pages. [Modelo, pruebas y límites](docs/SIMULACION-ESPACIAL.md).
+
 ## Continuidad
 Corcho único. PR23 `corcho/unified-portable` sigue abierto y pendiente de revisión humana. Main observado: `5135efda6f399f88ab7531babf08d13205c68736`. No reanudar mandatos históricos del foro que la migración retiró.
 

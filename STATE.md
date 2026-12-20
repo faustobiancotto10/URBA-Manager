@@ -15,6 +15,10 @@ Rama `corcho/simulacion-espacial`, basada en `84a590c`. Los nuevos partidos diri
 ## Continuidad
 Corcho único. PR23 `corcho/unified-portable` sigue abierto y pendiente de revisión humana. Main observado: `5135efda6f399f88ab7531babf08d13205c68736`. No reanudar mandatos históricos del foro que la migración retiró.
 
+## Motor y visor de Primera
+
+La demo incorpora `rugby-spatial-v2` para los partidos dirigidos. La decisión con pelota usa presión, apoyos, metros disponibles, territorio, marcador, tiempo, cansancio e instrucciones. El visor usa Canvas 2D con jugadores procedurales, uniformes del catálogo y controles de reproducción. Los informes anteriores siguen usando el motor fijado al jugar. [Pruebas, fuentes y continuación](docs/SIMULACION-ESPACIAL.md#motor-contextual-y-visor-2d).
+
 ## Versión jugable de gestión
 
 Rama `corcho/playable-consolidation`, [PR #24](https://github.com/faustobiancotto10/URBA-Manager/pull/24). [Demo en Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/) y [publicaciones por Actions](https://github.com/faustobiancotto10/URBA-Manager/actions/workflows/deploy-pages.yml).

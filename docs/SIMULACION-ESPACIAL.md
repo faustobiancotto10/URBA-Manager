@@ -1,6 +1,6 @@
 # Simulación espacial de Primera
 
-El perfil `rugby-spatial-v1` se usa en los nuevos partidos dirigidos. Simula los dos tiempos con posiciones, velocidades y funciones para los dos XV. El motor avanza en intervalos de 200 ms. Evalúa apoyos, espacios, presión, habilidades y consignas antes de decidir. Los replays guardados con perfiles anteriores conservan su resultado y se presentan con las trayectorias aproximadas de aquel registro.
+`rugby-spatial-v1` introdujo el modelo de cancha para los partidos dirigidos. Simula los dos tiempos con posiciones, velocidades y funciones para los dos XV. El motor avanza en intervalos de 200 ms. Evalúa apoyos, espacios, presión, habilidades y consignas antes de decidir. Los replays guardados con perfiles anteriores conservan su resultado y se presentan con las trayectorias aproximadas de aquel registro.
 
 - El ataque usa dos tríos de forwards y dos forwards abiertos, apoyos interiores y exteriores, y un enlace en profundidad. El portador puede atacar el espacio, fijar y jugar corto, pasar por detrás del trío o descargar en contacto. Los backs se pueden sumar al ruck y los forwards pueden intervenir en fases abiertas. La defensa desplaza su línea y mantiene cobertura de fondo.
 - La pelota tiene tiempo de viaje. En juego abierto, un pase va hacia atrás o lateral y su alcance está limitado por la habilidad del pasador. Posiciones, velocidad, disponibilidad y distancia definen la recepción, la intercepción y el error. La recuperación posterior al tackle distingue una pesca antes de formarse el ruck y el desplazamiento posterior de los apoyos.
@@ -12,7 +12,7 @@ El perfil `rugby-spatial-v1` se usa en los nuevos partidos dirigidos. Simula los
 
 Las pruebas de `spatial-match.test.mjs` cruzan partidos de la demo clásica y del Top 14, distintas tácticas, lados y consignas de penal. Comprueban distancias y dirección de los pases, habilitación en recepciones de patadas, continuidad y aceleración de los 30 jugadores, recorrido de la pelota dentro de los clips, conversiones unidas a los tries, alternancia de roles y oportunidades sin puntos. Incluyen corrupción deliberada de un pase, un intento a los palos y una recepción en offside. `playable/browser-check.mjs` verifica que el reloj pase del minuto 70 al 80 por sí solo y prueba los saltos, la pausa y la compatibilidad con el flujo de carrera.
 
-La calibración deportiva sigue abierta. La muestra demostró variedad de desenlaces y registró una frecuencia alta de tackles. Los scrums y lineouts se resuelven de manera abreviada. El offside está modelado para la persecución de patadas y el retiro con un conjunto conservador de habilitaciones. El simulador tampoco modela tarjetas ni todos los casos de ventaja, rebotes en los postes y juego en el in-goal. Los rivales de la fecha se resuelven por el método resumido existente.
+La calibración deportiva sigue abierta. La muestra demostró variedad de desenlaces y registró una frecuencia alta de tackles. Los scrums y lineouts se resuelven de manera abreviada. El offside está modelado para la persecución de patadas y el retiro con un conjunto conservador de habilitaciones. El simulador todavía carece de tarjetas ni todos los casos de ventaja, rebotes en los postes y juego en el in-goal. Los rivales de la fecha se resuelven por el método resumido existente.
 
 ## Fuentes de rugby
 
@@ -21,3 +21,18 @@ La calibración deportiva sigue abierta. La muestra demostró variedad de desenl
 - Posición de offside, retiro y habilitación. [World Rugby Passport, Ley 10](https://passport.world.rugby/laws-of-the-game/laws-by-number/10-offside-and-onside-in-open-play/).
 - Touch, 50:22 y punto de impacto respecto de la mitad. [World Rugby Passport, Ley 18](https://passport.world.rugby/laws-of-the-game/laws-by-number/18-touch-quick-throw-and-lineout/) y [Aclaración 3-2026](https://passport.world.rugby/laws-of-the-game/law-clarifications/2026/clarification-3-2026/).
 - Conversiones, drops y goles de penal. [World Rugby Passport, Ley 8](https://passport.world.rugby/es/leyes-del-juego/leyes-por-numero/8-puntos/).
+
+
+## Motor contextual y visor 2D
+
+`rugby-spatial-v2` se usa al dirigir un partido nuevo. Las opciones de pase salen de las posiciones reales disponibles. La profundidad se acorta tras perder terreno. La elección de patear considera zona, presión, cobertura y consigna. Cerca del ingoal los defensores cubren un frente más angosto y el fullback queda disponible para defender la última línea. Se fijan en el partido los atributos derivados y las estrellas del jugador. Los seis perfiles institucionales son hipótesis de diseño. El motor usa eficacia de pase, defensa, contacto y patada junto con velocidad, aceleración, agilidad, equilibrio, visión, decisiones, resistencia y atrevimiento.
+
+La cámara y la velocidad operan sobre las muestras del partido confirmado. El selector de clips conserva posesiones y desenlaces relevantes. Canvas dibuja la cancha, dorsal, uniforme y movimiento de cada jugador. Las poses del goose step, cambio de paso, curva, amague corporal, amague de pase, cambio de ritmo y doble cambio de paso se disparan a partir de intentos registrados por el motor.
+
+En ocho fixtures de Top 14 con las mismas semillas para cada táctica, Territorio promedió 4,25 patadas fuera de sus 22 por equipo frente a 0,13 de Juego abierto. Juego abierto promedió 146,25 pases frente a 100,88. Hubo ocho acarreos de retroceso mayor a tres metros entre 5.240 del local. La media combinada de 82,75 puntos por partido sigue alta. La muestra mide diferencias de comportamiento y continuidad, y queda pendiente comparar posesión efectiva, tries y penales con partidos URBA. Para reproducirla, ejecutar `node --test motor-context.test.mjs` desde `prototypes/a1`.
+
+El próximo cambio del motor debe medir de dónde vienen los tries y los rucks retenidos. Comparar por posesión inicial, fase, velocidad del ruck, pérdidas, ubicación de la recepción de patadas y calidad de los dos equipos. El próximo cambio del entrenador requiere poder reanudar un partido en un punto guardable con su estado espacial y flujo de azar. `PLAY` actualmente confirma ambos tiempos como una única operación. A partir de ese límite será posible aplicar cambios tácticos y sustituciones en vivo. Siguen pendientes la transformación formativa multitemporada, las formaciones más completas, los mauls y la distinción reglamentaria del touch directo desde las 22 cuando el equipo ingresó la pelota. Los resultados rivales conservan el simulador resumido.
+
+- [World Rugby Passport, cambio de paso](https://passport.world.rugby/coaching/key-factor-analysis/running/side-step/) y [curva exterior](https://passport.world.rugby/coaching/key-factor-analysis/running/swerve/).
+- [Guinness World Records, el cambio de cadencia de Campese](https://www.guinnessworldrecords.com/world-records/488881-most-clean-breaks-made-by-an-individual-at-the-irb-rugby-world-cup).
+- [Rugby Coach Weekly, riesgos al salir de las 22](https://www.rugbycoachweekly.net/rugby-drills-and-skills/kicking-catching/recover-your-own-kick).

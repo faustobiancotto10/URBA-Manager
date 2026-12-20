@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Comparar tácticas requiere condicionar por zona
+
+Se probaron Territorio y Juego abierto con ocho pares de fixture y semilla. El equipo con Territorio pateó más fuera de sus 22. Juego abierto terminó exponiéndose a más patadas de salida. La cifra total de patadas invierte la comparación y oculta esa diferencia. Medir decisiones por zona, y separar exposición al riesgo de la preferencia con pelota. [Prueba y resultados](docs/SIMULACION-ESPACIAL.md#motor-contextual-y-visor-2d).
+
 ## El final se deriva del reloj del partido
 
 El último destacado puede ocurrir varios minutos antes del cierre. La reproducción usa los cierres grabados de ambos tiempos, con tramos rápidos que completan los huecos y comparten una muestra de cancha con el tramo siguiente. El marcador sólo avanza con los eventos que ya se alcanzaron.

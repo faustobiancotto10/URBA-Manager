@@ -1,4 +1,6 @@
 export const SPATIAL_PHASE_MODEL='rugby-spatial-v1';
+export const TACTICAL_SPATIAL_MODEL='rugby-spatial-v2';
+export const isSpatialModel=model=>model===SPATIAL_PHASE_MODEL||model===TACTICAL_SPATIAL_MODEL;
 export const TICK_MS=200;
 export const LENGTH=100;
 export const WIDTH=70;

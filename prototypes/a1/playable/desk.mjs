@@ -1,3 +1,4 @@
+import {styleOf} from '../players/rugby-profile.mjs';
 import {urbaForm,urbaRating} from '../competition/urba-ratings.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
 import {clubMedia,documentedPlayers} from './club-media.mjs';
@@ -315,14 +316,21 @@ function profileView(ctx,id) {
   const p=ctx.view.players.find(player=>player.playerId===id);
   if(!p)return roster(ctx);
   const person=documentedPlayers[id];
+  const mental={decisions:'Decisiones',vision:'Visión',flair:'Atrevimiento'};
+  const physical={speed:'Velocidad',acceleration:'Aceleración',agility:'Agilidad',balance:'Equilibrio',stamina:'Resistencia'};
+  const attributes=entries=>Object.entries(entries).map(([name,value])=>`<div class="attribute"><span>${esc(name)}</span><meter min="0" max="20" value="${value}">${value}</meter><b>${Math.round(value)}/20</b></div>`).join('');
+  const traits=labels=>Object.fromEntries(Object.entries(labels).map(([key,name])=>[name,p.rugby[key]]));
   return `<div class="split"><section class="panel"><div class="avatar">${esc(playerName(id).split(' ').map(part=>part[0]).join(''))}</div><span class="eyebrow">${person?'IDENTIDAD DOCUMENTADA · 2026':'JUGADOR FICTICIO'}</span><h2>${esc(playerName(id))}</h2>
     <p>${person?'':p.age+' años · '}${esc(teamName(ctx,p.teamId))} · ${positions[p.position]}</p>
     ${person?`<p class="muted">Atributos y disponibilidad simulados. <a href="${esc(person.lineup)}" target="_blank" rel="noopener noreferrer">Formación de referencia</a></p>`:''}
+    <p class="skill-stars" aria-label="${p.rugby.stars} de 5 estrellas de evasión">${'★'.repeat(p.rugby.stars)}<span>${'☆'.repeat(5-p.rugby.stars)}</span></p>
     <div class="metrics">${label('Entrenamiento (min)',p.trainingMinutes)}${label('Partidos (min)',Math.round(p.matchMinutes))}</div>
     <p class="muted">${availabilityLabels[p.availability.availability]} · hasta ${p.availability.allowedMinutes} minutos</p>
     <div class="actions">${btn(ctx,ctx.tab==='Captación'?'Volver a captación':'Volver al plantel','profile-back','','subtle')}
     ${p.teamId!==ctx.club?scoutButton(ctx,p):''}</div></section>
-    ${section('Atributos',Object.entries(p.attributes).map(([key,value])=>`<div class="attribute"><span>${attributeLabels[key]}</span><meter min="0" max="20" value="${value}">${value}</meter><b>${value}/20</b></div>`).join('')+
+    ${section('Atributos de simulación','<h3>Físicos</h3>'+attributes(traits(physical))+
+    '<h3>Lectura y tendencias</h3>'+attributes(traits(mental))+'<h3>Técnica y contacto</h3>'+
+    attributes(Object.fromEntries(Object.entries(p.attributes).map(([key,value])=>[attributeLabels[key],value])))+
     '<h3>Estado por área</h3>'+Object.entries({CONTACT:'Contacto',RUNNING:'Carrera',MENTAL:'Mental'}).map(([key,name])=>`<p class="domain"><b>${name}</b><span>Condición ${pct(p.fitness[key])} · fatiga ${pct(p.fatigue[key])}</span></p>`).join(''))}</div>`;
 }
 
@@ -336,6 +344,7 @@ function pitch(ctx,mini=false) {
 }
 
 function tactics(ctx) {
+  const clubStyle={DYNAMIC:'Dinámica',CONSERVATIVE:'Conservadora',PHYSICAL:'Física',TERRITORIAL:'Territorial',TECHNICAL:'Técnica',BALANCED:'Equilibrada'}[styleOf(ctx.club)];
   const f=status(ctx).own;
   const squad=ctx.view.players.filter(p=>p.teamId===ctx.club);
   const lineup=ctx.lineup;
@@ -343,7 +352,7 @@ function tactics(ctx) {
   const players=lineup?lineup.starters.map((id,i)=>`<label class="lineup-row"><span><b>${i+1}</b> ${positions[i+1]}</span>
     <select data-slot="${i}" aria-label="Titular ${i+1} · ${positions[i+1]}" ${ctx.busy?'disabled':''}>${squad.filter(p=>p.position===i+1).map(p=>`<option value="${esc(p.playerId)}" ${id===p.playerId?'selected':''}>${esc(playerName(p.playerId))}${available(p)?'':' · '+availabilityLabels[p.availability.availability]}</option>`).join('')}</select></label>`).join(''):'';
   return `<div class="split">
-    ${section('Mapa del XV',pitch(ctx)+`<label for="tactic-preset">Plan de juego</label><select id="tactic-preset" ${ctx.busy?'disabled':''}>${Object.entries(tacticLabels).map(([id,[name]])=>`<option value="${id}" ${ctx.tactic===id?'selected':''}>${name}</option>`).join('')}</select><p class="muted">${choice[1]}</p>
+    ${section('Mapa del XV',pitch(ctx)+`<p class="muted">Tendencia institucional estimada · ${clubStyle}</p><label for="tactic-preset">Plan de juego</label><select id="tactic-preset" ${ctx.busy?'disabled':''}>${Object.entries(tacticLabels).map(([id,[name]])=>`<option value="${id}" ${ctx.tactic===id?'selected':''}>${name}</option>`).join('')}</select><p class="muted">${choice[1]}</p>
     <label for="penalty-choice">Plan ante penales</label><select id="penalty-choice" ${ctx.busy?'disabled':''}>${Object.entries(penaltyLabels).map(([id,name])=>`<option value="${id}" ${ctx.penalty===id?'selected':''}>${name}</option>`).join('')}</select>
     ${f?`<p>Fecha ${f.round} · vs. ${esc(teamName(ctx,opp(f,ctx.club)))}</p>${lineup?btn(ctx,'Disputar partido '+icon('arrow'),'play',`data-fixture="${esc(f.fixtureId)}" ${ctx.blocked?' disabled':''}`,'primary'):jump(ctx,f,'Cargar XV sugerido','selection')}`:'<p class="muted">El XV se prepara para cada fecha pendiente.</p>'}`)}
     ${section('Titulares y suplentes',lineup?`<p class="muted">Elegí al titular de cada puesto. El otro jugador elegible pasa al banco. Ordená el banco con las flechas.</p><div class="lineup" id="lineup">${players}</div>
@@ -507,7 +516,7 @@ function clubPage(ctx) {
     </div>`;
 }
 
-const statLabels={lineBreaks:'Quiebres de línea',fiftyTwentyTwos:'50:22',drops:'Drops convertidos',offloads:'Pases en el contacto',boxKicks:'Cajones',highBallsWon:'Pelotas aéreas ganadas',tacklesDominant:'Tackles dominantes',goalAttempts:'Patadas a los palos',defendersBeaten:'Defensores superados',tries:'Tries',penaltyGoals:'Penales a los palos',carries:'Acarreos',passes:'Pases',meters:'Metros de acarreo',kicks:'Patadas',tackles:'Tackles',turnoversWon:'Recuperaciones',scrumsWon:'Scrums ganados',lineoutsWon:'Lineouts ganados',possessionMs:'Posesión (min)'};
+const statLabels={exits:'Salidas desde las 22',skills:'Amagues intentados',lineBreaks:'Quiebres de línea',fiftyTwentyTwos:'50:22',drops:'Drops convertidos',offloads:'Pases en el contacto',boxKicks:'Cajones',highBallsWon:'Pelotas aéreas ganadas',tacklesDominant:'Tackles dominantes',goalAttempts:'Patadas a los palos',defendersBeaten:'Defensores superados',tries:'Tries',penaltyGoals:'Penales a los palos',carries:'Acarreos',passes:'Pases',meters:'Metros de acarreo',kicks:'Patadas',tackles:'Tackles',turnoversWon:'Recuperaciones',scrumsWon:'Scrums ganados',lineoutsWon:'Lineouts ganados',possessionMs:'Posesión (min)'};
 function dataCentre(ctx) {
   const confirmed=ctx.view.fixtures.filter(f=>f.status==='COMPLETED');
   const allScores=ctx.view.results.flatMap(r=>Object.values(r.score));
@@ -524,6 +533,9 @@ function reportView(ctx) {
   const playLabel=report.running?'Pausar':finished?'Volver a ver':
     segment.checkpoint?'Seguir al segundo tiempo':'Reproducir';
   const controls=`<div class="clip-controls">
+    <label class="replay-speed">Vista <select id="replay-mode"><option value="director" ${ctx.replayMode==='director'?'selected':''}>Automática</option><option value="full" ${ctx.replayMode==='full'?'selected':''}>Partido completo</option><option value="highlights" ${ctx.replayMode==='highlights'?'selected':''}>Destacados</option><option value="quick">Resultado directo</option></select></label>
+    <label class="replay-speed">Ritmo <select id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
+    <label class="replay-speed">Cámara <select id="replay-camera"><option value="auto" ${ctx.replayCamera==='auto'?'selected':''}>Seguir pelota</option><option value="full" ${ctx.replayCamera==='full'?'selected':''}>Cancha entera</option></select></label>
     ${btn(ctx,playLabel,'replay-toggle','','primary')}
     ${btn(ctx,'Ir al entretiempo','replay-half',segment.period>1||segment.checkpoint?'disabled':'','subtle')}
     ${btn(ctx,'Ir al final','replay-end',finished?'disabled':'','subtle')}

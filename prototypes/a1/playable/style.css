@@ -175,24 +175,10 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 .kit figcaption{margin:7px 0 0;font-size:13px;font-weight:700}
 .replay-pitch{height:auto;aspect-ratio:116/74;background:#0e2825;margin:0;display:grid;place-items:center}
 .replay-pitch:before{display:none}
-.phase-field{display:block;width:100%;height:auto;overflow:visible}
-.grass-base{fill:#195748}.grass-stripe{fill:#225f4f}.in-goal{fill:#103f37}
-.field-drawing{color:#d7efdb;stroke:currentColor;stroke-width:.24;fill:none;opacity:.75}
-.field-drawing .dash-line{stroke-dasharray:1.5 1.25;opacity:.78}
-.field-drawing text{fill:currentColor;stroke:none;text-anchor:middle;font:2px system-ui}
-.rugby-dot{color:var(--home-dot,#7bd0ff)}
-.rugby-dot.away{color:var(--away-dot,#eea56e)}
-.runner-body{fill:currentColor;stroke:#0b2929;stroke-width:.23}
-.away .runner-body{stroke-dasharray:.62 .25}
-.rugby-dot text{fill:#071d25;font:800 1.9px system-ui;text-anchor:middle;dominant-baseline:middle}
-.runner-halo{fill:none;stroke:none;stroke-width:.34}
-.in-play .runner-halo{stroke:#f9f2d3}
-.beaten{opacity:.48}.on-ground .runner-body{rx:2.13;ry:1.12;opacity:.7}
-.in-contact .runner-body{stroke:#fae3a3;stroke-width:.35}
-.ball-shadow{fill:#0a211c;opacity:.66}
-.rugby-ball ellipse{fill:#fff3d1;stroke:#6d5237;stroke-width:.25}.rugby-ball path{stroke:#705239;stroke-width:.22}
-.contest-mark{fill:#b9edd52c;stroke:#cbe8d2;stroke-width:.32;stroke-dasharray:.8 .62}
-.contest-mark.lost{stroke:#ffd490;fill:#ffe09829}
+.match-canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.replay-pitch{aspect-ratio:736/452}
+.skill-stars{color:#fdcf74;font-size:1.16rem;letter-spacing:.17em}
+.skill-stars span{color:var(--muted)}
 .academy-promotion{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
 @media(max-width:680px){.club-identity>.real-crest{display:none}.real-crest.large{width:40px;height:47px}.club-options{max-height:205px}}
 
@@ -213,7 +199,6 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 
 .form-reference{margin:10px 0;padding:10px 14px;border:1px solid var(--border,#25425a);border-radius:8px;background:#0e1c2c}.form-reference summary{cursor:pointer}
 
-.rugby-dot.kick-offside { opacity: .48; }
 
 .replay-action{display:block;min-height:1.4em;margin:8px 0;color:#e1f5ff}
 .replay-checkpoint{margin:18px 0;color:#e1f5ff;font-weight:700}

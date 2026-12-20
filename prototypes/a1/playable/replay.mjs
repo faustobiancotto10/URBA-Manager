@@ -1,3 +1,4 @@
+import {moves} from '../players/rugby-profile.mjs';
 import {playbackRanges} from '../match/highlights.mjs';
 
 const boundaries=new Set(['PERIOD_END','MATCH_END','RESTART','SUBSTITUTION','STOPPAGE','SCRUM','LINEOUT']);
@@ -88,6 +89,7 @@ export function replayCue(report,index){
   const title=event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):
     event.type==='KICK_TOUCH'&&event.fifty?'50:22':
+    event.type==='SKILL'?moves[event.move]?.label??'Evasión':
     labels[event.kind]??labels[event.type]??'';
   return {title,clock:matchClock(frame),score:replayScores(report,index)};
 }

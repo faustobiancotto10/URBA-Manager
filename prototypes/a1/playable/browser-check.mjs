@@ -250,14 +250,19 @@ try {
   await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);
   await t.action('selection');await t.fill('#tactic-preset','wide');await t.fill('#penalty-choice','GOAL');
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
-  assert.equal(await t.evaluate("document.querySelectorAll('.rugby-dot').length"),30);
+  assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
     ['replay-toggle','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
-  const position=await t.evaluate("document.querySelector('.rugby-dot').getAttribute('transform')");
-  await t.wait("document.querySelector('.rugby-dot').getAttribute('transform')!=="+JSON.stringify(position));
+  const position=await t.evaluate("document.querySelector('.match-canvas').dataset.ball");
+  await t.wait("document.querySelector('.match-canvas').dataset.ball!=="+JSON.stringify(position));
   await t.action('replay-toggle');
+  await t.fill('#replay-camera','full');
+  assert.equal(await t.evaluate("document.querySelector('#replay-camera').value"),'full');
+  await t.fill('#replay-speed','2');
+  assert.equal(await t.evaluate("document.querySelector('#replay-speed').value"),'2');
+  await t.fill('#replay-speed','1');
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);

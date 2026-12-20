@@ -1,7 +1,7 @@
 // Experimental synthetic-v2 match generator. Score-distribution fit only; no official rules or validated realism.
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,BREAKAWAY_PHASE_MODEL,enhancedPhases,opensRunningLane} from '../sport-validation.mjs';
-import {SPATIAL_PHASE_MODEL} from './spatial-laws.mjs';
+import {isSpatialModel} from './spatial-laws.mjs';
 import {simulateSpatial} from './spatial.mjs';
 import {continuousTrack,significantSequences} from './highlights.mjs';
 export const ENGINE_VERSION='synthetic-match-v2', RNG_VERSION='xoshiro128ss-v1';
@@ -30,8 +30,8 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   assert(input.sportProfile===STRICT_SPORT_PROFILE&&pins.sportProfile===STRICT_SPORT_PROFILE,'SPORT_PROFILE');
   const scope={universeId:input.universeId,fixtureId:input.fixtureId,resultRevision};
   const inputHash=await canonicalHash(snapshot), prefix=(await canonicalHash(scope)).slice(0,24);
-  if(input.phaseModel===SPATIAL_PHASE_MODEL){
-    const rnd=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),SPATIAL_PHASE_MODEL);
+  if(isSpatialModel(input.phaseModel)){
+    const rnd=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),input.phaseModel);
     const simulated=nominalShortfalls.length?{events:[],track:null,reason:'NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(',')}:
       simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,rand:()=>rnd()/4294967296,capture:options.capture===true});
     const {events,track,reason}=simulated;
@@ -231,7 +231,7 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
 // No attempt to infer unobserved tackle, ruck, or player tracking statistics.
 export function summarize(events,pins){
   const data=Object.fromEntries([pins.homeTeamId,pins.awayTeamId].map(t=>[t,{tries:0,carries:0,passes:0,turnoversWon:0,meters:0,possessionMs:0,kicks:0,tackles:0,rucks:0,penalties:0,penaltyGoals:0,phases:0,scrumsWon:0,lineoutsWon:0}]));
-  const spatial=pins.phaseModel===SPATIAL_PHASE_MODEL;
+  const spatial=isSpatialModel(pins.phaseModel);
   if(spatial||enhancedPhases(pins.phaseModel))for(const row of Object.values(data)){
     Object.assign(row,{boxKicks:0,highBallsWon:0,tacklesDominant:0,goalAttempts:0,offloads:0});
   }
@@ -250,6 +250,8 @@ export function summarize(events,pins){
       if(['GOAL_ATTEMPT','CONVERSION_ATTEMPT','DROP_ATTEMPT'].includes(e.type))row.goalAttempts++;
     }
     if(row&&spatial){
+      if(e.type==='SKILL')row.skills=(row.skills??0)+1;
+      if(['KICK','BOX_KICK'].includes(e.type)&&e.payload.intent==='EXIT')row.exits=(row.exits??0)+1;
       if(e.type==='LINE_BREAK')row.lineBreaks=(row.lineBreaks??0)+1;
       if(e.type==='KICK_TOUCH'&&e.payload.fifty)row.fiftyTwentyTwos=(row.fiftyTwentyTwos??0)+1;
       if(e.type==='SCORE'&&e.payload.kind==='DROP_GOAL')row.drops=(row.drops??0)+1;

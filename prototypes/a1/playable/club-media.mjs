@@ -57,6 +57,7 @@ export const clubMedia = {
   },
   "urba-regatas-bella-vista-first": {
     "short": "RBV",
+    "crestClass": "crest-regatas",
     "crest": "https://urba.org.ar/clubes/regatas-bella-vista.png?w=256&q=75",
     "color": "#edca44",
     "kits": [
@@ -184,6 +185,7 @@ export const clubMedia = {
   },
   "urba-san-cirano-first": {
     "short": "SC",
+    "crestClass": "crest-cirano",
     "crest": "https://urba.org.ar/clubes/san-cirano.png?w=256&q=75",
     "color": "#52bd8b",
     "kits": [

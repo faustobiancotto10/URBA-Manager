@@ -1,9 +1,9 @@
 import {openCareer} from '../career/career.mjs';
-import {TOP14,realTeamId} from '../competition/catalog.mjs';
+import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {projectPhase,updatePitch} from './pitch.mjs';
 import {replayDisplay, shell, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
 import {matchTimeline} from './replay.mjs';
-import {RUGBY_PHASE_MODEL} from '../sport-validation.mjs';
+import {BREAKAWAY_PHASE_MODEL} from '../sport-validation.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -35,7 +35,7 @@ const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return 
 const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
   idInput:getPref(last)||'',mode:'TOP14',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
-  tactic:'balanced',penalty:'AUTO',academyFocus:'SKILLS',academyLevel:'M19',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
+  tactic:'balanced',penalty:'AUTO',academyFocus:'SKILLS',academyLevel:'M19',academySquad:'A',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:2,officialRound:1,officialClub:null
 };
 let game;
@@ -48,7 +48,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -153,7 +153,7 @@ async function init(create) {
     if(!create&&!view){message('No existe esa partida. Podés crearla.');return}
     if(create){
       const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-      const edition=ctx.mode==='TOP14'?{universeId:id,mode:TOP14}:{universeId:id,clubCount:4};
+      const edition=ctx.mode==='TOP14'?{universeId:id,mode:TOP14_RATED}:{universeId:id,clubCount:4};
       view=await game.create({edition,seed,constraints:[],managedTeamId:ctx.teamChoice});
     }
     updateCareer(view);
@@ -173,6 +173,7 @@ async function init(create) {
     ctx.penalty=Object.hasOwn(penaltyLabels,draft?.penalty)?draft.penalty:'AUTO';
     ctx.academyFocus='SKILLS';
     ctx.academyLevel='M19';
+    ctx.academySquad='A';
     ctx.tab='Inicio';
     if(saved.kind==='PENDING')message('Operación pendiente recuperada. Reintentala antes de continuar.');
     else if(saved.kind==='INVALID')message('El intento guardado está dañado. La partida queda protegida contra cambios.');
@@ -282,9 +283,9 @@ async function showReport(fixtureId,replay=false) {
   ctx.profile=null;
   await task('Cargando el informe',async()=>{
     const report=await game.matchReport(ctx.view.universeId,fixtureId);
-    const {timeline,half}=matchTimeline(report.frames);
+    const {timeline,half,highlights}=matchTimeline(report.frames);
     const step=replay?0:timeline.length-1;
-    ctx.report={f,...report,timeline,half,step,index:timeline[step].index,running:false};
+    ctx.report={f,...report,timeline,half,highlights,step,index:timeline[step].index,running:false};
     message(replay?'Guardado confirmado':'');
   });
   if(replay&&ctx.report?.f.fixtureId===fixtureId)startReplay();
@@ -296,10 +297,11 @@ function replayStep(report,step) {
   report.index=report.timeline[step].index;
 }
 
-function startReplay() {
+function startReplay(highlightEnd) {
   const report=ctx.report;
   const last=report.timeline.length-1;
   if(report.step===last)replayStep(report,0);
+  const delay=()=>840/ctx.replaySpeed;
   report.running=true;
   render('[data-action="replay-toggle"]');
   const tick=()=>{
@@ -316,10 +318,17 @@ function startReplay() {
     app.querySelector('#replay-score').textContent=scores[report.f.homeTeamId]+' : '+scores[report.f.awayTeamId];
     app.querySelector('#replay-events').innerHTML=events;
     if(report.step>=report.half)app.querySelector('[data-action="replay-half"]').disabled=true;
-    updatePitch(app,projectPhase(report));
-    replayTimer=setTimeout(tick,760/ctx.replaySpeed);
+    updatePitch(app,projectPhase(report),delay());
+    if(highlightEnd!==undefined&&report.index>=highlightEnd){
+      replayTimer=setTimeout(()=>{
+        stopReplay();
+        app.querySelector('[data-action="replay-toggle"]').textContent='Reproducir';
+      },delay());
+      return;
+    }
+    replayTimer=setTimeout(tick,delay());
   };
-  replayTimer=setTimeout(tick,760/ctx.replaySpeed);
+  replayTimer=setTimeout(tick,delay());
 }
 
 async function play(f,manual) {
@@ -335,7 +344,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=RUGBY_PHASE_MODEL;
+    payload.phaseModel=BREAKAWAY_PHASE_MODEL;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);
@@ -427,7 +436,6 @@ app.addEventListener('change',event=>{
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
   if(input.id==='penalty-choice'){ctx.penalty=input.value;saveDraft()}
   if(input.id==='academy-focus'){ctx.academyFocus=input.value}
-  if(input.id==='academy-level'){ctx.academyLevel=input.value;render('#academy-level')}
   if(input.dataset.slot!==undefined&&ctx.lineup){
     const index=Number(input.dataset.slot);
     const benchIndex=ctx.lineup.bench.indexOf(input.value);
@@ -481,12 +489,31 @@ app.addEventListener('click',async event=>{
     else startReplay();
     return;
   }
+  if(action==='replay-highlight'){
+    const highlight=ctx.report.highlights[Number(button.dataset.highlight)];
+    if(!highlight)return;
+    stopReplay();
+    replayStep(ctx.report,highlight.step);
+    startReplay(highlight.end);
+    return;
+  }
   if(action==='replay-half'||action==='replay-end'){
     stopReplay();
     replayStep(ctx.report,action==='replay-half'?ctx.report.half:ctx.report.timeline.length-1);
     render('[data-action="replay-toggle"]');return;
   }
   if(ctx.pending||ctx.blocked)return;
+  if(action==='academy-level'){
+    ctx.academyLevel=button.dataset.level;ctx.academySquad='A';
+    render('[data-level="'+ctx.academyLevel+'"]');return;
+  }
+  if(action==='academy-squad'){
+    ctx.academySquad=button.dataset.squad;
+    render('[data-squad="'+ctx.academySquad+'"]');return;
+  }
+  if(action==='academy-path'){
+    await execute(command('ACADEMY_PATH',{level:ctx.academyLevel,path:button.dataset.path}));return;
+  }
   if(action==='academy-play'){
     const next=ctx.view.academyGroups?.[ctx.academyLevel]?.next;
     if(next)await execute(command('ACADEMY_PLAY',{round:next.round,focus:ctx.academyFocus,level:ctx.academyLevel}));

@@ -1,3 +1,5 @@
+// Keep ledger amounts stable for existing careers. One model unit represents ARS 100,000.
+export const ARS_PER_UNIT=100_000;
 const initialCash=1200;
 const baseIncome=120;
 const baseCosts=145;
@@ -9,7 +11,7 @@ const clampReputation=value=>Math.max(0,Math.min(100,value));
 export const financeOptions=Object.freeze({
   SCHOOL:{label:'Abrir escuela de rugby',cost:440,monthly:-60,reputation:12,detail:'La escuela mejora el nivel de los ingresantes de M15.'},
   CLOSE_SCHOOL:{label:'Cerrar la escuela',cost:0,monthly:60,reputation:-9,detail:'Deja de pagar mantenimiento y pierde el aporte formativo.'},
-  SPONSOR:{label:'Firmar con un sponsor local',cost:0,monthly:95,reputation:-4,detail:'Adelanto de 180 y aportes mensuales. La campaña comercial tiene un costo de imagen.'},
+  SPONSOR:{label:'Firmar con un sponsor local',cost:0,monthly:95,reputation:-4,detail:'Adelanto al firmar y aportes mensuales. La campaña comercial tiene un costo de imagen.'},
   END_SPONSOR:{label:'Rescindir el patrocinio',cost:90,monthly:-95,reputation:3,detail:'Se paga una rescisión y se pierden los aportes del sponsor.'},
   COMMUNITY:{label:'Organizar una jornada de club',cost:110,monthly:0,reputation:7,detail:'Una por mes. Sube la reputación y con ella la recaudación de cuotas.'},
   FACILITIES:{label:'Mejorar el predio',cost:320,monthly:-25,reputation:9,detail:'Inversión inicial, más mantenimiento y mejor imagen del club.'}
@@ -64,7 +66,7 @@ export function financeAction(state,date,action){
 export function financeReadModel(state,date){
   const current=settleFinances(state,date,date).finances;
   return {
-    cash:current.cash,reputation:current.reputation,school:current.school,month:current.month,monthly:monthly(current),
+    cash:current.cash,reputation:current.reputation,school:current.school,facilities:current.facilities,month:current.month,monthly:monthly(current),
     intakeBonus:Math.floor(current.reputation/25)+(current.school?2:0),
     ledger:current.ledger,
     choices:Object.entries(financeOptions).filter(([action])=>available(current,action)).map(([action,option])=>({

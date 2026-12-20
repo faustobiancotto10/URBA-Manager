@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Resultados históricos y guardados — 2026-12-19
+
+El archivo público que usa el selector de URBA expone temporadas, campeonatos y posiciones. El juego guarda únicamente agregados por equipo con el año y el ID de su tabla. El ID del campeonato puede empezar con el año anterior al de la temporada, por lo que el año se toma del selector. Las notas técnicas y el faltante de Rosario están en [TOP14-CONTINUITY.md](docs/TOP14-CONTINUITY.md). Las valoraciones de Primera cambian el catálogo de las partidas nuevas; conservar el catálogo anterior y los perfiles deportivos previos para validar las partidas empezadas.
+
 ## Perfiles de partido en carreras existentes — 2026-12-19
 
 Guardar el perfil deportivo en el comando de cada partido permite agregar jugadas a una carrera empezada. La reapertura mantiene las transiciones anteriores y valida las nuevas con sus propias reglas de causa, posesión y actores. El flujo de promoción usa IDs distintos para los juveniles y conserva las convocatorias históricas del plantel superior. Las pruebas de referencia están en `prototypes/a1/rugby-academy.test.mjs`.

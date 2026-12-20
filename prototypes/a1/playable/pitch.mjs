@@ -64,7 +64,7 @@ function outcomeFor(event,frame,home){
 
 export function projectPhase(report){
   const frame=report.frames[report.index], event=frame.events[0], active=actorLayout(report);
-  const playing=frame.teamId??frame.priorTeamId??event.teamId;
+  const playing=event.type==='SCORE'?event.teamId:frame.teamId??frame.priorTeamId??event.teamId;
   const attackIndex=report.teams.findIndex(t=>t.teamId===playing);
   const x=8+frame.x/10000*84, beforeX=8+frame.fromX/10000*84;
   const positions=new Map();
@@ -73,7 +73,10 @@ export function projectPhase(report){
   const recent=report.frames.slice(Math.max(0,report.index-9),report.index+1).reverse()
     .find(f=>f.events[0].type==='PASS'&&f.events[0].teamId===playing)?.events[0];
   const phasePattern=event.pattern??recent?.pattern??'LINK';
-  const lane=clamp(lanes[positions.get(target??main)??0]||50,12,88);
+  const previous=report.frames[report.index-1]?.events[0];
+  const carrier=event.carrierId??(event.type==='RUCK'?main:null);
+  const baseLane=lanes[positions.get(carrier??target??main)??0]||50;
+  const lane=clamp(baseLane+(event.type==='TACKLE'&&previous?.type==='EVASION'?(baseLane>50?-10:10):0),8,92);
   const ballLane=event.type==='PASS'?lane:
     event.type==='GOAL_ATTEMPT'||event.type==='CONVERSION_ATTEMPT'?50:
     event.type==='PENALTY_TOUCH'||event.type==='KICK'&&event.outcome==='TOUCH'?5:
@@ -101,7 +104,7 @@ export function projectPhase(report){
     }
     if(['PASS','OFFLOAD'].includes(event.type)&&player.id===target){dx=x-direction*1.2;dy=ballLane}
     if(['CARRY','EVASION','SCORE','KICK','BOX_KICK','PENALTY_TOUCH','GOAL_ATTEMPT','CONVERSION_ATTEMPT'].includes(event.type)&&player.id===main){
-      dx=['KICK','BOX_KICK','PENALTY_TOUCH'].includes(event.type)?beforeX:x;
+      dx=['KICK','BOX_KICK','PENALTY_TOUCH','GOAL_ATTEMPT','CONVERSION_ATTEMPT'].includes(event.type)?beforeX:x;
       dy=event.type==='EVASION'?ballLane:lane;
     }
     if(event.type==='TACKLE'&&player.id===main){dx=x+direction*.7;dy=ballLane+3}
@@ -124,15 +127,18 @@ export function projectPhase(report){
   const ballX=kick?(direction===1?94:6):x;
   const ballY=kick?(event.success?50:34):ballLane;
   const title=event.type==='TACKLE'&&event.outcome==='DOMINANT'?'Tackle dominante':patterns[event.kind]??patterns[event.pattern]??patterns[event.type]??'Fase de juego';
-  const flight=(kick||['KICK','BOX_KICK','PENALTY_TOUCH'].includes(event.type))
-    ?`M ${beforeX} ${lane} Q ${(beforeX+ballX)/2} ${Math.max(4,Math.min(lane,ballY)-18)} ${ballX} ${ballY}`:'';
-  return {dots,color,ballX,ballY,title,flight,outcome:outcomeFor(event,frame,report.teams[0].teamId),
+  const airborne=kick||['KICK','BOX_KICK','PENALTY_TOUCH'].includes(event.type);
+  const apex=Math.max(4,Math.min(lane,ballY)-18);
+  const flight=airborne?`M ${beforeX} ${lane} Q ${(beforeX+ballX)/2} ${apex} ${ballX} ${ballY}`:'';
+  const kickPath=airborne?{x:beforeX,y:lane,apex}:null;
+  return {dots,color,ballX,ballY,title,flight,kickPath,outcome:outcomeFor(event,frame,report.teams[0].teamId),
     overlay:event.type==='SCORE'?patterns[event.kind]:event.type==='EVASION'?'Evasión':kick?(event.success?'¡Adentro!':'Afuera'):''};
 }
 
-export function updatePitch(root,phase){
+export function updatePitch(root,phase,duration=0){
   const field=root.querySelector('.phase-field');
   if(!field)return;
+  field.style.setProperty('--replay-move',Math.round(duration*.96)+'ms');
   field.style.setProperty('--home-dot',phase.color[0]);
   field.style.setProperty('--away-dot',phase.color[1]);
   for(const dot of phase.dots){
@@ -144,7 +150,17 @@ export function updatePitch(root,phase){
     node.classList.toggle('beaten',dot.beaten);
   }
   const ball=field.querySelector('#ball');
+  for(const animation of ball.getAnimations())if(!animation.transitionProperty)animation.cancel();
+  ball.style.transition=phase.kickPath?'none':'';
   ball.style.left=phase.ballX+'%';ball.style.top=phase.ballY+'%';
+  if(phase.kickPath&&duration&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const {x,y,apex}=phase.kickPath;
+    const path=Array.from({length:9},(_,index)=>{
+      const t=index/8;
+      return {left:x+(phase.ballX-x)*t+'%',top:((1-t)*(1-t)*y+2*t*(1-t)*apex+t*t*phase.ballY)+'%'};
+    });
+    ball.animate(path,{duration:duration*.95,easing:'ease-out'});
+  }
   field.querySelector('.kick-flight path').setAttribute('d',phase.flight);
   field.querySelector('#pitch-overlay').textContent=phase.overlay;
   root.querySelector('#phase-title').textContent=phase.title;

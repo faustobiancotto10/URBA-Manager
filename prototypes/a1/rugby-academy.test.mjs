@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {makeEdition,buildMatch,TOP14,seasonDays} from './competition/catalog.mjs';
+import {makeEdition,buildMatch,TOP14,TOP14_RATED,seasonDays,validateEdition} from './competition/catalog.mjs';
 import {createCareerInitial,createVerifier,transition,MANIFEST} from './career/career.mjs';
 import {simulateMatch} from './match/engine.mjs';
+import {academyLeague,setYouthPath} from './players/academy-league.mjs';
+import {urbaForm} from './competition/urba-ratings.mjs';
+import {matchTimeline} from './playable/replay.mjs';
 import {academyReadModel} from './players/academy.mjs';
 import {preparePlayerFixture} from './players/cycle.mjs';
 import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
-import {RUGBY_PHASE_MODEL,validateSportLog} from './sport-validation.mjs';
+import {BREAKAWAY_PHASE_MODEL,RUGBY_PHASE_MODEL,validateSportLog} from './sport-validation.mjs';
 
 const seed='00112233445566778899aabbccddeeff';
 
@@ -86,4 +89,60 @@ test('M19 is saved, develops players, and promotes an eligible player into a sel
   const cold=await createVerifier()(JSON.parse(JSON.stringify(save)));
   assert.equal(cold.totals.results.filter(row=>row.detail==='FULL').length,2);
   assert.deepEqual(cold.envelope.state.cycle.academy,save.state.cycle.academy);
+});
+
+test('2024–2026 results seed new Top 14 careers without changing the old catalog',()=>{
+  const edition=validateEdition(makeEdition({mode:TOP14_RATED}));
+  const legacy=validateEdition(makeEdition({mode:TOP14}));
+  const rated=id=>edition.clubs.find(club=>club.teamId==='urba-'+id+'-first');
+  assert.ok(rated('newman').strength>rated('san-cirano').strength);
+  assert.equal(legacy.clubs.find(club=>club.teamId==='urba-casi-first').strength,-3);
+  for(const {teamId} of edition.clubs){
+    assert.deepEqual(urbaForm(teamId).map(row=>row[0]),[2024,2025,2026]);
+    for(const category of ['M15','M16','M17','M19']){
+      const years=urbaForm(teamId,category).map(row=>row[0]);
+      assert.deepEqual(years,teamId==='urba-atletico-del-rosario-first'?[]:[2024,2025,2026]);
+    }
+  }
+});
+
+test('juvenile paths change results and development without rewriting earlier rounds',()=>{
+  const edition=makeEdition({mode:TOP14_RATED});
+  const teamId='urba-sic-first';
+  const baseline={seed,day:0,revision:0,players:{}};
+  const read=(state,level='M17',club=teamId)=>academyLeague(state,edition,club,level,academyReadModel(state,edition,club,level),true);
+  const results=setYouthPath(baseline,'M17','RESULTS');
+  const development=setYouthPath(baseline,'M17','DEVELOPMENT');
+  const after=seasonDays(edition)[2]+1;
+  const a=read({...results,day:after}).squads;
+  const b=read({...development,day:after}).squads;
+  assert.deepEqual(Object.keys(a),['A','B','C','D']);
+  assert.deepEqual(Object.keys(read(baseline,'M17','urba-san-cirano-first').squads),['A','B']);
+  assert.deepEqual(Object.keys(read(baseline,'M19','urba-san-cirano-first').squads),['A','B','C']);
+  for(const letter of Object.keys(a)){
+    assert.ok(a[letter].results[0].score>=b[letter].results[0].score);
+    assert.ok(b[letter].players[0].attributes.passing>a[letter].players[0].attributes.passing);
+    assert.equal(a[letter].table.reduce((sum,row)=>sum+row.difference,0),0);
+  }
+  const switched=setYouthPath({...development,day:after},'M17','RESULTS');
+  assert.deepEqual(read(switched).squads,b);
+});
+
+test('a logged breakaway has a playable highlight from before the run',async()=>{
+  const edition=makeEdition({universeId:'rugby-test',mode:TOP14_RATED});
+  const match=buildMatch(edition,edition.fixtures[0].fixtureId,seed);
+  match.input.phaseModel=match.pins.phaseModel=BREAKAWAY_PHASE_MODEL;
+  match.input.penaltyPlan={teamId:match.pins.homeTeamId,choice:'AUTO'};
+  for(const tactic of Object.values(match.tactics))tactic.width=.9;
+  const game=await simulateMatch(match);
+  assert.equal(game.status,'COMPLETED');
+  const frames=game.events.map(event=>({
+    x:event.fieldAfter.x,fromX:event.fieldBefore.x,period:event.period,clockMs:event.clockMs,
+    events:[{type:event.type,teamId:event.teamId,actorIds:event.actorIds,...event.payload}]
+  }));
+  const {timeline,highlights}=matchTimeline(frames);
+  const run=highlights.find(item=>item.title.startsWith('Escapada de '));
+  assert.ok(run,'the fixed fixture has a long carry ending in a try');
+  assert.equal(frames[run.end].events[0].kind,'TRY');
+  assert.ok(timeline[run.step].index<run.end-1);
 });

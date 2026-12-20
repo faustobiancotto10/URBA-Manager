@@ -1,6 +1,6 @@
 // Experimental synthetic-v2 match generator. Score-distribution fit only; no official rules or validated realism.
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
-import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,RUGBY_PHASE_MODEL} from '../sport-validation.mjs';
+import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,BREAKAWAY_PHASE_MODEL,enhancedPhases,opensRunningLane} from '../sport-validation.mjs';
 export const ENGINE_VERSION='synthetic-match-v2', RNG_VERSION='xoshiro128ss-v1';
 const HALF=2400000;
 // Version-pinned parameters, selected on a 50-seed development sample.
@@ -27,9 +27,10 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   assert(input.sportProfile===STRICT_SPORT_PROFILE&&pins.sportProfile===STRICT_SPORT_PROFILE,'SPORT_PROFILE');
   const scope={universeId:input.universeId,fixtureId:input.fixtureId,resultRevision};
   const inputHash=await canonicalHash(snapshot), prefix=(await canonicalHash(scope)).slice(0,24);
-  const enhanced=input.phaseModel===RUGBY_PHASE_MODEL;
+  const enhanced=enhancedPhases(input.phaseModel);
+  const breakaways=input.phaseModel===BREAKAWAY_PHASE_MODEL;
   const tactical=enhanced||input.phaseModel==='top14-phase-v1';
-  const random=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),enhanced?RUGBY_PHASE_MODEL:tactical?'top14-phases-v1':'phases-v2');
+  const random=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),enhanced?input.phaseModel:tactical?'top14-phases-v1':'phases-v2');
   const rand=()=>random()/4294967296, pick=xs=>xs[Math.floor(rand()*xs.length)];
   const events=[], played=new Map([...players.keys()].map(id=>[id,0]));
   let period=1,clock=0,x=5000,ball='DEAD',poss=null,carrier=null,phase=0;
@@ -125,7 +126,10 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
         const gainSample=MODEL.carryBase+rand()*MODEL.carrySpread+(attr(carrier,'carry')-avg(o,'defense'))*.32+attack.pace;
         const initialDefender=tactical?pick(selectPosition(o,position(t,carrier)<=8?[4,5,6,7,8]:[10,11,12,13,14])):null;
         const dodge=tactical&&remaining>gainSample+5&&rand()<clamp(.14+(attr(carrier,'carry')-attr(initialDefender,'defense'))*.018+attack.width*.10,.04,.37);
-        const gain=clamp(Math.round((gainSample*(enhanced?.75:1)+(dodge?5:0))*100),-400,tactical?1850:1500);
+        const escape=breakaways&&remaining>20&&position(t,carrier)>=11&&opensRunningLane(events.at(-1))&&
+          rand()<clamp(.09+(attr(carrier,'carry')-avg(o,'defense'))*.02+attack.width*.07,.03,.28);
+        const gain=escape?Math.round((22+rand()*30)*100):
+          clamp(Math.round((gainSample*(enhanced?.75:1)+(dodge?5:0))*100),-400,tactical?1850:1500);
         const nx=clamp(x+dir*gain,0,10000),metres=(nx-x)/100;
         const c=emit('CARRY',t,{actorId:carrier,targetId:null,outcome:'RETAINED',metersDelta:metres},[carrier],last(),nx);
         if(nx===(dir===1?10000:0)){
@@ -135,9 +139,9 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
           if(success)emit('SCORE',t,{kind:'CONVERSION',points:2,scorerId:k,tryEventId:tr},[k],[a]);
           restartFor=o;kind='SCORE_RESTART';carrier=null;
         }else{
-          if(dodge)emit('EVASION',t,{carrierId:carrier,defenderId:initialDefender},[carrier],last());
-          const defender=tactical?(dodge?pick(active(o).filter(id=>id!==initialDefender)):initialDefender):pick(active(o));
-          const dominant=enhanced&&!dodge&&rand()<clamp(.20+(attr(defender,'defense')-attr(carrier,'carry'))*.024+def.defensivePressure*.08,.07,.45);
+          if(dodge||escape)emit('EVASION',t,{carrierId:carrier,defenderId:initialDefender},[carrier],last());
+          const defender=tactical?(dodge||escape?pick(active(o).filter(id=>id!==initialDefender)):initialDefender):pick(active(o));
+          const dominant=enhanced&&!dodge&&!escape&&rand()<clamp(.20+(attr(defender,'defense')-attr(carrier,'carry'))*.024+def.defensivePressure*.08,.07,.45);
           const offload=enhanced&&!dominant&&rand()<clamp(.11+(attr(carrier,'passing')-10)*.012+attack.width*.09,.04,.30);
           emit('TACKLE',o,{carrierId:carrier,tacklerIds:[defender],outcome:dominant?'DOMINANT':offload?'HELD':'GROUNDED'},[defender],last());
           if(offload){
@@ -198,7 +202,7 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
 // No attempt to infer unobserved tackle, ruck, or player tracking statistics.
 export function summarize(events,pins){
   const data=Object.fromEntries([pins.homeTeamId,pins.awayTeamId].map(t=>[t,{tries:0,carries:0,passes:0,turnoversWon:0,meters:0,possessionMs:0,kicks:0,tackles:0,rucks:0,penalties:0,penaltyGoals:0,phases:0,scrumsWon:0,lineoutsWon:0}]));
-  if(pins.phaseModel===RUGBY_PHASE_MODEL)for(const row of Object.values(data)){
+  if(enhancedPhases(pins.phaseModel))for(const row of Object.values(data)){
     Object.assign(row,{boxKicks:0,highBallsWon:0,tacklesDominant:0,goalAttempts:0,offloads:0});
   }
   let prev=null;
@@ -207,7 +211,7 @@ export function summarize(events,pins){
     if(e.possessionBefore!==null)data[e.possessionBefore].possessionMs+=d;
     const row=data[e.teamId];
     if(e.type==='EVASION'&&row)row.defendersBeaten=(row.defendersBeaten??0)+1;
-    if(row&&pins.phaseModel===RUGBY_PHASE_MODEL){
+    if(row&&enhancedPhases(pins.phaseModel)){
       if(e.type==='BOX_KICK'){row.kicks++;row.boxKicks++;}
       if(e.type==='PENALTY_TOUCH')row.kicks++;
       if(e.type==='HIGH_BALL')row.highBallsWon++;

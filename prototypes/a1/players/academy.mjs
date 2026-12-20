@@ -1,7 +1,8 @@
 import {deriveStream} from '../deterministic.ts';
-import {seasonDays} from '../competition/catalog.mjs';
+import {seasonDays,TOP14_RATED} from '../competition/catalog.mjs';
 
 export const ACADEMY_LEVELS=['M15','M16','M17','M19'];
+import {urbaRating} from '../competition/urba-ratings.mjs';
 const attributes=['carry','defense','passing','goalKicking','kicking','ruck'];
 const focuses={
   CONTACT:['carry','ruck'],
@@ -13,12 +14,13 @@ const surnames=['Arrieta','Gadea','Roldán','Morales','Funes','Blanco','Coria','
 const requireThat=(condition,code)=>{if(!condition)throw Error(code)};
 
 export function academyName(id){
-  const match=/^(.+-first)-m(15|16|17|19)-(\d{4})(?:-r(\d{2}))?-p(\d{2})$/.exec(id);
+  const match=/^(.+-first)-m(15|16|17|19)-(\d{4})(?:-r(\d{2}))?(?:-([b-d]))?-p(\d{2})$/.exec(id);
   if(!match)return null;
   const shift=Array.from(match[1]).reduce((count,letter)=>count+letter.charCodeAt(0),0)+Number(match[2])-19+(Number(match[4]??0)*3);
-  const index=Number(match[5])-1;
+  const squad=(match[5]?.charCodeAt(0)??97)-97;
+  const index=Number(match[6])-1;
   if(index<0||index>=firstNames.length)return null;
-  return firstNames[(index+shift+15)%15]+' '+surnames[(index*7+shift+15)%15];
+  return firstNames[(index+shift+3*squad+15)%15]+' '+surnames[(index*7+shift+4*squad+15)%15];
 }
 
 function academy(state,edition,teamId,level='M19'){
@@ -26,14 +28,19 @@ function academy(state,edition,teamId,level='M19'){
   if(existing)return existing;
   const ceiling=Number(level.slice(1));
   const seed=Number.parseInt(state.seed.slice(0,8),16)+(19-ceiling)*97;
+  const form=edition.catalogVersion===TOP14_RATED&&level==='M19'?Math.round(urbaRating(teamId,level)*.6):0;
   const players=Array.from({length:15},(_,index)=>{
     const position=index+1;
     const playerId=teamId+'-'+level.toLowerCase()+'-'+edition.season+'-p'+String(position).padStart(2,'0');
     return {playerId,position,age:level==='M19'?17+(index+seed)%3:ceiling-(index+seed)%2,appearances:0,attributes:Object.fromEntries(
-      attributes.map((key,slot)=>[key,7-Math.floor((19-ceiling)/2)+(seed+index*13+slot*7)%6+(position>=9&&slot>=2&&slot<=4?1:0)])
+      attributes.map((key,slot)=>[key,7+form-Math.floor((19-ceiling)/2)+(seed+index*13+slot*7)%6+(position>=9&&slot>=2&&slot<=4?1:0)])
     )};
   });
   return {players,results:[],seniorSlots:{}};
+}
+
+export function academyReservePlayers(state,edition,teamId,level){
+  return academy({seed:state.seed},edition,teamId,level).players;
 }
 
 const eligible=player=>player.age>=18&&player.appearances>=2;
@@ -76,7 +83,8 @@ export async function playAcademyMatch(state,edition,teamId,{round,focus,level='
   const average=squad.reduce((total,p)=>total+p.attributes.carry+p.attributes.passing,0)/Math.max(1,squad.length*2);
   const replacements=15-squad.length;
   const score=outcome(.30+average*.011+(view.next.home?.035:0)+(focus==='CONTACT'?.035:0)-replacements*.012,focus==='SKILLS'?.69:.60);
-  const against=outcome(.38+replacements*.012-(focus==='DEFENSE'?.047:0),.63);
+  const rival=edition.catalogVersion===TOP14_RATED&&level==='M19'?urbaRating(view.next.opponent,level)*.019:0;
+  const against=outcome(.38+rival+replacements*.012-(focus==='DEFENSE'?.047:0),.63);
   for(const player of squad){
     player.appearances++;
     for(const attribute of focuses[focus]){

@@ -199,3 +199,18 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 .finance-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
 .finance-row h3,.finance-row p{margin:4px 0}
 .finance-row button{flex-shrink:0}
+
+.real-crest:is(.crest-cirano,.crest-regatas):has(img:not([hidden])) b{visibility:hidden}
+.real-crest:is(.crest-cirano,.crest-regatas) img{height:auto;aspect-ratio:1;background:none;border-radius:0}
+.crest-cirano img{clip-path:polygon(13% 10.5%,19% 6%,25% 9%,33% 11.5%,39% 11%,50% 6%,58% 10%,66% 11.5%,73% 10%,81% 6%,87% 10.5%,84% 17%,83% 25%,84% 32%,90% 45%,94% 55%,95% 65%,94% 73%,91% 78%,84% 83%,75% 87%,62% 91%,50% 96%,40% 92%,25% 88%,15% 83%,9% 77%,6% 72%,5% 65%,6% 57%,10% 46%,15% 34%,17% 27%,16% 19%)}
+.crest-regatas img{clip-path:polygon(50% 7%,65% 15%,84% 23%,85% 31%,85% 40%,83% 51%,80% 62%,75% 73%,68% 82%,61% 89%,50% 96%,42% 91%,34% 84%,27% 75%,22% 65%,18% 54%,15% 43%,15% 32%,15.8% 23%,31% 17%)}
+.academy-tabs{flex-wrap:wrap}
+.my-row{background:#1c43677a}
+.replay-side-panel{display:grid;gap:12px;align-content:start;min-width:0}
+.highlight-list{list-style:none;padding:0;display:grid;gap:6px;max-height:350px;overflow:auto}
+.highlight-list button{width:100%;text-align:left}
+.highlight-list small{display:block;color:var(--muted)}
+.rugby-dot,.oval-ball{transition:left var(--replay-move,0ms) cubic-bezier(.22,.45,.42,1),top var(--replay-move,0ms) cubic-bezier(.22,.45,.42,1)}
+@media(prefers-reduced-motion:reduce){.rugby-dot,.oval-ball{transition:none}}
+
+.form-reference{margin:10px 0;padding:10px 14px;border:1px solid var(--border,#25425a);border-radius:8px;background:#0e1c2c}.form-reference summary{cursor:pointer}

@@ -199,15 +199,26 @@ try {
   await load(t,'top14-browser',true);
   assert.match(await text(t,'.club-identity'),/San Cirano/);
   await t.go('Finanzas');await t.click('[data-decision="SCHOOL"]');await t.idle();
-  assert.match(await text(t,'#app'),/760 créditos/);
+  assert.match(await text(t,'#app'),/ARS\s+76\.000\.000/g);
   assert.match(await text(t,'#app'),/47\/100/);
+  await t.go('Staff');assert.match(await text(t,'#app'),/Preparación física/);
+  await t.go('Instalaciones');assert.match(await text(t,'#app'),/Mejorar el predio/);
   await t.go('Juveniles');
-  assert.deepEqual(await t.evaluate("[...document.querySelectorAll('#academy-level option')].map(o=>o.value)"),['M15','M16','M17','M19']);
+  assert.deepEqual(await t.evaluate("[...document.querySelectorAll('[data-level]')].map(o=>o.dataset.level)"),['M15','M16','M17','M19']);
   for(const level of ['M15','M16','M17','M19']){
-    await t.fill('#academy-level',level);
+    await t.click('[data-level="'+level+'"]');
+    assert.equal(await t.evaluate("document.querySelectorAll('[data-squad]').length"),level==='M19'?3:2);
+    assert.equal(await t.evaluate("document.querySelectorAll('[data-youth-team]').length"),14);
     if(level==='M15'){
       await t.action('academy-intake');
       assert.match(await text(t,'#academy-intake-status'),/Ingresó/);
+    }
+    if(level!=='M19'){
+      await t.click('[data-path="DEVELOPMENT"]');await t.idle();
+      assert.match(await text(t,'#academy-path-detail'),/mejora técnica/);
+      await t.click('[data-squad="B"]');
+      assert.match(await text(t,'#app'),new RegExp('Plantel · '+level+' B'));
+      continue;
     }
     await t.fill('#academy-focus','DEFENSE');await t.action('academy-play');
     assert.equal(await t.evaluate("document.querySelectorAll('[data-academy-result]').length"),1);
@@ -230,16 +241,24 @@ try {
   await t.action('replay-half');assert.equal(await text(t,'#replay-clock'),'40:00');
   await t.action('replay-end');
   assert.equal(await text(t,'#replay-clock'),'80:00');
+  await t.action('replay-highlight');
+  assert.notEqual(await text(t,'#replay-clock'),'80:00');
+  assert.equal(await t.evaluate("document.querySelectorAll('.rugby-dot').length"),30);
+  await t.action('replay-end');
   await t.go('Calendario');await t.action('simulate-rival');
   assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');
   assert.match(await text(t,'#app'),/Fecha 2 de 26/);
-  await t.go('Finanzas');assert.match(await text(t,'#app'),/760 créditos/);
+  await t.go('Finanzas');assert.match(await text(t,'#app'),/ARS\s+76\.000\.000/g);
   await t.go('Competencias');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-team-row]').length"),14);
   assert.ok(await t.evaluate("[...document.querySelectorAll('[data-team-row]')].every(row=>row.cells[2].textContent==='1')"));
   await t.go('Juveniles');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-academy-result]').length"),1);
+  await t.click('[data-level="M15"]');
+  assert.equal(await t.evaluate("document.querySelector('[data-path=DEVELOPMENT]').getAttribute('aria-pressed')"),'true');
+  assert.equal(await t.evaluate("document.querySelector('[data-youth-team=urba-san-cirano-first]').cells[1].textContent"),'1');
+  await t.click('[data-level="M19"]');
   await t.fill('#academy-focus','CONTACT');await t.action('academy-play');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-academy-result]').length"),2);
   const promoted=await t.evaluate("document.querySelector('[data-action=academy-promote]').dataset.player");

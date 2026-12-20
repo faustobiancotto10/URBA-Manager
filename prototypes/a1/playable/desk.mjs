@@ -1,10 +1,12 @@
+import {urbaForm,urbaRating} from '../competition/urba-ratings.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
 import {clubMedia,documentedPlayers} from './club-media.mjs';
 import {pitchMarkup,projectPhase} from './pitch.mjs';
 import {realClubs, directorySource, fixtureSource, officialRounds} from './reference.mjs';
 import {ACADEMY_LEVELS,academyName} from '../players/academy.mjs';
 import {notableEvent} from './replay.mjs';
-import {financeOptions} from '../club/finances.mjs';
+import {youthPaths} from '../players/academy-league.mjs';
+import {ARS_PER_UNIT,financeOptions} from '../club/finances.mjs';
 
 export const positions = [
   '', 'Pilar izquierdo', 'Hooker', 'Pilar derecho', 'Segunda línea', 'Segunda línea',
@@ -37,8 +39,8 @@ export const focusLabels = {DEFENSE:'Defensa colectiva',SCRUM:'Scrum · forwards
 const availabilityLabels = {AVAILABLE:'Disponible',PARTIAL:'Disponibilidad parcial',UNAVAILABLE:'No disponible'};
 export const sections = [
   ['Inicio','home'],['Plantel','people'],['Táctica','target'],['Entrenamiento','pulse'],['Calendario','calendar'],
-  ['Competencias','trophy'],['Captación','search'],['Juveniles','flag'],['Staff','people',true],
-  ['Club','shield'],['Instalaciones','stadium',true],['Finanzas','wallet'],['Centro de datos','chart']
+  ['Competencias','trophy'],['Captación','search'],['Juveniles','flag'],['Staff','people'],
+  ['Club','shield'],['Instalaciones','stadium'],['Finanzas','wallet'],['Centro de datos','chart']
 ];
 const paths = {
  home:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',
@@ -76,7 +78,7 @@ const mine = (f,id) => f.homeTeamId===id||f.awayTeamId===id;
 const result = (ctx,f) => ctx.view.results.find(r=>r.fixtureId===f.fixtureId);
 const crest = (id,size='') => {
   const media=clubMedia[id];
-  if(media)return `<span class="real-crest ${size}" aria-hidden="true"><b>${media.short}</b><img src="${esc(media.crest)}" alt="" referrerpolicy="no-referrer"></span>`;
+  if(media)return `<span class="real-crest ${size} ${media.crestClass??''}" aria-hidden="true"><b>${media.short}</b><img src="${esc(media.crest)}" alt="" referrerpolicy="no-referrer"></span>`;
   return `<span class="crest ${tag(id)} ${size}" aria-hidden="true"><b>${initial(id)}</b></span>`;
 };
 const available = p => p.availability.availability==='AVAILABLE';
@@ -112,7 +114,7 @@ export function shell(ctx) {
   if(ctx.profile)body=profileView(ctx,ctx.profile);
   else if(ctx.report)body=reportView(ctx);
   else body={
-    Inicio:dashboard,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Juveniles:academyPage,Finanzas:financePage,Club:clubPage,'Centro de datos':dataCentre
+    Inicio:dashboard,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Juveniles:academyPage,Staff:staffPage,Instalaciones:facilitiesPage,Finanzas:financePage,Club:clubPage,'Centro de datos':dataCentre
   }[ctx.tab](ctx);
   const stepText=info.finished?'Temporada finalizada':info.training.length?(ctx.tab==='Entrenamiento'?'Continuar confirma la sesión':'Próximo paso · entrenamiento'):info.own?'Próximo paso · previa del partido':info.pending.length?'Próximo paso · jornada rival':'Próximo paso · cerrar fecha';
   return `<div class="shell ${ctx.menu?'menu-open':''}"><aside id="sidebar" class="sidebar"><div class="side-brand">${brand()}</div><nav aria-label="Secciones principales">${sidebar}</nav>
@@ -202,48 +204,102 @@ function dashboard(ctx) {
   </div>`;
 }
 
+function formSummary(teamId,level,letter='A'){
+  const rows=urbaForm(teamId,level,letter);
+  if(!rows.length)return level==='FIRST'?'':'<p class="muted">Base juvenil provisional. Sin tablas de esta categoría en el archivo URBA 2024–2026.</p>';
+  const history=rows.map(([year,championship,,position,played,won,tied])=>`<tr><td><a href="https://urba.org.ar/fixture?id=${championship}&amp;year=${year}&amp;view=positions" target="_blank" rel="noopener noreferrer">${year}</a></td>
+    <td>${position}°</td><td>${played}</td><td>${won}</td><td>${tied}</td></tr>`).join('');
+  const borrowed=level!=='FIRST'&&rows[0][9]!==letter;
+  return `<details class="form-reference"><summary>Base histórica ${level==='FIRST'?'de Primera':esc(level+' '+letter)} · ${(10+urbaRating(teamId,level,letter)).toFixed(1)}/20</summary>
+    <p class="muted">Índice de la demo. Pondera resultados, diferencia de tantos, nivel y temporada.${borrowed?' Usa el equipo A como referencia.':''}</p>
+    <div class="tablewrap"><table><thead><tr><th>Fuente URBA</th><th>Pos. zona</th><th>PJ</th><th>PG</th><th>PE</th></tr></thead><tbody>${history}</tbody></table></div></details>`;
+}
+
 function academyPage(ctx) {
   const level=ctx.academyLevel;
-  const {players,next,results,lastIntake}=ctx.view.academyGroups[level];
+  const {squads,lastIntake,program}=ctx.view.academyGroups[level];
+  const letter=Object.hasOwn(squads,ctx.academySquad)?ctx.academySquad:'A';
+  const {players,next,results,table}=squads[letter];
+  const managed=level==='M19'&&letter==='A';
   const option=(id,name,selected)=>'<option value="'+esc(id)+'" '+(selected?'selected':'')+'>'+esc(name)+'</option>';
   const nextMatch=next?`<p>Fecha ${next.round} · ${next.home?'Local':'Visitante'} ante ${esc(teamName(ctx,next.opponent))}</p>
     <label for="academy-focus">Trabajo semanal</label><select id="academy-focus">${Object.entries(academyFocuses).map(([id,name])=>option(id,name,ctx.academyFocus===id)).join('')}</select>
     <div class="actions">${btn(ctx,'Jugar fecha '+level,'academy-play',ctx.blocked?'disabled':'','primary')}</div>`
-    :'<p class="muted">No hay un partido pendiente en esta fecha.</p>';
+    :'<p class="muted">'+(managed?'No hay un partido pendiente en esta fecha.':'El calendario de esta división avanza al cerrar cada fecha de Primera.')+'</p>';
   const rows=players.map(p=>{
-    let movement=level!=='M19'?'En formación':p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
+    let movement=!managed?'En formación':p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
     if(p.replacements.length)movement=`<form class="academy-promotion"><label>Lugar a liberar <select aria-label="Lugar para ${esc(playerName(p.playerId))}">${p.replacements.map((id,index)=>option(id,playerName(id),index===0)).join('')}</select></label>
       ${btn(ctx,'Subir a Primera','academy-promote',`data-player="${esc(p.playerId)}" ${ctx.blocked?'disabled':''}`,'subtle')}</form>`;
     const average=Math.round(mean(p.attributes)*10)/10;
     return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td><td>${average}/20</td><td>${movement}</td></tr>`;
   }).join('');
   const history=results.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Rival</th><th>Resultado</th><th>Foco</th></tr></thead><tbody>
-    ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.score} – ${row.against}</td><td>${academyFocuses[row.focus]}</td></tr>`).join('')}</tbody></table></div>`
+    ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.score} – ${row.against}</td><td>${esc(academyFocuses[row.focus]??youthPaths[row.path]?.label??'Equilibrado')}</td></tr>`).join('')}</tbody></table></div>`
     :'<p class="muted">Todavía no se jugaron partidos en esta división.</p>';
   const finance=ctx.view.finances;
-  const intake=level==='M15'?`<div class="actions">${lastIntake?.month===finance.month
+  const intake=level==='M15'&&letter==='A'?`<div class="actions">${lastIntake?.month===finance.month
     ?`<span id="academy-intake-status">Ingresó ${esc(playerName(lastIntake.playerId))} este mes.</span>`
     :btn(ctx,'Incorporar jugador M15','academy-intake',ctx.blocked||status(ctx).finished?'disabled':'','subtle')}
     <span class="muted">El ingresante ocupa el puesto del jugador de menor nivel. La reputación y la escuela mejoran su nivel.</span></div>`:'';
-  return `<div class="section-tools"><label for="academy-level">Categoría</label><select id="academy-level">${ACADEMY_LEVELS.map(id=>option(id,id,level===id)).join('')}</select></div>
-    <div class="split">${section('Próximo partido '+level,nextMatch)}${section('Resultados '+level,history)}</div>
-    ${section('Plantel '+level,`<p class="muted">Jugadores ficticios. Cada fecha desarrolla el foco elegido.${level==='M19'?' Desde M19 se puede subir a Primera a partir de los 18 años y dos partidos.':''}</p>${intake}
-    <div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th><th>Nivel medio</th><th>Promoción</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
+  const groupName=level+' '+letter;
+  const leagueTable=`<div class="tablewrap"><table><thead><tr><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>Dif.</th><th>Pts</th></tr></thead><tbody>
+    ${table.map(row=>`<tr data-youth-team="${esc(row.teamId)}" class="${row.teamId===ctx.club?'my-row':''}"><td>${crest(row.teamId,'tiny')} ${esc(teamName(ctx,row.teamId))} ${letter}</td><td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td><td>${row.difference}</td><td><b>${row.points}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const path=level==='M19'?'':section('Rumbo de '+level,`
+    <div class="actions academy-tabs" aria-label="Rumbo formativo">${Object.entries(youthPaths).map(([id,item])=>
+      btn(ctx,esc(item.label),'academy-path',`data-path="${id}" aria-pressed="${program===id}" ${ctx.blocked||program===id?'disabled':''}`,program===id?'primary':'subtle')).join('')}</div>
+    <p id="academy-path-detail" class="muted">${esc(youthPaths[program].training)} Se aplica a todos los equipos de la categoría en las próximas fechas.</p>`);
+  return `<div class="section-tools academy-tabs" aria-label="Categorías juveniles">${ACADEMY_LEVELS.map(id=>
+    btn(ctx,id,'academy-level',`data-level="${id}" aria-pressed="${level===id}"`,level===id?'primary':'subtle')).join('')}</div>
+    <div class="section-tools academy-tabs" aria-label="Equipos de ${level}">${Object.keys(squads).map(id=>
+      btn(ctx,'Equipo '+id,'academy-squad',`data-squad="${id}" aria-pressed="${letter===id}"`,letter===id?'primary':'subtle')).join('')}</div>
+    ${path}
+    ${ctx.view.mode==='TOP14'?formSummary(ctx.club,level,letter):''}
+    <div class="split">${section('Tabla · '+groupName,leagueTable+'<p class="muted">Competencia simulada de la demo. Cuatro puntos por triunfo y dos por empate.</p>')}
+      ${section('Fecha y resultados · '+groupName,nextMatch+history)}</div>
+    ${section('Plantel · '+groupName,`<p class="muted">Jugadores ficticios.${managed?' Desde M19 A se puede subir a Primera a partir de los 18 años y dos partidos.':''}</p>${intake}
+    <div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th><th>Nivel medio</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
 }
 
-const money=value=>new Intl.NumberFormat('es-AR').format(value)+' créditos';
+const ars=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',currencyDisplay:'code',maximumFractionDigits:0});
+const money=value=>ars.format(value*ARS_PER_UNIT);
 const signed=value=>(value>0?'+':'')+value;
+const signedMoney=value=>(value>0?'+':'')+money(value);
+
+function staffPage(ctx){
+  const roles=[
+    ['Entrenador de Primera','Define el XV, el plan y las consignas para cada partido.','Táctica'],
+    ['Preparación física','Organiza la carga semanal y la recuperación del Plantel Superior.','Entrenamiento'],
+    ['Coordinación juvenil','Organiza M15 a M19 y aplica el rumbo de cada camada.','Juveniles']
+  ];
+  return section('Cuerpo técnico',`<p class="muted">Roles simulados. Las nóminas de staff de los clubes están pendientes de verificación.</p>`+
+    roles.map(([name,detail,tab])=>`<div class="finance-row"><div><h3>${name}</h3><p>${detail}</p></div>${nav(ctx,'Abrir '+tab,tab)}</div>`).join(''));
+}
+
+function facilitiesPage(ctx){
+  const f=ctx.view.finances;
+  const upgrade=f.choices.find(choice=>choice.action==='FACILITIES');
+  const school=f.choices.find(choice=>choice.action===(f.school?'CLOSE_SCHOOL':'SCHOOL'));
+  const apply=choice=>btn(ctx,choice.label,'finance-action',`data-decision="${choice.action}" ${!choice.affordable||ctx.blocked?'disabled':''}`,'subtle');
+  return `<p class="muted">Estado operativo simulado. Las canchas y el equipamiento reales están pendientes de inventario.</p>
+    <div class="split">${section('Predio',`<p>Estado de la partida <b>${f.facilities?'Mejorado':'Operativo'}</b></p>`
+      +(upgrade?`<p>Inversión ${money(upgrade.cost)} · Mantenimiento adicional ${money(-upgrade.monthly)} al mes · Reputación +${upgrade.reputation}</p>${apply(upgrade)}`:
+      '<p>La mejora ya se registró en la caja del club.</p>'))}
+      ${section('Escuela de rugby',`<p>${f.school?'Abierta':'Cerrada'} · Bono actual de ingreso M15 <b>+${f.intakeBonus}</b></p>
+      <p>${school.cost?money(school.cost)+' de apertura · ':''}Flujo mensual ${signedMoney(school.monthly)}</p>${apply(school)}
+      ${nav(ctx,'Ver Juveniles','Juveniles')}`)}</div>`;
+}
+
 function financePage(ctx){
   const f=ctx.view.finances;
   const choices=f.choices.map(choice=>`<div class="finance-row"><div><h3>${esc(choice.label)}</h3><p class="muted">${esc(choice.detail)}</p>
-    <p>Inicial ${money(choice.cost)} · Flujo mensual ${signed(choice.monthly)} · Reputación ${signed(choice.reputation)}</p></div>
+    <p>Inicial ${money(choice.cost)} · Flujo mensual ${signedMoney(choice.monthly)} · Reputación ${signed(choice.reputation)}</p></div>
     ${btn(ctx,'Aplicar','finance-action',`data-decision="${choice.action}" ${!choice.affordable||ctx.blocked?'disabled':''}`,'subtle')}</div>`).join('');
   const ledger=f.ledger.length?`<div class="tablewrap"><table><thead><tr><th>Mes</th><th>Movimiento</th><th>Importe</th><th>Saldo</th></tr></thead><tbody>
     ${[...f.ledger].reverse().map(row=>`<tr><td>${esc(row.month)}</td><td>${row.action==='MONTH'
       ?`Cierre mensual · cuotas ${money(row.dues)}, patrocinio ${money(row.sponsor)}, gastos ${money(row.costs)}`
       :esc(financeOptions[row.action].label)}</td><td>${money(row.amount)}</td><td>${money(row.balance)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hubo movimientos.</p>';
   return `<div class="split">${section('Caja del club',`<div class="metrics">${label('Caja disponible',money(f.cash))}${label('Reputación',f.reputation+'/100')}${label('Flujo próximo mes',money(f.monthly.net))}</div>
-    <p class="muted">Cuotas y patrocinio ${money(f.monthly.dues+f.monthly.sponsor)} · Gastos ${money(f.monthly.costs)}. Se contabilizan cuando cambia el mes de la carrera.</p>`)}
+    <p class="muted">Presupuesto simulado del rugby amateur en pesos argentinos. Cuotas y patrocinio ${money(f.monthly.dues+f.monthly.sponsor)} · Gastos ${money(f.monthly.costs)}. Se contabilizan cuando cambia el mes de la carrera.</p>`)}
     ${section('Formación',`<p>Escuela de rugby <b>${f.school?'Abierta':'Cerrada'}</b></p><p>Bonificación de nivel en los ingresos de M15 <b>+${f.intakeBonus}</b></p>${nav(ctx,'Ver Juveniles','Juveniles')}`)}</div>
     ${section('Decisiones del club',choices||'<p class="muted">Sin decisiones disponibles este mes.</p>')}${section('Movimientos',ledger)}`;
 }
@@ -435,6 +491,7 @@ function clubPage(ctx) {
       <div class="club-detail">${crest(chosen,'large')}<h3>${esc(documented.name)}</h3></div>
       <div class="kits">${shirt(media.kits[0],'Titular')}${shirt(media.kits[1],'Alternativa',media.historicalAlternateSource?'Alternativa histórica':'Alternativa')}</div>
       ${media.historicalAlternateSource?`<p class="muted">Blanca con V azul y negra. Vigencia en Primera para 2027 sin confirmar. <a href="${esc(media.historicalAlternateSource)}" target="_blank" rel="noopener noreferrer">Fuente de la alternativa</a></p>`:''}
+      ${formSummary(chosen,'FIRST')}
       ${!media.kits[1]?'<p class="muted">La fuente del club confirma la titular azul con león rojo. La alternativa 2027 sigue sin confirmarse.</p>':''}
       <p class="muted">Esquemas de los colores publicados. ${samples?samples+' identidades documentadas en la partida. ':''}<a href="${esc(media.source)}" target="_blank" rel="noopener noreferrer">Fuente de indumentaria</a> · <a href="${esc(documented.url)}" target="_blank" rel="noopener noreferrer">Ficha URBA</a></p>`)}
     </div>`;
@@ -473,6 +530,11 @@ function reportView(ctx) {
   const {f,frames,index,stats,running}=ctx.report;
   const {scores,clock,sideName,events}=replayDisplay(ctx);
   const live=projectPhase(ctx.report);
+  const highlights=ctx.report.highlights.map((item,index)=>`<li>${btn(ctx,
+    `<b>${item.minute}′</b> ${esc(item.title)}<small>${esc(teamName(ctx,item.teamId))}${item.actorId?' · '+esc(playerName(item.actorId)):''}</small>`,
+    'replay-highlight',`data-highlight="${index}"`,'subtle')}</li>`).join('');
+  const highlightsPanel=section('Momentos destacados',highlights?`<ol class="highlight-list">${highlights}</ol>`:'<p class="muted">El informe no registró jugadas destacadas.</p>');
+
   return `<div class="split replay-layout"><section class="panel"><header class="replay-score">
     <span>${crest(f.homeTeamId)} ${esc(teamName(ctx,f.homeTeamId))}</span><strong id="replay-score">${scores[f.homeTeamId]} : ${scores[f.awayTeamId]}</strong><span>${crest(f.awayTeamId)} ${esc(teamName(ctx,f.awayTeamId))}</span>
     </header><div class="replay-caption"><b id="replay-clock">${clock}</b><span id="replay-side">${esc(sideName)}</span></div>
@@ -485,8 +547,8 @@ function reportView(ctx) {
     ${btn(ctx,'Volver','report-back','','subtle')}</div>
     <p class="muted">Repetición del partido simulado. La posición lateral y los movimientos de apoyo ilustran los eventos del motor.</p>
     <ol id="replay-events" class="event-list">${events}</ol>
-    </section>${section('Estadísticas finales',index<frames.length-1?'<p class="muted">Disponibles al terminar la repetición.</p>':`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
-    ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`)}</div>`;
+    </section><div class="replay-side-panel">${highlightsPanel}${section('Estadísticas finales',index<frames.length-1?'<p class="muted">Disponibles al terminar la repetición.</p>':`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
+    ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`)}</div></div>`;
 }
 function statValue(n,key) {
   return key==='possessionMs'?((n??0)/60000).toFixed(1):Math.round((n??0)*10)/10;

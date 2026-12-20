@@ -1,6 +1,9 @@
 // Experimental sport layer. Synthetic profile only; no official-law claims.
 export const STRICT_SPORT_PROFILE='synthetic-match-v2';
 export const RUGBY_PHASE_MODEL='rugby-phases-v2';
+export const BREAKAWAY_PHASE_MODEL='rugby-phases-v3';
+export const enhancedPhases=model=>model===RUGBY_PHASE_MODEL||model===BREAKAWAY_PHASE_MODEL;
+export const opensRunningLane=event=>event?.type==='PASS'&&event.payload.pattern==='WIDE'||event?.type==='OFFLOAD';
 const HALF=2400000, EXTRA=600000, ID=/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ok=(v,c)=>{if(!v)throw Error(c)};
 const id=v=>typeof v==='string'&&ID.test(v);
@@ -65,7 +68,7 @@ export function validateSportSelection(input,pins){
 export function validateSportLog(input,pins,scope,events){
   const {players,rosters,nominalShortfalls}=validateSportSelection(input,pins);
   const strict=input.sportProfile===STRICT_SPORT_PROFILE;
-  const enhanced=input.phaseModel===RUGBY_PHASE_MODEL;
+  const enhanced=enhancedPhases(input.phaseModel);
   const tactical=enhanced||input.phaseModel==='top14-phase-v1';
   ok(input.phaseModel===pins.phaseModel&&(input.phaseModel===undefined||strict&&tactical),'PHASE_MODEL');
   if(enhanced)ok(keys(input.penaltyPlan,['teamId','choice'])&&rosters.has(input.penaltyPlan.teamId)&&
@@ -116,7 +119,7 @@ export function validateSportLog(input,pins,scope,events){
       for(const roster of rosters.values())ok(!roster.plan[roster.index]||!due(roster.plan[roster.index],e.period,e.clockMs),'MISSED_PLANNED_CHANGE');
     }else if(type==='CARRY'){
       shape('actorId','targetId','outcome','metersDelta');actors(p.actorId);state('LIVE','LIVE',t,t);ok(p.targetId===null&&p.outcome==='RETAINED'&&Number.isFinite(p.metersDelta)&&delta>0,'CARRY_PAYLOAD');
-      if(strict){ok(p.actorId===carrier,'CARRIER_CONTINUITY');ok(Math.abs(p.metersDelta)<=20,'CARRY_LIMIT');const goal=(t===pins.homeTeamId)===(e.period===1)?10000:0;required=e.fieldAfter.x===goal?'SCORE':'TACKLE';}
+      if(strict){ok(p.actorId===carrier,'CARRIER_CONTINUITY');const breakaway=input.phaseModel===BREAKAWAY_PHASE_MODEL&&opensRunningLane(prev)&&rosters.get(t)?.active.get(carrier)>=11;ok(Math.abs(p.metersDelta)<=(breakaway?52:20),'CARRY_LIMIT');const goal=(t===pins.homeTeamId)===(e.period===1)?10000:0;required=e.fieldAfter.x===goal?'SCORE':'TACKLE';}
       // Synthetic pitch: x=0..10000 represents 100m; signed metres in fixed coordinates.
       ok(e.fieldAfter.y===e.fieldBefore.y&&Math.abs(p.metersDelta-(e.fieldAfter.x-e.fieldBefore.x)/100)<1e-9&&Math.abs(p.metersDelta)<=12*delta/1000,'CARRY_KINEMATICS');
     }else if(type==='PASS'){

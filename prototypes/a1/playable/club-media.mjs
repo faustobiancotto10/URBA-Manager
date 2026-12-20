@@ -160,8 +160,14 @@ export const clubMedia = {
         "#b33045",
         "lion-colors"
       ],
-      null
+      [
+        "#f5f5f4",
+        "#172338",
+        "biei-topography",
+        "#ba2640"
+      ]
     ],
+    "alternateReference": "Alternativa blanca de Biei con cuello azul marino, hombros rojos y trama topográfica, según la foto aportada al proyecto.",
     "source": "https://www.bacrc.com/assets/files/Memoria-BACRC2026.pdf#page=4"
   },
   "urba-cuba-first": {

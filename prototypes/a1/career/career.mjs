@@ -1,3 +1,4 @@
+import {SPATIAL_PHASE_MODEL} from '../match/spatial-laws.mjs';
 import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 // Experimental career composition. UI never supplies pins, logs, reducers or decisions.
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
@@ -115,7 +116,7 @@ async function transitionSnapshot(b,c){
         if(typeof tactic!=='string'||!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
         manager={teamId,selection,tactics:TACTICS[tactic]};
         if(enhanced){
-          if(!enhancedPhases(phaseModel)||!['AUTO','GOAL','TOUCH','TAP'].includes(penalty))return reject('MANAGER_TACTICS');
+          if(!(enhancedPhases(phaseModel)||phaseModel===SPATIAL_PHASE_MODEL)||!['AUTO','GOAL','TOUCH','TAP'].includes(penalty))return reject('MANAGER_TACTICS');
           Object.assign(manager,{phaseModel,penalty});
         }
       }
@@ -258,11 +259,22 @@ export async function openCareer(name,{signal}={}){
         choice:event.payload.choice??null,success:event.payload.success??null,meters:event.payload.metersDelta??null,
         defenderId:event.payload.defenderId??null,
         position:event.payload.position??null,carrierId:event.payload.carrierId??null,contenderId:event.payload.contenderId??null,
-        reason:event.payload.reason??null}]
+        reason:event.payload.reason??null,fifty:event.payload.fifty===true,gap:event.payload.gap??null}]
     }));
     const teams=confirmed.pinned.input.teams.map(({teamId,starters,bench})=>({teamId,starters,bench}));
     const play=b.state.journal.find(c=>c.type==='PLAY'&&c.payload.fixtureId===fixtureId);
-    return snapshot({frames,teams,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)});
+    let segments=null;
+    if(pins.phaseModel===SPATIAL_PHASE_MODEL){
+      const {edition,cycle}=b.state;
+      const tactics=Object.fromEntries(teams.map(({teamId})=>[
+        teamId,teamId===confirmed.pinned.input.penaltyPlan.teamId?TACTICS[play.payload.tactic]:
+          edition.clubs.find(club=>club.teamId===teamId).tactics
+      ]));
+      const replay=await simulateMatch({...confirmed.pinned,seed:cycle.seed,tactics},{capture:true,continuous:true});
+      ok(replay.logHash===confirmed.logHash&&replay.inputHash===confirmed.inputHash,'CAREER_REPLAY_DIVERGENCE');
+      segments=replay.segments;
+    }
+    return snapshot({frames,teams,...(segments?{segments}:{}),tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)});
   }
   async function execute(input,fault='NONE'){
     const prepared=await prepareCommand(input),c=prepared.command;

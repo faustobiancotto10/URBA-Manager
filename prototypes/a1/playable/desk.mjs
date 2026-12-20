@@ -135,24 +135,21 @@ function brand() {
 }
 
 function clubChoices(ctx) {
-  const choices=ctx.mode==='TOP14'?realClubs.map((club,i)=>[realIds[i],club.name]):
-    Array.from({length:4},(_,i)=>['fictional-club-0'+(i+1)+'-first','Club ficticio 0'+(i+1)]);
-  return choices.map(([teamId,name])=>
-    `<label class="club-option"><input type="radio" name="career-team" value="${teamId}" ${teamId===ctx.teamChoice?'checked':''}>${crest(teamId)}<span>${esc(name)}</span></label>`
-  ).join('');
+  return realClubs.map(({name},i)=>{
+    const teamId=realIds[i];
+    return `<label class="club-option"><input type="radio" name="career-team" value="${teamId}" ${teamId===ctx.teamChoice?'checked':''}>${crest(teamId)}<span>${esc(name)}</span></label>`;
+  }).join('');
 }
 
 function welcome(ctx) {
-  const top=ctx.mode==='TOP14';
   return `<div class="entry"><div class="entry-copy">${brand()}<span class="eyebrow">RUGBY AMATEUR · DEMO</span>
-    <h1>${top?'Dirigí tu Primera<br>en el Top 14.':'El rugby se juega<br>toda la semana.'}</h1>
-    <p>${top?'Elegí uno de los 14 clubes y jugá la fase regular del fixture URBA 2027.':'Prepará tu XV, organizá los entrenamientos y dirigí a tu club en seis fechas.'}</p>
-    <div class="entry-facts">${label('Clubes',top?14:4)}${label('Fechas',top?26:6)}${label('Jugadores por club',23)}</div></div>
+    <h1>Dirigí tu Primera<br>en el Top 14.</h1>
+    <p>Elegí uno de los 14 clubes y jugá la fase regular del fixture URBA 2027.</p>
+    <div class="entry-facts">${label('Clubes',realClubs.length)}${label('Fechas',officialRounds.length)}${label('Jugadores por club',23)}</div></div>
     <section class="panel entry-form"><h2>Tu partida</h2><label for="universe">Nombre de la partida</label><input id="universe" value="${esc(ctx.idInput)}" maxlength="32" placeholder="mi-primera-temporada" autocomplete="off" ${ctx.busy?'disabled':''}>
-    <label for="career-mode">Modo para una nueva partida</label><select id="career-mode" ${ctx.busy?'disabled':''}><option value="TOP14" ${top?'selected':''}>Top 14 URBA 2027</option><option value="CLASSIC" ${top?'':'selected'}>Demo clásica · 4 clubes</option></select>
     <fieldset ${ctx.busy?'disabled':''}><legend>Club para una nueva partida</legend><div class="club-options">${clubChoices(ctx)}</div></fieldset>
     <div class="actions">${btn(ctx,'Nueva partida '+icon('arrow'),'create','','primary')}${btn(ctx,'Continuar partida','load','','subtle')}</div>
-    <p class="muted">${top?'Clubes y fixture reales. Planteles mixtos para la simulación. ':''}El progreso se guarda en este navegador.</p>
+    <p class="muted">Clubes y fixture reales. Planteles mixtos para la simulación. El progreso se guarda en este navegador.</p>
     <details><summary>Clubes reales y fuentes</summary>${directory()}</details></section></div>`;
 }
 
@@ -452,6 +449,19 @@ function directory() {
     <p class="muted"><a href="${fixtureSource}" target="_blank" rel="noopener noreferrer">Fixture 2027</a> · <a href="${directorySource}" target="_blank" rel="noopener noreferrer">Directorio oficial URBA</a></p>`;
 }
 
+function bieiAlternate(navy,red){
+  const contour='M-16 6C-3 3-2 30 15 25S37 12 49 25s2 23 23 26 27 16 23 28';
+  const lines=Array.from({length:13},(_,i)=>
+    `<path d="${contour}" transform="translate(0 ${i*3.3-25})"/>`
+  ).join('');
+  return `<g fill="none" stroke="#c6cbd2" stroke-width=".55" opacity=".74">${lines}</g>
+    <path d="M22 3h8l-6 11-5-4zm43 0h-8l6 11 5-4z" fill="${red}"/>
+    <path d="M30 5Q43 26 56 5" fill="none" stroke="${navy}" stroke-width="4"/>
+    <path d="M37 8Q43 11 49 8" fill="none" stroke="${red}" stroke-width="1.1"/>
+    <path d="M54 17l2-1 2 1-1 2 1 2 2-1 1-3 1 1-1 4-3 1-1 2 2 2-1 2-2-.4 .2-2-1-1-1 2-2 .8-.8-1.4 2-1.4 .6-3-2-2 .3-1.5 2 1.2 1-1-1-1z" fill="${red}"/>
+    <path d="M52 29q4 2 8 0" fill="none" stroke="${navy}" stroke-width=".8"/>`;
+}
+
 function shirt(kit,label,description=label) {
   if(!kit)return `<figure class="kit"><figcaption>${description}</figcaption><p class="muted">Colores sin confirmar</p></figure>`;
   const [base,accent,pattern,secondAccent]=kit;
@@ -475,8 +485,8 @@ function shirt(kit,label,description=label) {
     yoke:`<path d="M0 0h90v27H0z" fill="#244f88"/><path d="M0 21h90v6H0z" fill="${accent}"/>`
   };
   const clip='jersey-'+label.toLowerCase();
-  return `<figure class="kit"><svg viewBox="0 0 86 80" aria-hidden="true"><defs><clipPath id="${clip}"><path d="${outline}"/></clipPath></defs><path d="${outline}" fill="${base}"/>
-    <g clip-path="url(#${clip})">${stripes}${print[pattern]??''}</g><path d="${outline}" stroke="#b7d0e780" stroke-width="1.5" fill="none"/></svg><figcaption>${description}</figcaption></figure>`;
+  return `<figure class="kit" data-kit-pattern="${pattern}"><svg viewBox="0 0 86 80" aria-hidden="true"><defs><clipPath id="${clip}"><path d="${outline}"/></clipPath></defs><path d="${outline}" fill="${base}"/>
+    <g clip-path="url(#${clip})">${stripes}${pattern==='biei-topography'?bieiAlternate(accent,secondAccent):(print[pattern]??'')}</g><path d="${outline}" stroke="#b7d0e780" stroke-width="1.5" fill="none"/></svg><figcaption>${description}</figcaption></figure>`;
 }
 
 function clubPage(ctx) {
@@ -492,12 +502,12 @@ function clubPage(ctx) {
       <div class="kits">${shirt(media.kits[0],'Titular')}${shirt(media.kits[1],'Alternativa',media.historicalAlternateSource?'Alternativa histórica':'Alternativa')}</div>
       ${media.historicalAlternateSource?`<p class="muted">Blanca con V azul y negra. Vigencia en Primera para 2027 sin confirmar. <a href="${esc(media.historicalAlternateSource)}" target="_blank" rel="noopener noreferrer">Fuente de la alternativa</a></p>`:''}
       ${formSummary(chosen,'FIRST')}
-      ${!media.kits[1]?'<p class="muted">La fuente del club confirma la titular azul con león rojo. La alternativa 2027 sigue sin confirmarse.</p>':''}
+      ${media.alternateReference?`<p class="muted">${esc(media.alternateReference)}</p>`:''}
       <p class="muted">Esquemas de los colores publicados. ${samples?samples+' identidades documentadas en la partida. ':''}<a href="${esc(media.source)}" target="_blank" rel="noopener noreferrer">Fuente de indumentaria</a> · <a href="${esc(documented.url)}" target="_blank" rel="noopener noreferrer">Ficha URBA</a></p>`)}
     </div>`;
 }
 
-const statLabels={offloads:'Pases en el contacto',boxKicks:'Cajones',highBallsWon:'Pelotas aéreas ganadas',tacklesDominant:'Tackles dominantes',goalAttempts:'Patadas a los palos',defendersBeaten:'Defensores superados',tries:'Tries',penaltyGoals:'Penales a los palos',carries:'Acarreos',passes:'Pases',meters:'Metros de acarreo',kicks:'Patadas',tackles:'Tackles',turnoversWon:'Recuperaciones',scrumsWon:'Scrums ganados',lineoutsWon:'Lineouts ganados',possessionMs:'Posesión (min)'};
+const statLabels={lineBreaks:'Quiebres de línea',fiftyTwentyTwos:'50:22',drops:'Drops convertidos',offloads:'Pases en el contacto',boxKicks:'Cajones',highBallsWon:'Pelotas aéreas ganadas',tacklesDominant:'Tackles dominantes',goalAttempts:'Patadas a los palos',defendersBeaten:'Defensores superados',tries:'Tries',penaltyGoals:'Penales a los palos',carries:'Acarreos',passes:'Pases',meters:'Metros de acarreo',kicks:'Patadas',tackles:'Tackles',turnoversWon:'Recuperaciones',scrumsWon:'Scrums ganados',lineoutsWon:'Lineouts ganados',possessionMs:'Posesión (min)'};
 function dataCentre(ctx) {
   const confirmed=ctx.view.fixtures.filter(f=>f.status==='COMPLETED');
   const allScores=ctx.view.results.flatMap(r=>Object.values(r.score));
@@ -508,35 +518,29 @@ function dataCentre(ctx) {
 export function trainingAttendance(ctx) {return attendance(ctx,status(ctx).training)}
 
 function reportView(ctx) {
-  const report=ctx.report,{f,frames,stats,highlights,selected,motion}=report;
-  const highlighted=highlights[selected];
-  const final=replayScores(report,frames.length-1);
-  const cue=highlighted?replayCue(report,highlighted.start):null;
-  const clips=highlights.map((item,index)=>`<li>${btn(ctx,
-    `<b>${item.minute}′</b><span class="highlight-copy"><strong>${esc(item.title)}</strong><small>${esc(teamName(ctx,item.teamId))}${item.actorId?' · '+esc(playerName(item.actorId)):''}</small></span>`,
-    'replay-highlight',`data-highlight="${index}" ${selected===index?'aria-current="true"':''}`,'subtle')}</li>`).join('');
-  const highlightsPanel=section('Momentos destacados',clips?`<ol class="highlight-list">${clips}</ol>`:'<p class="muted">El partido terminó sin jugadas para repetir.</p>');
-  const controls=cue?`<div class="replay-caption"><b id="replay-clock">${cue.clock}</b><span id="replay-side">${esc(teamName(ctx,cue.teamId))}</span></div>
-    <div class="replay-pitch" aria-label="Cancha táctica durante la jugada destacada">${pitchMarkup(report)}</div>
-    <div class="phase-note"><b id="phase-title">${esc(cue.title)}</b><span id="phase-outcome">${esc(cue.detail)}</span></div>
-    <div class="clip-scrubber"><input id="clip-time" type="range" min="0" max="${Math.round(motion.duration*1000)}" value="${Math.round(report.elapsed*1000)}" step="1" aria-label="Tiempo de la jugada">
-      <output id="clip-clock" for="clip-time">0.0 / ${motion.duration.toFixed(1)} s</output></div>
-    <div class="clip-controls">
-      ${btn(ctx,'Anterior','replay-prev',selected===0?'disabled':'','subtle')}
-      ${btn(ctx,report.running?'Pausar':'Reproducir','replay-toggle','','primary')}
-      ${btn(ctx,'Siguiente','replay-next',selected>=highlights.length-1?'disabled':'','subtle')}
-      <label class="replay-speed">Velocidad <select id="replay-speed">${[.75,1,1.5,2].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
-      ${btn(ctx,'Volver','report-back','','subtle')}
-    </div>
-    <p class="muted">Trayectorias y tiempos de la animación reconstruidos a partir de las jugadas del partido.</p>`
-    :`<p class="muted">Podés consultar el resultado y las estadísticas del partido.</p>${btn(ctx,'Volver','report-back','','subtle')}`;
-
-  return `<div class="split replay-layout"><section class="panel replay-view"><header class="replay-score">
-    <span>${crest(f.homeTeamId)} ${esc(teamName(ctx,f.homeTeamId))}</span><strong id="replay-score">${(cue?.score??final)[f.homeTeamId]} : ${(cue?.score??final)[f.awayTeamId]}</strong>
+  const report=ctx.report,{f,stats,segment,motion,selected}=report;
+  const finished=selected===report.endIndex;
+  const cue=replayCue(report,motion?.samples[0].index??segment.frameIndex);
+  const playLabel=report.running?'Pausar':finished?'Volver a ver':
+    segment.checkpoint?'Seguir al segundo tiempo':'Reproducir';
+  const controls=`<div class="clip-controls">
+    ${btn(ctx,playLabel,'replay-toggle','','primary')}
+    ${btn(ctx,'Ir al entretiempo','replay-half',segment.period>1||segment.checkpoint?'disabled':'','subtle')}
+    ${btn(ctx,'Ir al final','replay-end',finished?'disabled':'','subtle')}
+    ${btn(ctx,'Volver','report-back','','subtle')}
+    </div>`;
+  const statsPanel=finished?section('Estadísticas finales',`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
+    ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`):'';
+  return `<div class="replay-layout"><section class="panel replay-view"><header class="replay-score">
+    <span>${crest(f.homeTeamId)} ${esc(teamName(ctx,f.homeTeamId))}</span>
+    <strong id="replay-score">${cue.score[f.homeTeamId]} : ${cue.score[f.awayTeamId]}</strong>
     <span>${crest(f.awayTeamId)} ${esc(teamName(ctx,f.awayTeamId))}</span></header>
-    <p class="match-final"><b>${highlighted?esc(highlighted.title):'Informe del partido'}</b><span id="final-score">Final ${final[f.homeTeamId]} : ${final[f.awayTeamId]}</span></p>
-    ${controls}</section><div class="replay-side-panel">${highlightsPanel}${section('Estadísticas finales',`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
-    ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`)}</div></div>`;
+    <div class="replay-caption"><b id="replay-clock">${cue.clock}</b><span id="replay-pace">${segment.fast?'Cámara rápida':''}</span></div>
+    ${motion?`<div class="replay-pitch" aria-label="Cancha táctica">${pitchMarkup(report)}
+      <div id="replay-try" class="replay-try" role="status" hidden></div></div>
+      <b id="phase-title" class="replay-action">${segment.fast||cue.title==='Try'?'':esc(cue.title)}</b>`
+      :`<p class="replay-checkpoint"${finished?' id="final-score"':''}>${finished?'Final '+cue.score[f.homeTeamId]+' : '+cue.score[f.awayTeamId]:segment.checkpoint}</p>`}
+    ${controls}</section>${statsPanel}</div>`;
 }
 function statValue(n,key) {
   return key==='possessionMs'?((n??0)/60000).toFixed(1):Math.round((n??0)*10)/10;

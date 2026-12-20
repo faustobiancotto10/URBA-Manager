@@ -1,5 +1,17 @@
 # Estado actual — 2026-12-19
 
+## Repetición continua y controles de partido
+
+La repetición recorre los dos tiempos completos. Entre destacados la cancha sigue en cámara rápida, con una pausa en el entretiempo. Las únicas opciones para saltar son el entretiempo y el final. Los nombres de las acciones aparecen como rótulos breves y la animación de try se activa después de la anotación. Los informes anteriores usan los eventos de su guardado y muestran sus trayectorias aproximadas. [Simulación y verificación](docs/SIMULACION-ESPACIAL.md).
+
+## Selección de clubes e indumentaria — 2026-12-20
+
+Las nuevas partidas eligen uno de los 14 clubes del fixture URBA 2027. Los guardados clásicos se siguen abriendo con Continuar partida. En Club se incluyó el esquema de la camiseta alternativa de Biei a partir de la foto aportada al proyecto. La foto original se conserva fuera del repositorio. Se mantiene el candidato en el [PR #27](https://github.com/faustobiancotto10/URBA-Manager/pull/27).
+
+## Candidato de simulación espacial — 2026-12-20
+
+Rama `corcho/simulacion-espacial`, basada en `84a590c`. Los nuevos partidos dirigidos tienen trayectorias del motor compartidas por la simulación y el visor. El reloj, el marcador y los clips se reconstruyen desde los insumos confirmados. El motor y la interfaz no cambian economía, juveniles, instalaciones ni datos del plantel. El candidato queda separado de la publicación de Pages. [Modelo, pruebas y límites](docs/SIMULACION-ESPACIAL.md).
+
 ## Continuidad
 Corcho único. PR23 `corcho/unified-portable` sigue abierto y pendiente de revisión humana. Main observado: `5135efda6f399f88ab7531babf08d13205c68736`. No reanudar mandatos históricos del foro que la migración retiró.
 
@@ -7,7 +19,7 @@ Corcho único. PR23 `corcho/unified-portable` sigue abierto y pendiente de revis
 
 Rama `corcho/playable-consolidation`, [PR #24](https://github.com/faustobiancotto10/URBA-Manager/pull/24). [Demo en Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/) y [publicaciones por Actions](https://github.com/faustobiancotto10/URBA-Manager/actions/workflows/deploy-pages.yml).
 
-El Top 14 de 2027 es el modo principal. La demo conserva el modo clásico y sus guardados. Desde la raíz, `cd prototypes/a1`, `npm ci` y `node playable/server.mjs` con Node 22.16.0. El trabajo, las pruebas y los pendientes están en [TOP14-CONTINUITY.md](docs/TOP14-CONTINUITY.md).
+El Top 14 de 2027 es la única opción al crear una partida. Continuar partida conserva la compatibilidad con los guardados clásicos. Desde la raíz, `cd prototypes/a1`, `npm ci` y `node playable/server.mjs` con Node 22.16.0. El trabajo, las pruebas y los pendientes están en [TOP14-CONTINUITY.md](docs/TOP14-CONTINUITY.md).
 
 Se verificó la primera fecha en Pages con Chromium: 14 escudos cargados, dos camisetas esquemáticas de San Cirano, 30 jugadores en la repetición, siete resultados guardados y reapertura en la fecha 2. La prueba nativa de carrera cubre IndexedDB y tiene un caso optativo para reabrir después de las 26 fechas. Corroborar CI y Pages para el SHA que esté en HEAD.
 

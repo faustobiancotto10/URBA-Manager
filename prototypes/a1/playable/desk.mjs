@@ -135,24 +135,21 @@ function brand() {
 }
 
 function clubChoices(ctx) {
-  const choices=ctx.mode==='TOP14'?realClubs.map((club,i)=>[realIds[i],club.name]):
-    Array.from({length:4},(_,i)=>['fictional-club-0'+(i+1)+'-first','Club ficticio 0'+(i+1)]);
-  return choices.map(([teamId,name])=>
-    `<label class="club-option"><input type="radio" name="career-team" value="${teamId}" ${teamId===ctx.teamChoice?'checked':''}>${crest(teamId)}<span>${esc(name)}</span></label>`
-  ).join('');
+  return realClubs.map(({name},i)=>{
+    const teamId=realIds[i];
+    return `<label class="club-option"><input type="radio" name="career-team" value="${teamId}" ${teamId===ctx.teamChoice?'checked':''}>${crest(teamId)}<span>${esc(name)}</span></label>`;
+  }).join('');
 }
 
 function welcome(ctx) {
-  const top=ctx.mode==='TOP14';
   return `<div class="entry"><div class="entry-copy">${brand()}<span class="eyebrow">RUGBY AMATEUR · DEMO</span>
-    <h1>${top?'Dirigí tu Primera<br>en el Top 14.':'El rugby se juega<br>toda la semana.'}</h1>
-    <p>${top?'Elegí uno de los 14 clubes y jugá la fase regular del fixture URBA 2027.':'Prepará tu XV, organizá los entrenamientos y dirigí a tu club en seis fechas.'}</p>
-    <div class="entry-facts">${label('Clubes',top?14:4)}${label('Fechas',top?26:6)}${label('Jugadores por club',23)}</div></div>
+    <h1>Dirigí tu Primera<br>en el Top 14.</h1>
+    <p>Elegí uno de los 14 clubes y jugá la fase regular del fixture URBA 2027.</p>
+    <div class="entry-facts">${label('Clubes',realClubs.length)}${label('Fechas',officialRounds.length)}${label('Jugadores por club',23)}</div></div>
     <section class="panel entry-form"><h2>Tu partida</h2><label for="universe">Nombre de la partida</label><input id="universe" value="${esc(ctx.idInput)}" maxlength="32" placeholder="mi-primera-temporada" autocomplete="off" ${ctx.busy?'disabled':''}>
-    <label for="career-mode">Modo para una nueva partida</label><select id="career-mode" ${ctx.busy?'disabled':''}><option value="TOP14" ${top?'selected':''}>Top 14 URBA 2027</option><option value="CLASSIC" ${top?'':'selected'}>Demo clásica · 4 clubes</option></select>
     <fieldset ${ctx.busy?'disabled':''}><legend>Club para una nueva partida</legend><div class="club-options">${clubChoices(ctx)}</div></fieldset>
     <div class="actions">${btn(ctx,'Nueva partida '+icon('arrow'),'create','','primary')}${btn(ctx,'Continuar partida','load','','subtle')}</div>
-    <p class="muted">${top?'Clubes y fixture reales. Planteles mixtos para la simulación. ':''}El progreso se guarda en este navegador.</p>
+    <p class="muted">Clubes y fixture reales. Planteles mixtos para la simulación. El progreso se guarda en este navegador.</p>
     <details><summary>Clubes reales y fuentes</summary>${directory()}</details></section></div>`;
 }
 
@@ -452,6 +449,19 @@ function directory() {
     <p class="muted"><a href="${fixtureSource}" target="_blank" rel="noopener noreferrer">Fixture 2027</a> · <a href="${directorySource}" target="_blank" rel="noopener noreferrer">Directorio oficial URBA</a></p>`;
 }
 
+function bieiAlternate(navy,red){
+  const contour='M-16 6C-3 3-2 30 15 25S37 12 49 25s2 23 23 26 27 16 23 28';
+  const lines=Array.from({length:13},(_,i)=>
+    `<path d="${contour}" transform="translate(0 ${i*3.3-25})"/>`
+  ).join('');
+  return `<g fill="none" stroke="#c6cbd2" stroke-width=".55" opacity=".74">${lines}</g>
+    <path d="M22 3h8l-6 11-5-4zm43 0h-8l6 11 5-4z" fill="${red}"/>
+    <path d="M30 5Q43 26 56 5" fill="none" stroke="${navy}" stroke-width="4"/>
+    <path d="M37 8Q43 11 49 8" fill="none" stroke="${red}" stroke-width="1.1"/>
+    <path d="M54 17l2-1 2 1-1 2 1 2 2-1 1-3 1 1-1 4-3 1-1 2 2 2-1 2-2-.4 .2-2-1-1-1 2-2 .8-.8-1.4 2-1.4 .6-3-2-2 .3-1.5 2 1.2 1-1-1-1z" fill="${red}"/>
+    <path d="M52 29q4 2 8 0" fill="none" stroke="${navy}" stroke-width=".8"/>`;
+}
+
 function shirt(kit,label,description=label) {
   if(!kit)return `<figure class="kit"><figcaption>${description}</figcaption><p class="muted">Colores sin confirmar</p></figure>`;
   const [base,accent,pattern,secondAccent]=kit;
@@ -475,8 +485,8 @@ function shirt(kit,label,description=label) {
     yoke:`<path d="M0 0h90v27H0z" fill="#244f88"/><path d="M0 21h90v6H0z" fill="${accent}"/>`
   };
   const clip='jersey-'+label.toLowerCase();
-  return `<figure class="kit"><svg viewBox="0 0 86 80" aria-hidden="true"><defs><clipPath id="${clip}"><path d="${outline}"/></clipPath></defs><path d="${outline}" fill="${base}"/>
-    <g clip-path="url(#${clip})">${stripes}${print[pattern]??''}</g><path d="${outline}" stroke="#b7d0e780" stroke-width="1.5" fill="none"/></svg><figcaption>${description}</figcaption></figure>`;
+  return `<figure class="kit" data-kit-pattern="${pattern}"><svg viewBox="0 0 86 80" aria-hidden="true"><defs><clipPath id="${clip}"><path d="${outline}"/></clipPath></defs><path d="${outline}" fill="${base}"/>
+    <g clip-path="url(#${clip})">${stripes}${pattern==='biei-topography'?bieiAlternate(accent,secondAccent):(print[pattern]??'')}</g><path d="${outline}" stroke="#b7d0e780" stroke-width="1.5" fill="none"/></svg><figcaption>${description}</figcaption></figure>`;
 }
 
 function clubPage(ctx) {
@@ -492,7 +502,7 @@ function clubPage(ctx) {
       <div class="kits">${shirt(media.kits[0],'Titular')}${shirt(media.kits[1],'Alternativa',media.historicalAlternateSource?'Alternativa histórica':'Alternativa')}</div>
       ${media.historicalAlternateSource?`<p class="muted">Blanca con V azul y negra. Vigencia en Primera para 2027 sin confirmar. <a href="${esc(media.historicalAlternateSource)}" target="_blank" rel="noopener noreferrer">Fuente de la alternativa</a></p>`:''}
       ${formSummary(chosen,'FIRST')}
-      ${!media.kits[1]?'<p class="muted">La fuente del club confirma la titular azul con león rojo. La alternativa 2027 sigue sin confirmarse.</p>':''}
+      ${media.alternateReference?`<p class="muted">${esc(media.alternateReference)}</p>`:''}
       <p class="muted">Esquemas de los colores publicados. ${samples?samples+' identidades documentadas en la partida. ':''}<a href="${esc(media.source)}" target="_blank" rel="noopener noreferrer">Fuente de indumentaria</a> · <a href="${esc(documented.url)}" target="_blank" rel="noopener noreferrer">Ficha URBA</a></p>`)}
     </div>`;
 }

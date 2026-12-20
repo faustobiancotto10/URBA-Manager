@@ -168,7 +168,7 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 .real-crest.tiny{width:19px;height:21px;margin-right:3px}.real-crest.tiny b{font-size:6px;padding:0}
 .real-crest.large{width:52px;height:59px}
 .club-option .real-crest{width:27px;height:31px}.club-options{max-height:235px;overflow:auto;padding:3px;scrollbar-color:#406d90 #102137}
-#career-mode{width:100%;margin-bottom:13px}.identity-note{color:#a9cce7;font-size:10px;margin-left:4px}.club-detail{display:flex;gap:9px;align-items:center;margin:14px 0}
+.identity-note{color:#a9cce7;font-size:10px;margin-left:4px}.club-detail{display:flex;gap:9px;align-items:center;margin:14px 0}
 .kits{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
 .kit{margin:0;padding:9px;background:#081725;border:1px solid #28445b;border-radius:8px;text-align:center}
 .kit svg{display:block;width:min(100%,105px);height:auto;margin:5px auto}

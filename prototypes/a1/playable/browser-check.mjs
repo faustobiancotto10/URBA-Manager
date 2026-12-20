@@ -8,6 +8,7 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {makeServer} from './server.mjs';
 import {clubMedia} from './club-media.mjs';
+import {realClubs} from '../competition/top14-data.mjs';
 const exe=process.env.CHROME_BIN||['/usr/bin/chromium','/usr/bin/google-chrome','/usr/bin/google-chrome-stable'].find(existsSync);
 if(!exe)throw Error('CHROMIUM_UNAVAILABLE');
 const server=makeServer({appTransform(source){
@@ -63,10 +64,14 @@ async function load(t,id,create=false){await t.fill('#universe',id);await t.acti
 try {
  await start();
  const a=await tab();
- const newCareer=async(t,id,club='fictional-club-01-first')=>{
-  await t.fill('#career-mode','CLASSIC');
-  await t.evaluate("document.querySelector('input[value="+JSON.stringify(club)+"]').click();true");
-  await load(t,id,true);
+ const openLegacyCareer=async(t,id,club='fictional-club-01-first')=>{
+  const options={edition:{universeId:id,clubCount:4},seed:'00112233445566778899aabbccddeeff',constraints:[],managedTeamId:club};
+  await t.evaluate(`(async()=>{
+    const {openCareer}=await import('/career/career.mjs');
+    const store=await openCareer('urba-playable-v1');
+    try{await store.create(${JSON.stringify(options)});}finally{store.close();}
+  })()`);
+  await load(t,id);
  };
  const plan=async(t,rest=false)=>{
   await t.go('Entrenamiento');
@@ -96,11 +101,11 @@ try {
   await t.action('close');
   assert.match(await text(t,'#app'),round===6?/Temporada finalizada/:new RegExp('Fecha '+(round+1)));
  };
- await check('new career fixes one team and exposes a fictional adult profile',async()=>{
+ await check('saved classic career still loads and exposes a fictional adult profile',async()=>{
   assert.equal(await a.evaluate("document.querySelector('#universe').maxLength"),32);
   await load(a,'x'.repeat(33),true);assert.match(await text(a,'#feedback'),/32 caracteres/);
   await load(a,'missing');assert.match(await text(a,'#feedback'),/No existe/);
-  await newCareer(a,'demo','fictional-club-02-first');
+  await openLegacyCareer(a,'demo','fictional-club-02-first');
   assert.match(await text(a,'.club-identity'),/Club ficticio 02/);
   assert.equal(await a.evaluate("!!document.querySelector('#managed')"),false);
   await a.go('Plantel');
@@ -155,7 +160,7 @@ try {
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
  });
  await check('native write abort and exact retry without duplicate command',async()=>{
-  await b.action('leave');await newCareer(b,'recovery');await b.go('Entrenamiento');
+  await b.action('leave');await openLegacyCareer(b,'recovery');await b.go('Entrenamiento');
   await b.evaluate(`(()=>{const put=IDBObjectStore.prototype.put;window.attemptIds=[];let first=true;IDBObjectStore.prototype.put=function(value,...rest){const req=put.call(this,value,...rest);if(this.name==='universes'){window.attemptIds.push(value.receipts.at(-1).commandId);if(first){first=false;req.addEventListener('success',()=>req.source.transaction.abort(),{once:true})}}return req};window.restorePut=()=>{IDBObjectStore.prototype.put=put};return true})()`);
   try{
    await b.action('train');assert.match(await text(b,'#feedback'),/No se pudo confirmar/);
@@ -166,7 +171,7 @@ try {
   await b.action('all-dates');assert.equal(await b.evaluate("[...document.querySelectorAll('[data-result]')].filter(x=>x.textContent==='No jugado').length"),2);
  });
  await check('postcommit response loss survives reload, blocks a second tab and replays',async()=>{
-  await b.action('leave');await newCareer(b,'postcommit');await b.go('Entrenamiento');
+  await b.action('leave');await openLegacyCareer(b,'postcommit');await b.go('Entrenamiento');
   const prior=await tab();await load(prior,'postcommit');await prior.go('Entrenamiento');
   await b.evaluate('window.__loseNextResponse=true');await b.action('train');
   assert.match(await text(b,'#feedback'),/No se pudo confirmar/);
@@ -193,8 +198,17 @@ try {
  });
  await check('Top 14 starts with real clubs, verifies a full match and simulates six rivals',async()=>{
   const t=await tab();
-  assert.equal(await t.evaluate("document.querySelectorAll('input[name=career-team]').length"),14);
+  assert.deepEqual(await t.evaluate("[...document.querySelectorAll('input[name=career-team]')].map(input=>input.value)"),
+    realClubs.map(club=>'urba-'+club.url.split('/').at(-1)+'-first'));
   assert.equal(await t.evaluate("document.querySelectorAll('.club-option img').length"),14);
+  assert.equal(await t.evaluate("!!document.querySelector('#career-mode')"),false);
+  await t.click('input[value="urba-buenos-aires-crc-first"]');
+  await load(t,'biei-top14',true);
+  assert.match(await text(t,'.club-identity'),/Buenos Aires Cricket/);
+  await t.go('Competencias');
+  assert.equal(await t.evaluate("document.querySelectorAll('[data-team-row]').length"),14);
+  await t.action('leave');
+  await t.click('input[value="urba-san-cirano-first"]');
   await load(t,'top14-browser',true);
   assert.match(await text(t,'.club-identity'),/San Cirano/);
   await t.go('Finanzas');await t.click('[data-decision="SCHOOL"]');await t.idle();
@@ -228,7 +242,9 @@ try {
   assert.equal(await t.evaluate("document.querySelectorAll('.kit svg').length"),2);
   assert.match(await text(t,'#app'),/Alternativa histórica/);
   await t.fill('#club-detail','urba-buenos-aires-crc-first');
-  assert.match(await text(t,'#app'),/Colores sin confirmar/);
+  assert.equal(await t.evaluate("document.querySelectorAll('.kit svg').length"),2);
+  assert.equal(await text(t,'[data-kit-pattern=biei-topography] figcaption'),'Alternativa');
+  assert.match(await text(t,'#app'),/Alternativa blanca de Biei.*trama topográfica/);
   await t.go('Plantel');assert.match(await text(t,'#app'),/Patricio Crovella/);
   await plan(t);await plan(t,true);
   await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);

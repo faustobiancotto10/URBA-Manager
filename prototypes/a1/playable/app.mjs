@@ -35,7 +35,7 @@ const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return 
 
 const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
-  idInput:getPref(last)||'',mode:'TOP14',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
+  idInput:getPref(last)||'',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',penalty:'AUTO',academyFocus:'SKILLS',academyLevel:'M19',academySquad:'A',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:1,officialRound:1,officialClub:null
 };
@@ -161,7 +161,7 @@ async function init(create) {
     if(!create&&!view){message('No existe esa partida. Podés crearla.');return}
     if(create){
       const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-      const edition=ctx.mode==='TOP14'?{universeId:id,mode:TOP14_RATED}:{universeId:id,clubCount:4};
+      const edition={universeId:id,mode:TOP14_RATED};
       view=await game.create({edition,seed,constraints:[],managedTeamId:ctx.teamChoice});
     }
     updateCareer(view);
@@ -478,11 +478,6 @@ app.addEventListener('change',event=>{
 
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
   if(input.name==='career-team')ctx.teamChoice=input.value;
-  if(input.id==='career-mode'){
-    ctx.mode=input.value;
-    ctx.teamChoice=ctx.mode==='TOP14'?defaultTeam:'fictional-club-01-first';
-    render('#career-mode');
-  }
   if(input.id==='club-detail'){ctx.clubDetail=input.value;render('#club-detail')}
   if(input.id==='position'){ctx.filter=input.value;render('#position')}
   if(input.id==='official-club'){ctx.officialClub=input.value===''?null:Number(input.value);render('#official-club')}
@@ -515,6 +510,7 @@ app.addEventListener('click',async event=>{
   if(action==='leave'){
     if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de cambiar de partida.');return}
     stopReplay();
+    if(ctx.view?.mode==='CLASSIC')ctx.teamChoice=defaultTeam;
     Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,menu:false,filter:'',allDates:false,trainingDay:0});
     message('');
     render('#universe');

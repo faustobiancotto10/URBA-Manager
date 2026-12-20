@@ -4,11 +4,11 @@ Rama `corcho/playable-consolidation`, [PR #24](https://github.com/faustobiancott
 
 ## Implementado
 
-- Top 14 URBA 2027 como nueva partida por defecto. Los 14 clubes y las 26 fechas regulares provienen del fixture oficial. La demo clásica sigue disponible y conserva su formato.
+- Las nuevas partidas usan el Top 14 URBA 2027. Los 14 clubes y las 26 fechas regulares provienen del fixture oficial. Los guardados clásicos se pueden abrir por nombre.
 - Partido del club gestionado con eventos y XV editable. Los otros seis encuentros de cada fecha usan simulación resumida reproducible, sin inventar actas de partido.
 - Para la tabla de la demo, bonos de la referencia URBA 2026 y desempate simplificado. No presentar estos criterios como reglamento 2027 verificado.
 - Repetición táctica con los dos XV numerados, suplencias, pelota, pases al trío o hacia la punta, evasión, tackle, pérdida de posesión, tries y patadas a los palos. X proviene del motor; ancho y apoyo son una reconstrucción visual.
-- Escudos enlazados a las fichas públicas de URBA. Las 14 URLs respondieron con una imagen en la comprobación. Las camisetas son esquemáticas. La alternativa blanca con V de CUBA está identificada como histórica y enlaza a [la ficha publicada por Delta](https://www.deltarugbyclub.com/team/c-u-b-a-b/).
+- Escudos enlazados a las fichas públicas de URBA. Las 14 URLs respondieron con una imagen en la comprobación. Las camisetas son esquemáticas. La alternativa de Biei usa la foto aportada al proyecto como referencia de los colores, el cuello y la trama. La alternativa blanca con V de CUBA está identificada como histórica y enlaza a [la ficha publicada por Delta](https://www.deltarugbyclub.com/team/c-u-b-a-b/).
 - Planteles de 23 por club. Hay 34 identidades adultas documentadas, con al menos una en cada uno de los 14 clubes. Cada ficha guarda la formación de 2026 y una fuente independiente que acredita adultez o trayectoria. Los nombres restantes y todos los atributos deportivos se simulan. La selección y los atributos del guardado siguen usando los mismos IDs.
 - El servidor de pruebas nativas incluye las dependencias del catálogo y los bonos. La reapertura evita serializar el historial entero por cada comando que reproduce. Verifica el guardado y reconstruye todo el historial desde el comienzo cuando no hay una copia ya verificada en memoria.
 
@@ -31,7 +31,7 @@ Las trayectorias se reconstruyen en `prototypes/a1/playable/match-motion.mjs`. E
 1. Seguir completando planteles cuando existan formaciones recientes y evidencia de adultez. Guardar solo nombre, club, puesto y fuentes.
 2. Incorporar semifinales y final cuando se pueda verificar el reglamento y el desempate de 2027. [URBA publicó el fixture de División Superior](https://urba.org.ar/noticias/fechas-de-inicio-de-los-torneos-2027-de-division-superior-y-divisiones-juveniles). Hasta contar con el reglamento, la carrera termina con la tabla regular.
 3. Incorporar tablas oficiales de URR para Atlético del Rosario y medir equilibrio de los nuevos resultados juveniles y de Primera durante 26 fechas.
-4. Confirmar la alternativa de Buenos Aires CRC y la vigencia en 2027 de la alternativa histórica de CUBA. Para distribuir archivos oficiales de imágenes, primero hace falta autorización de sus titulares.
+4. Confirmar la vigencia en el torneo 2027 de las alternativas de Buenos Aires CRC y CUBA. Para distribuir archivos oficiales de imágenes, primero hace falta autorización de sus titulares.
 
 ## Verificación
 

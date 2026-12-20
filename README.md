@@ -20,7 +20,7 @@ node playable/server.mjs
 
 Abrí `http://127.0.0.1:4173/` en la misma computadora. La demo guarda la carrera en el almacenamiento local del navegador. Para probarla desde un iPhone conectado al mismo Wi-Fi, iniciá el servidor con `URBA_HOST=0.0.0.0` (en PowerShell: `$env:URBA_HOST="0.0.0.0"`) y abrí `http://IP-DE-TU-PC:4173/`. El servidor solo entrega archivos del prototipo; detenelo con Ctrl+C cuando termines.
 
-El modo Top 14 juega las 26 fechas regulares del fixture URBA 2027 con los 14 clubes. Los atributos y marcadores son simulados. La demo clásica mantiene cuatro clubes ficticios y la compatibilidad con sus partidas. [Continuidad y límites del Top 14](docs/TOP14-CONTINUITY.md).
+Las nuevas partidas juegan las 26 fechas regulares del Top 14 del fixture URBA 2027 con sus 14 clubes. Los atributos y marcadores son simulados. Los guardados de la demo clásica se pueden abrir por nombre con **Continuar partida**. [Continuidad y límites del Top 14](docs/TOP14-CONTINUITY.md).
 
 ## Continuar el desarrollo
 

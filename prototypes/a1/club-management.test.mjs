@@ -7,14 +7,16 @@ import {seasonDays,TOP14} from './competition/catalog.mjs';
 import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
 import {matchHighlights,matchClock} from './playable/replay.mjs';
 
-test('clips include the buildup and never bridge a restart or halftime',()=>{
+test('a routine box kick is omitted and the try clip includes buildup and conversion',()=>{
   const frame=(period,seconds,type,extra={})=>({period,clockMs:seconds*1000,x:5300,fromX:5000,events:[{type,...extra}]});
   const frames=[frame(1,0,'RESTART',{kind:'KICKOFF'}),frame(1,399,'BOX_KICK'),
     frame(1,399,'HIGH_BALL'),frame(1,2400,'PERIOD_END'),frame(2,0,'RESTART',{kind:'KICKOFF'}),
     frame(2,29,'PASS',{pattern:'WIDE',actorIds:['10','13']}),frame(2,34,'CARRY',{actorIds:['13']}),
-    frame(2,34,'SCORE',{kind:'TRY',actorIds:['13']}),frame(2,35,'RESTART'),frame(2,2400,'MATCH_END')];
+    frame(2,34,'SCORE',{kind:'TRY',actorIds:['13']}),
+    frame(2,34,'CONVERSION_ATTEMPT',{success:false,actorIds:['10']}),
+    frame(2,35,'RESTART'),frame(2,2400,'MATCH_END')];
   const clips=matchHighlights(frames);
-  assert.deepEqual(clips.map(({start,end})=>[start,end]),[[1,2],[5,7]]);
+  assert.deepEqual(clips.map(({start,end})=>[start,end]),[[5,8]]);
   assert.equal(matchClock(frames[7]),'40:34');
   assert.ok(clips.every(({start,end})=>frames[start].period===frames[end].period));
 });

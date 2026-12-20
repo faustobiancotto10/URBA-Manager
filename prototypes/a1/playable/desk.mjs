@@ -531,7 +531,7 @@ function reportView(ctx) {
   const {scores,clock,sideName,events}=replayDisplay(ctx);
   const live=projectPhase(ctx.report);
   const highlights=ctx.report.highlights.map((item,index)=>`<li>${btn(ctx,
-    `<b>${item.minute}′</b> ${esc(item.title)}<small>${esc(teamName(ctx,item.teamId))}${item.actorId?' · '+esc(playerName(item.actorId)):''}</small>`,
+    `<b>${item.minute}′</b><span class="highlight-copy"><strong>${esc(item.title)}</strong><small>${esc(teamName(ctx,item.teamId))}${item.actorId?' · '+esc(playerName(item.actorId)):''}</small></span>`,
     'replay-highlight',`data-highlight="${index}"`,'subtle')}</li>`).join('');
   const highlightsPanel=section('Momentos destacados',highlights?`<ol class="highlight-list">${highlights}</ol>`:'<p class="muted">El informe no registró jugadas destacadas.</p>');
 

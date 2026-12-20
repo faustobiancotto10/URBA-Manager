@@ -35,11 +35,11 @@ export function matchTimeline(frames){
 }
 
 function highlightFrames(frames){
-  const marks=[],context=new Set();
+  const candidates=[];
   for(let index=0;index<frames.length;index++){
     const frame=frames[index],event=frame.events[0];
     const prior=frames[index-1],previous=prior?.events[0];
-    let start=index,title=null;
+    let start=index,title=null,group='SCORE',importance=0;
     if(event.type==='SCORE'&&event.kind==='TRY'){
       const carry=previous?.type==='CARRY'&&previous.actorIds[0]===event.actorIds[0];
       const gain=carry?Math.abs(prior.x-prior.fromX)/100:0;
@@ -49,22 +49,25 @@ function highlightFrames(frames){
       if(['PASS','OFFLOAD'].includes(setup?.type)&&setup.actorIds[1]===event.actorIds[0])start--;
     }else if(event.type==='EVASION'){
       const gain=previous?.type==='CARRY'?Math.abs(prior.x-prior.fromX)/100:0;
-      if(gain>=6){title='Quiebre de '+Math.round(gain)+' m';start=index-1}
+      if(gain>=10){title='Quiebre de '+Math.round(gain)+' m';start=index-1;group='BREAK';importance=gain}
     }else if(event.type==='GOAL_ATTEMPT'){
       title=event.success?'Penal convertido':'Penal desviado';
       if(previous?.type==='PENALTY_DECISION')start=index-1;
     }else if(event.type==='PENALTY_TOUCH'){
-      title='Penal al touch';
+      const meters=Math.abs(frame.x-frame.fromX)/100;
+      title='Penal al touch';group='TOUCH';importance=meters;
       if(previous?.type==='PENALTY_DECISION')start=index-1;
-    }else if(event.type==='TURNOVER'&&event.reason==='CONTACT_LOSS'){
-      title='Recuperación en el contacto';
+    }else if(event.type==='TURNOVER'&&event.reason==='CONTACT_LOSS'&&Math.min(frame.x,10000-frame.x)<=2200){
+      title='Recuperación cerca del ingoal';group='TURNOVER';importance=5000-Math.min(frame.x,10000-frame.x);
       if(previous?.type==='RUCK')start=index-1;
     }
-    if(!title)continue;
-    marks.push({start,end:index,title,teamId:event.teamId,actorId:event.actorIds[0]??null});
-    // Include the start of the run so a selected highlight can be replayed in context.
-    for(let step=Math.max(0,start-1);step<=index;step++)context.add(step);
-    marks.at(-1).start=Math.max(0,start-1);
+    if(title)candidates.push({start:Math.max(0,start-1),end:index,title,teamId:event.teamId,actorId:event.actorIds[0]??null,group,importance});
   }
+  const best=(group,limit)=>candidates.filter(candidate=>candidate.group===group)
+    .sort((a,b)=>b.importance-a.importance||a.end-b.end).slice(0,limit);
+  const marks=[...candidates.filter(candidate=>candidate.group==='SCORE'),...best('BREAK',4),...best('TOUCH',2),...best('TURNOVER',2)]
+    .sort((a,b)=>a.end-b.end);
+  const context=new Set();
+  for(const mark of marks)for(let step=mark.start;step<=mark.end;step++)context.add(step);
   return {marks,context};
 }

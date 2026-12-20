@@ -208,8 +208,8 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 .my-row{background:#1c43677a}
 .replay-side-panel{display:grid;gap:12px;align-content:start;min-width:0}
 .highlight-list{list-style:none;padding:0;display:grid;gap:6px;max-height:350px;overflow:auto}
-.highlight-list button{width:100%;text-align:left}
-.highlight-list small{display:block;color:var(--muted)}
+.highlight-list button{width:100%;display:grid;grid-template-columns:3ch minmax(0,1fr);justify-items:start;text-align:left}
+.highlight-copy{min-width:0}.highlight-list small{display:block;color:var(--muted)}
 .rugby-dot,.oval-ball{transition:left var(--replay-move,0ms) cubic-bezier(.22,.45,.42,1),top var(--replay-move,0ms) cubic-bezier(.22,.45,.42,1)}
 @media(prefers-reduced-motion:reduce){.rugby-dot,.oval-ball{transition:none}}
 

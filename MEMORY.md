@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Separar el impulso de contacto del desplazamiento libre
+
+La velocidad libre después de sujetar permitía ganar varios metros incluso al perder el contacto. Verificar la trayectoria relativa entre muestras y medir la fase completa, incluida la salida y los apoyos. Para la congestión frente al ingoal reproducir fixture 14, semilla decimal 826, tactical-samples, Territorio. Comprobar alcance inmediato y pelota arriba además de la posición del portador. Ver [v4](docs/MOTOR-XV-V4.md).
+
 ## Medir el avance de la fase completa
 
 El acarreo empieza después del pase. Medir solo los metros del portador ocultaba retrocesos acumulados al distribuir. Comparar rucks retenidos del mismo equipo hasta la próxima patada, cambio de posesión o interrupción, invirtiendo el eje al cambiar de lado. Evaluar el receptor por el puesto que ocupa en el tick de recepción, incluidos los cambios. El primer puesto habilitado del plantel puede ser otro. Correr `node --test collective.test.mjs` desde prototypes/a1.

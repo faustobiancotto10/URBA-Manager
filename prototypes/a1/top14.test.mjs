@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {TOP14,makeEdition,seasonDays} from './competition/catalog.mjs';
 import {createCareerInitial,createVerifier,transition,MANIFEST} from './career/career.mjs';
 import {prepareCommand,prepareNext,initialEnvelope} from './persistence/envelope.mjs';
-import {projectPhase} from './playable/pitch.mjs';
+import {prepareMotion,motionAt,motionStep} from './playable/match-motion.mjs';
 import {clubMedia,documentedPlayers} from './playable/club-media.mjs';
 
 test('Top 14: fixture oficial, fechas libres y fichas separadas de la simulación',()=>{
@@ -60,15 +60,37 @@ test('Top 14: jornada completa, bonos reconstruidos y salto de semana sin fecha'
  assert.equal((await verify(b)).totals.results.length,14);
 });
 
-test('Top 14: el esquema muestra 30 jugadores y una evasión distingue los roles',()=>{
- const teams=[0,1].map((_,i)=>({
-  teamId:'team-'+i,
-  starters:Array.from({length:15},(_,j)=>({playerId:i+'-'+(j+1),position:j+1})),
+test('a break, tackle and contested ruck keep 30 continuous player trajectories',()=>{
+ const teams=[0,1].map(side=>({
+  teamId:'team-'+side,
+  starters:Array.from({length:15},(_,j)=>({playerId:side+'-'+(j+1),position:j+1})),
   bench:[]
  }));
- const phase=projectPhase({teams,index:0,frames:[{period:1,clockMs:10000,x:5700,fromX:5000,teamId:'team-0',
-  priorTeamId:'team-0',events:[{type:'EVASION',teamId:'team-0',actorIds:['0-11'],defenderId:'1-12'}]}]});
- assert.equal(phase.dots.length,30);
- assert.equal(phase.dots.find(p=>p.beaten).key,'1-12');
- assert.equal(phase.dots.find(p=>p.active).key,'0-11');
+ const event=(type,x,fromX,teamId,actorIds,extra={})=>({period:1,clockMs:550000,x,fromX,teamId,
+   priorTeamId:'team-0',events:[{type,teamId,actorIds,...extra}]});
+ const frames=[
+  event('PASS',3200,3200,'team-0',['0-10','0-13'],{pattern:'WIDE'}),
+  event('CARRY',6900,3200,'team-0',['0-13']),
+  event('EVASION',6900,6900,'team-0',['0-13'],{defenderId:'1-12'}),
+  event('TACKLE',6900,6900,'team-1',['1-15'],{carrierId:'0-13',outcome:'GROUNDED'}),
+  event('RUCK',6900,6900,'team-0',['0-13'],{outcome:'LOST'}),
+  event('TURNOVER',6900,6900,'team-1',['1-7'],{reason:'CONTACT_LOSS'})
+ ];
+ const motion=prepareMotion({teams,frames},{start:0,end:5});
+ const runner=sample=>sample.dots.find(dot=>dot.id==='0-13');
+ assert.equal(motion.samples[0].dots.length,30);
+ assert.ok(motion.samples.findLast(item=>item.index===1).ball.x>66);
+ const sidestep=motion.samples.find(item=>item.dots.some(dot=>dot.beaten));
+ assert.ok(sidestep.dots.find(dot=>dot.id==='1-12').beaten);
+ assert.ok(motion.samples.some(item=>item.contest?.lost));
+ for(let i=1;i<motion.samples.length;i++){
+  const previous=motion.samples[i-1],sample=motion.samples[i];
+  for(const [j,dot] of sample.dots.entries()){
+   assert.ok(Math.hypot(dot.x-previous.dots[j].x,dot.y-previous.dots[j].y)<=8.55*motionStep);
+  }
+  assert.ok(Math.hypot(sample.ball.x-previous.ball.x,sample.ball.y-previous.ball.y)<2.3);
+ }
+ const mid=motionAt(motion,motion.duration*.4);
+ assert.ok(runner(mid).x>runner(motion.samples[0]).x+8);
+ assert.ok(motion.duration<25);
 });

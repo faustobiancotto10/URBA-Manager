@@ -1,8 +1,9 @@
 import {openCareer} from '../career/career.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
-import {projectPhase,updatePitch} from './pitch.mjs';
-import {replayDisplay, shell, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
-import {matchTimeline} from './replay.mjs';
+import {bindPitch} from './pitch.mjs';
+import {motionAt,prepareMotion} from './match-motion.mjs';
+import {shell, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
+import {matchHighlights,replayCue} from './replay.mjs';
 import {BREAKAWAY_PHASE_MODEL} from '../sport-validation.mjs';
 
 const app=document.querySelector('#app');
@@ -36,10 +37,12 @@ const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
   idInput:getPref(last)||'',mode:'TOP14',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',penalty:'AUTO',academyFocus:'SKILLS',academyLevel:'M19',academySquad:'A',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
-  shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:2,officialRound:1,officialClub:null
+  shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,replaySpeed:1,officialRound:1,officialClub:null
 };
 let game;
-let replayTimer;
+let replayFrame;
+let drawPitch;
+let displayedCue;
 
 function storedAttempt(id) {
   const raw=getPref(attempts+id);
@@ -61,7 +64,11 @@ function saveAttempt(command) {
 function render(focus) {
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
-  if(ctx.report)updatePitch(app,projectPhase(ctx.report));
+  if(ctx.report?.motion){
+    drawPitch=bindPitch(app,ctx.report.teams);
+    displayedCue=null;
+    paintReplay();
+  }
   if(focus)app.querySelector(focus)?.focus({preventScroll:true});
 }
 
@@ -233,7 +240,7 @@ function command(type,payload) {
 }
 
 function stopReplay() {
-  clearTimeout(replayTimer);
+  cancelAnimationFrame(replayFrame);
   if(ctx.report)ctx.report.running=false;
 }
 
@@ -283,52 +290,65 @@ async function showReport(fixtureId,replay=false) {
   ctx.profile=null;
   await task('Cargando el informe',async()=>{
     const report=await game.matchReport(ctx.view.universeId,fixtureId);
-    const {timeline,half,highlights}=matchTimeline(report.frames);
-    const step=replay?0:timeline.length-1;
-    ctx.report={f,...report,timeline,half,highlights,step,index:timeline[step].index,running:false};
+    const highlights=matchHighlights(report.frames);
+    ctx.report={f,...report,highlights,selected:0,elapsed:0,running:false,motion:null};
+    setReplayClip(0);
     message(replay?'Guardado confirmado':'');
   });
-  if(replay&&ctx.report?.f.fixtureId===fixtureId)startReplay();
+  if(replay&&ctx.report?.f.fixtureId===fixtureId&&!matchMedia('(prefers-reduced-motion: reduce)').matches)startReplay();
   window.scrollTo(0,0);
 }
 
-function replayStep(report,step) {
-  report.step=step;
-  report.index=report.timeline[step].index;
+function setReplayClip(index){
+  const report=ctx.report,highlight=report?.highlights[index];
+  if(!highlight)return false;
+  stopReplay();
+  report.selected=index;
+  report.elapsed=0;
+  report.motion=prepareMotion(report,highlight);
+  return true;
 }
 
-function startReplay(highlightEnd) {
+function paintReplay(){
   const report=ctx.report;
-  const last=report.timeline.length-1;
-  if(report.step===last)replayStep(report,0);
-  const delay=()=>840/ctx.replaySpeed;
+  const sample=motionAt(report.motion,report.elapsed);
+  drawPitch(sample);
+  const range=app.querySelector('#clip-time');
+  range.value=Math.round(report.elapsed*1000);
+  const clock=app.querySelector('#clip-clock');
+  const seconds=report.elapsed.toFixed(1)+' / '+report.motion.duration.toFixed(1)+' s';
+  if(clock.textContent!==seconds)clock.textContent=seconds;
+  if(displayedCue===sample.index)return;
+  displayedCue=sample.index;
+  const {clock:matchTime,score,title,detail,teamId}=replayCue(report,sample.index);
+  app.querySelector('#replay-clock').textContent=matchTime;
+  app.querySelector('#phase-title').textContent=title;
+  app.querySelector('#phase-outcome').textContent=detail;
+  app.querySelector('#replay-side').textContent=ctx.view.clubs.find(c=>c.teamId===teamId)?.name??'';
+  app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
+}
+
+function replayButton(){
+  const button=app.querySelector('[data-action="replay-toggle"]');
+  if(button)button.textContent=ctx.report.running?'Pausar':ctx.report.elapsed>=ctx.report.motion.duration?'Volver a ver':'Reproducir';
+}
+
+function startReplay(){
+  const report=ctx.report;
+  if(!report?.motion||report.running)return;
+  if(report.elapsed>=report.motion.duration)report.elapsed=0;
   report.running=true;
-  render('[data-action="replay-toggle"]');
-  const tick=()=>{
+  replayButton();
+  let last=performance.now();
+  const tick=now=>{
     if(ctx.report!==report||ctx.busy||!report.running){stopReplay();return}
-    replayStep(report,report.step+1);
-    if(report.step===last){
-      stopReplay();
-      render('[data-action="replay-toggle"]');
-      return;
-    }
-    const {clock,sideName,events,scores}=replayDisplay(ctx);
-    app.querySelector('#replay-clock').textContent=clock;
-    app.querySelector('#replay-side').textContent=sideName;
-    app.querySelector('#replay-score').textContent=scores[report.f.homeTeamId]+' : '+scores[report.f.awayTeamId];
-    app.querySelector('#replay-events').innerHTML=events;
-    if(report.step>=report.half)app.querySelector('[data-action="replay-half"]').disabled=true;
-    updatePitch(app,projectPhase(report),delay());
-    if(highlightEnd!==undefined&&report.index>=highlightEnd){
-      replayTimer=setTimeout(()=>{
-        stopReplay();
-        app.querySelector('[data-action="replay-toggle"]').textContent='Reproducir';
-      },delay());
-      return;
-    }
-    replayTimer=setTimeout(tick,delay());
+    report.elapsed=Math.min(report.motion.duration,report.elapsed+Math.min(.05,(now-last)/1000)*ctx.replaySpeed);
+    last=now;
+    paintReplay();
+    if(report.elapsed<report.motion.duration)replayFrame=requestAnimationFrame(tick);
+    else{stopReplay();replayButton()}
   };
-  replayTimer=setTimeout(tick,delay());
+  replayFrame=requestAnimationFrame(tick);
 }
 
 async function play(f,manual) {
@@ -410,6 +430,12 @@ function updateAttendance() {
 
 app.addEventListener('input',event=>{
   const input=event.target;
+  if(input.id==='clip-time'&&ctx.report?.motion){
+    stopReplay();
+    ctx.report.elapsed=input.value===input.max?ctx.report.motion.duration:input.valueAsNumber/1000;
+    paintReplay();
+    replayButton();
+  }
   if(input.id==='universe')ctx.idInput=input.value;
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
 });
@@ -485,22 +511,20 @@ app.addEventListener('click',async event=>{
   if(action==='report'){await showReport(button.dataset.fixture);return}
   if(action==='report-back'){toTab(ctx.tab);return}
   if(action==='replay-toggle'){
-    if(ctx.report.running){stopReplay();render('[data-action="replay-toggle"]')}
+    if(ctx.report.running){stopReplay();replayButton()}
     else startReplay();
     return;
   }
-  if(action==='replay-highlight'){
-    const highlight=ctx.report.highlights[Number(button.dataset.highlight)];
-    if(!highlight)return;
-    stopReplay();
-    replayStep(ctx.report,highlight.step);
-    startReplay(highlight.end);
+  if(['replay-highlight','replay-next','replay-prev'].includes(action)){
+    const selected=action==='replay-highlight'?Number(button.dataset.highlight):ctx.report.selected+(action==='replay-next'?1:-1);
+    if(setReplayClip(selected)){
+      render('[data-action="replay-toggle"]');
+      if(action==='replay-highlight'&&matchMedia('(max-width:850px)').matches){
+        app.querySelector('.replay-view').scrollIntoView({block:'start'});
+      }
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)startReplay();
+    }
     return;
-  }
-  if(action==='replay-half'||action==='replay-end'){
-    stopReplay();
-    replayStep(ctx.report,action==='replay-half'?ctx.report.half:ctx.report.timeline.length-1);
-    render('[data-action="replay-toggle"]');return;
   }
   if(ctx.pending||ctx.blocked)return;
   if(action==='academy-level'){

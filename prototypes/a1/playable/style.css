@@ -134,8 +134,6 @@ th{font-weight:550;color:var(--muted);font-size:11px}
 .replay-caption{display:flex;justify-content:space-between;gap:6px;color:#bce6ff;margin:12px 0 6px}
 .replay-pitch{height:clamp(112px,24vw,240px);background:repeating-linear-gradient(90deg,#0f4c42 0 10%,#0d443b 10% 20%);margin-bottom:10px}
 .replay-pitch:before{background:repeating-linear-gradient(90deg,transparent 0 24.5%,#c7eed99d 25%,transparent 25.5% 50%)}
-.ball-track{position:absolute;inset:0 10px;top:50%}.ball{position:absolute;top:0;width:14px;height:14px;border-radius:50%;background:white;box-shadow:0 0 0 3px #051d20a0;transform:translate(-50%,-50%);transition:left 220ms ease-out}
-.ball.sky{background:#7bd0ff}.ball.gold{background:#ffcf70}.ball.mint{background:#9effd9}.ball.violet{background:#d9acff}
 .event-list li{border-top:1px solid var(--line);padding:6px;font-size:12px}.event-list b{color:var(--blue);display:inline-block;width:30px}
 .entry{max-width:1120px;margin:auto;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:34px;padding:35px 25px}
 body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transparent 55%),linear-gradient(118deg,#0d2136,#07111f 62%)}
@@ -175,25 +173,29 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 .kit{margin:0;padding:9px;background:#081725;border:1px solid #28445b;border-radius:8px;text-align:center}
 .kit svg{display:block;width:min(100%,105px);height:auto;margin:5px auto}
 .kit figcaption{margin:7px 0 0;font-size:13px;font-weight:700}
-.replay-pitch{height:clamp(215px,34vw,355px);background:#145143}
+.replay-pitch{height:auto;aspect-ratio:116/74;background:#0e2825;margin:0;display:grid;place-items:center}
 .replay-pitch:before{display:none}
-.phase-field{position:absolute;inset:8px;border:1px solid #b3dcc392;background:repeating-linear-gradient(90deg,#124a3f 0 10%,#165749 10% 20%);overflow:hidden}
-.phase-field:before,.phase-field:after{content:"";width:8%;height:100%;position:absolute;top:0;background:#224b45}
-.phase-field:before{left:0}.phase-field:after{right:0}
-.field-line{height:100%;position:absolute;border-left:1px solid #c3e7cdb5;z-index:1}
-.line-8{left:8%}.line-22{left:26%;border-left-style:dashed}.line-40{left:42%;border-left-style:dashed}
-.line-50{left:50%}.line-60{left:58%;border-left-style:dashed}.line-78{left:74%;border-left-style:dashed}.line-92{left:92%}
-.posts{height:16%;width:6px;border:1px solid #f5fbf2;border-inline-end:0;position:absolute;top:42%;z-index:1}.posts.left{left:7%}.posts.right{right:7%;transform:scaleX(-1)}
-.half-dot{position:absolute;left:calc(50% - 2px);top:calc(50% - 2px);height:4px;width:4px;background:white;border-radius:50%}
-.rugby-dot{position:absolute;width:clamp(13px,1.72vw,23px);height:clamp(13px,1.72vw,23px);transform:translate(-50%,-50%);z-index:2;border-radius:50%;display:grid;place-items:center;background:var(--home-dot,#7bd0ff);color:#101a2c;border:1px solid #142736;box-shadow:0 2px 3px #03170f80;transition:left .28s ease,top .28s ease;font-size:clamp(8px,1vw,11px);line-height:1}
-.rugby-dot.away{background:var(--away-dot,#ef8965);border:1px dashed #182438}.rugby-dot.in-play{z-index:3;box-shadow:0 0 0 2px #fff,0 3px 10px #122b27}.rugby-dot.beaten{opacity:.53;transform:translate(-50%,-50%) rotate(25deg)}
-.oval-ball{position:absolute;width:14px;height:8px;transform:translate(-50%,-50%) rotate(-26deg);z-index:4;background:#fff5cf;border:1px solid #493425;border-radius:65% 45%;box-shadow:0 1px 4px #0a2723;transition:left .26s ease,top .26s ease}
-.oval-ball::after{content:"";position:absolute;width:6px;border-top:1px solid #5b442e;left:3px;top:3px}
-.kick-flight{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
-.kick-flight path{fill:none;stroke:#fff5cf;stroke-width:2;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.phase-field{display:block;width:100%;height:auto;overflow:visible}
+.grass-base{fill:#195748}.grass-stripe{fill:#225f4f}.in-goal{fill:#103f37}
+.field-drawing{color:#d7efdb;stroke:currentColor;stroke-width:.24;fill:none;opacity:.75}
+.field-drawing .dash-line{stroke-dasharray:1.5 1.25;opacity:.78}
+.field-drawing text{fill:currentColor;stroke:none;text-anchor:middle;font:2px system-ui}
+.rugby-dot{color:var(--home-dot,#7bd0ff)}
+.rugby-dot.away{color:var(--away-dot,#eea56e)}
+.runner-body{fill:currentColor;stroke:#0b2929;stroke-width:.23}
+.away .runner-body{stroke-dasharray:.62 .25}
+.rugby-dot text{fill:#071d25;font:800 1.9px system-ui;text-anchor:middle;dominant-baseline:middle}
+.runner-halo{fill:none;stroke:none;stroke-width:.34}
+.in-play .runner-halo{stroke:#f9f2d3}
+.beaten{opacity:.48}.on-ground .runner-body{rx:2.13;ry:1.12;opacity:.7}
+.in-contact .runner-body{stroke:#fae3a3;stroke-width:.35}
+.ball-shadow{fill:#0a211c;opacity:.66}
+.rugby-ball ellipse{fill:#fff3d1;stroke:#6d5237;stroke-width:.25}.rugby-ball path{stroke:#705239;stroke-width:.22}
+.contest-mark{fill:#b9edd52c;stroke:#cbe8d2;stroke-width:.32;stroke-dasharray:.8 .62}
+.contest-mark.lost{stroke:#ffd490;fill:#ffe09829}
 .academy-promotion{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
-.pitch-overlay{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;border:1px solid #d6f1e3;background:#10263ff0;padding:3px 8px;font-weight:800;border-radius:4px;pointer-events:none}
-.pitch-overlay:empty{display:none}.phase-note{display:grid;gap:3px;margin:8px 0;color:#e1f5ff}.phase-note span{color:var(--muted);font-size:12px}
+.phase-note{display:grid;gap:3px;margin:10px 0;color:#e1f5ff;min-height:42px}
+.phase-note span{color:var(--muted);font-size:12px}
 @media(max-width:680px){.club-identity>.real-crest{display:none}.real-crest.large{width:40px;height:47px}.club-options{max-height:205px}}
 
 .finance-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -210,7 +212,14 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
 .highlight-list{list-style:none;padding:0;display:grid;gap:6px;max-height:350px;overflow:auto}
 .highlight-list button{width:100%;display:grid;grid-template-columns:3ch minmax(0,1fr);justify-items:start;text-align:left}
 .highlight-copy{min-width:0}.highlight-list small{display:block;color:var(--muted)}
-.rugby-dot,.oval-ball{transition:left var(--replay-move,0ms) cubic-bezier(.22,.45,.42,1),top var(--replay-move,0ms) cubic-bezier(.22,.45,.42,1)}
-@media(prefers-reduced-motion:reduce){.rugby-dot,.oval-ball{transition:none}}
+.highlight-list button[aria-current="true"]{background:#254e72;border-color:#79bce8}
+.clip-controls{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.clip-scrubber{display:flex;gap:10px;align-items:center;margin:12px 0 8px}
+.clip-scrubber input{flex:1;min-width:0;accent-color:#8fd4ff}
+.clip-scrubber output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.match-final{display:flex;justify-content:space-between;align-items:center;margin:9px 0 0;color:var(--muted);font-size:.82rem}
+.replay-score>span{min-width:0}
+@media(max-width:850px){.replay-layout{grid-template-columns:minmax(0,1fr)}.highlight-list{max-height:260px}}
+@media(max-width:520px){.replay-score>span{font-size:.69rem}.replay-layout>.panel{padding:10px}.clip-controls .subtle{font-size:.76rem}.rugby-dot text{font-size:2.5px}}
 
 .form-reference{margin:10px 0;padding:10px 14px;border:1px solid var(--border,#25425a);border-radius:8px;background:#0e1c2c}.form-reference summary{cursor:pointer}

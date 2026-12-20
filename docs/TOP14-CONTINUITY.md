@@ -20,6 +20,12 @@ Rama `corcho/playable-consolidation`, [PR #24](https://github.com/faustobiancott
 - La economía simula un presupuesto del área de rugby amateur en ARS con una escala fija de 100.000 por unidad del registro de la partida. La [referencia de aranceles del CASI](https://www.casi.org.ar/tarifas/) informa la magnitud aproximada de los aportes por jugador. La caja, el patrocinio y los gastos son supuestos del juego. Las cifras son nominales. Las nóminas y el inventario reales de Staff e Instalaciones siguen pendientes.
 - `urba-top14-2027-rated-v1` incorpora las valoraciones de Primera a nuevas partidas. El catálogo anterior sigue disponible para reconstruir guardados. `rugby-phases-v3` se registra por partido y agrega escapadas. Los destacados conservan los tries y penales a los palos, y seleccionan los quiebres más largos y recuperaciones cerca del ingoal a partir del registro confirmado. El apoyo lateral y la animación siguen siendo aproximaciones visuales.
 
+## Centro de partido
+
+Los clips se eligen de los eventos confirmados. Tienen un reloj propio y muestran el tiempo del partido como referencia. Entre los destacados están los tries, penales, quiebres, tríos, ataques de backs, descargas, tackles positivos y recuperaciones. La pantalla usa muestreo a 30 Hz y anima con el reloj del navegador. La posición y la velocidad de cada jugador persisten entre acciones del mismo clip. Fuera de él, las estadísticas y el resultado se consultan directamente.
+
+Las trayectorias se reconstruyen en `prototypes/a1/playable/match-motion.mjs`. El juego toma del motor el orden, el equipo, los actores, la posesión, el avance y el resultado. El movimiento lateral, los apoyos y la duración de cada acción se representan en la interfaz. Una pérdida en el ruck puede mostrarse como pesca ilustrada. El registro actual identifica la recuperación en el contacto y aún no detalla la técnica. Las referencias de diseño son [los tríos de forwards de World Rugby](https://www.world.rugby/news/483679/attacking-structure-how-pods-gain-the-hard-yards), [la entrada al breakdown](https://passport.world.rugby/injury-prevention-and-risk-management/breakdown-ready/breakdown-laws-dos-and-donts/) y [el pase por detrás en el 1-3-3-1](https://www.rugbycoachweekly.net/tactics/attack-tactics/the-1-3-3-1-attacking-framework).
+
 ## Próximos pasos
 
 1. Seguir completando planteles cuando existan formaciones recientes y evidencia de adultez. Guardar solo nombre, club, puesto y fuentes.

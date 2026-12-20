@@ -1,0 +1,315 @@
+// Presentation clock and field geometry in seconds and metres. The match log supplies
+// possession, actors, longitudinal movement and outcome. Lateral routes are staged here.
+export const motionStep=1/30;
+const width=70;
+const lanes=[0,24,29,34,39,44,13,57,49,32,39,5,44,52,65,35];
+const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
+const mix=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t*t*(3-2*t);
+const point=(x,y)=>({x:clamp(x,-6,106),y:clamp(y,2,width-2)});
+const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const dirFor=(side,period)=>(side===0)===(period===1)?1:-1;
+const kickTypes=new Set(['KICK','BOX_KICK','PENALTY_TOUCH','GOAL_ATTEMPT','CONVERSION_ATTEMPT']);
+const goalKicks=new Set(['GOAL_ATTEMPT','CONVERSION_ATTEMPT']);
+const pods=[[1,2,4],[3,5,8]];
+const ballAt=(player,dir)=>({x:player.x+.82*dir,y:player.y+.55,height:0});
+
+function formation(player,anchor,attacking,period){
+  const {slot,side}=player,dir=dirFor(side,period);
+  let y=dir>0?lanes[slot]:width-lanes[slot];
+  let depth;
+  if(attacking){
+    const trio=pods.find(group=>group.includes(slot));
+    if(trio){
+      const channel=trio===pods[0]?-1:1;
+      y=anchor.y*.38+35*.62+channel*12+(trio.indexOf(slot)-1)*4;
+      depth=3+Math.abs(trio.indexOf(slot)-1)*1.4;
+    }else if(slot===9){y=anchor.y-3*dir;depth=3}
+    else if(slot===10){y=anchor.y+9*dir;depth=7}
+    else if(slot===15){y=anchor.y*.38+35*.62;depth=16}
+    else depth=slot<=8?6:slot===11||slot===14?7:9+(slot-12)*2;
+  }else{
+    // Drift across the channel while keeping the far wing and a deeper sweeper.
+    y=mix(y,anchor.y,slot===11||slot===14?.13:.29);
+    depth=slot===15?17:slot===11||slot===14?7:4+(slot%3)*1.4;
+  }
+  return point(anchor.x-dir*depth,y);
+}
+
+function firstOwner(frame){
+  const event=frame.events[0];
+  if(event.type==='TACKLE')return event.carrierId;
+  return event.actorIds?.[0]??null;
+}
+
+function avatars(report,start){
+  const players=report.teams.flatMap(({starters},side)=>starters.map(({playerId:id,position:slot})=>
+    ({id,slot,side,number:slot,key:side+'-'+slot,x:0,y:0,vx:0,vy:0,hold:null})));
+  for(let i=0;i<start;i++){
+    const event=report.frames[i].events[0];
+    if(event.type!=='SUBSTITUTION')continue;
+    const side=report.teams.findIndex(team=>team.teamId===event.teamId);
+    const player=players.find(p=>p.slot===event.position&&p.side===side);
+    if(player){
+      player.id=event.actorIds[1];
+      const bench=report.teams[side].bench.findIndex(p=>p.playerId===player.id);
+      if(bench>=0)player.number=16+bench;
+    }
+  }
+  return players;
+}
+
+function steer(player,target,pace){
+  const dx=target.x-player.x,dy=target.y-player.y;
+  const distance=Math.hypot(dx,dy)||1;
+  const speed=Math.min(pace,distance*4.8);
+  const vx=dx/distance*speed,vy=dy/distance*speed;
+  const accel=11*motionStep,change=Math.hypot(vx-player.vx,vy-player.vy)||1;
+  player.vx+=(vx-player.vx)*Math.min(1,accel/change);
+  player.vy+=(vy-player.vy)*Math.min(1,accel/change);
+  player.x=clamp(player.x+player.vx*motionStep,-7,107);
+  player.y=clamp(player.y+player.vy*motionStep,1.8,68.2);
+}
+
+function moveTo(p,target,pace){
+  return p?gap(p,target)/pace:0;
+}
+
+export function prepareMotion(report,clip){
+  const {frames,teams}=report,first=frames[clip.start],period=first.period;
+  const sideOf=id=>teams.findIndex(team=>team.teamId===id);
+  const players=avatars(report,clip.start);
+  const byId=new Map(players.map(p=>[p.id,p]));
+  const get=id=>byId.get(id);
+  let owner=get(firstOwner(first));
+  let attacking=owner?.side??Math.max(0,sideOf(first.priorTeamId??first.teamId));
+  let direction=dirFor(attacking,period);
+  let ball={...point(first.fromX/100,first.events[0].type==='LINEOUT'?4:35),height:0};
+  let contact=null,pattern=null,samples=[];
+  if(owner&&owner.slot!==9)ball.y=clamp(direction>0?lanes[owner.slot]:width-lanes[owner.slot],8,62);
+  for(const player of players)Object.assign(player,formation(player,ball,player.side===attacking,period));
+  if(owner){Object.assign(owner,ball);ball=ballAt(owner,direction)}
+  function record(index,highlights,beaten,contest){
+    samples.push({
+      index,ball:{...ball},contest,
+      dots:players.map(({key,id,number,x,y,hold})=>({key,id,number,x,y,hold,active:highlights.has(id),beaten:id===beaten}))
+    });
+  }
+  record(clip.start,new Set(owner?[owner.id]:[]),null,null);
+
+  for(let index=clip.start;index<=clip.end;index++){
+    const frame=frames[index],event=frame.events[0],type=event.type;
+    const next=frames[index+1]?.period===period?frames[index+1].events[0]:null;
+    const after=frames[index+2]?.period===period?frames[index+2].events[0]:null;
+    const sameSide=sideOf(event.teamId);
+    const actor=get(event.actorIds?.[0]),receiver=get(event.actorIds?.[1]);
+    const beat=get(type==='EVASION'?event.defenderId:next?.type==='EVASION'?next.defenderId:null);
+    const tackler=get(type==='TACKLE'?actor?.id:next?.type==='TACKLE'?next.actorIds[0]:next?.type==='EVASION'&&after?.type==='TACKLE'?after.actorIds[0]:null);
+    const start={...ball};
+    const endX=frame.x/100;
+    const carrier=type==='TACKLE'?get(event.carrierId)??owner:actor??owner;
+    const rally=type==='CARRY'||type==='TACKLE'||type==='EVASION';
+    const passing=(type==='PASS'||type==='OFFLOAD')&&actor&&receiver;
+    const kicking=kickTypes.has(type)&&actor;
+    const flightReceiver=get(next?.actorIds?.[0]);
+    const highlights=new Set(event.actorIds??[]);
+    const plans=new Map();
+    let seconds=.7,release=0,land=null,contested=null,passTarget=null,runner=null;
+    let stageStart=0,impact=0;
+    const direct=(p,target,pace=6.2)=>{if(p)plans.set(p,{target,pace})};
+    if(type==='PASS'&&event.pattern)pattern=event.pattern;
+    if(passing){
+      const selection=receiver.slot;
+      const sign=(receiver.y>=actor.y?1:-1);
+      const y=selection===9?actor.y+sign*4
+        :pattern==='POD'&&selection<=8?actor.y+sign*9
+        :pattern==='WIDE'?mix(actor.y,direction>0?lanes[selection]:width-lanes[selection],.72)
+        :actor.y+sign*7;
+      const depth=type==='OFFLOAD'?1.2:pattern==='WIDE'&&(selection===13||selection===15)?6.3:2.3;
+      passTarget=point(actor.x-direction*depth,y);
+      seconds=clamp(.55+moveTo(receiver,passTarget,6.7)+gap(actor,passTarget)/28,1.05,4.1);
+      release=clamp(1-gap(actor,passTarget)/(23*seconds)-.12,.28,.78);
+      direct(receiver,passTarget,6.8);
+      actor.hold=null;
+      direct(actor,point(actor.x+direction*.55,actor.y),3.2);
+      if(pattern==='WIDE'){
+        const decoy=players.find(p=>p.side===actor.side&&p.slot===12&&p!==actor&&p!==receiver);
+        direct(decoy,point(actor.x+direction*1.8,actor.y+sign*5),6.2);
+        const sweep=players.find(p=>p.side===actor.side&&p.slot===15&&p!==actor&&p!==receiver);
+        direct(sweep,point(passTarget.x-direction*4,passTarget.y+sign*7.5),6.7);
+      }
+    }else if(type==='CARRY'&&carrier){
+      const openSide=carrier.y>45?-1:carrier.y<25?1:carrier.slot%2?1:-1;
+      let lane=carrier.y+openSide*(beat?5.8:pattern==='WIDE'?(carrier.slot===12?-3.5:5):.9);
+      if(pattern==='POD')lane=mix(lane,35,.15);
+      const target=point(endX,lane);
+      const startRun={x:carrier.x,y:carrier.y};
+      const dominant=next?.type==='TACKLE'&&next.outcome==='DOMINANT';
+      const contactX=dominant?endX+direction*1.9:endX;
+      const bend=point(mix(startRun.x,contactX,.48),startRun.y+openSide*(beat?-.8:pattern==='WIDE'?2.8:0));
+      runner={player:carrier,target:point(contactX,target.y),start:startRun,bend};
+      seconds=clamp(.46+(gap(startRun,bend)+gap(bend,runner.target))/(carrier.slot>=11?6.8:5.8),1.15,9.2);
+      direct(carrier,runner.target,carrier.slot>=11?8.4:7.1);
+      if(beat)direct(beat,point(bend.x+direction*1.3,bend.y-openSide*1.3),6.4);
+      if(tackler)direct(tackler,point(contactX+direction*1.25,target.y-openSide*1.4),7.4);
+      owner=carrier;
+      contact=null;
+    }else if(type==='TACKLE'&&carrier&&tackler){
+      const held=event.outcome==='HELD';
+      const lane=carrier.y;
+      const meeting=point(carrier.x+direction*.5,lane);
+      const tacklePoint=point(endX-direction*.1,lane);
+      seconds=clamp(.62+moveTo(tackler,meeting,7.4),.85,3.3);
+      direct(tackler,point(tacklePoint.x+direction*1.1,lane-1.2),7.4);
+      direct(carrier,tacklePoint,4.5);
+      impact=clamp(moveTo(tackler,meeting,7.4)/seconds,.32,.77);
+      contact=held?null:{x:endX,y:lane,carrier,tackler};
+      highlights.add(carrier.id);
+    }else if(type==='RUCK'){
+      if(!contact)contact={...point(endX,ball.y),carrier:owner,tackler:null};
+      const clean=players.filter(p=>p.side===attacking&&p!==contact.carrier&&p.slot!==9)
+        .sort((a,b)=>gap(a,contact)+(a.slot>8?4:0)-gap(b,contact)-(b.slot>8?4:0)).slice(0,2);
+      const guard=players.find(p=>p.side===attacking&&p.slot===9&&p!==contact.carrier);
+      const turnover=next?.type==='TURNOVER'&&next.reason==='CONTACT_LOSS'?get(next.actorIds[0]):null;
+      const entry=point(contact.x-direction*2.9,contact.y);
+      seconds=clamp(.85+Math.max(...clean.map(p=>moveTo(p,entry,6)),0),1.6,3.8);
+      clean.forEach((p,i)=>direct(p,point(entry.x,entry.y+(i?1.65:-1.65)),6.2));
+      direct(guard,point(entry.x-direction*2.2,entry.y+1.8),5.7);
+      direct(contact.tackler,point(entry.x+direction*4.8,entry.y-4),3.7);
+      if(turnover){
+        direct(turnover,point(contact.x+direction*1.05,contact.y),6.9);
+        highlights.add(turnover.id);
+      }
+      contested={x:contact.x,y:contact.y,lost:!!turnover};
+      owner=null;
+    }else if(type==='TURNOVER'&&actor){
+      direct(actor,point(endX,ball.y),7.5);
+      stageStart=moveTo(actor,ball,7.5);
+      seconds=clamp(stageStart+.98,1.0,7);
+    }else if(kicking){
+      const dir=dirFor(actor.side,period);
+      const touch=event.outcome==='TOUCH'||type==='PENALTY_TOUCH';
+      land=goalKicks.has(type)?point(dir>0?104:-4,event.success?35:43):
+        point(endX,touch?(ball.y>35?69:1):mix(ball.y,35,.55));
+      if(touch)land.y=ball.y>35?69:1;
+      const launch=point(frame.fromX/100-dir*.6,goalKicks.has(type)?clamp(ball.y,9,61):ball.y);
+      const prep=.35+moveTo(actor,launch,6.2);
+      direct(actor,launch,6.8);
+      const landing=type==='BOX_KICK'||next?.type==='TURNOVER'?flightReceiver:null;
+      const flight=clamp(.38+gap(ball,land)/18,1.1,3.4);
+      const pursuit=landing?moveTo(landing,land,7.6)+.48:0;
+      seconds=clamp(Math.max(prep+flight,pursuit),1.6,7.7);
+      release=Math.max(.16,1-flight/seconds);
+      if(landing){
+        direct(landing,point(land.x,land.y),7.6);
+        direct(get(next?.contenderId),point(land.x+dir*1.6,land.y+1.3),7.6);
+      }
+    }else if(type==='HIGH_BALL'&&actor){
+      direct(actor,point(endX,ball.y),7.8);
+      direct(get(event.contenderId),point(endX+direction*1.15,ball.y+1.25),7.4);
+      stageStart=moveTo(actor,ball,7.4)+.18;
+      seconds=clamp(stageStart+.62,1,4.4);
+    }else if(type==='SCORE'&&event.kind==='TRY'&&actor){
+      direct(actor,point(endX+direction*1.5,actor.y),4.6);
+      seconds=1.3;
+    }else if(type==='LINEOUT'&&actor){
+      direct(actor,point(endX,ball.y<35?8:62),6.6);seconds=1.25;
+    }else if(type==='EVASION'&&actor){
+      direct(actor,point(endX,actor.y+actor.vy*.14),5.5);seconds=.47;
+    }
+
+    if(rally&&carrier)highlights.add(carrier.id);
+    const count=Math.ceil(seconds/motionStep);
+    let throwFrom=start;
+    for(let step=1;step<=count;step++){
+      const t=step/count,time=step*motionStep;
+      const fieldAnchor=owner&&!land&&!contact?owner:ball;
+      for(const player of players){
+        const plan=plans.get(player);
+        const support=!plan&&passing&&pattern==='POD'&&pods.find(group=>group.includes(receiver.slot)&&group.includes(player.slot))&&player.side===actor.side;
+        let target=plan?.target??formation(player,fieldAnchor,player.side===attacking,period);
+        let pace=plan?.pace??(player.side===attacking?4.2:4.7);
+        if(support){
+          target=point(passTarget.x-direction*2.2,passTarget.y+(player.slot<receiver.slot?-4.5:4.5));
+          pace=5.5;
+        }
+        if(player===runner?.player){
+          // Ease into the change of angle without holding or resetting the runner's velocity.
+          const a=runner.start,b=runner.bend,c=runner.target;
+          const progress=clamp(t*1.25,0,1);
+          target=point(mix(mix(a.x,b.x,progress),mix(b.x,c.x,progress),progress),
+            mix(mix(a.y,b.y,progress),mix(b.y,c.y,progress),progress));
+        }
+        if(player===beat&&step>count*.52)target=point(player.x+direction*.22,player.y);
+        if(player===contact?.carrier&&type==='RUCK')target=point(contact.x,contact.y);
+        if(!plan&&!support){
+          // Give off-ball runners room without shifting the contact or the ball carrier.
+          for(const other of players)if(other!==player&&gap(player,other)<2.6){
+            target=point(target.x,target.y+(player.y>=other.y?1:-1)*1.5);
+          }
+        }
+        steer(player,target,pace);
+      }
+      if(type==='TACKLE'&&t>=impact&&event.outcome!=='HELD'&&carrier&&tackler){
+        carrier.hold='down';tackler.hold='tackle';
+      }
+      if(passing){
+        const progress=ease(clamp((t-release)/(1-release),0,1));
+        if(!progress){
+          const grip=ballAt(actor,direction),gather=ease(clamp(t/release,0,1));
+          throwFrom={x:mix(start.x,grip.x,gather),y:mix(start.y,grip.y,gather)};
+        }
+        const catchAt=ballAt(receiver,direction);
+        ball={x:mix(throwFrom.x,catchAt.x,progress),y:mix(throwFrom.y,catchAt.y,progress),height:Math.sin(Math.PI*progress)*.95};
+      }else if(land){
+        const progress=clamp((t-release)/(1-release),0,1);
+        if(!progress){
+          const foot=ballAt(actor,dirFor(actor.side,period)),gather=ease(clamp((t/release-.55)/.45,0,1));
+          throwFrom={x:mix(start.x,foot.x,gather),y:mix(start.y,foot.y,gather)};
+        }
+        ball={x:mix(throwFrom.x,land.x,progress),y:mix(throwFrom.y,land.y,progress),
+          height:Math.sin(Math.PI*progress)*(type==='BOX_KICK'?6.5:5.5)};
+      }else if(type==='RUCK'&&contact){
+        const p=contact.carrier??contact;
+        ball={x:mix(start.x,p.x-direction*.85,ease(t)),y:mix(start.y,p.y+.58,ease(t)),height:0};
+      }else if((type==='TURNOVER'||type==='HIGH_BALL'||type==='LINEOUT')&&actor){
+        const progress=ease(clamp((time-stageStart)/.55,0,1));
+        const target=ballAt(actor,dirFor(actor.side,period));
+        ball={x:mix(start.x,target.x,progress),y:mix(start.y,target.y,progress),height:0};
+      }else if(owner){
+        const held=ballAt(owner,direction);
+        const blend=ease(clamp(time/.2,0,1));
+        ball={x:mix(start.x,held.x,blend),y:mix(start.y,held.y,blend),height:0};
+      }
+      if(type==='RUCK'&&t>.65&&contact?.tackler)contact.tackler.hold=null;
+      if(type==='RUCK'&&t>.86&&contact?.carrier)contact.carrier.hold=null;
+      record(index,highlights,beat&&t>.5?beat.id:null,contested);
+    }
+    if(passing)owner=receiver;
+    if(kicking)owner=null;
+    if(type==='TURNOVER'||type==='HIGH_BALL'||type==='LINEOUT'){
+      if(contact?.carrier)contact.carrier.hold=null;
+      if(contact?.tackler)contact.tackler.hold=null;
+      owner=actor;
+      attacking=actor?.side??(sameSide<0?attacking:sameSide);
+      direction=dirFor(attacking,period);
+      contact=null;
+      pattern=null;
+    }
+    if(type==='SCORE'&&event.kind==='TRY'){
+      owner=null;
+      if(actor)actor.hold='down';
+    }
+  }
+  const last=samples.at(-1);
+  for(let i=0;i<15;i++)samples.push(last);
+  return {samples,duration:(samples.length-1)*motionStep};
+}
+
+export function motionAt(motion,seconds){
+  const tick=clamp(seconds/motionStep,0,motion.samples.length-1);
+  const i=Math.floor(tick),t=tick-i,a=motion.samples[i],b=motion.samples[i+1]??a;
+  const between=(left,right)=>({...left,x:mix(left.x,right.x,t),y:mix(left.y,right.y,t)});
+  return {...a,ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
+    dots:a.dots.map((dot,index)=>between(dot,b.dots[index]))};
+}

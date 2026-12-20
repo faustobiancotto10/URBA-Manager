@@ -5,7 +5,7 @@ import {createCareerInitial,createVerifier,transition,MANIFEST} from './career/c
 import {simulateMatch} from './match/engine.mjs';
 import {academyLeague,setYouthPath} from './players/academy-league.mjs';
 import {urbaForm} from './competition/urba-ratings.mjs';
-import {matchTimeline} from './playable/replay.mjs';
+import {matchHighlights} from './playable/replay.mjs';
 import {academyReadModel} from './players/academy.mjs';
 import {preparePlayerFixture} from './players/cycle.mjs';
 import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
@@ -140,13 +140,13 @@ test('a logged breakaway has a playable highlight from before the run',async()=>
     x:event.fieldAfter.x,fromX:event.fieldBefore.x,period:event.period,clockMs:event.clockMs,
     events:[{type:event.type,teamId:event.teamId,actorIds:event.actorIds,...event.payload}]
   }));
-  const {timeline,highlights}=matchTimeline(frames);
+  const highlights=matchHighlights(frames);
   const run=highlights.find(item=>item.title.startsWith('Escapada de '));
   assert.ok(run,'the fixed fixture has a long carry ending in a try');
   assert.equal(frames[run.end].events[0].kind,'TRY');
-  assert.ok(timeline[run.step].index<run.end-1);
-  assert.ok(highlights.filter(item=>item.group==='BREAK').length<=4);
-  assert.ok(highlights.filter(item=>item.group==='TURNOVER').length<=2);
+  assert.ok(run.start<run.end-1);
+  assert.ok(highlights.filter(item=>item.group==='break').length<=4);
+  assert.ok(highlights.filter(item=>item.group==='steal').length<=2);
   assert.equal(highlights.filter(item=>frames[item.end].events[0].kind==='TRY').length,
     game.events.filter(event=>event.type==='SCORE'&&event.payload.kind==='TRY').length);
 });

@@ -63,12 +63,13 @@ export const clubMedia = {
       [
         "#ecc341",
         "#2c5395",
-        "hoops"
+        "hoops-trim"
       ],
       [
         "#ffffff",
         "#2c5395",
-        "trim"
+        "dual-trim",
+        "#ecc341"
       ]
     ],
     "source": "https://urba.org.ar/clubes/regatas-bella-vista"
@@ -99,12 +100,14 @@ export const clubMedia = {
       [
         "#7b203d",
         "#e77f2d",
-        "trim"
+        "trim-mark",
+        "#e7b52d"
       ],
       [
         "#f5f6f0",
         "#7b203d",
-        "trim"
+        "trim-mark",
+        "#7b203d"
       ]
     ],
     "source": "https://urba.org.ar/clubes/newman"
@@ -117,7 +120,8 @@ export const clubMedia = {
       [
         "#254983",
         "#b6334d",
-        "halves"
+        "halves-trim",
+        "#f4f4ee"
       ],
       [
         "#f4f4ee",
@@ -191,7 +195,8 @@ export const clubMedia = {
       [
         "#f3f4ef",
         "#298658",
-        "trim"
+        "dual-trim",
+        "#1964a4"
       ]
     ],
     "source": "https://urba.org.ar/clubes/san-cirano"
@@ -209,7 +214,8 @@ export const clubMedia = {
       [
         "#f7f7f0",
         "#6bbce8",
-        "trim"
+        "sleeves",
+        "#b64052"
       ]
     ],
     "source": "https://urba.org.ar/clubes/atletico-del-rosario"

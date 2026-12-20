@@ -20,3 +20,13 @@ Los nuevos partidos dirigidos usan el perfil `rugby-phases-v2`. Incluye cajones 
 En 36 partidos sintéticos con consigna automática, el nuevo perfil promedió 58,2 puntos, 8,4 tries, 10,1 cajones, 17,1 pases en el contacto y 23,5 tackles dominantes por partido. El perfil anterior promedió 75,9 puntos en las mismas combinaciones de fixtures y semillas. La muestra orienta el ajuste y no establece realismo validado.
 
 Pruebas de referencia: `npm run check` desde `prototypes/a1` y `node playable/browser-check.mjs` con Chromium. La prueba del Top 14 juega dos fechas M19, promueve un jugador, reabre el guardado y confirma que entra en el selector del XV.
+
+## Gestión formativa y economía
+
+Rama `corcho/club-formativo`, basada en la demo publicada `435a626`. La repetición recorre los minutos 1 a 80. Las acciones importantes se presentan en orden y se conservan los saltos al entretiempo y al final. El registro completo sigue siendo la fuente del marcador y de las estadísticas.
+
+M15, M16, M17 y M19 tienen sus propios planteles ficticios, entrenamientos y resultados. Se usa el calendario de Primera como base para los partidos juveniles de la simulación. M19 conserva la promoción a Primera desde los 18 años y tras dos partidos. En M15 se incorpora un jugador por mes, con nivel influido por la escuela y la reputación del club.
+
+Finanzas usa créditos del juego. La escuela, el patrocinio local, las jornadas comunitarias y las mejoras del predio cambian la caja, la reputación o los cargos e ingresos mensuales. La economía se inicia al usarla o al cerrar una fecha con la interfaz actual. Las decisiones y la contabilidad son reproducibles al reabrir la carrera.
+
+Se contrastaron los esquemas de camisetas con las fichas de clubes y sus fuentes. Se corrigieron detalles de Regatas, San Luis, Newman, San Cirano y Atlético del Rosario. La alternativa de CUBA sigue rotulada como histórica. La memoria del BACRC documenta la titular azul con león rojo. La alternativa 2027 sigue pendiente.

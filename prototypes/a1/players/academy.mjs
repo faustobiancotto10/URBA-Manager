@@ -1,6 +1,7 @@
 import {deriveStream} from '../deterministic.ts';
 import {seasonDays} from '../competition/catalog.mjs';
 
+export const ACADEMY_LEVELS=['M15','M16','M17','M19'];
 const attributes=['carry','defense','passing','goalKicking','kicking','ruck'];
 const focuses={
   CONTACT:['carry','ruck'],
@@ -12,22 +13,24 @@ const surnames=['Arrieta','Gadea','Roldán','Morales','Funes','Blanco','Coria','
 const requireThat=(condition,code)=>{if(!condition)throw Error(code)};
 
 export function academyName(id){
-  const match=/^(.+-first)-m19-\d{4}-p(\d{2})$/.exec(id);
+  const match=/^(.+-first)-m(15|16|17|19)-(\d{4})(?:-r(\d{2}))?-p(\d{2})$/.exec(id);
   if(!match)return null;
-  const shift=Array.from(match[1]).reduce((count,letter)=>count+letter.charCodeAt(0),0);
-  const index=Number(match[2])-1;
+  const shift=Array.from(match[1]).reduce((count,letter)=>count+letter.charCodeAt(0),0)+Number(match[2])-19+(Number(match[4]??0)*3);
+  const index=Number(match[5])-1;
   if(index<0||index>=firstNames.length)return null;
-  return firstNames[(index+shift)%15]+' '+surnames[(index*7+shift)%15];
+  return firstNames[(index+shift+15)%15]+' '+surnames[(index*7+shift+15)%15];
 }
 
-function academy(state,edition,teamId){
-  if(state.academy)return state.academy;
-  const seed=Number.parseInt(state.seed.slice(0,8),16);
+function academy(state,edition,teamId,level='M19'){
+  const existing=level==='M19'?state.academy:state.youthGroups?.[level];
+  if(existing)return existing;
+  const ceiling=Number(level.slice(1));
+  const seed=Number.parseInt(state.seed.slice(0,8),16)+(19-ceiling)*97;
   const players=Array.from({length:15},(_,index)=>{
     const position=index+1;
-    const playerId=teamId+'-m19-'+edition.season+'-p'+String(position).padStart(2,'0');
-    return {playerId,position,age:17+(index+seed)%3,appearances:0,attributes:Object.fromEntries(
-      attributes.map((key,slot)=>[key,7+(seed+index*13+slot*7)%6+(position>=9&&slot>=2&&slot<=4?1:0)])
+    const playerId=teamId+'-'+level.toLowerCase()+'-'+edition.season+'-p'+String(position).padStart(2,'0');
+    return {playerId,position,age:level==='M19'?17+(index+seed)%3:ceiling-(index+seed)%2,appearances:0,attributes:Object.fromEntries(
+      attributes.map((key,slot)=>[key,7-Math.floor((19-ceiling)/2)+(seed+index*13+slot*7)%6+(position>=9&&slot>=2&&slot<=4?1:0)])
     )};
   });
   return {players,results:[],seniorSlots:{}};
@@ -37,31 +40,33 @@ const eligible=player=>player.age>=18&&player.appearances>=2;
 const graduated=(group,id)=>Object.values(group.seniorSlots).includes(id);
 const currentRound=(state,edition)=>seasonDays(edition).findIndex(day=>day+1>state.day)+1;
 
-export function academyReadModel(state,edition,teamId){
+export function academyReadModel(state,edition,teamId,level='M19'){
   if(!teamId)return null;
-  const group=academy(state,edition,teamId),round=currentRound(state,edition);
+  const group=academy(state,edition,teamId,level),round=currentRound(state,edition);
   const fixture=edition.fixtures.find(row=>row.round===round&&[row.homeTeamId,row.awayTeamId].includes(teamId));
   const opponent=fixture&&(fixture.homeTeamId===teamId?fixture.awayTeamId:fixture.homeTeamId);
   return {
     next:opponent&&!group.results.some(result=>result.round===round)?{round,opponent,home:fixture.homeTeamId===teamId}:null,
     results:group.results,
+    lastIntake:group.lastIntake??null,
     players:group.players.map(player=>{
       const promoted=graduated(group,player.playerId);
       return {...player,promoted,
-        replacements:eligible(player)&&round&&!promoted
+        replacements:level==='M19'&&eligible(player)&&round&&!promoted
           ? Object.values(state.players).filter(senior=>senior.teamId===teamId&&senior.position===player.position&&senior.origin==='SYNTHETIC_ADULT').map(senior=>senior.playerId)
           : []};
     }),
   };
 }
 
-export async function playAcademyMatch(state,edition,teamId,{round,focus}){
+export async function playAcademyMatch(state,edition,teamId,{round,focus,level='M19'}){
   requireThat(typeof focus==='string'&&Object.hasOwn(focuses,focus),'ACADEMY_FOCUS');
-  const view=academyReadModel(state,edition,teamId);
+  requireThat(ACADEMY_LEVELS.includes(level),'ACADEMY_LEVEL');
+  const view=academyReadModel(state,edition,teamId,level);
   requireThat(view.next?.round===round,'ACADEMY_FIXTURE');
-  const group=structuredClone(academy(state,edition,teamId));
+  const group=structuredClone(academy(state,edition,teamId,level));
   const squad=group.players.filter(player=>!graduated(group,player.playerId));
-  const rng=await deriveStream(state.seed,'xoshiro128ss-v1',state.universeId,'academy',teamId,String(round),'m19-v1');
+  const rng=await deriveStream(state.seed,'xoshiro128ss-v1',state.universeId,'academy',teamId,String(round),level.toLowerCase()+'-v1');
   const outcome=(chance,kicking)=>{
     let score=0;
     for(let step=0;step<9;step++)if(rng()/4294967296<chance)score+=5+(rng()/4294967296<kicking?2:0);
@@ -80,7 +85,7 @@ export async function playAcademyMatch(state,edition,teamId,{round,focus}){
     }
   }
   group.results.push({...view.next,focus,score,against,replacements});
-  return {...state,academy:group,revision:state.revision+1};
+  return {...state,revision:state.revision+1,...(level==='M19'?{academy:group}:{youthGroups:{...state.youthGroups,[level]:group}})};
 }
 
 export function promoteAcademyPlayer(state,edition,teamId,{prospectId,replacesId}){
@@ -96,4 +101,19 @@ export function promoteAcademyPlayer(state,edition,teamId,{prospectId,replacesId
     job:'STUDENT',blockedTrainingDays:[1],fatigue:{CONTACT:0,RUNNING:0,MENTAL:0},fitness:{CONTACT:.65,RUNNING:.65,MENTAL:.65},
     trainingMinutes:0,matchMs:0,attendedSessions:0};
   return {...state,revision:state.revision+1,players,academy:{...group,seniorSlots:{...group.seniorSlots,[replacesId]:prospectId}}};
+}
+
+export function recruitM15(state,edition,teamId,finance){
+  const group=academy(state,edition,teamId,'M15');
+  requireThat(currentRound(state,edition)&&finance.month!==group.lastIntake?.month,'ACADEMY_INTAKE');
+  const weakest=[...group.players].sort((a,b)=>
+    Object.values(a.attributes).reduce((sum,n)=>sum+n,0)-Object.values(b.attributes).reduce((sum,n)=>sum+n,0)||a.position-b.position)[0];
+  const month=finance.month.slice(5);
+  const playerId=teamId+'-m15-'+edition.season+'-r'+month+'-p'+String(weakest.position).padStart(2,'0');
+  const base=7+finance.intakeBonus;
+  const recruit={playerId,position:weakest.position,age:15,appearances:0,
+    attributes:Object.fromEntries(attributes.map((key,index)=>[key,base+(weakest.position+Number(month)+index)%3]))};
+  const players=group.players.map(player=>player===weakest?recruit:player);
+  const lastIntake={month:finance.month,playerId,replacedId:weakest.playerId};
+  return {...state,revision:state.revision+1,youthGroups:{...state.youthGroups,M15:{...group,players,lastIntake}}};
 }

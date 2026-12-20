@@ -25,6 +25,7 @@ const served=new Set([
   '/match/engine.mjs',
   '/players/cycle.mjs',
   '/players/academy.mjs',
+  '/club/finances.mjs',
   '/career/career.mjs',
 ]);
 const server=createServer(async(req,res)=>{

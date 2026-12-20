@@ -41,7 +41,14 @@ async function tab(){
  await c.call('Runtime.enable');await c.call('Network.enable');await c.call('Page.enable');
  await c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
  const evaluate=async(expression)=>{const r=await c.call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
- const wait=async(expr)=>{for(let i=0;i<1800;i++){if(await evaluate(expr))return;await delay(50)}throw Error('wait '+expr)};
+ const wait=async(expr)=>{
+  for(let i=0;i<1800;i++){
+   try{if(await evaluate(expr))return}
+   catch(error){if(!/Inspected target navigated or closed|Cannot find context with specified id|Execution context was destroyed/.test(error.message))throw error}
+   await delay(50);
+  }
+  throw Error('wait '+expr);
+ };
  await c.call('Page.navigate',{url:origin+'/'});await wait("!!document.querySelector('#universe')");
  const click=async(selector)=>{const q=JSON.stringify(selector);await evaluate("(()=>{const b=document.querySelector("+q+");if(!b||b.disabled)throw Error('unavailable '+ "+q+");b.click();return true})()")};
  const fill=async(selector,value)=>evaluate("(()=>{const x=document.querySelector("+JSON.stringify(selector)+");x.value="+JSON.stringify(value)+";x.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
@@ -191,8 +198,21 @@ try {
   assert.equal(await t.evaluate("document.querySelectorAll('.club-option img').length"),14);
   await load(t,'top14-browser',true);
   assert.match(await text(t,'.club-identity'),/San Cirano/);
-  await t.go('Juveniles');await t.fill('#academy-focus','DEFENSE');await t.action('academy-play');
-  assert.equal(await t.evaluate("document.querySelectorAll('[data-academy-result]').length"),1);
+  await t.go('Finanzas');await t.click('[data-decision="SCHOOL"]');await t.idle();
+  assert.match(await text(t,'#app'),/760 créditos/);
+  assert.match(await text(t,'#app'),/47\/100/);
+  await t.go('Juveniles');
+  assert.deepEqual(await t.evaluate("[...document.querySelectorAll('#academy-level option')].map(o=>o.value)"),['M15','M16','M17','M19']);
+  for(const level of ['M15','M16','M17','M19']){
+    await t.fill('#academy-level',level);
+    if(level==='M15'){
+      await t.action('academy-intake');
+      assert.match(await text(t,'#academy-intake-status'),/Ingresó/);
+    }
+    await t.fill('#academy-focus','DEFENSE');await t.action('academy-play');
+    assert.equal(await t.evaluate("document.querySelectorAll('[data-academy-result]').length"),1);
+    assert.equal(await t.evaluate("!!document.querySelector('[data-action=academy-promote]')"),false);
+  }
   await t.go('Club');assert.equal(await t.evaluate("document.querySelectorAll('.kit svg').length"),2);
   await t.fill('#club-detail','urba-cuba-first');
   assert.equal(await t.evaluate("document.querySelectorAll('.kit svg').length"),2);
@@ -205,20 +225,16 @@ try {
   await t.action('selection');await t.fill('#tactic-preset','wide');await t.fill('#penalty-choice','GOAL');
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("document.querySelectorAll('.rugby-dot').length"),30);
-  await t.action('replay-next');
-  assert.ok(await t.evaluate("document.querySelector('#phase-title').textContent.length>0"));
-  await t.click('[data-event="BOX_KICK"]');
-  assert.match(await text(t,'#phase-title'),/Cajón/);
-  assert.ok(await t.evaluate("document.querySelector('.kick-flight path').getAttribute('d').startsWith('M ')"));
-  await t.action('replay-next');assert.match(await text(t,'#phase-title'),/Disputa aérea/);
-  await t.click('[data-event="TACKLE"]');assert.match(await text(t,'#phase-title'),/Tackle/);
-  assert.equal(await t.evaluate("document.querySelectorAll('.rugby-dot.in-play').length"),2);
+  assert.equal(await t.evaluate("!!document.querySelector('#replay-range,[data-action=replay-event],[data-action=replay-next],[data-action=replay-prev]')"),false);
+  await t.wait("Number(document.querySelector('#replay-clock').textContent.split(':')[0])>1");
+  await t.action('replay-half');assert.equal(await text(t,'#replay-clock'),'40:00');
   await t.action('replay-end');
   assert.equal(await text(t,'#replay-clock'),'80:00');
   await t.go('Calendario');await t.action('simulate-rival');
   assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');
   assert.match(await text(t,'#app'),/Fecha 2 de 26/);
+  await t.go('Finanzas');assert.match(await text(t,'#app'),/760 créditos/);
   await t.go('Competencias');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-team-row]').length"),14);
   assert.ok(await t.evaluate("[...document.querySelectorAll('[data-team-row]')].every(row=>row.cells[2].textContent==='1')"));

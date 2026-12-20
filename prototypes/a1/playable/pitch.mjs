@@ -31,7 +31,7 @@ function polygon(c,points,color){
   c.fillStyle=color;c.beginPath();points.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));
   c.closePath();c.fill();
 }
-function field(c,project){
+function field(c,project,W,H){
   fill(c,'#122a33',0,0,W,H);
   const rectangle=(left,right,color,top=0,bottom=70)=>polygon(c,
     [[left,top],[right,top],[right,bottom],[left,bottom]].map(([x,y])=>project({x,y})),color);
@@ -69,6 +69,10 @@ const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED']);
 const kicks=new Set(['KICK','BOX_KICK','POSTS_KICK']);
 function actionFor(event,prior,id,age,runner){
   const [actor,recipient]=event.actorIds;
+  if(runner.hold==='lift')return 'LIFT';
+  if(runner.hold==='maul')return 'MAUL';
+  if(runner.hold==='drive')return runner.active?'WRAP':'TACKLE';
+  if(runner.hold==='scrum')return 'SCRUM';
   if(age<1){
     if(event.kind==='TRY'&&actor===id)return 'TRY';
     if(event.type==='SKILL'&&actor===id)return event.move;
@@ -87,26 +91,33 @@ function actionFor(event,prior,id,age,runner){
   return runner.hold==='down'?'DOWN':runner.hold==='ruck'?'RUCK':runner.hold==='scrum'?'SCRUM':'RUN';
 }
 
-function cameraTarget(sample,view,direction,airborne){
-  if(view==='full')return {x:50,y:35,unit:7.85};
+function cameraTarget(sample,view,direction,airborne,W){
+  if(view==='full')return {x:50,y:35,unit:W/123};
   const {ball,dots}=sample;
   const near=dots.filter(p=>Math.hypot(p.x-ball.x,p.y-ball.y)<17);
   const centroid=near.reduce((sum,p)=>sum+p.y,0)/(near.length||1);
   const width=near.length?Math.max(...near.map(p=>p.y))-Math.min(...near.map(p=>p.y)):0;
-  const unit=airborne?13.5:clamp(24.5-width*.24,17.2,23);
+  const close=view==='close'||W<800;
+  const unit=airborne?(close?16:13.5):close?clamp(33-width*.27,23,32):clamp(26-width*.24,18,25);
   const ahead=direction*(near.length<6?6:3);
   const x=clamp(ball.x+ahead,W/(unit*2)-9,109-W/(unit*2));
-  const y=clamp(near.length?mix(ball.y,centroid,.32):ball.y,12,58);
+  const y=clamp(near.length?mix(ball.y,centroid,.32):ball.y,close?10:14,close?60:56);
   return {x,y,unit};
 }
 
-function updateCamera(camera,sample,view,sign,airborne,dt,cut){
-  const target=cameraTarget(sample,view,sign,airborne);
+function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
+  const target=cameraTarget(sample,view,sign,airborne,W);
   const movement=cut?1:1-Math.exp(-dt*3.8);
   camera.unit=mix(camera.unit,target.unit,cut?1:1-Math.exp(-dt*2));
   camera.x=mix(camera.x,target.x,movement);
   camera.y=mix(camera.y,target.y,movement);
-  const {x,y,unit}=camera;
+  const {unit}=camera;
+  if(view!=='full'){
+    const margin=W*.34/unit;
+    camera.x=clamp(camera.x,sample.ball.x-margin,sample.ball.x+margin);
+    camera.y=clamp(camera.y,sample.ball.y-H*.48/unit,sample.ball.y+H*.44/unit);
+  }
+  const {x,y}=camera;
   const project=p=>[W/2+(p.x-x+(p.y-y)*.085)*unit,H*.528+(p.y-y)*unit*.72];
   return project;
 }
@@ -122,7 +133,15 @@ function projectBall(sample,event,age,actors,project,scale){
     const grip=held(player(from)),down=clamp((age-.45)/.55,0,1);
     return {...grip,x:mix(grip.x,x,down),y:mix(grip.y,y,down),state:'grounding'};
   }
-  if(owner)return held(owner);
+  if(owner){
+    const grip=held(owner);
+    if(owner.release>0){
+      const drop=owner.release*owner.release;
+      return {...grip,x:mix(grip.x,owner.boot[0],drop),y:mix(grip.y,owner.boot[1],drop),state:'drop'};
+    }
+    return grip;
+  }
+  if(event.type==='SET_PIECE_FEED'&&event.airMs>1000)return {x,y,angle:0,state:'scrum'};
   if(passes.has(event.type)&&event.airMs){
     const a=player(from),b=player(to);
     if(a&&b){
@@ -131,7 +150,10 @@ function projectBall(sample,event,age,actors,project,scale){
       // release and reception, so an interception still happens on its line.
       const offset=(actor,axis)=>actor.grip[axis]-actor.xy[axis];
       const reach=(axis)=>mix(offset(a,axis),offset(b,axis),u);
-      return {x:x+reach(0),y:y+reach(1)-Math.max(0,ball.height-.9)*scale*5,
+      // Lead passes can finish slightly away from a runner's centre.
+      // Close the remaining reach over the last quarter of the flight.
+      const catchUp=clamp((u-.75)*4,0,1);
+      return {x:mix(x+reach(0),b.grip[0],catchUp),y:mix(y+reach(1)-Math.max(0,ball.height-.9)*scale*5,b.grip[1],catchUp),
         angle:Math.atan2(b.xy[1]-a.xy[1],b.xy[0]-a.xy[0]),state:'pass'};
     }
   }
@@ -146,6 +168,8 @@ export function bindPitch(root,report,playerName){
   const canvas=root.querySelector('.match-canvas');
   const c=canvas?.getContext('2d',{alpha:false});
   if(!c)return null;
+  const narrow=typeof matchMedia!=='undefined'&&matchMedia('(max-width: 560px)').matches;
+  const W=canvas.width=narrow?640:960,H=canvas.height=narrow?672:560;
   const kits=matchKits(report.teams).map(uniform);
   const camera={x:50,y:35,unit:10};
   const models=new Map(),tracks=new Map();
@@ -157,17 +181,20 @@ export function bindPitch(root,report,playerName){
   return (sample,view='auto')=>{
     const frame=report.frames[sample.index],event=frame.events[0];
     const prior=report.frames[sample.index-1]?.events[0];
-    const clock=(frame.period-1)*2400000+sample.clockMs;
+    const clock=(frame.period-1)*2400000+(sample.playMs??sample.clockMs);
     const elapsed=lastTime===null?0:(clock-lastTime)/1000;
     const cut=lastTime===null||elapsed<0||elapsed>1.7;
     const dt=cut?0:elapsed;
     lastTime=clock;
     const side=report.teams.findIndex(team=>team.teamId===(frame.teamId??event.teamId));
+    const next=report.frames[sample.index+1];
+    const release=next?.events[0].type==='CARRY'?report.frames[sample.index+2]:next;
+    const until=release?.period===frame.period?(release.clockMs-sample.clockMs)/1000:Infinity;
     const forward=team=>(team===0)===(frame.period===1)?1:-1;
-    const project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view);
+    const project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view,W,H);
     priorView=view;
-    const scale=clamp(camera.unit*.081,.69,1.83);
-    const age=Math.max(0,(sample.clockMs-frame.clockMs)/1000);
+    const scale=clamp(camera.unit*.078,.48,2.32);
+    const age=Math.max(0,((sample.playMs??sample.clockMs)-(frame.tick!=null?frame.tick*200:frame.clockMs))/1000);
     const actors=sample.dots.map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
@@ -177,19 +204,28 @@ export function bindPitch(root,report,playerName){
       const dist=Math.hypot(dx,dy);
       const speed=dt>0?Math.min(9,dist/dt):prev?.speed??0;
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
-      const desired=event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
-        speed>.65?Math.atan2(dy,dx):facing;
+      const set=['maul','ruck','drive','scrum','lineout','lift'].includes(runner.hold);
+      const desired=set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
+        speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
+          Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       const heading=facing+turn*Math.min(1,dt*9);
       const stride=(prev?.stride??slot*.67)+dist*1.94;
       tracks.set(id,{x:runner.x,y:runner.y,speed,stride,heading});
       const action=actionFor(event,prior,id,age,runner);
-      const pose=poseAt({heading,speed,stride,action,age,carrier:runner.active,model});
+      const partner=action==='PASS'?sample.dots.find(dot=>{
+        const [s]=dot.key.split('-');
+        return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];
+      }):null;
+      const sidePass=partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
+      const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
+      const pose=poseAt({heading,speed,stride,action,age,carrier:runner.active,model,sidePass,
+        brake:clamp(((prev?.speed??speed)-speed)*.55,0,1)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
-      return {id,model,team,runner,xy,pose,action,grip:absolute(pose.grip),boot:absolute(pose.boot)};
+      return {id,model,team,runner,xy,pose,action,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).sort((a,b)=>a.runner.y-b.runner.y);
-    field(c,project);
+    field(c,project,W,H);
     const ball=projectBall(sample,event,age,actors,project,scale);
     const point=project(sample.ball);
     c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();
@@ -203,18 +239,26 @@ export function bindPitch(root,report,playerName){
       }
       if(runner.offside)fill(c,'#f7b166',x-3,y+4,6,2);
     }
-    for(const {xy:[x,y],pose,model,team,runner} of actors){
+    const grounding=actors.find(a=>a.action==='TRY');
+    for(const {xy:[x,y],pose,model,team,runner,action} of actors){
+      if(action==='TRY')continue;
       if(x< -60||x>W+60||y< -40||y>H+90)continue;
       c.save();c.translate(x,y);c.scale(scale,scale);
       drawBody(c,pose,model,kits[team],runner.number);
       c.restore();
     }
     posts(c,project,0,camera.unit*.72);posts(c,project,100,camera.unit*.72);
+    if(grounding){
+      // Keep the scoring hand visible through a congested goal-line finish.
+      c.save();c.translate(...grounding.xy);c.scale(scale,scale);
+      drawBody(c,grounding.pose,grounding.model,kits[grounding.team],grounding.runner.number);
+      c.restore();
+    }
     drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
     const owner=actors.find(a=>a.runner.active);
     if(owner&&playerName&&view!=='full'){
       const label=owner.runner.number+'  '+playerName(owner.id);
-      c.font='bold 17px system-ui';
+      c.font=narrow?'bold 21px system-ui':'bold 17px system-ui';
       const w=c.measureText(label).width+22;
       fill(c,'#0b2539e3',12,H-46,w,33);
       fill(c,kits[owner.team].base,12,H-46,5,33);

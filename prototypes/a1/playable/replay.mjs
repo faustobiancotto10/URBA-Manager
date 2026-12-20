@@ -77,7 +77,7 @@ export function replayScores(report,index){
 
 const labels={
   RESTART:'Salida', CARRY:'Acarreo', PASS:'Pase', OFFLOAD:'Descarga', LINE_BREAK:'Quiebre',
-  EVASION:'Evasión', TACKLE:'Tackle', RUCK:'Ruck', SCRUM:'Scrum', LINEOUT:'Lineout',
+  EVASION:'Evasión', TACKLE:'Tackle', MAUL:'Maul', RUCK:'Ruck', SCRUM:'Scrum', LINEOUT:'Lineout',
   KICK:'Patada', BOX_KICK:'Cajón', HIGH_BALL:'Disputa aérea', KICK_TOUCH:'Touch',
   INFRINGEMENT:'Penal', PENALTY_TOUCH:'Penal al touch', GOAL_ATTEMPT:'Patada a los palos',
   DROP_ATTEMPT:'Drop a los palos', CONVERSION_ATTEMPT:'Conversión',
@@ -86,7 +86,7 @@ const labels={
 
 export function replayCue(report,index){
   const frame=report.frames[index],event=frame.events[0];
-  const title=event.type==='POSTS_KICK'?
+  const title=event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):
     event.type==='KICK_TOUCH'&&event.fifty?'50:22':
     event.type==='SKILL'?moves[event.move]?.label??'Evasión':

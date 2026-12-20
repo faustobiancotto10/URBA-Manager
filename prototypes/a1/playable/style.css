@@ -214,3 +214,8 @@ body:has(.entry){background:radial-gradient(ellipse at 16% 19%,#163e62,transpare
   100%{opacity:0;transform:scale(1)}
 }
 @media(prefers-reduced-motion:reduce){.replay-try{animation:none}}
+
+@media(max-width:560px){
+  .replay-pitch{aspect-ratio:640/672}
+  .match-canvas{image-rendering:auto}
+}

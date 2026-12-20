@@ -4,7 +4,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {COLLECTIVE_MODEL} from '../match/spatial-laws.mjs';
+import {UNIT_MODEL} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -376,8 +376,18 @@ function startReplay(){
       report.celebration.remaining-=elapsed;
       if(report.celebration.remaining<=0)report.celebration=null;
     }
-    const speed=report.celebration?.56:ctx.replaySpeed*(ctx.replayMode==='director'&&report.segment.fast?(report.segments?38:12):1);
-    report.elapsed=Math.min(report.motion.duration,report.elapsed+elapsed*speed);
+    const current=report.frames[report.seen];
+    const action=current?.events[0];
+    const clock=report.motion.samples[0].clockMs+report.elapsed*1000;
+    const upcoming=report.frames[report.seen+1];
+    // Compress the dead time placing the tee, never the attempt or grounding.
+    const placing=report.segments&&ctx.replayMode!=='full'&&upcoming?.events[0].type==='POSTS_KICK'&&
+      (action?.kind==='TRY'||action?.type==='PENALTY_DECISION')&&clock-current.clockMs>1800&&
+      upcoming.clockMs-clock>3500;
+    const fast=ctx.replayMode==='director'&&report.segment.fast;
+    const speed=report.celebration?.56:ctx.replaySpeed*(fast?(report.segments?38:12):placing?8:1);
+    const step=placing?Math.min(elapsed*speed,(upcoming.clockMs-clock-3000)/1000):elapsed*speed;
+    report.elapsed=Math.min(report.motion.duration,report.elapsed+step);
     const sample=motionAt(report.motion,report.elapsed);
     const tryTeam=scoringTry(report.frames,report.seen,sample.index);
     report.seen=Math.max(report.seen,sample.index);
@@ -411,7 +421,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=COLLECTIVE_MODEL;
+    payload.phaseModel=UNIT_MODEL;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);

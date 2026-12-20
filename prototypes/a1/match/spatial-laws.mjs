@@ -1,7 +1,8 @@
 export const SPATIAL_PHASE_MODEL='rugby-spatial-v1';
 export const TACTICAL_SPATIAL_MODEL='rugby-spatial-v2';
 export const COLLECTIVE_MODEL='rugby-spatial-v3';
-export const isTacticalModel=model=>model===TACTICAL_SPATIAL_MODEL||model===COLLECTIVE_MODEL;
+export const UNIT_MODEL='rugby-spatial-v4';
+export const isTacticalModel=model=>model===TACTICAL_SPATIAL_MODEL||model===COLLECTIVE_MODEL||model===UNIT_MODEL;
 export const isSpatialModel=model=>model===SPATIAL_PHASE_MODEL||isTacticalModel(model);
 export const TICK_MS=200;
 export const LENGTH=100;

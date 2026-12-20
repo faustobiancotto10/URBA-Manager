@@ -1,3 +1,4 @@
+import {runRoute,coverBreak} from './unit.mjs';
 import {clamp,distance,pitch,progress,passIsLegal} from './spatial-laws.mjs';
 
 // One plan per breakdown or transition. Channels belong to the unit for the
@@ -95,17 +96,18 @@ export function shapeAttack(plan,carrier,ref,tick,tactic,send){
       x+=sign*run;y+=angle*clamp(run/5,0,1);pace=.95;
     }
     if(live&&job!=='half'&&sign*(x-p.x)<0&&ahead<=1.4)x=p.x;
-    send(p,pitch(x,y),pace);
+    if(plan.routes)runRoute(plan,p,ref,tick,pitch(x,y),pace,send);
+    else send(p,pitch(x,y),pace);
   }
 }
 
 function organiseLine(plan,group,attack,ref,tick,guard){
   const {sign}=plan;
-  const ready=group.filter(p=>available(p,tick));
+  const ready=group.filter(p=>available(p,tick)&&!plan.bound?.has(p));
   const remaining=100-progress(ref.x,sign);
   // Avoid swapping the two backfield wings on every crossing of midfield.
   if(!plan.deepWing||ref.y<26||ref.y>44)plan.deepWing=ref.y<35?14:11;
-  const deep=ready.filter(p=>p.slot===15||p.slot===plan.deepWing);
+  const deep=ready.filter(p=>p.slot===15||p.slot===plan.deepWing||plan.routes&&p.slot===9&&remaining>9);
   const line=ready.filter(p=>!deep.includes(p)).sort(byChannel);
   const threats=attack.filter(p=>available(p,tick)&&sign*(p.x-ref.x)<2&&Math.abs(p.x-ref.x)<15).sort(byChannel);
   const roles=new Map();
@@ -118,6 +120,16 @@ function organiseLine(plan,group,attack,ref,tick,guard){
     const y=low+(high-low)*rank;
     centres.push(receiver?y+clamp((receiver.y-y)*.45,-2,2):y);
   }
+  if(plan.routes){
+    // Hold the same shoulder through successive reads. Only hand over a
+    // runner once he has actually crossed the channel.
+    line.forEach((p,i)=>{
+      const old=plan.defence.get(p);
+      if(old?.job==='line')centres[i]=old.y+clamp(centres[i]-old.y,-3,3);
+    });
+    for(let i=1;i<centres.length;i++)centres[i]=Math.max(centres[i],centres[i-1]+2.35);
+    for(let i=centres.length-1;i>=0;i--)centres[i]=Math.min(centres[i],i===centres.length-1?68.5:centres[i+1]-2.35);
+  }
   // Keep a post on each shoulder of the breakdown even if a cleaner drops out.
   if(guard&&centres.length>=2){
     const right=centres.findIndex(y=>y>=ref.y);
@@ -126,7 +138,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
     centres.sort((a,b)=>a-b);
   }
   line.forEach((p,i)=>add(p,guard&&Math.abs(centres[i]-ref.y)<3?'post':'line',centres[i]));
-  for(const p of deep)add(p,p.slot===15?'safety':'pendulum',p.slot===15?ref.y*.6+14:plan.deepWing===14?57:13);
+  for(const p of deep)add(p,plan.routes&&p.slot===9?'sweeper':p.slot===15?'safety':'pendulum',p.slot===15?ref.y*.6+14:plan.deepWing===14?57:13);
   plan.defence=roles;
   plan.readAt=tick+5;
   plan.guard=guard;
@@ -140,7 +152,8 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
   const broken=gain>6||!guard&&group.filter(p=>available(p,tick)&&sign*(p.x-ref.x)>0).length<6;
   const lead=runner?clamp(sign*runner.vx,0,8):3;
   const lane=clamp(ref.y+(runner?.vy??0)*.48,1,69);
-  const threat=group.filter(p=>available(p,tick));
+  const threat=group.filter(p=>available(p,tick)&&!plan.bound?.has(p));
+  if(plan.routes&&!guard&&plan.bound.size&&live>=7)plan.bound.clear();
   if(guard){plan.press=null;plan.cover=null;}
   else if(!threat.includes(plan.press)||tick>=plan.nextRead||distance(plan.press,ref)>11){
     // Estimate a meeting point rather than following the carrier from behind.
@@ -148,11 +161,24 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       const depth=sign*(p.x-ref.x);
       const behind=depth<-.7;
       const far=plan.defence.get(p)?.job==='safety'&&depth>8;
-      return Math.hypot(depth-lead*.45,p.y-lane)+(behind?6:0)+(far?3:0)-
+      const role=plan.defence.get(p);
+      const reserve=plan.routes&&!broken&&role&&['safety','pendulum','sweeper'].includes(role.job)?10:0;
+      return reserve+Math.hypot(depth-lead*.45,p.y-lane)+(behind?6:0)+(far?3:0)-
         (p===plan.press?1.8:0)-(p.skill.defense-10)*.07;
     };
     const ranked=threat.sort((a,b)=>cost(a)-cost(b));
     plan.press=ranked[0];plan.cover=ranked[1];plan.nextRead=tick+3;
+    if(plan.routes&&plan.press){
+      const read=plan.press.profile.decisions-8*plan.press.load;
+      plan.nextRead=tick+(read>14?2:read>9?3:4);
+      // Drift outside when the second defender has an overlapping runner.
+      if(!broken&&plan.cover){
+        const flank=Math.sign(plan.cover.y-lane);
+        const overlap=attack.some(a=>a!==runner&&available(a,tick)&&flank*(a.y-lane)>3&&
+          Math.abs(a.y-plan.cover.y)<4&&sign*(a.x-ref.x)>-6&&sign*(a.x-ref.x)<1);
+        if(overlap)plan.cover=null;
+      }
+    }
   }
   const front=guard?4.3:Math.max(-1.6,4.3-live*(.27+pressure*.29));
   for(const p of group){
@@ -163,6 +189,10 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
     let y=role?.y??p.y,x=mark.x+sign*Math.max(front,gain+1.2),pace=.72+pressure*.16;
     if(guard&&role?.job==='post'){
       x=mark.x+sign*1.8;
+    }else if(role?.job==='sweeper'&&!broken&&p!==plan.press){
+      x=mark.x+sign*7;
+      y=guard?ref.y:lane+clamp((lane-mark.y)*.3,-4,4);
+      pace=.97;
     }else if(p===plan.press){
       const time=clamp(distance(p,ref)/(p.speed+lead),.06,1.25);
       x=ref.x+sign*lead*time*read;y=ref.y+(runner?.vy??0)*time*read;pace=1;
@@ -177,6 +207,16 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       const cushion=beaten?(safety?5:7):(safety?16:11);
       x=ref.x+sign*cushion;
       if(beaten)y=safety?lane:lane+clamp(y-lane,-10,10);
+      if(plan.routes){
+        const behind=sign*(p.x-mark.x);
+        const depth=safety?17:13;
+        const follow=guard?ref.y:lane;
+        const edge=plan.deepWing===14?59:11;
+        y=safety?clamp(follow,8,62):follow*.32+edge*.68;
+        if(!guard&&gain>1)y=safety?lane:edge*.36+lane*.64;
+        x=mark.x+sign*(guard?depth:Math.max(depth-1,gain+3));
+        if(!guard&&behind>6&&Math.abs(y-p.y)>5)pace=1;
+      }
       pace=.96;
     }else if(!guard){
       // Track the line alongside the next receiver. Outside defenders cannot
@@ -186,8 +226,20 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       if(Math.abs(y-lane)<8)x=ref.x+sign*(1.4+Math.abs(y-lane)*.17);
       if(depth<-.8)x=ref.x+sign*5;
     }
+    if(plan.routes&&!guard&&!broken&&role?.job==='line'&&p!==plan.press&&p!==plan.cover){
+      const readyToRush=pressure*read;
+      const offset=clamp((y-lane)/12,-1,1);
+      // The outside shoulder trails the shooter. A drift concedes depth
+      // but seals the touchline. A fast press leaves less recovery time.
+      // The carrier cannot push the entire line back simply by running.
+      const lineDepth=Math.max(front,1.1-readyToRush*1.9);
+      x=mark.x+sign*(lineDepth+Math.abs(offset)*(2.2-readyToRush*2));
+      if(depth<0)x=ref.x+sign*4;
+      y+=offset*(1-pressure)*1.4;
+    }
     send(p,pitch(x,y),pace*(.84+.16*read));
   }
+  if(plan.routes&&!guard)coverBreak(plan,group,runner,tick,send);
 }
 
 // Flight duration is quantised like the match. Lead a moving receiver by

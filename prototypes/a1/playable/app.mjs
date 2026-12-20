@@ -2,9 +2,9 @@ import {openCareer} from '../career/career.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
-import {shell, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
+import {shell, playerName, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {TACTICAL_SPATIAL_MODEL} from '../match/spatial-laws.mjs';
+import {COLLECTIVE_MODEL} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -65,7 +65,7 @@ function render(focus) {
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
   if(ctx.report?.motion){
-    drawPitch=bindPitch(app,ctx.report);
+    drawPitch=bindPitch(app,ctx.report,playerName);
     displayedCue=null;
     paintReplay();
   }
@@ -412,7 +412,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=TACTICAL_SPATIAL_MODEL;
+    payload.phaseModel=COLLECTIVE_MODEL;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);

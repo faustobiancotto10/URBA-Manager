@@ -15,10 +15,10 @@ export const positions = [
   'Primer centro', 'Segundo centro', 'Wing derecho', 'Fullback'
 ];
 export const tacticLabels = {
-  balanced: ['Equilibrio', 'Alterná continuidad, juego abierto y patada.'],
-  territory: ['Territorio', 'Buscá campo rival con más patadas tácticas.'],
+  balanced: ['Equilibrio', 'Dos tríos interiores y forwards en las puntas. Alterná continuidad y patada.'],
+  territory: ['Territorio', 'Jugá con dos tríos y priorizá las salidas al espacio o el cajón desde el ruck.'],
   carries: ['Juego cercano', 'Priorizá el avance corto y la disputa del ruck.'],
-  wide: ['Juego abierto', 'Aumentá los pases, la amplitud y el ritmo de ataque.']
+  wide: ['Juego abierto', 'Buscá el 2-4-2 si hay ancho. El wing ciego puede entrar por dentro y el 15 sumarse desde el fondo.']
 };
 const namePool = ['Simón','Nicolás','Lautaro','Benjamín','Ramiro','Facundo','Valentín','Ignacio','Tomás','Juan','Enzo','Mateo','Dante','Pedro','Julián','Bruno','Marcos','Lisandro','Manuel','Santiago','Martín','Joaquín','Emilio'];
 export const penaltyLabels={AUTO:'Decide el capitán',GOAL:'A los palos si está a tiro',TOUCH:'Al touch y lineout',TAP:'Jugar rápido'};

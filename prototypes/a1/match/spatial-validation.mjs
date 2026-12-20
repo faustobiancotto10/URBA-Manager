@@ -1,5 +1,5 @@
 import {moves,rugbyProfile} from '../players/rugby-profile.mjs';
-import {TACTICAL_SPATIAL_MODEL,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -16,7 +16,7 @@ const nextTeam=(t,home,away)=>t===home?away:home;
 export function validateSpatialLog(input,pins,scope,events,{rosters,players,nominalShortfalls}){
   const {homeTeamId:home,awayTeamId:away}=pins;
   const plan=input.penaltyPlan;
-  ok(isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
+  ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&['AUTO','GOAL','TOUCH','TAP'].includes(plan.choice),'PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&integer(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events),'SCOPE');
   const played=new Map([...players.keys()].map(id=>[id,0]));
@@ -95,7 +95,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         unchanged();
         const profile=players.get(carrier);
         const stars=profile&&(profile.rugby??rugbyProfile({...profile,position:roster?.active.get(carrier)})).stars;
-        ok(input.phaseModel===TACTICAL_SPATIAL_MODEL&&actors.length===1&&actor(carrier)&&t===before&&
+        ok(isTacticalModel(input.phaseModel)&&actors.length===1&&actor(carrier)&&t===before&&
           roster&&teamOf(p.defenderId)===nextTeam(t,home,away)&&Object.hasOwn(moves,p.move)&&p.stars===stars&&
           stars>=moves[p.move].stars,'SKILL');
         break;

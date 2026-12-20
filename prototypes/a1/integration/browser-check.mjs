@@ -13,7 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 const exe=process.env.CHROME_BIN||['/usr/bin/chromium','/usr/bin/google-chrome','/usr/bin/google-chrome-stable'].find(existsSync);
 if(!exe)throw Error('CHROMIUM_UNAVAILABLE');
 const root=new URL('../',import.meta.url);
-const served=new Set(['/deterministic.ts','/persistence/envelope.mjs','/persistence/indexeddb.mjs','/sport-validation.mjs','/match/spatial-laws.mjs','/match/decision.mjs','/players/rugby-profile.mjs','/match/spatial-validation.mjs','/match/spatial.mjs','/match/highlights.mjs','/integration/confirm.mjs','/integration/fixture.mjs']);
+const served=new Set(['/deterministic.ts','/persistence/envelope.mjs','/persistence/indexeddb.mjs','/sport-validation.mjs','/match/spatial-laws.mjs','/match/decision.mjs','/match/collective.mjs','/players/rugby-profile.mjs','/match/spatial-validation.mjs','/match/spatial.mjs','/match/highlights.mjs','/integration/confirm.mjs','/integration/fixture.mjs']);
 const server=createServer(async(req,res)=>{
   try{
     if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>URBA IDB prototype test</title>');return;}

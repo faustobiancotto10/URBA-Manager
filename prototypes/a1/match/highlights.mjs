@@ -21,7 +21,7 @@ export function significantSequences(events,home){
     if(event.type==='RESTART'||event.type==='SCRUM'||event.type==='LINEOUT'){
       since=i;phases=[];opportunity=null;
     }
-    if(event.type==='RUCK')phases.push(i);
+    if(event.type==='RUCK'&&p.outcome==='RETAINED')phases.push(i);
     if(event.type==='LINE_BREAK'&&p.gap>=3.5){
       opportunity={event,near:territory(event)>=78};
     }
@@ -46,6 +46,10 @@ export function significantSequences(events,home){
       const clip=ranges.at(-1);
       if(p.success){clip.end=i+1;clip.tickEnd=events[i+1].payload.tick+6;}
       opportunity=null;
+    }else if(event.type==='HIGH_BALL'&&p.contenderId&&p.outcome==='REGAINED'&&territory(event)>60){
+      add(i,'Disputa aérea ganada en ataque',6);
+    }else if(event.type==='STOPPAGE'&&p.reason==='KNOCK_ON'&&event.possessionBefore&&territory(event,event.possessionBefore)>79){
+      add(i,'Knock-on en zona de definición',7);
     }else if(event.type==='KICK_TOUCH'&&p.fifty){
       add(i,'50:22',9);
       opportunity=null;
@@ -131,7 +135,7 @@ export function continuousTrack(track,clips){
     return ranges.map(({start,end,fast},index)=>{
       // Share a sample at transitions to keep the positions and clock continuous.
       const first=index>0?start-1:start;
-      const step=fast?5:1;
+      const step=1;
       const samples=[];
       let shirts,previousShirts;
       for(let row=first;row>=0;row--){

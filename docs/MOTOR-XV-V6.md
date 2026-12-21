@@ -28,3 +28,52 @@ Referencias de diseño
 - [Circulares URBA](https://urba.org.ar/urba/circulares). Volver a comprobar en la edición correspondiente.
 - [Patadas del Mundial 2015](https://cronfa.swan.ac.uk/Record/cronfa40606/Download/0040606-05062018090140.pdf). Importancia de ángulo y distancia. Los parámetros de dispersión amateur son propios.
 - [Adaptación de pose](https://dev.epicgames.com/documentation/unreal-engine/pose-warping-in-unreal-engine) y [biomecánica de patada](https://pubmed.ncbi.nlm.nih.gov/23715245/). La solución de dos segmentos está escrita para el Canvas del juego.
+
+## Comparación deportiva
+
+Ejecutar desde prototypes/a1 con Node 22.16.0 y --experimental-strip-types. Correr diagnostics/law-audit.mjs con los argumentos 5 3 y 6 3. Se comparan las mismas tres fechas de prueba bajo cuatro planes locales, con semillas 704, 705 y 706. Cada modelo deriva su propio flujo de aleatoriedad. Son 12 partidos por versión, no 12 parejas independientes de clubes. Resultados crudos en [V5](xv/v5-control.txt) y [V6](xv/v6-control.txt). Las cuatro últimas columnas de cada fila son patadas abiertas del local, penales, amarillas y rojas. Un contador ausente indica cero.
+
+| Indicador acumulado | V5 | V6 |
+|---|---:|---:|
+| Puntos y tries | 650 / 99 | 707 / 101 |
+| Conversiones acertadas | 61 de 99 | 71 de 101 |
+| Tackles y evasiones tras intento fallido | 3645 / 383 | 3345 / 363 |
+| Quiebres | 86 | 84 |
+| Rucks formados y salidas retenidas | 2982 / 3141 | 2710 / 2868 |
+| Pases y descargas | 4818 / 181 | 4341 / 145 |
+| Patadas territoriales y cajones | 204 / 44 | 184 / 39 |
+| 50:22 | 3 | 1 |
+| Intercepciones y pescas | 29 / 137 | 13 / 132 |
+| Knock-ons sancionados | 124 | 109 |
+| Penales | 148 | 187 |
+| Amarillas y rojas | sin sistema | 23 / 1 |
+| Minutos medios con posesión asignada | 43,78 | 40,98 |
+| Posesión media en segundos | 31,64 | 32,00 |
+| Reciclaje medio en segundos | 4,55 | 4,61 |
+
+El tiempo con posesión asignada aproxima la pelota viva, con el reloj limitado a 40 minutos por período. El reciclaje incluye salidas sin ruck formado. EVASION mide al defensor superado, no todo intento de tackle fallido. Los penales V6 se desglosan en 81 retenciones, 46 manos tardías, 33 pérdidas de pie y 27 tackles altos. Hubo 150 elecciones de touch, 22 de palos, 13 de juego rápido y 2 de scrum. El plan territorial local produjo 45 patadas abiertas en tres partidos frente a 8 con acarreos. Se registraron tres ventajas de penal cumplidas en 49 intentos y ninguna de scrum en diez. Revisar la presión inmediata al recoger un knock-on y el tiempo disponible para limpiar el siguiente ruck. No corregir por cuota.
+
+Como contraste, [Argentina y Nueva Zelanda en Buenos Aires, 2025](https://super.rugby/therugbychampionship/match-centre/match-packs/round-2-post-match-argentina-v-new-zealand-buenos-aires/) registra 277 tackles y 23 penales. La media V6 es de 278,75 y 15,58. Un solo encuentro internacional no valida una simulación de clubes. Persisten goleadas, dispersión entre 2 y 33 penales por partido y un caso de seis amarillas que merece revisión.
+
+## Evidencia del visor
+
+Ventanas a 1× en Chromium sin interfaz de escritorio, muestreadas a 8 imágenes por segundo durante 4,5 segundos. Solo incluyen el Canvas del juego. Las capturas de tarjetas sí incluyen la interfaz. Ninguna usa el video aportado por el usuario. Las tarjetas pertenecen exclusivamente a la simulación.
+
+| Patada desviada con cámara detrás del tee | Control del contacto |
+|---|---|
+| ![Palos](xv/v6-camPOSTS_KICK.webp) | ![Contacto](xv/v6-demoTACKLE.webp) |
+| ![Goose step](xv/v6-demoGOOSE_STEP.webp) | ![Intercepción](xv/v6-demoINTERCEPTION.webp) |
+| ![Amarilla](xv/v6-amarilla.jpg) | ![Roja](xv/v6-roja.jpg) |
+
+Candidato deportivo 405413e6e175 y ajuste del visor 4cdd51ca3f29. Toma de palos y amarilla en el segundo, roja y jugadas de campo en el primero. Las ventanas de reproducción dieron 58–60 cuadros por segundo en este entorno. Una segunda prueba de 90 cuadros dio 48 con otra prueba en marcha. No extrapolar a dispositivos reales.
+
+| Área | Estado | Límites |
+|---|---|---|
+| Visor nativo y alternativa CSS | Implementado y validado en Chromium | Rotaciones emuladas. Pendiente probar Safari en iPhone y Chrome en Android físicos |
+| Gesto de carrera, apoyos e inercia | Parcial | Verificada la estabilidad del apoyo en recta, falta pulir frenado, contactos y giros rápidos |
+| Balón y postes | Parcial | Cruce, vuelo y aproximación observados. Falta validar impactos en partido, carga efectiva y continuidad de penal fallado |
+| Contactos y fijas | Parcial | Se observaron tackle, ruck, scrum y lineout. Persisten superposiciones. No se capturó maul en esta tanda |
+| Arbitraje y disciplina | Parcial | Amarilla y roja observadas. Faltan jueces, gestión de capitanes, try penal, free kick y más causas reglamentarias |
+| Ventaja e intercepción | Parcial | Reversión excesiva. Ampliar cobertura de segundas infracciones |
+| Historial V5 y determinismo V6 | Implementado y validado en casos de prueba | Conservar el hash de referencia y versionar cualquier nuevo cambio deportivo después de publicar |
+| Reglamentación URBA 2027 | Pendiente de verificación | No asumir que el régimen de élite aplica al torneo local |

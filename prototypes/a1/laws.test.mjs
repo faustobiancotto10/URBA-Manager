@@ -101,6 +101,11 @@ test('V6 published archive fixture still produces its recorded hash',async()=>{
   assert.equal(result.logHash,'571f39f9054122e6cb5936f30a745eda06262aeac07795fdfdbf7e2699647afe');
 });
 
+test('V7 published archive fixture still produces its recorded hash',async()=>{
+  const result=await simulateMatch(scenario(0,'territory',7));
+  assert.equal(result.logHash,'2f43b475f1c063a688c5aac26125168cb116553f5293ace21ea962a36cf78607');
+});
+
 test('V7 determinism, continuous track parity, and officiating with touch judges',async()=>{
   const m=scenario(0,'wide',7);
   const result=await simulateMatch(m,{capture:true,continuous:true});
@@ -176,4 +181,39 @@ test('yellow card spans halftime cleanly and V7 discipline separates penalty, ye
   const closeOpts={point:{x:72,y:35},sign:1,kicker:k,score:0,left:1500,tactic:TACTICS.balanced,attack:[k],defence:[],history:{lines:2,throws:3,drive:0,tick:10},v7:true};
   assert.equal(penaltyRead(closeOpts),'GOAL');
   assert.notEqual(penaltyRead({...closeOpts,score:-5,left:120}),'GOAL');
+});
+
+test('V8 determinism, continuous track parity, and balanced sidestep/goose-step distribution',async()=>{
+  const m=scenario(1,'wide',8);
+  const result=await simulateMatch(m,{capture:true,continuous:true});
+  assert.equal(result.status,'COMPLETED',result.diagnostics.join(','));
+  assert.equal(result.logHash,(await simulateMatch(m)).logHash);
+  const skills=result.events.filter(e=>e.type==='SKILL');
+  assert.ok(skills.some(e=>e.payload.move==='SIDE_STEP'&&Math.abs(e.payload.lane)===1));
+  assert.ok(skills.some(e=>e.payload.move==='GOOSE_STEP'));
+  const rows=[[],[]];
+  for(const s of result.segments){
+    const half=rows[s.period-1];
+    for(const row of s.samples.slice(half.length?1:0)){
+      const prev=half.at(-1);
+      if(prev)for(let j=7;j<97;j+=3){
+        if((row[j+2]&8192)||(prev[j+2]&8192))continue;
+        assert.ok(Math.hypot(row[j]-prev[j],row[j+1]-prev[j+1])<=1.9,'discontinuous player in V8');
+      }
+      half.push(row);
+    }
+  }
+});
+
+test('sidestep directionality, acceleration burst lean, and goose-step lift are distinct and finite',()=>{
+  const model=buildAthlete('winger-11',11);
+  const cutRight=poseAt({heading:0,speed:7,stride:1,action:'SIDE_STEP',age:.35,skillAge:.35,skillDir:1,carrier:true,model,tuck:1});
+  const cutLeft=poseAt({heading:0,speed:7,stride:1,action:'SIDE_STEP',age:.35,skillAge:.35,skillDir:-1,carrier:true,model,tuck:-1});
+  assert.ok(cutRight.neck[1]>cutLeft.neck[1]+4,'sidestep lean mirrors with cut direction');
+  const stepBurst=poseAt({heading:0,speed:8.2,stride:2,action:'SIDE_STEP',age:.72,skillAge:.72,skillDir:1,carrier:true,model,tuck:1,driveOff:1});
+  assert.ok(stepBurst.burst>.5&&stepBurst.neck[0]>cutRight.neck[0]+2,'post-step burst drives chest forward');
+  const gooseHang=poseAt({heading:0,speed:3.2,stride:1,action:'GOOSE_STEP',age:.33,skillAge:.33,skillDir:1,carrier:true,model});
+  const gooseBurst=poseAt({heading:0,speed:8.4,stride:2,action:'GOOSE_STEP',age:.82,skillAge:.82,skillDir:1,carrier:true,model,driveOff:1});
+  assert.ok(gooseHang.lift>6&&gooseHang.neck[0]<0,'goose-step hitch suspends body upright/back');
+  assert.ok(gooseBurst.lift<2&&gooseBurst.burst>.6&&gooseBurst.neck[0]>gooseHang.neck[0]+6,'goose-step burst pitches sharply forward');
 });

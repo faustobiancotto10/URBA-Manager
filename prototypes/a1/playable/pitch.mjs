@@ -67,7 +67,27 @@ function posts(c,project,x,scale){
 
 const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED']);
 const kicks=new Set(['KICK','BOX_KICK','POSTS_KICK']);
-function actionFor(event,prior,id,age,runner){
+const skillDurations={SIDE_STEP:1.25,DOUBLE_STEP:1.55,GOOSE_STEP:1.35,BODY_FEINT:1.15,PACE:1.25,SWERVE:1.15,DUMMY_PASS:.95};
+const skillBreaks=new Set(['TACKLE','PASS','OFFLOAD','SET_PIECE_FEED','KICK','BOX_KICK','POSTS_KICK','RUCK','TURNOVER','STOPPAGE','RESTART','SCORE','INFRINGEMENT','SCRUM','LINEOUT']);
+function activeSkillFor(frames,index,id,playing,runner){
+  if(!runner.active||['down','ruck','scrum','maul','drive','lift'].includes(runner.hold))return null;
+  const period=frames[index].period;
+  for(let i=index;i>=Math.max(0,index-6);i--){
+    const f=frames[i];
+    if(f.period!==period)break;
+    const e=f.events[0];
+    if(e.type==='SKILL'&&e.actorIds[0]===id){
+      const start=f.tick!=null?f.tick*200:f.clockMs;
+      const dur=skillDurations[e.move]??1.15;
+      const elapsed=(playing-start)/1000;
+      if(elapsed>=0&&elapsed<dur)return {event:e,move:e.move,age:elapsed/dur};
+      return null;
+    }
+    if(skillBreaks.has(e.type)&&i<index)break;
+  }
+  return null;
+}
+function actionFor(event,prior,id,age,runner,skill){
   const [actor,recipient]=event.actorIds;
   if(runner.hold==='lift')return 'LIFT';
   if(runner.hold==='maul')return 'MAUL';
@@ -75,7 +95,6 @@ function actionFor(event,prior,id,age,runner){
   if(runner.hold==='scrum')return 'SCRUM';
   if(age<1){
     if(event.kind==='TRY'&&actor===id)return 'TRY';
-    if(event.type==='SKILL'&&actor===id)return event.move;
     if(kicks.has(event.type)&&actor===id)return 'KICK';
     if(passes.has(event.type)){
       if(prior?.type==='LINEOUT'&&event.type==='SET_PIECE_FEED'){
@@ -88,6 +107,7 @@ function actionFor(event,prior,id,age,runner){
     if(event.type==='TACKLE'&&actor===id&&age<.34)return 'TACKLE';
     if(['HIGH_BALL','RECEPTION'].includes(event.type)&&actor===id&&age<.24)return 'CATCH';
   }
+  if(skill)return skill.move;
   return runner.hold==='down'?'DOWN':runner.hold==='ruck'?'RUCK':runner.hold==='scrum'?'SCRUM':'RUN';
 }
 
@@ -273,7 +293,9 @@ export function bindPitch(root,report,playerName){
       const model=models.get(id),prev=cut?null:tracks.get(id);
       const dx=runner.x-(prev?.x??runner.x),dy=runner.y-(prev?.y??runner.y);
       const dist=Math.hypot(dx,dy);
-      const speed=dt>0?Math.min(9,dist/dt):prev?.speed??0;
+      const speed=dt>0?Math.min(9.5,dist/dt):prev?.speed??0;
+      const rawAccel=dt>0?clamp((speed-(prev?.speed??speed))/dt,-14,14):0;
+      const accel=mix(prev?.accel??0,rawAccel,dt>0?Math.min(1,dt*12):1);
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
       const set=['maul','ruck','drive','scrum','lineout','lift'].includes(runner.hold);
       const slide=side>=0&&team!==side&&!set&&speed<4.1&&Math.abs(dy)>Math.abs(dx)*1.4&&speed>.6;
@@ -281,11 +303,13 @@ export function bindPitch(root,report,playerName){
       const desired=team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
+      const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
-      const heading=facing+turn*Math.min(1,dt*9);
+      const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?17:9;
+      const heading=facing+turn*Math.min(1,dt*turnRate);
       const steps=plantFeet(prev?.steps,runner.x,runner.y,heading,dt,model,(slot*.618)%1);
       const stride=steps.phase*Math.PI*2;
-      let action=team===2?'RUN':actionFor(event,prior,id,age,runner);
+      let action=team===2?'RUN':actionFor(event,prior,id,age,runner,skill);
       const reacting=runner.reaction&&runner.hold!=='drive';
       const reactionStart=reacting&&prev?.reaction===runner.reaction?prev.reactionStart:clock;
       if(reacting)action=runner.reaction;
@@ -307,7 +331,14 @@ export function bindPitch(root,report,playerName){
       const offer=mix(prev?.offer??0,Number(offering),Math.min(1,dt*10));
       const offloadReady=runner.active&&target?.type==='OFFLOAD'&&until<.45?clamp(1-until/.45,0,1):0;
       const catchSide=action==='CATCH'?clamp((sample.ball.y-runner.y)*Math.cos(heading)-(sample.ball.x-runner.x)*Math.sin(heading),-1,1):0;
-      tracks.set(id,{steps,lower,braceMix,offer,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
+      let skillDir=1;
+      if(skill){
+        const lane=skill.event.lane;
+        skillDir=lane!=null?(lane*Math.cos(heading)>=0?1:-1):(away||Math.sign(turn)||1);
+      }else if(action==='WRONG'&&holder){
+        skillDir=Math.sign((holder.y-runner.y)*Math.cos(heading)-(holder.x-runner.x)*Math.sin(heading))||1;
+      }
+      tracks.set(id,{steps,lower,braceMix,offer,accel,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
       const partner=action==='PASS'?sample.dots.find(dot=>{
         const [s]=dot.key.split('-');
         return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];
@@ -315,12 +346,12 @@ export function bindPitch(root,report,playerName){
       const sidePass=partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        model,steps,lower,braceMix,offer,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,
-        bank:clamp(turn*speed,-1.55,1.55),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp((speed-(prev?.speed??speed))/(dt*6||1),0,1),
-        brake:clamp(((prev?.speed??speed)-speed)*.55,0,1)});
+        model,steps,lower,braceMix,offer,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
+        bank:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
+        brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
-      return {id,model,team,runner,xy,pose,action,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
+      return {id,model,team,runner,xy,pose,action,skill,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).sort((a,b)=>a.xy[1]-b.xy[1]);
     field(c,project,W,H);
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
@@ -331,9 +362,53 @@ export function bindPitch(root,report,playerName){
     const point=project(sample.ball);
     c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();
     for(const actor of actors){
-      const {xy:[x,y],runner}=actor;
+      const {xy:[x,y],runner,pose,skill,skillDir}=actor;
       if(x< -60||x>W+60||y< -40||y>H+90)continue;
-      c.fillStyle='#052d2677';c.beginPath();c.ellipse(x-2,y,9*scale,3*scale,0,0,Math.PI*2);c.fill();
+      const air=clamp(((pose.lift??0)-1.2)/9,0,.55);
+      c.save();
+      c.globalAlpha=1-air*.45;
+      c.fillStyle='#052d2677';
+      c.beginPath();c.ellipse(x-2,y,9*scale*(1-air*.45),3*scale*(1-air*.42),0,0,Math.PI*2);c.fill();
+      c.restore();
+      if(skill){
+        const st=skill.age,mv=skill.move;
+        const plantPhase=mv==='SIDE_STEP'?(st>.10&&st<.54?(st-.10)/.44:0):
+          mv==='DOUBLE_STEP'?(st>.05&&st<.32?(st-.05)/.27:st>.34&&st<.66?(st-.34)/.32:0):
+          mv==='GOOSE_STEP'?(st>.52&&st<.84?(st-.52)/.32:0):0;
+        if(plantPhase>0){
+          const cutSide=mv==='DOUBLE_STEP'&&st<.33?-skillDir:skillDir;
+          const fx=pose.forward,fy=pose.lateral;
+          const pushX=(-fx*.55-(-cutSide)*fy*.9),pushY=((-fy*.55+(-cutSide)*fx*.9)*.6);
+          const alpha=Math.sin(Math.PI*plantPhase)*.88;
+          c.save();
+          // Crisp turf scuff arc and earth/grass divots kicked out by the planted boot.
+          c.strokeStyle=`rgba(14,52,32,${alpha*.9})`;c.lineWidth=Math.max(2,2.6*scale);
+          c.beginPath();c.ellipse(x+pushX*4*scale,y+pushY*4*scale,7*scale,2.8*scale,Math.atan2(pushY,pushX),0,Math.PI);c.stroke();
+          for(let k=0;k<6;k++){
+            const spread=(k-2.5)*.42,dist=(3+plantPhase*15+(k%2)*3.5)*scale;
+            const px=x+(pushX*.95-fx*.35)*dist+Math.cos(spread)*dist*.25;
+            const py=y+(pushY*.95)*dist-Math.sin(Math.PI*plantPhase)*(4.5+(k%3)*2.8)*scale;
+            c.fillStyle=k%2?`rgba(20,70,40,${alpha})`:`rgba(156,124,74,${alpha*.95})`;
+            c.fillRect(px-1.4*scale,py-1.4*scale,2.8*scale,2.4*scale);
+          }
+          c.restore();
+        }
+        if((pose.burst??0)>.2){
+          const b=pose.burst,fx=pose.forward,fy=pose.lateral;
+          c.save();
+          c.strokeStyle=`rgba(235,255,240,${b*.58})`;c.lineWidth=Math.max(1.5,2.1*scale);
+          c.lineCap='round';
+          for(const off of [-4,0,4]){
+            const ox=-fy*off*scale,oy=fx*off*.55*scale;
+            const len=(9+b*13)*scale;
+            c.beginPath();
+            c.moveTo(x+ox-fx*4*scale,y+oy-fy*2.4*scale);
+            c.lineTo(x+ox-fx*(4*scale+len),y+oy-fy*(2.4*scale+len*.6));
+            c.stroke();
+          }
+          c.restore();
+        }
+      }
       if(runner.active){
         c.strokeStyle='#ffe292';c.lineWidth=2.5;
         c.beginPath();c.ellipse(x,y,10*scale,4*scale,0,0,Math.PI*2);c.stroke();

@@ -5,11 +5,11 @@ import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,cho
 import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
 import {referee,tackleRisk,advantageDecision} from './discipline.mjs';
-import {moves,repertoire,buildTraits,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
+import {moves,repertoire,buildTraits,playerStyle,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
 import {strideAt} from './stride.mjs';
 import {rebuildPod,distribution} from './pods.mjs';
 import {captain,fieldTarget} from './penalty.mjs';
-import {cleanRun,chooseDuel,fend,approach} from './duels.mjs';
+import {cleanRun,breakRead,chooseDuel,fend,approach} from './duels.mjs';
 import {DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const dt=TICK_MS/1000;
@@ -117,7 +117,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const s=snapshots.get(id),outside=[11,13,14,15].includes(slot),forward=slot<=8;
     const profile=intelligent?(s.rugby??rugbyProfile({...s,position:slot})):null;
     const build=waves?buildTraits(id,slot):null;
-    return {build,...(v9?{tempo:true,sprint:0}:{}),absent:(excluded.get(side*16+slot)??0)>time(),brake:waves?4.05+profile.agility*.175:0,id,side,slot,number,x:p.x,y:p.y,vx:0,vy:0,
+    const style=v11?playerStyle(id,profile,slot):null;
+    return {build,style,...(v9?{tempo:true,sprint:0}:{}),absent:(excluded.get(side*16+slot)??0)>time(),brake:waves?4.05+profile.agility*.175:0,id,side,slot,number,x:p.x,y:p.y,vx:0,vy:0,
       speed:v9?clamp(3.25+profile.speed*.315+(build.stride-1)*1.6-(build.width-1)*2.25,4.8,9.12):waves?clamp(3.8+profile.speed*.267+(build.stride-1)*1.9-(build.width-1)*1.35,5.15,8.73):profile?4.25+profile.speed*.217:(forward?6.1:outside?8.05:7.0)+(s.attributes.carry-10)*.074,
       acceleration:v9?1.9+profile.acceleration*.30:waves?2.15+profile.acceleration*.257:profile?3.25+profile.acceleration*.172:forward?4.5:5.4,skill:s.attributes,down:0,checked:0,offside:false,
       profile,load:v9&&exertion.has(id)?exertion.get(id)*.84:profile?clamp((s.fatigueByDomain?.RUNNING??0)*.44,0,.55):0,footwork:null,attemptedSkill:false};
@@ -505,25 +506,29 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     // Two changes of support require a read before the single-step window.
     // An early decision uses the same skill draw, not another lottery each tick.
     const ttc=(gap-1.6)/Math.max(1,closing);
-    const early=v11&&ttc>.44&&ttc<.88||v10&&p.profile.stars===5&&ttc>=.72&&ttc<=1.14&&
+    const early=v11&&ttc>.36&&ttc<1.05||v10&&p.profile.stars===5&&ttc>=.72&&ttc<=1.14&&
       Math.abs(p.y-opponent.y)<2.35&&Math.min(p.y,70-p.y)>4;
     const window=early?3.4:v10?gap-clamp((closing-4)*.4,0,2.65):gap;
-    if(v10&&(window>4.1||gap<2.35||defenders.some(q=>q!==opponent&&!q.offside&&
+    if(v11){
+      if(gap<2.05||ttc<.22||ttc>1.08||defenders.some(q=>q!==opponent&&!q.offside&&
+          q.down<=tick&&q.checked<=tick&&distance(p,q)<2.65))return;
+    }else if(v10&&(window>4.1||gap<2.35||defenders.some(q=>q!==opponent&&!q.offside&&
         q.down<=tick&&q.checked<=tick&&distance(p,q)<3.25)))return;
     const random=v10&&p.profile.stars===5?(p.duelDraw??=[rand(),rand()]):[rand(),rand()];
     const flank=Math.sign(bestLane-p.y)||Math.sign(p.y-opponent.y)||plan?.way||1;
     const cover=v11&&defenders.some(q=>q!==opponent&&!q.offside&&q.down<=tick&&q.checked<=tick&&
-      distance(q,{x:p.x+dir(p.side)*4,y:p.y+flank*3})<3.8);
+      distance(q,{x:p.x+dir(p.side)*4,y:p.y+flank*3})<3.5);
     // Evaluate open ground beyond the opponent rather than counting
     // that very opponent as cover for the exit channel.
     const room=v11?defenders.filter(d=>d!==opponent&&!d.offside&&d.down<=tick&&d.checked<=tick)
       .reduce((r,d)=>Math.min(r,Math.hypot(d.x-p.x-dir(p.side)*5,d.y-p.y-flank*3.5)),flank>0?70-p.y:p.y):0;
     const move=v11?chooseDuel(p.profile,{ttc,space:room,
       speed:Math.hypot(p.vx,p.vy),support,load:p.load,edge:wing||Math.min(p.y,70-p.y)<14,
-      outside:(p.y-35)*flank>0,cover,drift:Math.abs(opponent.vy),random}):selectFootwork(p.profile,{gap:window,support,lateral:spaceHere,load:p.load,random,v8,wing,
+      outside:(p.y-35)*flank>0,cover,drift:Math.abs(opponent.vy),slot:p.slot,boldness:p.style?.boldness??.5,random}):selectFootwork(p.profile,{gap:window,support,lateral:spaceHere,load:p.load,random,v8,wing,
       allowDouble:!v10||early});
     if(!v11&&early&&move!=='DOUBLE_STEP'&&gap>4.1)return;
-    if(v10||!v8||gap<=3.55||move)p.attemptedSkill=true;
+    if(v11){if(move||ttc<=.52)p.attemptedSkill=true;}
+    else if(v10||!v8||gap<=3.55||move)p.attemptedSkill=true;
     if(!move)return;
     const {turn}=repertoire[move],lane=p.y===opponent.y?(p.y>35?-1:1):p.y>opponent.y?1:-1;
     let chosenLane=Math.sign(bestLane-p.y)||lane;
@@ -599,9 +604,26 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     const defender=nearest(defenders.filter(q=>q.down<=tick&&q.checked<=tick&&!q.offside),p)[0];
     const gap=defender?distance(p,defender):70;
-    // Cancel the pattern when the last cover cannot reach the scoring line.
-    const clear=v11&&!halfback&&!p.footwork&&cleanRun(p,defenders,axisDir,tick,range);
+    // Cancel the pattern when the last cover cannot reach the scoring line,
+    // or apply post-break intelligence (draw & pass, duel last defender, protect).
+    const br=v11&&!halfback&&!p.footwork?breakRead(p,defenders,attackers,axisDir,tick,range):null;
+    const clear=br?.kind==='SCORE_RUN';
     if(clear)send(p,point(into(side,100),p.y),1.09,1.42);
+    if(v11&&br&&!clear&&(breakUntil>tick||plan?.broken)){
+      if(br.kind==='DRAW_AND_PASS'&&br.support&&br.defender){
+        const fixY=mix(p.y,br.defender.y,.28);
+        send(p,pitch(p.x+axisDir*9,fixY),1.04,1.25);
+        if(tick>=ready&&distance(p,br.defender)<5.1&&distance(p,br.defender)>1.75&&
+            passIsLegal(spot(p),spot(br.support),axisDir,p.skill.passing-.05)){
+          const target=pitch(br.support.x+br.support.vx*.24,br.support.y+br.support.vy*.24);
+          if(passIsLegal(spot(p),target,axisDir,p.skill.passing-.05)){
+            launchPass(p,br.support,'WIDE',false,false,spot(target));return;
+          }
+        }
+      }else if(br.kind==='PROTECT'&&br.defender&&!p.power){
+        p.power=br.defender;
+      }
+    }
     if(advantage){
       if(v7)advantage.maxGain=Math.max(advantage.maxGain??0,axisDir*(p.x-advantage.origin.x));
       judgeAdvantage(p,gap>4&&Math.hypot(p.vx,p.vy)>3);
@@ -849,8 +871,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     const read=waves?clamp((q.skill.defense+q.profile.decisions-20)*.024-q.load*.35,-.3,.35):0;
     const escape=waves?(planted?.5:1)*(supportHit?.32:cover?.7:1)*(1-read)*(activeMove&&!split?.54:1):unit?(squareHit?.56:1)*(supportHit?.48:1):1;
-    const impulse=v10&&p.power===q&&!supportHit&&!behind?
-      sign*(p.vx+q.vx)+(p.build.width-q.build.width)*6+strength*.48+(q.load-p.load)*3:0;
+    const powerCharge=v11&&!supportHit&&!behind&&(p.power===q||p.build.width>q.build.width+.04&&sign*p.vx>4.0&&p.skill.carry>=q.skill.defense);
+    const impulse=(v11?powerCharge:v10&&p.power===q&&!supportHit&&!behind)?
+      sign*(p.vx+q.vx)+(p.build.width-q.build.width)*(v11?6.2:6)+strength*.48+(q.load-p.load)*3:0;
     const arm=v11&&fend(p,q,sign,supportHit,rand);
     if(arm){
       p.fending={...arm,until:tick+3};
@@ -863,7 +886,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         ready=tick+2;return;
       }
     }
-    const bump=impulse>3&&rand()<clamp((impulse-3)*.062,0,.44);
+    const bumpThreshold=v11?2.55:3;
+    const bump=impulse>bumpThreshold&&rand()<clamp((impulse-bumpThreshold)*(v11?.068:.062),0,.44);
     if(bump||!arm&&rand()<chance*escape+(v9&&p.power&&!supportHit?clamp(.047+strength*.009+sign*p.vx*.005,.01,.15):0)){
       carry();
       q.checked=tick+12;
@@ -877,12 +901,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(partial){p.vx*=.64;p.vy*=.7;}
       }
       if(bump){
-        const fall=impulse>6.4&&q.profile.balance-q.load*5<12;
-        q.checked=tick+(fall?9:5);q.reaction=fall?'FALL':'MISS';
-        if(fall)q.down=tick+6;
-        const exchange=clamp(impulse*.35,1.1,3);
-        q.vx=sign*exchange;q.vy=(q.y>=p.y?1:-1)*1.35;
-        p.vx*=.69;p.power=null;p.impact=tick+3;
+        const fall=impulse>(v11?5.4:6.4)&&q.profile.balance-q.load*5<(v11?12.5:12);
+        q.checked=tick+(fall?9:(v11?6:5));q.reaction=fall?'FALL':(v11?'CLIP':'MISS');
+        if(fall)q.down=tick+(v11?7:6);
+        const exchange=clamp(impulse*(v11?.37:.35),v11?1.25:1.1,v11?3.2:3);
+        q.vx=sign*exchange;q.vy=(q.y>=p.y?1:-1)*(v11?1.45:1.35);
+        p.vx*=v11?.71:.69;p.power=null;p.impact=tick+(v11?4:3);
       }
       const lane=q.y<p.y?1:-1;
       const gap=space(pitch(p.x+sign*7,p.y+lane*3),side);
@@ -908,7 +932,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     const support=optionsFor(p,true).find(option=>!collective||
       distance(p,option.q)<7&&option.depth<4&&option.value>1.6);
-    const unload=!dominant&&support&&support.value>-.5&&rand()<clamp(.21+(p.skill.passing-10)*.025,.07,.42);
+    const unload=!dominant&&support&&support.value>-.5&&rand()<clamp(.21+(p.skill.passing-10)*.025+(v11?((p.style?.boldness??.5)-(p.style?.security??.5))*.12:0),.07,.44);
     if(v11){
       ball={...spot(p),z:.95};
       const line=approach(p,q,sign);
@@ -988,14 +1012,15 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         drive.metres-=Math.min(push,Math.abs(drive.metres)*.53);
         finish.x=clamp(contest.start.x+sign*drive.metres,.1,99.9);
       }
-      // The secondary defender locks the other shoulder and cannot
-      // immediately jackal on the next tick.
-      if(contest.help)send(contest.help,pitch(finish.x+sign*.37,finish.y-line.flank*1.03),.58,1.4);
+      // The secondary defender locks the opposite shoulder with clear separation
+      // so both tacklers remain visually distinct and cannot immediately jackal.
+      if(contest.help)send(contest.help,pitch(finish.x+sign*.46,finish.y-line.flank*1.28),.60,1.42);
       const pace=clamp(distance(p,finish)/left,.2,3.9);
       send(p,finish,pace/p.speed,1.76);
-      send(q,pitch(finish.x+line.x,finish.y+line.y),clamp((pace+.86)/q.speed,.36,.9),1.57);
+      send(q,pitch(finish.x+line.x*1.06,finish.y+line.y*1.16),clamp((pace+.86)/q.speed,.36,.9),1.57);
       if(elapsed===release&&progress(p.x,sign)<99.1){
-        const outlet=optionsFor(p,true).find(o=>o.value>(contest.help?2.2:1.05)&&
+        const minVal=(contest.help?2.15:1.05)+((p.style?.security??.5)-(p.style?.boldness??.5))*.55;
+        const outlet=optionsFor(p,true).find(o=>o.value>minVal&&
           o.depth<4.4&&distance(o.q,p)<7&&distance(o.q,q)>1.65);
         if(outlet){
           contact.release=elapsed===drive.ticks?'GROUND':elapsed>=drive.ticks-2?'FALL':'UPRIGHT';
@@ -1825,16 +1850,18 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       mode==='CONTACT'&&distance(p,mark)<(v7?1.8:4)||mode==='PICKUP'&&contest.p===p||mode==='SETUP'||
       mode==='LOOSE'||mode==='FLIGHT'&&flight.kind==='KICK')return target;
     let y=target.target.y;
+    const mateGap=v11?3.0:2.7;
     for(const q of own(p.side)){
-      if(q===p||q.down>tick||Math.abs(q.x-p.x)>2.7)continue;
+      if(q===p||q.down>tick||Math.abs(q.x-p.x)>mateGap)continue;
       const gap=p.y-q.y;
-      if(Math.abs(gap)<2.7)y+=(gap===0?Math.sign(p.slot-q.slot):Math.sign(gap))*(2.7-Math.abs(gap))*.37;
+      if(Math.abs(gap)<mateGap)y+=(gap===0?Math.sign(p.slot-q.slot):Math.sign(gap))*(mateGap-Math.abs(gap))*(v11?.42:.37);
     }
     if(v7){
+      const rivalGap=v11?1.55:1.2;
       for(const q of own(1-p.side)){
-        if(q.down>tick||Math.abs(q.x-p.x)>1.2)continue;
+        if(q.down>tick||Math.abs(q.x-p.x)>rivalGap)continue;
         const gap=p.y-q.y;
-        if(Math.abs(gap)<1.2)y+=(gap===0?Math.sign(p.slot-q.slot)||1:Math.sign(gap))*(1.2-Math.abs(gap))*.35;
+        if(Math.abs(gap)<rivalGap)y+=(gap===0?Math.sign(p.slot-q.slot)||1:Math.sign(gap))*(rivalGap-Math.abs(gap))*(v11?.42:.35);
       }
     }
     return {...target,target:point(target.target.x,clamp(y,.35,69.65))};

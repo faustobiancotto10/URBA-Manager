@@ -108,8 +108,25 @@ export function buildTraits(id,slot){
   return {height,width,stride:height*(1+noise(18)*.12),inertia:width*.75+height*.25};
 }
 
+// Stable individual movement style & sporting temperament derived outside
+// the persisted profile so historical career hashes remain unchanged.
+export function playerStyle(id,profile=null,slot=10){
+  const seed=playerVariation(id+'#style');
+  const unit=shift=>((seed>>>shift)&63)/63;
+  const flair=(profile?.flair??10)/20,agility=(profile?.agility??10)/20;
+  const balance=(profile?.balance??10)/20,decisions=(profile?.decisions??10)/20;
+  return {
+    cadence:.88+unit(0)*.26+(agility-.5)*.08,
+    upright:(unit(6)-.5)*2.1+(slot<=5?-.35:slot>=11?.2:0),
+    armSwing:.80+unit(12)*.42,
+    boldness:limit(.22+flair*.46+agility*.16+(unit(18)-.5)*.28,.05,.96),
+    security:limit(.30+balance*.36+decisions*.26+(unit(24)-.5)*.22,.1,.95)
+  };
+}
+
 // Never append to the historical move table. Old fixtures index that table.
 export const repertoire=Object.freeze({...moves,
+  DOUBLE_STEP:{...moves.DOUBLE_STEP,stars:4},
   IN_OUT:{stars:3,label:'Adentro y afuera',turn:3.7,difficulty:1.7},
   OUT_IN:{stars:3,label:'Afuera y adentro',turn:3.5,difficulty:1.6},
   STOP_GO:{stars:2,label:'Freno y arranque',turn:.2,difficulty:1.2}

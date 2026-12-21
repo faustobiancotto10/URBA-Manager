@@ -70,8 +70,8 @@ const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED']);
 const kicks=new Set(['KICK','BOX_KICK','POSTS_KICK']);
 
 const skillBreaks=new Set(['TACKLE','PASS','OFFLOAD','SET_PIECE_FEED','KICK','BOX_KICK','POSTS_KICK','RUCK','TURNOVER','STOPPAGE','RESTART','SCORE','INFRINGEMENT','SCRUM','LINEOUT']);
-function activeSkillFor(frames,index,id,playing,runner){
-  if(!runner.active||['down','ruck','scrum','maul','drive','lift'].includes(runner.hold))return null;
+function activeSkillFor(frames,index,id,playing,runner,allowFailed=false){
+  if(!allowFailed&&(!runner.active||['down','ruck','scrum','maul','drive','lift'].includes(runner.hold)))return null;
   const period=frames[index].period;
   for(let i=index;i>=Math.max(0,index-6);i--){
     const f=frames[i];
@@ -81,10 +81,24 @@ function activeSkillFor(frames,index,id,playing,runner){
       const start=f.tick!=null?f.tick*200:f.clockMs;
       const dur=skillDurations[e.move]??1.15;
       const elapsed=(playing-start)/1000;
-      if(elapsed>=0&&elapsed<dur)return {event:e,move:e.move,age:elapsed/dur};
+      if(elapsed>=0&&elapsed<(allowFailed?Math.min(dur,.58):dur))return {event:e,move:e.move,age:elapsed/dur,failed:allowFailed&&(!runner.active||runner.hold==='drive'||runner.hold==='down')};
       return null;
     }
-    if(skillBreaks.has(e.type)&&i<index)break;
+    if(skillBreaks.has(e.type)&&i<index&&!(allowFailed&&e.type==='TACKLE'))break;
+  }
+  return null;
+}
+function recentBreak(frames,index,playing){
+  const period=frames[index].period;
+  for(let i=index;i>=Math.max(0,index-5);i--){
+    const f=frames[i];
+    if(f.period!==period)break;
+    const e=f.events[0];
+    const start=f.tick!=null?f.tick*200:f.clockMs;
+    const ago=(playing-start)/1000;
+    if(ago>2.6)break;
+    if(['LINE_BREAK','EVASION'].includes(e.type)||(e.type==='SKILL'&&['CLEAN','PARTIAL'].includes(e.outcome)))return {event:e,ago};
+    if(['STOPPAGE','SCORE','SCRUM','LINEOUT','RUCK','TURNOVER'].includes(e.type)&&i<index)break;
   }
   return null;
 }
@@ -304,6 +318,8 @@ export function bindPitch(root,report,playerName){
     const collectTime=scoopFrame?(playing-scoopFrame.clockMs)/1000:1;
     const bend=clamp(1-Math.abs(collectTime)/(collectTime<0?.48:.4),0,1);
     const holder=sample.dots.find(dot=>dot.active);
+    const breakInfo=recentBreak(report.frames,sample.index,playing);
+    const matchFatigue=clamp(clock/4800000,0,1);
     const pressure=holder?sample.dots.filter(dot=>dot.key[0]!==holder.key[0]&&!dot.offside&&dot.hold!=='down')
       .sort((a,b)=>Math.hypot(a.x-holder.x,a.y-holder.y)-Math.hypot(b.x-holder.x,b.y-holder.y))[0]:null;
     const officials=[
@@ -333,7 +349,8 @@ export function bindPitch(root,report,playerName){
       let desired=align?Math.atan2(35-shot.from.y,goal-shot.from.x):runner.signal==='PENALTY'?(runner.sign>0?0:Math.PI):scoop>.1?(forward(team)>0?0:Math.PI):team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
-      const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner);
+      const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner,false);
+      const skillFx=skill??(team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner,true));
       if(skill&&['SIDE_STEP','DOUBLE_STEP','IN_OUT','OUT_IN'].includes(skill.move)){
         const square=forward(team)>0?0:Math.PI;
         const allow=.09+.91*clamp((skill.age-.56)/.35,0,1);
@@ -370,6 +387,7 @@ export function bindPitch(root,report,playerName){
       const impact=runner.hold==='drive'?event.contact:null;
       const fold=impact?clamp((age/(impact.ticks*.2)-.54)/.46,0,1):0;
       const lower=Math.max(fold*.85,clamp(previous+(grounded?3.65:-2.65)*dt,0,1));
+      const recover=team===2||grounded||set?0:clamp(prev?.lower>lower+.02?lower*1.35:0,0,1);
       const inBrace=['RUCK','SCRUM','TACKLE','WRAP','MAUL','MISS','CLIP'].includes(action);
       const braceRate=(inBrace?6.5:4.5)/(model.inertia||1);
       const braceMix=clamp((prev?.braceMix??Number(inBrace))+(inBrace?braceRate:-braceRate)*dt,0,1);
@@ -378,9 +396,21 @@ export function bindPitch(root,report,playerName){
       const offer=mix(prev?.offer??0,Number(offering),Math.min(1,dt*10));
       const offloadReady=runner.active&&target?.type==='OFFLOAD'&&until<.45?clamp(1-until/.45,0,1):0;
       const catchSide=action==='CATCH'?clamp((sample.ball.y-runner.y)*Math.cos(heading)-(sample.ball.x-runner.x)*Math.sin(heading),-1,1):0;
+      const holderDist=holder?Math.hypot(holder.x-runner.x,holder.y-runner.y):40;
+      const isDef=team!==2&&side>=0&&team!==side;
+      const isOff=team!==2&&side>=0&&team===side;
+      const inBreak=Boolean(breakInfo&&holder);
+      const chase=isDef&&!set&&!grounded&&speed>4.5&&holder&&
+        ((inBreak&&holderDist<26)||(holder.x-runner.x)*forward(side)>1.4&&holderDist<18)?
+        clamp((speed-4.4)/3.1+(inBreak?.32:0),0,1):0;
+      const support=isOff&&!runner.active&&!set&&!grounded&&holder&&holderDist<16&&speed>2.6?
+        clamp((1-holderDist/16)+(inBreak?.28:0),0,1):0;
+      const effort=team===2||set||grounded?0:clamp((speed-5.6)/2.6+(runner.active&&inBreak?.35:0)+(chase*.25),0,1);
+      const fatigue=team===2?0:clamp(runner.fatigue??(matchFatigue*(slot<=8?.85:.62)+(runner.stamina!=null?1-runner.stamina/100:0)),0,1);
       let skillDir=1;
-      if(skill){
-        const lane=skill.event.lane;
+      const fxSource=skill??skillFx;
+      if(fxSource){
+        const lane=fxSource.event.lane;
         skillDir=lane!=null?lane*forward(team):(away||Math.sign(turn)||1);
       }else if(action==='WRONG'&&holder){
         skillDir=Math.sign((holder.y-runner.y)*Math.cos(heading)-(holder.x-runner.x)*Math.sin(heading))||1;
@@ -394,11 +424,12 @@ export function bindPitch(root,report,playerName){
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
         atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
+        effort,chase,fatigue,recover,support,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
-      return {id,model,team,runner,xy,pose,action,skill,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
+      return {id,model,team,runner,xy,pose,action,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).sort((a,b)=>a.xy[1]-b.xy[1]);
     field(c,project,W,H);
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
@@ -413,8 +444,9 @@ export function bindPitch(root,report,playerName){
     }
     const point=project(sample.ball);
     c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();
+    const effectsOn=canvas.dataset.effects!=='off';
     for(const actor of actors){
-      const {xy:[x,y],runner,pose,skill,skillDir}=actor;
+      const {xy:[x,y],runner,pose,skillFx,skillDir}=actor;
       if(x< -60||x>W+60||y< -40||y>H+90)continue;
       const air=clamp(((pose.lift??0)-1.2)/9,0,.55);
       c.save();
@@ -422,39 +454,77 @@ export function bindPitch(root,report,playerName){
       c.fillStyle='#052d2677';
       c.beginPath();c.ellipse(x-2,y,9*scale*(1-air*.45),3*scale*(1-air*.42),0,0,Math.PI*2);c.fill();
       c.restore();
-      if(skill){
-        const st=skill.age,mv=skill.move;
-        const plantPhase=['IN_OUT','OUT_IN','STOP_GO'].includes(mv)?clamp((st-.18)/.33,0,1):
-          mv==='SIDE_STEP'?(st>.10&&st<.54?(st-.10)/.44:0):
+      if(effectsOn&&skillFx){
+        const st=skillFx.age,mv=skillFx.move,dim=skillFx.failed?.72:1;
+        const fx=pose.forward,fy=pose.lateral;
+        const plantPhase=mv==='SIDE_STEP'?(st>.10&&st<.54?(st-.10)/.44:0):
           mv==='DOUBLE_STEP'?(st>.05&&st<.32?(st-.05)/.27:st>.34&&st<.66?(st-.34)/.32:0):
-          mv==='GOOSE_STEP'?(st>.33&&st<.54?(st-.33)/.21:0):0;
+          ['IN_OUT','OUT_IN'].includes(mv)?(st>.08&&st<.30?(st-.08)/.22:st>.32&&st<.60?(st-.32)/.28:0):
+          mv==='GOOSE_STEP'?(st>.33&&st<.55?(st-.33)/.22:0):0;
         if(plantPhase>0){
-          const cutSide=mv==='DOUBLE_STEP'&&st<.33?-skillDir:skillDir;
-          const fx=pose.forward,fy=pose.lateral;
+          const firstStep=(mv==='DOUBLE_STEP'&&st<.33)||(['IN_OUT','OUT_IN'].includes(mv)&&st<.31);
+          const cutSide=firstStep?-skillDir:skillDir;
           const pushX=(-fx*.55-(-cutSide)*fy*.9),pushY=((-fy*.55+(-cutSide)*fx*.9)*.6);
-          const alpha=Math.sin(Math.PI*plantPhase)*.88;
+          const alpha=Math.sin(Math.PI*plantPhase)*.85*dim;
           c.save();
-          // Crisp turf scuff arc and earth/grass divots kicked out by the planted boot.
-          c.strokeStyle=`rgba(14,52,32,${alpha*.9})`;c.lineWidth=Math.max(2,2.6*scale);
+          c.strokeStyle=`rgba(14,52,32,${alpha*.88})`;c.lineWidth=Math.max(1.8,2.4*scale);
           c.beginPath();c.ellipse(x+pushX*4*scale,y+pushY*4*scale,7*scale,2.8*scale,Math.atan2(pushY,pushX),0,Math.PI);c.stroke();
-          for(let k=0;k<6;k++){
-            const spread=(k-2.5)*.42,dist=(3+plantPhase*15+(k%2)*3.5)*scale;
+          const particles=mv==='GOOSE_STEP'?7:5;
+          for(let k=0;k<particles;k++){
+            const spread=(k-(particles-1)*.5)*.44,dist=(3+plantPhase*14+(k%2)*3.2)*scale;
             const px=x+(pushX*.95-fx*.35)*dist+Math.cos(spread)*dist*.25;
-            const py=y+(pushY*.95)*dist-Math.sin(Math.PI*plantPhase)*(4.5+(k%3)*2.8)*scale;
-            c.fillStyle=k%2?`rgba(20,70,40,${alpha})`:`rgba(156,124,74,${alpha*.95})`;
-            c.fillRect(px-1.4*scale,py-1.4*scale,2.8*scale,2.4*scale);
+            const py=y+(pushY*.95)*dist-Math.sin(Math.PI*plantPhase)*(4.2+(k%3)*2.6)*scale;
+            c.fillStyle=k%2?`rgba(20,70,40,${alpha})`:`rgba(156,124,74,${alpha*.92})`;
+            c.fillRect(px-1.3*scale,py-1.3*scale,2.6*scale,2.2*scale);
           }
           c.restore();
         }
-        const trace=mv==='SWERVE'||mv==='DUMMY_PASS'?Math.sin(Math.PI*clamp((st-.17)/.42,0,1))*.55:0;
-        if(Math.max(trace,pose.burst??0)>.2){
-          const b=Math.max(trace,pose.burst),fx=pose.forward,fy=pose.lateral;
+        if(mv==='STOP_GO'&&st>.08&&st<.46){
+          // Twin parallel turf braking skids under both boots before forward burst.
+          const sk=Math.sin(Math.PI*clamp((st-.08)/.38,0,1))*.82*dim;
           c.save();
-          c.strokeStyle=`rgba(235,255,240,${b*.58})`;c.lineWidth=Math.max(1.5,2.1*scale);
+          c.strokeStyle=`rgba(16,56,34,${sk})`;c.lineWidth=Math.max(1.8,2.3*scale);c.lineCap='round';
+          for(const sideOff of [-3.2,3.2]){
+            const ox=-fy*sideOff*scale,oy=fx*sideOff*.55*scale;
+            c.beginPath();
+            c.moveTo(x+ox+fx*3*scale,y+oy+fy*1.8*scale);
+            c.lineTo(x+ox-fx*10*scale,y+oy-fy*6*scale);
+            c.stroke();
+          }
+          c.restore();
+        }
+        if(mv==='SWERVE'&&st>.14&&st<.72){
+          // Smooth curved outside-arc trace differentiating swerve from sharp lateral step.
+          const sw=Math.sin(Math.PI*clamp((st-.14)/.58,0,1))*.52*dim;
+          c.save();
+          c.strokeStyle=`rgba(232,255,240,${sw})`;c.lineWidth=Math.max(1.4,1.9*scale);c.lineCap='round';
+          const bendX=-fy*skillDir*7*scale,bendY=fx*skillDir*4.2*scale;
+          c.beginPath();
+          c.moveTo(x-fx*2*scale,y-fy*1.2*scale);
+          c.quadraticCurveTo(x-fx*11*scale+bendX*.45,y-fy*6.6*scale+bendY*.45,x-fx*21*scale+bendX,y-fy*12.6*scale+bendY);
+          c.stroke();
+          c.restore();
+        }
+        if(mv==='DUMMY_PASS'&&st>.12&&st<.50){
+          // Subtle short hand-feint arc near the ball hands without releasing possession.
+          const dm=Math.sin(Math.PI*clamp((st-.12)/.38,0,1))*.58*dim;
+          const [gx,gy]=actor.grip;
+          c.save();
+          c.strokeStyle=`rgba(255,244,205,${dm})`;c.lineWidth=Math.max(1.4,1.8*scale);c.lineCap='round';
+          c.beginPath();
+          c.arc(gx,gy,6.5*scale,Math.atan2(fy,fx)+skillDir*.3,Math.atan2(fy,fx)+skillDir*1.45,skillDir<0);
+          c.stroke();
+          c.restore();
+        }
+        const burstVal=mv==='PACE'?(st>.14&&st<.78?Math.sin(Math.PI*clamp((st-.14)/.64,0,1))*.68:0):(pose.burst??0);
+        if(burstVal*dim>.2&&mv!=='SWERVE'&&mv!=='DUMMY_PASS'){
+          const b=burstVal*dim;
+          c.save();
+          c.strokeStyle=`rgba(235,255,240,${b*.56})`;c.lineWidth=Math.max(1.4,2.0*scale);
           c.lineCap='round';
           for(const off of [-4,0,4]){
             const ox=-fy*off*scale,oy=fx*off*.55*scale;
-            const len=(9+b*13)*scale;
+            const len=(8+b*13)*scale;
             c.beginPath();
             c.moveTo(x+ox-fx*4*scale,y+oy-fy*2.4*scale);
             c.lineTo(x+ox-fx*(4*scale+len),y+oy-fy*(2.4*scale+len*.6));

@@ -96,8 +96,28 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
     return run(behind?'ESCAPE':'SHOULDER',ref.x-sign*(cushion-(check?0:Math.min(speed*.46,2))),
       ref.y+lineSide*width,check?.53:1);
   }
-  const supportLane=!plan.layers||!['edge','sweep','strike'].includes(r.job)||gain>12&&gap<7;
-  if(gain>4&&gap<11&&r.job!=='width'&&supportLane){
+  if(plan.layers&&plan.broken){
+    // Staged collective reaction to a line break: close trailers surge on
+    // staggered hips, second wave tracks at depth, far forwards fold cleanly.
+    if(r.job==='width'&&gap>15){
+      return run('WIDTH',ref.x-sign*clamp(5.2+gap*.05,4.2,9),r.y,.92);
+    }
+    if(gap<10.5&&r.job!=='width'){
+      const laneOffset=clamp(gap*.58,3.2,6.2);
+      const trailDepth=gap<5.5?1.8:3.1;
+      return run('SUPPORT',ref.x-sign*trailDepth,ref.y+flank*laneOffset,1.02);
+    }
+    if(gap<18&&p.slot>=9){
+      return run('SUPPORT',ref.x-sign*5.2,ref.y+flank*clamp(gap*.72,6.8,12),.94);
+    }
+    if(p.slot<=8&&gap>=12){
+      return run('FOLD',ref.x-sign*7.5,r.y*.65+ref.y*.35,.78);
+    }
+  }
+  const supportLane=!plan.layers||!['edge','sweep','strike','width'].includes(r.job)||gain>12&&gap<6.5;
+  const closeEnough=!plan.layers||gap<6.8&&depth>.35;
+  if(gain>4&&gap<11&&r.job!=='width'&&supportLane&&closeEnough){
+    if(plan.layers)return run('SUPPORT',ref.x-sign*(gap<5?2.0:3.0),ref.y+flank*(gap<5?3.6:6.4),.96);
     return run('SUPPORT',ref.x-sign*(gap<5?1.7:2.7),ref.y+flank*(gap<5?3.1:6),.98);
   }
   // Advance the next layer only when there is time and depth for a catch.

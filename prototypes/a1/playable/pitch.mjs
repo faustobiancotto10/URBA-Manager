@@ -117,7 +117,7 @@ function actionFor(event,prior,id,age,runner,skill){
         if(id===actor)return 'THROW';
         if(id===recipient)return 'LINEOUT';
       }
-      if(id===actor)return 'PASS';
+      if(id===actor)return event.type==='OFFLOAD'?'OFFLOAD':'PASS';
       if(id===recipient)return 'CATCH';
     }
     if(event.type==='TACKLE'&&actor===id&&age<.34)return 'TACKLE';
@@ -186,7 +186,7 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
   const owner=actors.find(p=>p.runner.active&&!p.runner.id);
   const [from,to]=event.actorIds;
   const player=id=>actors.find(p=>p.id===id);
-  const held=actor=>({x:actor.grip[0],y:actor.grip[1],angle:-.46*actor.pose.forward,state:'held'});
+  const held=actor=>({x:actor.grip[0],y:actor.grip[1],angle:-.46*actor.pose.forward,spin:0,spinType:'FLAT',state:'held'});
   if(event.kind==='TRY'&&age<1&&player(from)){
     const grip=held(player(from)),down=clamp((age-.45)/.55,0,1);
     return {...grip,x:mix(grip.x,x,down),y:mix(grip.y,y,down),state:'grounding'};
@@ -199,7 +199,7 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
     }
     return grip;
   }
-  if(event.type==='SET_PIECE_FEED'&&event.airMs>1000)return {x,y,angle:0,state:'scrum'};
+  if(event.type==='SET_PIECE_FEED'&&event.airMs>1000)return {x,y,angle:0,spin:age*4,spinType:'FLAT',state:'scrum'};
   if(passes.has(event.type)&&event.airMs){
     const a=player(from),b=player(to);
     if(a&&b){
@@ -211,18 +211,24 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
       // Lead passes can finish slightly away from a runner's centre.
       // Close the remaining reach over the last quarter of the flight.
       const catchUp=clamp((u-.75)*4,0,1);
+      const del=event.delivery??(event.type==='OFFLOAD'?'OFFLOAD':'HANDS');
+      const spinType=event.spinType??(del==='ERRANT'?'WOBBLE':['SPIN','LONG'].includes(del)?'SPIRAL':del==='OFFLOAD'?'TUMBLE':'FLAT');
+      const rate=del==='LONG'?28:del==='SPIN'?23:del==='ERRANT'?14:del==='OFFLOAD'?12:del==='GROUND'?4:2.5;
       return {x:mix(x+reach(0),b.grip[0],catchUp),y:mix(y+reach(1)-Math.max(0,ball.height-.9)*scale*5,b.grip[1],catchUp),
         angle:Math.atan2(b.xy[1]-a.xy[1],b.xy[0]-a.xy[0])+
-          (event.type==='OFFLOAD'?.62*(1-u)*Math.sin(7*u):event.delivery==='SPIN'?.07*Math.sin(12*u):.16*(1-u)),
-        spin:event.delivery==='SPIN'?age*23:event.type==='OFFLOAD'?age*8:u*.7,state:'pass'};
+          (del==='ERRANT'?.55*Math.sin(14*u):event.type==='OFFLOAD'?.62*(1-u)*Math.sin(7*u):spinType==='SPIRAL'?.06*Math.sin(12*u):.14*(1-u)),
+        spin:age*rate,spinType,state:'pass'};
     }
   }
   const launch=kicks.has(event.type)&&age<.22?player(from):null;
   const height=ball.height*heightScale;
   const u=clamp(age/.22,0,1);
+  const kStyle=event.kickStyle??(event.intent==='GRUBBER'?'GRUBBER':event.intent==='CHIP'?'CHIP':event.type==='POSTS_KICK'?'POSTS':event.kind==='BOX'?'HIGH':event.kind==='TERRITORY'?'TERRITORY':'LOOSE');
+  const spinType=event.spinType??(['SPIRAL','TERRITORY'].includes(kStyle)?'SPIRAL':kStyle==='LOOSE'?'WOBBLE':'TUMBLE');
+  const spin=spinType==='SPIRAL'?age*(kStyle==='SPIRAL'?26:20):kStyle==='GRUBBER'?age*22:kStyle==='POSTS'?age*13:kStyle==='CHIP'?age*15:age*10;
+  const angle=spinType==='SPIRAL'?.12*Math.sin(age*3.5):ball.height>.15?age*(kStyle==='GRUBBER'?18:kStyle==='POSTS'?12:kStyle==='CHIP'?14:9):.35;
   return {x:launch?mix(launch.boot[0],x,u):x,y:launch?mix(launch.boot[1],y-height,u):y-height,
-    spin:event.kind==='TERRITORY'?age*20:0,
-    angle:event.kind==='TERRITORY'?.14*Math.sin(age*3):ball.height>.2?age*(event.type==='POSTS_KICK'?12:event.kind==='GRUBBER'?19:8):.3,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
+    spin,spinType,angle,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
 }
 
 export function bindPitch(root,report,playerName){
@@ -382,7 +388,7 @@ export function bindPitch(root,report,playerName){
       const hand=skill&&skill.move!=='DUMMY_PASS'?(skill.event.lane*forward(team)||prev?.hand||1):gap<5&&away?away:prev?.hand||1;
       const fend=runner.fend*forward(team)||0;
       const tuck=fend?-fend:mix(prev?.tuck??0,carry?hand:0,clamp(dt*(ready?14:6),0,1));
-      const grounded=['DOWN','TRY','FALL'].includes(action);
+      const grounded=['DOWN','TRY','FALL'].includes(action)||(action==='OFFLOAD'&&(runner.hold==='down'||['FALL','GROUND'].includes(event.release)));
       const previous=prev?.lower??(action==='DOWN'?1:0);
       const impact=runner.hold==='drive'?event.contact:null;
       const fold=impact?clamp((age/(impact.ticks*.2)-.54)/.46,0,1):0;
@@ -416,14 +422,14 @@ export function bindPitch(root,report,playerName){
         skillDir=Math.sign((holder.y-runner.y)*Math.cos(heading)-(holder.x-runner.x)*Math.sin(heading))||1;
       }
       tracks.set(id,{time:clock,steps,lower,braceMix,offer,accel,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
-      const partner=action==='PASS'?sample.dots.find(dot=>{
+      const partner=(action==='PASS'||action==='OFFLOAD')?sample.dots.find(dot=>{
         const [s]=dot.key.split('-');
         return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];
       }):null;
       const sidePass=skill?.move==='DUMMY_PASS'?-skillDir:partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
+        atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,offloadHands:event.hands??2,skillDir,skillAge:skill?.age??null,
         effort,chase,fatigue,recover,support,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
@@ -546,7 +552,7 @@ export function bindPitch(root,report,playerName){
       (owner||sample.ball.height<1.6);
     const depth=owner?owner.xy[1]+.15:point[1]+(ball.state==='scrum'?-scale*3:0);
     let painted=false;
-    const paintBall=()=>{drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale),ball.spin);painted=true;};
+    const paintBall=()=>{drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale),ball.spin,ball.spinType);painted=true;};
     const grounding=actors.find(a=>a.action==='TRY');
     for(const {xy:[x,y],pose,model,team,runner,action} of actors){
       if(behindBodies&&!painted&&y>depth)paintBall();

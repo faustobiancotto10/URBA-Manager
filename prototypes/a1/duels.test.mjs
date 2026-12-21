@@ -134,3 +134,48 @@ test('V11 · personalidad individual, expresividad corporal y 9 evasiones difere
   assert.ok(Math.abs(silhouettes.get('DUMMY_PASS').grip[1])>Math.abs(silhouettes.get('PACE').grip[1]),'dummy extiende pelota lateralmente');
 });
 
+import {passReleaseLegal,classifyPass,classifyKick,createBall3D,stepBall3D,checkPostCollision,checkPlayerCollision} from './match/ball-physics.mjs';
+
+test('V11 · pase forward según criterio World Rugby (manos atrás vs inercia de carrera)',()=>{
+  assert.equal(passReleaseLegal({x:50,y:35},{x:50.4,y:40},1,13,0,.45,true),false);
+  assert.equal(passReleaseLegal({x:50,y:35},{x:50.65,y:41},1,13,8,.45,true),true);
+  assert.equal(passReleaseLegal({x:50,y:35},{x:52.2,y:41},1,13,8,.45,true),false);
+  assert.equal(passReleaseLegal({x:50,y:35},{x:49.35,y:41},-1,13,-8,.45,true),true);
+  assert.equal(passReleaseLegal({x:50,y:35},{x:47.8,y:41},-1,13,-8,.45,true),false);
+});
+
+test('V11 · física 3D de pelota ovalada, rebotes, fricción, colisiones con postes/jugadores y rotaciones',()=>{
+  const a=createBall3D({x:40,y:35,z:2.5,vx:8,vy:1,vz:-4,spinType:'TUMBLE',seed:17});
+  const b=createBall3D({x:40,y:35,z:2.5,vx:8,vy:1,vz:-4,spinType:'TUMBLE',seed:17});
+  const c=createBall3D({x:40,y:35,z:2.5,vx:8,vy:1,vz:-4,spinType:'TUMBLE',seed:91});
+  let bounced=false;
+  for(let i=0;i<40;i++){
+    const r=stepBall3D(a,.1);stepBall3D(b,.1);stepBall3D(c,.1);
+    if(r.bounced)bounced=true;
+  }
+  assert.ok(bounced,'la pelota debe rebotar al tocar el césped');
+  assert.deepEqual({x:a.x,y:a.y,z:a.z},{x:b.x,y:b.y,z:b.z},'rebotes ovalados deben ser deterministas');
+  assert.notEqual(a.vy,c.vy,'la geometría ovalada debe variar el pique según semilla/orientación');
+  assert.ok(Math.hypot(a.vx,a.vy)<2,'fricción de rodamiento debe disipar energía');
+  const postHit=checkPostCollision({x:96,y:32.2,z:4},{x:103,y:32.2,z:4});
+  assert.equal(postHit?.hit,'POST');
+  const barHit=checkPostCollision({x:96,y:35,z:3},{x:103,y:35,z:3});
+  assert.equal(barHit?.hit,'BAR');
+  const hit=checkPlayerCollision({x:45,y:35,z:1.5},{x:55,y:35,z:1.5},[{id:'p1',x:50,y:35.2,down:0,absent:false}]);
+  assert.equal(hit?.zone,'HAND');
+  assert.equal(classifyPass({from:{x:50,y:35},to:{x:49,y:38},shape:'TIP',offload:false}).delivery,'HANDS');
+  assert.equal(classifyPass({from:{x:50,y:35},to:{x:49,y:40},shape:'POD',offload:false}).delivery,'SHORT');
+  assert.equal(classifyPass({from:{x:50,y:35},to:{x:48,y:44},shape:'WIDE',offload:false}).spinType,'SPIRAL');
+  assert.equal(classifyPass({from:{x:50,y:35},to:{x:47,y:49},shape:'WIDE',offload:false}).delivery,'LONG');
+  assert.equal(classifyPass({from:{x:50,y:35},to:{x:49,y:39},shape:'OFFLOAD',offload:true,release:'GROUND'}).delivery,'GROUND');
+  assert.equal(classifyPass({from:{x:50,y:35},to:{x:49,y:39},shape:'OFFLOAD',offload:true,errant:true}).spinType,'WOBBLE');
+  assert.equal(classifyKick({kind:'TERRITORY',intent:'GRUBBER',from:{x:80,y:35},land:{x:94,y:38}}).kickStyle,'GRUBBER');
+  assert.equal(classifyKick({kind:'TERRITORY',intent:'CHIP',from:{x:60,y:35},land:{x:72,y:37}}).kickStyle,'CHIP');
+  assert.equal(classifyKick({kind:'TERRITORY',intent:'EXIT',from:{x:20,y:35},land:{x:55,y:68}}).kickStyle,'SPIRAL');
+  const m=buildAthlete('offload-1',12);
+  const oneH=poseAt({heading:0,speed:3,stride:1,action:'OFFLOAD',age:.2,carrier:false,model:m,lower:.85,sidePass:1,offloadHands:1});
+  const twoH=poseAt({heading:0,speed:3,stride:1,action:'OFFLOAD',age:.2,carrier:false,model:m,lower:.85,sidePass:1,offloadHands:2});
+  assert.ok(oneH.hip[1]>-8,'offload en caída conserva cuerpo bajo sin enderezar');
+  assert.notEqual(oneH.limbs[0].hand[1],twoH.limbs[0].hand[1],'offload a 1 mano libera el brazo opuesto');
+});
+

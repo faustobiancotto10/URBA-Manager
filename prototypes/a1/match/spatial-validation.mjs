@@ -3,6 +3,7 @@ import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
 import {DUELS,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -92,11 +93,13 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'SET_PIECE_FEED':{
         const set=type==='SET_PIECE_FEED';
         unchanged();
+        const v11Pass=input.phaseModel===DUELS;
         ok(actor(p.actorId)&&actors[1]===p.targetId&&p.actorId!==p.targetId&&
           motionPoint(p.from)&&motionPoint(p.to)&&(isUnitModel(input.phaseModel)&&set&&prev?.type==='SCRUM'?
             integer(p.airMs,3600,7200):integer(p.airMs,400,1000))&&sameSpot(p.from,location)&&
           (set?before===null&&['SCRUM','LINEOUT'].includes(prev?.type):before===t&&p.actorId===carrier&&roster.active.has(p.targetId)&&
-          passIsLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing)),'PASS');
+          (v11Pass?passReleaseLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing,p.carrierVx??0,p.airMs/1000,true):
+            passIsLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing))),'PASS');
         ok(type!=='OFFLOAD'||prev?.type==='TACKLE'&&prev.payload.outcome==='HELD','OFFLOAD');
         pass=e;carrier=null;break;
       }

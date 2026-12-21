@@ -93,13 +93,14 @@ function solveLeg(point,steps,i,pelvis,model){
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,foot=1,impact=null,fend=0,bump=false,effort=0,chase=0,fatigue=0,recover=0,support=0}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,offloadHands=2,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,foot=1,impact=null,fend=0,bump=false,effort=0,chase=0,fatigue=0,recover=0,support=0}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const stStyle=model.style??{cadence:1,upright:0,armSwing:1};
   const t=clamp(age,0,1),st=clamp(skillAge??age,0,1),pulse=Math.sin(t*Math.PI);
   const dir=skillDir<0?-1:1;
   const miss=action==='MISS'||action==='CLIP';
+  const isOffload=action==='OFFLOAD';
   const fall=action==='DOWN'||action==='TRY'||action==='FALL';
   const ground=lower??(action==='FALL'?clamp(t*3.6,0,1):action==='DOWN'?1:action==='TRY'?clamp(t*2.8,0,1):0);
   const maul=action==='MAUL',wrap=action==='WRAP'||action==='TACKLE',bind=action==='SCRUM',lift=action==='LIFT';
@@ -128,7 +129,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const contact=placing?clamp(1-Math.abs(atBoot)/.17,0,1):0;
   const kick=placing?(atBoot>0?Math.sin(Math.PI*atBoot/.52):0):action==='KICK'&&atBoot===null?Math.sin(Math.PI*clamp(t*1.9,0,1)):0;
   const fake=action==='DUMMY_PASS'?Math.sin(Math.PI*clamp(st/.66,0,1)):0;
-  const push=action==='DUMMY_PASS'?fake*2.15:action==='PASS'?1-t:0;
+  const push=action==='DUMMY_PASS'?fake*2.15:(action==='PASS'||isOffload)?1-t:0;
   const phase=stride*stStyle.cadence+(isPace?Math.max(0,st-.28)*5.4:0)-goose*1.2+(isDouble?st*3.8:0)+burst*4.8+effort*.6;
   // A planted foot stays low while the opposite knee drives through.
   const gait=steps?Math.cos((steps.phase-.025)*2*Math.PI):Math.sin(phase);
@@ -155,13 +156,14 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const hip=point(0,shift,pelvis),neck=point(lean,sweep*3.1+roll,chest);
   const head=point(lean+1.3+ground*3.5+burst*.8+effort*.5,sweep*3.2+roll*.85-cutLoad*cutDir*1.5+fake*sidePass*2.2,chest+5.1*(1-ground)+.9-fatigue*.35);
   const single=fend?1:carrier&&!scoop&&!fake&&action!=='TRY'&&!brace?Math.abs(tuck):0;
-  const armsBusy=scoop||carrier||['PASS','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
+  const armsBusy=scoop||carrier||['PASS','OFFLOAD','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
   const overhead=action==='THROW'||action==='LINEOUT'||highCatch;
   const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
-  const gripZ=scoop?blend(chest-2.4,1.8,scoop):fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
+  const offloadPop=isOffload?push*(ground>.5?5.2:2.4):0;
+  const gripZ=scoop?blend(chest-2.4,1.8,scoop):isOffload?Math.max(4.5,chest-1.6+offloadPop):fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
     chest-2.4+goose*.25+fake*1.2+reach*.48-single*(1.25+gaitDrive*.65)+offloadReady*2.6;
-  const grip=point(lean+4.5+scoop*1.6+goose*1.4+burst*1.1+reach+push*1.3-single*(1.7+shield*1.1)+offloadReady*1.2,
-    1.7*(1-single)+tuck*4.8+sweep*2.1+push*(sidePass||-1)*5.6+(action==='CATCH'?catchSide*3.4:0),gripZ);
+  const grip=point(lean+4.5+scoop*1.6+goose*1.4+burst*1.1+reach+push*1.3-single*(1.7+shield*1.1)+offloadReady*1.2+(isOffload?push*1.4:0),
+    1.7*(1-single)+tuck*4.8+sweep*2.1+push*(sidePass||-1)*(isOffload&&offloadHands===1?7.4:5.6)+(action==='CATCH'?catchSide*3.4:0),gripZ);
   const armScale=stStyle.armSwing*(1+effort*.22+chase*.28-fatigue*.16);
   const limbs=[];
   for(const side of [-1,1]){
@@ -237,7 +239,9 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     const rested=!armsBusy&&!brace&&!fall&&!lift&&speed<.35&&fatigue>.45;
     const elbow=point(lean+blend(wrap?6:armsBusy?1.2:-armSwing*4.8-1.4,-armSwing*5.2-1.2,free),
       side*(5.5+wrong*2.8+chase*.9)+sweep*3.1,chest+(overhead?4:wrong?-2.2:rested?-3.2:armsBusy?-4:-5));
-    let hand=armsBusy?[grip[0]+side*1.8,grip[1]+side*1.6]:
+    const oneHandOffload=isOffload&&offloadHands===1&&side!==(sidePass||1);
+    let hand=armsBusy&&!oneHandOffload?[grip[0]+side*1.8,grip[1]+side*1.6]:
+      oneHandOffload?point(lean+1.6,side*4.6,Math.max(1.8,chest-4.2)):
       wrong>0?point(lean+1.2-wrong*2.2,side*(5.2+wrong*4.2)-dir*wrong*1.6,chest-2.4-wrong*.8):
       rested?point(lean+1.4,side*3.4,pelvis+1.2):
       point(lean+(wrap?8:brace?4.4:2.7-armSwing*5.8+chase*1.4),side*(wrap?2:3.8+chase*.6),
@@ -396,12 +400,32 @@ export function drawBody(c,pose,model,kit,number){
   }
 }
 
-export function drawBall(c,x,y,angle,scale,spin=0){
-  c.save();c.translate(x,y);c.rotate(angle);c.scale(scale,scale);
-  c.beginPath();c.ellipse(0,0,5.8,3.25,0,0,Math.PI*2);
+export function drawBall(c,x,y,angle,scale,spin=0,spinType='FLAT'){
+  c.save();c.translate(x,y);
+  const tumble=spinType==='TUMBLE';
+  const wobble=spinType==='WOBBLE';
+  const spiral=spinType==='SPIRAL';
+  const rot=angle+(wobble?Math.sin(spin*1.7)*.34:0);
+  c.rotate(rot);
+  const rx=tumble?5.8*(.66+.34*Math.abs(Math.cos(spin))):5.8;
+  const ry=wobble?3.25*(.88+.14*Math.sin(spin*2.3)):3.25;
+  c.scale(scale,scale);
+  c.beginPath();c.ellipse(0,0,rx,ry,0,0,Math.PI*2);
   c.fillStyle='#fff7d0';c.fill();c.strokeStyle='#162834';c.lineWidth=1.25;c.stroke();
-  c.fillStyle='#cf5026';c.fillRect(-3.8,-2.1,1.6,4.2);c.fillRect(2.2,-2.1,1.6,4.2);
+  const bandX=rx*.64;
+  c.fillStyle='#cf5026';
+  c.fillRect(-bandX,-ry*.64,rx*.26,ry*1.28);
+  c.fillRect(bandX-rx*.26,-ry*.64,rx*.26,ry*1.28);
   c.strokeStyle='#543323';c.lineWidth=1.03;
-  c.beginPath();c.moveTo(-4,0);c.quadraticCurveTo(0,4.6*Math.sin(spin),4,0);c.stroke();
-  c.fillStyle='#392e2c';c.fillRect(-1.6,Math.sin(spin)*2-.46,3.2,.92);c.restore();
+  const seam=spiral?Math.sin(spin)*ry*1.35:tumble?Math.sin(spin*.5)*ry*.8:Math.sin(spin)*ry*.95;
+  c.beginPath();c.moveTo(-rx*.7,0);c.quadraticCurveTo(0,seam,rx*.7,0);c.stroke();
+  if(spiral){
+    // Longitudinal corkscrew glint for spin passes and torpedo/spiral kicks.
+    const bandY=Math.cos(spin)*ry*.52;
+    c.fillStyle='rgba(255,255,255,0.45)';
+    c.fillRect(-rx*.42,bandY-.5,rx*.84,1.0);
+  }
+  c.fillStyle='#392e2c';
+  c.fillRect(-rx*.27,Math.sin(spin)*ry*.58-.46,rx*.54,.92);
+  c.restore();
 }

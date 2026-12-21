@@ -2,7 +2,7 @@ import {readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,connection} 
 import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,chooseLane,contactDrive,formationTarget,touchMark} from './unit.mjs';
 import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
-import {moves,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
+import {moves,buildTraits,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
 import {CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const dt=TICK_MS/1000;
@@ -19,10 +19,16 @@ const mix=(x,y,t)=>x+(y-x)*t;
 // state survive every decision, pass, ruck and change of possession.
 export function moveAthlete(p,target,pace){
   const x=target.x-p.x,y=target.y-p.y,d=Math.hypot(x,y);
-  const speed=Math.min(p.speed*pace,Math.sqrt(d*9));
+  const moving=Math.hypot(p.vx,p.vy);
+  const idle=p.build&&p.settle&&moving<.9&&d<(p.idle?.72:.36);
+  if(p.build)p.idle=!!idle;
+  const speed=idle?0:Math.min(p.speed*pace,Math.sqrt(d*(p.build?2*p.brake:9)));
   const vx=d>0?x*speed/d:0,vy=d>0?y*speed/d:0;
   const dx=vx-p.vx,dy=vy-p.vy;
-  const change=Math.min(1,p.acceleration*dt/(Math.hypot(dx,dy)||1));
+  const corner=p.build&&moving>.8?Math.abs(vx*p.vy-vy*p.vx)/(moving*(speed||1)):0;
+  const force=p.build?((speed<moving?p.brake:p.acceleration)*(1-p.load*.24)*
+    (1+corner*(p.profile.agility-12)*.034)/p.build.inertia):p.acceleration;
+  const change=Math.min(1,force*dt/(Math.hypot(dx,dy)||1));
   p.vx+=dx*change;
   p.vy+=dy*change;
   p.x=clamp(p.x+p.vx*dt,0,100);
@@ -77,9 +83,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function player(id,side,slot,number,p){
     const s=snapshots.get(id),outside=[11,13,14,15].includes(slot),forward=slot<=8;
     const profile=intelligent?(s.rugby??rugbyProfile({...s,position:slot})):null;
-    return {id,side,slot,number,x:p.x,y:p.y,vx:0,vy:0,
-      speed:profile?4.25+profile.speed*.217:(forward?6.1:outside?8.05:7.0)+(s.attributes.carry-10)*.074,
-      acceleration:profile?3.25+profile.acceleration*.172:forward?4.5:5.4,skill:s.attributes,down:0,checked:0,offside:false,
+    const build=waves?buildTraits(id,slot):null;
+    return {build,brake:waves?4.05+profile.agility*.175:0,id,side,slot,number,x:p.x,y:p.y,vx:0,vy:0,
+      speed:waves?clamp(3.8+profile.speed*.267+(build.stride-1)*1.9-(build.width-1)*1.35,5.15,8.73):profile?4.25+profile.speed*.217:(forward?6.1:outside?8.05:7.0)+(s.attributes.carry-10)*.074,
+      acceleration:waves?2.15+profile.acceleration*.257:profile?3.25+profile.acceleration*.172:forward?4.5:5.4,skill:s.attributes,down:0,checked:0,offside:false,
       profile,load:profile?clamp((s.fatigueByDomain?.RUNNING??0)*.44,0,.55):0,footwork:null,attemptedSkill:false};
   }
   function setupTargets(side,where,kind){
@@ -1186,7 +1193,15 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const steps=players.map(p=>withSpacing(p,targets.get(p)));
       for(const [i,p] of players.entries()){
         const target=steps[i],grounded=p.down>tick;
+        if(waves&&p.checked>tick&&p.reaction==='WRONG'&&!grounded){
+          moveAthlete(p,pitch(p.x+p.vx*.35,p.y+p.vy*.42),.47);continue;
+        }
         const pace=grounded?0:target?.pace??.48;
+        if(waves){
+          p.settle=p!==carrier&&p!==flight?.receiver&&mode!=='SETUP'&&mode!=='POSTS'&&
+            mode!=='PENALTY_KICK'&&mode!=='DRIVE'&&mode!=='PICKUP'&&!grounded;
+          if(p.checked<=tick)p.reaction=null;
+        }
         moveAthlete(p,grounded?p:target?.target??p,intelligent?pace*(1-p.load*.23):pace);
         if(intelligent){
           const effort=Math.hypot(p.vx,p.vy)/p.speed;

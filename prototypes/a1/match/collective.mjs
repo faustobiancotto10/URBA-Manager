@@ -1,3 +1,4 @@
+import {waveRoute,markChannels} from './continuity.mjs';
 import {runRoute,coverBreak} from './unit.mjs';
 import {clamp,distance,pitch,progress,passIsLegal} from './spatial-laws.mjs';
 
@@ -79,6 +80,10 @@ export function shapeAttack(plan,carrier,ref,tick,tactic,send){
   const age=live?tick-plan.released:-1;
   for(const [p,role] of roles){
     if(p===carrier)continue;
+    if(plan.wave&&live&&!plan.broken){
+      waveRoute(plan,p,carrier,ref,tick,send);
+      continue;
+    }
     const {job,delay,angle}=role;
     const separation=distance(p,ref);
     const ahead=sign*(p.x-ref.x);
@@ -130,6 +135,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
     for(let i=1;i<centres.length;i++)centres[i]=Math.max(centres[i],centres[i-1]+2.35);
     for(let i=centres.length-1;i>=0;i--)centres[i]=Math.min(centres[i],i===centres.length-1?68.5:centres[i+1]-2.35);
   }
+  if(plan.wave)centres.splice(0,centres.length,...markChannels(plan,line,centres,threats,ref));
   // Keep a post on each shoulder of the breakdown even if a cleaner drops out.
   if(guard&&centres.length>=2){
     const right=centres.findIndex(y=>y>=ref.y);
@@ -140,7 +146,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   line.forEach((p,i)=>add(p,guard&&Math.abs(centres[i]-ref.y)<3?'post':'line',centres[i]));
   for(const p of deep)add(p,plan.routes&&p.slot===9?'sweeper':p.slot===15?'safety':'pendulum',p.slot===15?ref.y*.6+14:plan.deepWing===14?57:13);
   plan.defence=roles;
-  plan.readAt=tick+5;
+  plan.readAt=tick+(plan.wave?3:5);
   plan.guard=guard;
 }
 
@@ -239,7 +245,7 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
     }
     send(p,pitch(x,y),pace*(.84+.16*read));
   }
-  if(plan.routes&&!guard)coverBreak(plan,group,runner,tick,send);
+  if(plan.routes&&!guard&&(!plan.wave||broken||!plan.press||sign*(plan.press.x-ref.x)<-.5))coverBreak(plan,group,runner,tick,send);
 }
 
 // Flight duration is quantised like the match. Lead a moving receiver by

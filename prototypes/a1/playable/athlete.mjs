@@ -1,4 +1,4 @@
-import {playerVariation} from '../players/rugby-profile.mjs';
+import {playerVariation,buildTraits} from '../players/rugby-profile.mjs';
 
 const skin=['#f1bd91','#cb895d','#a56a47','#75472f','#e2a374'];
 const hair=['#282015','#39271c','#553021','#181923','#ab7747'];
@@ -18,46 +18,47 @@ export function uniform(kit){
 }
 export function buildAthlete(id,position){
   const seed=playerVariation(id);
-  const broad=position<=3?1.19:position<=8?1.09:1;
-  const tall=position===4||position===5?1.1:1;
   return {face:skin[seed%5],hair:hair[(seed>>>8)%5],cut:(seed>>>20)%4,
-    width:broad+((seed>>>6)%5-2)*.025,height:tall+((seed>>>12)%5-2)*.018};
+    ...buildTraits(id,position)};
 }
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
-  const run=clamp(speed/5.8,0,1);
+  const run=clamp(speed/7,0,1);
   const t=clamp(age,0,1),pulse=Math.sin(t*Math.PI);
-  const fall=action==='DOWN'||action==='TRY';
-  const ground=action==='DOWN'?1:action==='TRY'?clamp(t*2.8,0,1):0;
+  const miss=action==='MISS'||action==='CLIP';
+  const fall=action==='DOWN'||action==='TRY'||action==='FALL';
+  const ground=action==='FALL'?clamp(t*3.6,0,1):action==='DOWN'?1:action==='TRY'?clamp(t*2.8,0,1):0;
   const maul=action==='MAUL',wrap=action==='WRAP'||action==='TACKLE',bind=action==='SCRUM';
-  const brace=['RUCK','SCRUM','TACKLE','WRAP','MAUL'].includes(action);
+  const brace=miss||['RUCK','SCRUM','TACKLE','WRAP','MAUL'].includes(action);
   const drive=brace?Math.sin(age*12)*.85:0;
   const settle=wrap?clamp(t*2,0,1):0;
   const goose=action==='GOOSE_STEP'?Math.sin(Math.PI*clamp(t/.66,0,1)):0;
   const jump=action==='LINEOUT'?Math.sin(Math.PI*clamp(t/.7,0,1)):0;
-  const sweep=action==='SIDE_STEP'?pulse:action==='DOUBLE_STEP'?Math.sin(t*Math.PI*3):
-    action==='BODY_FEINT'?Math.sin(t*Math.PI*2):action==='SWERVE'?pulse*.54:0;
+  const sweep=action==='WRONG'?-1.35*pulse:action==='SIDE_STEP'?1.35*Math.sin(Math.PI*clamp(t*1.55,0,1)):action==='DOUBLE_STEP'?1.35*Math.sin(t*Math.PI*2):
+    action==='BODY_FEINT'?Math.sin(t*Math.PI*2):action==='SWERVE'?pulse*.9:0;
   const kick=action==='KICK'?Math.sin(Math.PI*clamp(t*1.9,0,1)):0;
   const push=action==='DUMMY_PASS'?pulse:action==='PASS'?1-t:0;
-  const phase=stride+(action==='PACE'?t*4:0)-goose*1.1;
+  const phase=stride+(action==='PACE'?Math.max(0,t-.28)*5:0)-goose*1.1+(action==='DOUBLE_STEP'?t*3:0);
   // A planted foot stays low while the opposite knee drives through.
   const gait=Math.sin(phase);
   const gaitDrive=gait*run;
   const lift=goose*5.4+jump*8+Math.abs(gaitDrive)*1.7;
-  const pelvis=blend(14.5+lift-(maul?2:brace?5:0)-Math.abs(sweep)*2-settle*3-brake,3,ground);
-  const lean=blend(maul?5.3+drive:brace?8.5+drive:1.2+run*2.5-goose*3.8-kick*3-brake*2.5,10,ground);
+  const pelvis=blend(15.4+lift-(maul?2:brace?5:0)-Math.abs(sweep)*2-settle*3-brake,3,ground);
+  const lean=blend(maul?5.3+drive:brace?8.5+drive: .45+run*1.58+driveOff*1.85-goose*3.8-kick*3-brake*2.5,10,ground);
   const chest=pelvis+blend(maul?7:bind?2.7:brace?4.4:9.2,0,ground);
   const point=(f,s,z)=>[f*forward-s*lateral,(f*lateral+s*forward)*.6-z*model.height];
   const hip=point(0,0,pelvis),neck=point(lean,sweep*3,chest);
   const head=point(lean+1.3+ground*3.5,sweep*3,chest+5.1*(1-ground)+.9);
+  const single=carrier&&action!=='TRY'&&!brace?Math.abs(tuck):0;
   const armsBusy=carrier||action==='LIFT'||['PASS','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
   const overhead=action==='THROW'||action==='LINEOUT'||action==='LIFT';
   const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
-  const grip=point(lean+4.5+reach+push*1.1,1.7+sweep*2+push*(sidePass||-1)*5,
-    fall?blend(chest-2,1.8,ground):overhead?chest+(action==='LIFT'?5:9):chest-2.4+reach*.48);
+  const grip=point(lean+4.5+reach+push*1.1-single*(1.7+shield*1.1),
+    1.7*(1-single)+tuck*4.8+sweep*2+push*(sidePass||-1)*5,
+    fall?blend(chest-2,1.8,ground):overhead?chest+(action==='LIFT'?5:9):chest-2.4+reach*.48-single*(1.25+gaitDrive*.65));
   const limbs=[];
   for(const side of [-1,1]){
     const front=side===1;
@@ -67,15 +68,21 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     const kneeLift=front?goose*7+kick*7:goose*3;
     const extend=front?goose*7+kick*11:-goose*3;
     const high=Math.max(0,Math.cos(phase)*side)*run*(1-goose);
-    const origin=point(0,side*2.1,pelvis);
+    const origin=point(0,side*2.1*model.width,pelvis);
     const knee=point(blend(2+swing*5+(front?kick*4:0),-5,ground),side*(2+Math.abs(sweep)),blend(pelvis-6+high*4+kneeLift,2,ground));
-    const toe=point(blend(swing*9.8-high*5+extend-(brace?4:0),-11,ground),
-      side*(2.4+Math.abs(sweep)*2)+(side*sweep<0?-sweep*3:0),blend(1.4+goose*5.4+jump*8+high*6.1+kneeLift,2,ground));
+    const toe=point(blend(swing*(8.7+run*2.4)*(1-slide*.64)-high*4+extend-(brace?4:0),-11,ground),
+      side*(2.4+Math.abs(sweep)*2+slide*gaitDrive*4)+(side*sweep<0?-sweep*3:0),blend(1.4+goose*5.4+jump*8+high*6.1+kneeLift,2,ground));
     const shoulder=point(lean,sweep*3+side*4.1*model.width,chest-.5);
-    const elbow=point(lean+(wrap?6:armsBusy?1.2:-swing*5-1.4),side*5.7+sweep*3,chest+(overhead?4:armsBusy?-4:-5));
+    const free=side*tuck<0?single:0;
+    const elbow=point(lean+blend(wrap?6:armsBusy?1.2:-swing*5-1.4,-swing*6-1.4,free),
+      side*5.7+sweep*3,chest+(overhead?4:armsBusy?-4:-5));
     const hand=armsBusy?[grip[0]+side*1.8,grip[1]+side*1.6]:
       point(lean+(wrap?8:brace?4.4:2.7-swing*6),side*(wrap?2:3.8),
         chest-(wrap?6:maul?1:brace?3:4+swing*4));
+    if(free){
+      const swingHand=point(lean+2.8-swing*7,side*5,chest-3-swing*4.6);
+      for(let j=0;j<2;j++)hand[j]=blend(hand[j],swingHand[j],free);
+    }
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});
   }
   if(forward<0)limbs.reverse();
@@ -126,7 +133,7 @@ export function drawBody(c,pose,model,kit,number){
   const joint=(a,b,width,color)=>{segment(a,b,width+1.2,ink);segment(a,b,width,color);};
   const arm=limb=>{
     const {shoulder,elbow,hand,side}=limb;
-    joint(shoulder,elbow,3.8,kit.pattern==='sleeves'?(side===1?kit.accent:kit.trim):kit.base);
+    joint(shoulder,elbow,3.8*model.width,kit.pattern==='sleeves'?(side===1?kit.accent:kit.trim):kit.base);
     segment(shoulder,shoulder.map((v,i)=>blend(v,elbow[i],.31)),3.1,kit.pattern==='biei-topography'?kit.trim:kit.light);
     joint(elbow,hand,2.6,face);
     c.fillStyle=face;c.fillRect(hand[0]-1.5,hand[1]-1.5,3,3);
@@ -134,7 +141,7 @@ export function drawBody(c,pose,model,kit,number){
   c.lineCap='round';
   arm(limbs[0]);
   for(const {origin,knee,toe} of limbs){
-    joint(origin,knee,4.5,face);
+    joint(origin,knee,4.5*model.width,face);
     segment(origin,origin.map((v,i)=>blend(v,knee[i],.51)),5.4,kit.shorts);
     joint(knee,toe,3.1,kit.socks);
     segment(knee,knee.map((v,i)=>blend(v,toe[i],.26)),3.2,face);

@@ -195,6 +195,9 @@ export function bindPitch(root,report,playerName){
     priorView=view;
     const scale=clamp(camera.unit*.078,.48,2.32);
     const age=Math.max(0,((sample.playMs??sample.clockMs)-(frame.tick!=null?frame.tick*200:frame.clockMs))/1000);
+    const holder=sample.dots.find(dot=>dot.active);
+    const pressure=holder?sample.dots.filter(dot=>dot.key[0]!==holder.key[0]&&!dot.offside&&dot.hold!=='down')
+      .sort((a,b)=>Math.hypot(a.x-holder.x,a.y-holder.y)-Math.hypot(b.x-holder.x,b.y-holder.y))[0]:null;
     const actors=sample.dots.map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
@@ -205,21 +208,33 @@ export function bindPitch(root,report,playerName){
       const speed=dt>0?Math.min(9,dist/dt):prev?.speed??0;
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
       const set=['maul','ruck','drive','scrum','lineout','lift'].includes(runner.hold);
-      const desired=set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
+      const slide=side>=0&&team!==side&&!set&&speed<4.1&&Math.abs(dy)>Math.abs(dx)*1.4&&speed>.6;
+      const desired=slide?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       const heading=facing+turn*Math.min(1,dt*9);
-      const stride=(prev?.stride??slot*.67)+dist*1.94;
-      tracks.set(id,{x:runner.x,y:runner.y,speed,stride,heading});
-      const action=actionFor(event,prior,id,age,runner);
+      const stride=(prev?.stride??slot*.67)+dist*clamp(3.24-speed*.205,1.65,3.1)/model.stride;
+      let action=actionFor(event,prior,id,age,runner);
+      const reacting=runner.reaction&&runner.hold!=='drive';
+      const reactionStart=reacting&&prev?.reaction===runner.reaction?prev.reactionStart:clock;
+      if(reacting)action=runner.reaction;
+      const gap=pressure&&runner.active?Math.hypot(pressure.x-runner.x,pressure.y-runner.y):30;
+      const ready=until<.55&&passes.has(release?.events[0].type)&&release.events[0].actorIds[0]===id;
+      const shield=clamp((4-gap)/2,0,1);
+      const carry=runner.active&&!ready&&!set&&action!=='TRY'&&(speed>4.6||gap<3.6);
+      const away=pressure?Math.sign((runner.y-pressure.y)*Math.cos(heading)-(runner.x-pressure.x)*Math.sin(heading)):0;
+      const hand=gap<5&&away?away:prev?.hand||1;
+      const tuck=mix(prev?.tuck??0,carry?hand:0,clamp(dt*(ready?14:6),0,1));
+      tracks.set(id,{x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
       const partner=action==='PASS'?sample.dots.find(dot=>{
         const [s]=dot.key.split('-');
         return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];
       }):null;
       const sidePass=partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
-      const pose=poseAt({heading,speed,stride,action,age,carrier:runner.active,model,sidePass,
+      const pose=poseAt({heading,speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
+        model,sidePass,tuck,shield,slide:Number(slide),driveOff:clamp((speed-(prev?.speed??speed))/(dt*6||1),0,1),
         brake:clamp(((prev?.speed??speed)-speed)*.55,0,1)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);

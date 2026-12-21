@@ -71,3 +71,13 @@ export function selectFootwork(profile,{gap,support,load,lateral,random}){
   let draw=random[1]*ranked.reduce((total,item)=>total+item.weight,0);
   return (ranked.find(item=>(draw-=item.weight)<=0)??ranked.at(-1)).name;
 }
+
+// Stable build shared by the renderer and physical model. Keep it independent
+// of the persisted skill profile so historical squads retain their identity.
+export function buildTraits(id,slot){
+  const seed=playerVariation(id),noise=shift=>((seed>>>shift)&63)/63-.5;
+  const lock=slot===4||slot===5,front=slot<=3;
+  const height=(lock?1.11:slot===9?.94:1)+noise(11)*.14;
+  const width=(front?1.26:slot<=8?1.10:slot===9?.92:.99)+noise(5)*.24;
+  return {height,width,stride:height*(1+noise(18)*.12),inertia:width*.75+height*.25};
+}

@@ -1,5 +1,9 @@
 # Estado actual — 2026-12-20
 
+## Primera · continuidad V5
+
+Base V4 publicada 53f025cf2e2f. Rama corcho/continuidad-xv, motor en 58023176553d7a8a98010d93d7a07a6841d08449. [Mediciones, criterios, evidencia en movimiento y pendientes](docs/MOTOR-XV-V5.md). En prototypes/a1 correr diagnostics/phase-audit.mjs con 4 5 y 5 5 y luego diagnostics/depth.mjs usando Node 22.16.0 con --experimental-strip-types. Verificar el último PR de esta rama y el SHA de Pages antes de retomar. Priorizar redobles en profundidad, tiempos de reciclaje, cobertura y decisiones de penal.
+
 ## Primera · motor XV v4
 
 Rama corcho/lectura-xv, código 6b058a98813cd689d384ce85f1ce2bad218786d2, continuación de la v3 de 37c044fd7dcd. [Cambios, pruebas, capturas y pendientes](docs/MOTOR-XV-V4.md). Se probaron seis encuentros comparables, otros 32 partidos y dos recorridos de Canvas. Consultar CI y Pages para confirmar el estado de integración. La publicación se hace por PR hacia corcho/playable-consolidation, sin tocar main. Comparar urba-build con los primeros doce caracteres del merge publicado.

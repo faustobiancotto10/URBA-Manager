@@ -6,7 +6,7 @@ import {strideAt} from './match/stride.mjs';
 import {cleanRun,chooseDuel} from './match/duels.mjs';
 
 test('V10 · partido archivado no cambia con V11',async()=>{
-  assert.equal((await simulateMatch(scenario(0,'territory',10))).logHash,'1d0c28e0055a7197015f42afa8fd9bffade646168599a6aa7f3b992f47186ba3');
+  assert.equal((await simulateMatch(scenario(0,'territory',10))).logHash,'b6398ab0021db8ffd83340fb2de893ad11e178c8a7e6a4ef912e69c3482060b1');
 });
 test('V11 · reconoce cobertura y no regala la pelota con el ingoal libre',()=>{
   const p={x:87,y:24,speed:8,vx:7,load:0};

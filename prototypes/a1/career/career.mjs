@@ -301,5 +301,12 @@ export async function openCareer(name,{signal}={}){
     }
     throw Error('CAREER_RETRY_LIMIT');
   }
-  return {create,read,selection,matchReport,execute,close:()=>store.close()};
+  const slots=()=>store.catalog((id,e)=>{
+    const state=e?.state,edition=state?.edition;
+    if(!edition||!Array.isArray(edition.clubs)||!state.genesis)return {id,unreadable:true};
+    const team=managedTeam(state),club=edition.clubs.find(c=>c.teamId===team);
+    return {id,checksum:e.checksum,team:club?.teamId,name:club?.name??'Club por elegir',
+      season:edition.season,simDate:e.simDate,revision:e.revision};
+  });
+  return {slots,remove:store.remove,create,read,selection,matchReport,execute,close:()=>store.close()};
 }

@@ -62,7 +62,21 @@ async function tab(){
 }
 async function check(label,fn){await fn();console.log('PLAYABLE PASS '+(++count)+': '+label)}
 const text=(t,selector)=>t.evaluate('document.querySelector('+JSON.stringify(selector)+')?.textContent');
-async function load(t,id,create=false){await t.fill('#universe',id);await t.action(create?'create':'load')}
+const ids=new Map();
+async function resume(t){
+ await t.wait("!!document.querySelector('[data-current]')");
+ await t.click('[data-current]');await t.idle();
+}
+async function load(t,id,create=false){
+ if(create){
+  await t.action('create');
+  const key=await t.evaluate("localStorage.getItem('urba-playable-last')");
+  assert.match(key,/^[a-f0-9]{32}$/);assert.ok(![...ids.values()].includes(key));
+  ids.set(id,key);return;
+ }
+ await t.evaluate("localStorage.setItem('urba-playable-last',"+JSON.stringify(ids.get(id)??id)+")");
+ await t.c.call('Page.reload');await resume(t);
+}
 try {
  await start();
  const a=await tab();
@@ -90,7 +104,7 @@ try {
    await t.click('[data-action=bench][data-step="1"]');
    await t.fill('#tactic-preset','territory');
    await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");
-   await t.action('load');await t.go('Calendario');await t.action('selection');
+   await resume(t);await t.go('Calendario');await t.action('selection');
    assert.equal(await t.evaluate("document.querySelectorAll('#lineup select')[0].value"),alternate);
    assert.equal(await t.evaluate("document.querySelector('#tactic-preset').value"),'territory');
   }
@@ -104,9 +118,8 @@ try {
   assert.match(await text(t,'#app'),round===6?/Temporada finalizada/:new RegExp('Fecha '+(round+1)));
  };
  await check('saved classic career still loads and exposes a fictional adult profile',async()=>{
-  assert.equal(await a.evaluate("document.querySelector('#universe').maxLength"),32);
-  await load(a,'x'.repeat(33),true);assert.match(await text(a,'#feedback'),/32 caracteres/);
-  await load(a,'missing');assert.match(await text(a,'#feedback'),/No existe/);
+  assert.equal(await a.evaluate("document.querySelectorAll('input#universe').length"),0);
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-action=slot]').length"),0);
   await openLegacyCareer(a,'demo','fictional-club-02-first');
   assert.match(await text(a,'.club-identity'),/Club ficticio 02/);
   assert.equal(await a.evaluate("!!document.querySelector('#managed')"),false);
@@ -139,7 +152,7 @@ try {
   await a.fill('#scout-team','fictional-club-01-first');await a.fill('#scout-position','1');
   assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),2);
   await a.action('shortlist');
-  await a.c.call('Page.reload');await a.wait("!!document.querySelector('#universe')");await a.action('load');
+  await a.c.call('Page.reload');await a.wait("!!document.querySelector('#universe')");await resume(a);
   await a.go('Captación');await a.click('#scout-shortlist');
   assert.equal(await a.evaluate("document.querySelectorAll('tbody tr').length"),1);
   assert.equal(await a.evaluate("document.querySelector('[data-action=shortlist]').getAttribute('aria-pressed')"),'true');
@@ -178,7 +191,7 @@ try {
   await b.evaluate('window.__loseNextResponse=true');await b.action('train');
   assert.match(await text(b,'#feedback'),/No se pudo confirmar/);
   await prior.action('train');assert.match(await text(prior,'#feedback'),/Ya existe una operación/);
-  await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");await b.action('load');
+  await b.c.call('Page.reload');await b.wait("!!document.querySelector('#universe')");await resume(b);
   assert.match(await text(b,'#feedback'),/pendiente recuperada/i);
   await b.action('retry');assert.match(await text(b,'#feedback'),/ya registrada/);
   assert.equal(await b.evaluate("localStorage.getItem('urba-playable-attempts:postcommit')"),null);
@@ -189,7 +202,7 @@ try {
   const started=performance.now();
   for(let round=2;round<=6;round++){await plan(a);await plan(a,true);await playDate(a,round)}
   console.log('MANAGER_FULL_SEASON_MS',Math.round(performance.now()-started));
-  await a.c.call('Page.reload');await a.wait("!!document.querySelector('#universe')");await a.action('load');
+  await a.c.call('Page.reload');await a.wait("!!document.querySelector('#universe')");await resume(a);
   assert.match(await text(a,'#app'),/Temporada finalizada/);
   await a.go('Calendario');await a.action('all-dates');
   assert.equal(await a.evaluate("document.querySelectorAll('[data-result]').length"),12);

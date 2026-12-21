@@ -119,15 +119,15 @@ export function shell(ctx) {
   }[ctx.tab](ctx);
   const stepText=info.finished?'Temporada finalizada':info.training.length?(ctx.tab==='Entrenamiento'?'Continuar confirma la sesión':'Próximo paso · entrenamiento'):info.own?'Próximo paso · previa del partido':info.pending.length?'Próximo paso · jornada rival':'Próximo paso · cerrar fecha';
   return `<div class="shell ${ctx.menu?'menu-open':''}"><aside id="sidebar" class="sidebar"><div class="side-brand">${brand()}</div><nav aria-label="Secciones principales">${sidebar}</nav>
-    <div class="side-foot"><span>${view.mode==='TOP14'?'TOP 14 · DEMO':'DEMO CLÁSICA'}</span>${btn(ctx,icon('exit')+' Cambiar partida','leave','','nav-link')}</div></aside>
+    <div class="side-foot">${btn(ctx,'Guardar partida','save-local',ctx.pending||ctx.blocked?'disabled':'','nav-link')}<span>${view.mode==='TOP14'?'TOP 14 · DEMO':'DEMO CLÁSICA'}</span>${btn(ctx,icon('exit')+' Cambiar partida','leave','','nav-link')}</div></aside>
     <div class="workspace"><header class="topbar">
       ${btn(ctx,icon('menu'),'menu',`aria-label="Menú" aria-expanded="${ctx.menu}" aria-controls="sidebar"`,'menu-button')}
       <div class="club-identity">${crest(club)}<div><b>${esc(teamName(ctx,club))}</b><span>Primera · Rugby amateur</span></div></div>
       <div class="top-actions"><div class="sim-date">${icon('calendar')}<div><b>${esc(date(view.simDate))}</b><span>${info.finished?'Cierre de temporada':'Fecha '+info.round+' de '+view.roundCount}</span></div></div>
       ${btn(ctx,'Continuar '+icon('chev'),'advance',info.finished?'disabled':'','primary continue')}</div>
     </header><div class="workspace-body">
-      <div class="page-heading"><div><span class="eyebrow">CARRERA / ${esc(view.universeId)}</span><h1>${esc(ctx.profile?'Perfil del jugador':ctx.report?'Centro de partido':ctx.tab==='Inicio'?'Vista general':ctx.tab)}</h1></div><span class="step-label">${esc(stepText)}</span></div>
-      ${ctx.pending?`<div class="recovery"><span>Hay una acción por confirmar.</span>${btn(ctx,'Reintentar operación','retry','','primary')}${btn(ctx,'Actualizar','refresh','','subtle')}</div>`:''}
+      <div class="page-heading"><div><span class="eyebrow">TEMPORADA ${esc(view.season)} · AUTOGUARDADO</span><h1>${esc(ctx.profile?'Perfil del jugador':ctx.report?'Centro de partido':ctx.tab==='Inicio'?'Vista general':ctx.tab)}</h1></div><span class="step-label">${esc(stepText)}</span></div>
+      ${ctx.busy?'<div class="save-progress" role="progressbar" aria-label="Actualizando"></div>':ctx.pending?`<div class="recovery"><span>El último guardado quedó pendiente.</span>${btn(ctx,'Reintentar operación','retry','','primary')}${btn(ctx,'Actualizar','refresh','','subtle')}</div>`:''}
       ${body}</div></div></div>`;
 }
 
@@ -142,15 +142,29 @@ function clubChoices(ctx) {
   }).join('');
 }
 
+function savedGames(ctx){
+  if(!ctx.slots?.length)return '';
+  const fmt=new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  return '<h2>Mis partidas</h2><div class="saved-games">'+ctx.slots.map((s,i)=>{
+    if(s.unreadable)return '<p>Guardado anterior sin datos legibles. Se conserva en el navegador.</p>';
+    const title=s.name+' · '+s.season;
+    return `<article class="saved-row">${s.team?crest(s.team):''}<div><strong>${esc(title)}</strong>
+      <small>${esc(s.simDate)} · ${s.revision} acciones</small>
+      <small>${s.saved?'Guardado '+esc(fmt.format(s.saved)):'Partida anterior'}</small></div>
+      ${btn(ctx,'Continuar','slot','data-index="'+i+'" '+(s.current?'data-current':'') ,'primary')}
+      ${btn(ctx,'Eliminar','remove-slot','data-index="'+i+'" aria-label="Eliminar '+esc(title)+'"','subtle')}</article>`;
+  }).join('')+'</div>';
+}
+
 function welcome(ctx) {
   return `<div class="entry"><div class="entry-copy">${brand()}<span class="eyebrow">RUGBY AMATEUR · DEMO</span>
     <h1>Dirigí tu Primera<br>en el Top 14.</h1>
     <p>Elegí uno de los 14 clubes y jugá la fase regular del fixture URBA 2027.</p>
     <div class="entry-facts">${label('Clubes',realClubs.length)}${label('Fechas',officialRounds.length)}${label('Jugadores por club',23)}</div></div>
-    <section class="panel entry-form"><h2>Tu partida</h2><label for="universe">Nombre de la partida</label><input id="universe" value="${esc(ctx.idInput)}" maxlength="32" placeholder="mi-primera-temporada" autocomplete="off" ${ctx.busy?'disabled':''}>
+    <section class="panel entry-form" id="universe">${savedGames(ctx)}<h2>Empezar una carrera</h2>
     <fieldset ${ctx.busy?'disabled':''}><legend>Club para una nueva partida</legend><div class="club-options">${clubChoices(ctx)}</div></fieldset>
-    <div class="actions">${btn(ctx,'Nueva partida '+icon('arrow'),'create','','primary')}${btn(ctx,'Continuar partida','load','','subtle')}</div>
-    <p class="muted">Clubes y fixture reales. Planteles mixtos para la simulación. El progreso se guarda en este navegador.</p>
+    <div class="actions">${btn(ctx,'Nueva partida '+icon('arrow'),'create','','primary')}</div>
+    <p class="muted">Autoguardado en este navegador. Quienes usen el mismo perfil pueden abrir las partidas. Si borrás los datos del sitio, perdés el progreso.</p>
     <details><summary>Clubes reales y fuentes</summary>${directory()}</details></section></div>`;
 }
 
@@ -343,6 +357,15 @@ function pitch(ctx,mini=false) {
   }).join('')}</div>`).join('')}</div>`;
 }
 
+function preparation(ctx){
+  const {training,own}=status(ctx);
+  if(!own)return '';
+  const opponent=opp(own,ctx.club);
+  return `<div class="preparation"><div>${crest(opponent)}<div><small>FECHA ${own.round} · ${esc(date(own.localDate))}</small><b>vs. ${esc(teamName(ctx,opponent))}</b></div></div>
+    ${btn(ctx,training.length?'Entrenamiento · '+training.length+' pend.':'✓ Entrenamiento','tab','data-tab="Entrenamiento"',ctx.tab==='Entrenamiento'?'primary':'subtle')}
+    ${ctx.lineup?btn(ctx,'XV y banco','tab','data-tab="Táctica"',ctx.tab==='Táctica'?'primary':'subtle'):jump(ctx,own,'Preparar XV','selection')}
+    </div>`;
+}
 function tactics(ctx) {
   const clubStyle={DYNAMIC:'Dinámica',CONSERVATIVE:'Conservadora',PHYSICAL:'Física',TERRITORIAL:'Territorial',TECHNICAL:'Técnica',BALANCED:'Equilibrada'}[styleOf(ctx.club)];
   const f=status(ctx).own;
@@ -351,12 +374,12 @@ function tactics(ctx) {
   const choice=tacticLabels[ctx.tactic];
   const players=lineup?lineup.starters.map((id,i)=>`<label class="lineup-row"><span><b>${i+1}</b> ${positions[i+1]}</span>
     <select data-slot="${i}" aria-label="Titular ${i+1} · ${positions[i+1]}" ${ctx.busy?'disabled':''}>${squad.filter(p=>p.position===i+1).map(p=>`<option value="${esc(p.playerId)}" ${id===p.playerId?'selected':''}>${esc(playerName(p.playerId))}${available(p)?'':' · '+availabilityLabels[p.availability.availability]}</option>`).join('')}</select></label>`).join(''):'';
-  return `<div class="split">
+  return preparation(ctx)+`<div class="split">
     ${section('Mapa del XV',pitch(ctx)+`<p class="muted">Tendencia institucional estimada · ${clubStyle}</p><label for="tactic-preset">Plan de juego</label><select id="tactic-preset" ${ctx.busy?'disabled':''}>${Object.entries(tacticLabels).map(([id,[name]])=>`<option value="${id}" ${ctx.tactic===id?'selected':''}>${name}</option>`).join('')}</select><p class="muted">${choice[1]}</p>
     <label for="penalty-choice">Plan ante penales</label><select id="penalty-choice" ${ctx.busy?'disabled':''}>${Object.entries(penaltyLabels).map(([id,name])=>`<option value="${id}" ${ctx.penalty===id?'selected':''}>${name}</option>`).join('')}</select>
     ${f?`<p>Fecha ${f.round} · vs. ${esc(teamName(ctx,opp(f,ctx.club)))}</p>${lineup?btn(ctx,'Disputar partido '+icon('arrow'),'play',`data-fixture="${esc(f.fixtureId)}" ${ctx.blocked?' disabled':''}`,'primary'):jump(ctx,f,'Cargar XV sugerido','selection')}`:'<p class="muted">El XV se prepara para cada fecha pendiente.</p>'}`)}
     ${section('Titulares y suplentes',lineup?`<p class="muted">Elegí al titular de cada puesto. El otro jugador elegible pasa al banco. Ordená el banco con las flechas.</p><div class="lineup" id="lineup">${players}</div>
-    <h3>Banco · 8 suplentes</h3><ol class="bench">${lineup.bench.map((id,i)=>`<li><span>${esc(playerName(id))} <small>${positions[squad.find(p=>p.playerId===id)?.position]}</small></span>
+    <h3>Banco · 8 suplentes</h3><ol class="bench">${lineup.bench.map((id,i)=>`<li><span><b>${16+i}</b> · ${esc(playerName(id))} <small>${positions[squad.find(p=>p.playerId===id)?.position]}</small></span>
       ${btn(ctx,'↑','bench',`data-index="${i}" data-step="-1" aria-label="Subir a ${esc(playerName(id))}" ${i===0?'disabled':''}`)}
       ${btn(ctx,'↓','bench',`data-index="${i}" data-step="1" aria-label="Bajar a ${esc(playerName(id))}" ${i===7?'disabled':''}`)}</li>`).join('')}</ol>`:'<p class="muted">Cargá el XV sugerido para revisar y cambiar la convocatoria.</p>')}
   </div>`;
@@ -399,7 +422,7 @@ function attendance(ctx,days) {
 function training(ctx) {
   const days=status(ctx).training;
   const squad=ctx.view.players.filter(p=>p.teamId===ctx.club);
-  return `<div class="split">${section('Plan de entrenamiento',days.length?`<p>Planificá la sesión de ${esc(teamName(ctx,ctx.club))}. Los rivales organizan su propio entrenamiento.</p>
+  return preparation(ctx)+`<div class="split">${section('Plan de entrenamiento',days.length?`<p>Planificá la sesión de ${esc(teamName(ctx,ctx.club))}. Los rivales organizan su propio entrenamiento.</p>
    <div class="field"><label for="training-day">Próxima sesión</label><select id="training-day" ${ctx.busy?'disabled':''}>${days.map(d=>`<option value="${d}" ${d===ctx.trainingDay?'selected':''}>${d%7===1?'Martes':'Jueves'}</option>`).join('')}</select></div>
    <div class="field"><label for="training-focus">Enfoque</label><select id="training-focus" ${ctx.busy?'disabled':''}>${Object.entries(focusLabels).map(([id,name])=>`<option value="${id}" ${ctx.focus===id?'selected':''}>${name}</option>`).join('')}</select></div>
    <div class="field"><label for="minutes">Duración en minutos</label><input type="number" id="minutes" min="1" max="100" step="1" value="${esc(ctx.minutes)}" ${ctx.busy?'disabled':''}></div>

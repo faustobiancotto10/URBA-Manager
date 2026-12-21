@@ -98,5 +98,30 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
     }
     throw Error('CAS_RETRY_LIMIT');
   }
-  return {create,read,execute,close:()=>db.close()};
+  // Keep only the projected metadata, never an array of full match logs.
+  function catalog(project){
+    return transaction(db,'readonly',(store,finish,fail)=>{
+      const list=[],request=store.openCursor();
+      request.onsuccess=()=>{
+        const c=request.result;
+        if(!c){finish(list);return;}
+        try{list.push(project(c.key,c.value));c.continue();}catch(e){fail(e);}
+      };
+    });
+  }
+  async function remove(id,checksum){
+    const base=await read(id);
+    requireThat(base.checksum===checksum,'STALE_SLOT');
+    const expected=canonicalJSON(base);
+    return transaction(db,'readwrite',(store,finish,fail)=>{
+      const req=store.get(id);
+      req.onsuccess=()=>{
+        try{
+          requireThat(req.result&&canonicalJSON(req.result)===expected,'STALE_SLOT');
+          store.delete(id).onsuccess=()=>finish(true);
+        }catch(e){fail(e);}
+      };
+    });
+  }
+  return {catalog,remove,create,read,execute,close:()=>db.close()};
 }

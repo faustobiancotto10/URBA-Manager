@@ -21,3 +21,9 @@ Rama corcho/xv-v11 sobre 1323c0b, destino corcho/playable-consolidation. V10 sig
 - match/spatial conserva el vector relativo de entrada, empuje y asistencia con segundo tackleador. Se reevalúa el apoyo para soltar en el contacto. Handoff con brazo opuesto a la pelota y cuatro desenlaces en duels. El registro de carrera lleva los datos al visor. Altura según tiempo de vuelo para pases, costura giratoria y orden de dibujo por profundidad.
 - Ejecutar node diagnostics/duels.mjs 2 /tmp/clips11.json. Muestra intermedia de ocho partidos con 113 descargas, 56 handoffs limpios, 68 parciales, 45 demoras y 69 fallos. Hubo seis goose y ningún doble. Demasiada participación de segundos tackleadores y demasiado juego efectivo. Chromium a 960 × 540 mostró la flexión, salto y pelota tapada en scrum, también aglomeraciones y poca lectura de algunas ayudas.
 - Corrección posterior para recibir kicks por carriles estables y atribuir dominio por desplazamiento real. Repetir métricas en el candidato. No se ha activado V11 en la interfaz.
+
+## Guardados y previa
+
+- Selector local de carreras existentes sin migración destructiva. El identificador no era una llave remota. Los datos viven en IndexedDB del perfil y origen. No hay sincronización entre equipos. La fecha de último guardado es auxiliar en localStorage, sin fecha inventada para carreras antiguas.
+- Chromium 143 · dos altas sin ID (San Cirano e Hindú), guardado manual, entrenamiento desde otra pestaña, eliminación obsoleta rechazada, eliminación actual confirmada, recarga y apertura de la otra carrera. Cero excepciones. Se ocultó la recuperación durante escrituras en curso.
+- IMPORTANTE usar Node 22.16.0 como Actions. Se reprodujo la diferencia previa de hashes en la propia base 1323c0b con Node 24.24.0 y el fallo de su ensayo de doble cambio. El hash fijado en duels.test proviene de la base intacta con Node 22.16.0. Verificar portabilidad numérica entre versiones de V8 aparte.

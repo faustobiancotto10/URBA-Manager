@@ -15,6 +15,7 @@ const legacyPref='urba-playable-pref:';
 const defaultTeam=realTeamId(10);
 const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const errorLabels={
+  STALE_SLOT:'La partida cambió en otra pestaña. Actualizá la lista antes de eliminarla.',
   MANAGER_SCOPE:'La acción queda fuera del club que dirigís',
   MANAGER_POSITION:'Revisá el puesto de cada titular',
   MANAGER_LINEUP:'Revisá el XV y los ocho suplentes',
@@ -35,7 +36,7 @@ const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return 
 
 const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
-  idInput:getPref(last)||'',teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
+  slots:[],teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',penalty:'AUTO',academyFocus:'SKILLS',academyLevel:'M19',academySquad:'A',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   replayMode:'director',replaySpeed:1,replayCamera:'auto',shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,officialRound:1,officialClub:null
 };
@@ -190,13 +191,19 @@ function updateCareer(view) {
   }
 }
 
-async function init(create) {
-  const id=(app.querySelector('#universe')?.value??ctx.idInput).trim();
+const stamp=id=>'urba-playable-saved:'+id;
+async function listSlots(){
+  game??=await openCareer(db);
+  const slots=await game.slots();
+  ctx.slots=slots.map(s=>({...s,current:s.id===getPref(last),saved:Number(getPref(stamp(s.id)))||0}))
+    .sort((a,b)=>b.saved-a.saved);
+}
+async function init(create,selected) {
+  const id=create?crypto.randomUUID().replaceAll('-',''):selected;
   if(!validId(id)){
-    message('Ingresá un nombre de hasta 32 caracteres, sin espacios ni tildes. Ejemplo: mi-primera-temporada.');
+    message('No se puede abrir este guardado anterior. Se conservan sus datos.');
     return;
   }
-  ctx.idInput=id;
   await task(create?'Creando partida':'Cargando partida',async()=>{
     game??=await openCareer(db);
     let view;
@@ -208,6 +215,7 @@ async function init(create) {
       const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
       const edition={universeId:id,mode:TOP14_RATED};
       view=await game.create({edition,seed,constraints:[],managedTeamId:ctx.teamChoice});
+      setPref(stamp(id),String(Date.now()));
     }
     updateCareer(view);
     if(!ctx.club){
@@ -268,6 +276,7 @@ async function execute(command) {
       message('No se pudo limpiar el intento persistido. No inicies otra operación.');
       return false;
     }
+    if(outcome.receipt?.accepted)setPref(stamp(command.universeId),String(Date.now()));
     ctx.pending=null;
     ctx.blocked=false;
     const notices={
@@ -548,7 +557,6 @@ function updateAttendance() {
 
 app.addEventListener('input',event=>{
   const input=event.target;
-  if(input.id==='universe')ctx.idInput=input.value;
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
 });
 app.addEventListener('change',event=>{
@@ -602,7 +610,32 @@ app.addEventListener('click',async event=>{
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
   if(action==='cinema'){await screenMode(!cinema);return;}
-  if(action==='create'||action==='load'){await init(action==='create');return}
+  if(action==='slot'||action==='remove-slot'){
+    const slot=ctx.slots[Number(button.dataset.index)];
+    if(!slot||slot.unreadable)return;
+    if(action==='slot')return init(false,slot.id);
+    if(storedAttempt(slot.id).kind!=='NONE'){message('Recuperá el guardado pendiente antes de eliminar la partida.');return;}
+    if(!window.confirm('¿Eliminar la partida de '+slot.name+' del '+slot.simDate+'? Se borrará de este navegador y no se puede deshacer.'))return;
+    await task('Actualizando partidas',async()=>{
+      try{
+        await game.remove(slot.id,slot.checksum);
+        for(const key of [legacyPref,'urba-manager-draft:','urba-manager-shortlist:', 'urba-playable-saved:'])clearPref(key+slot.id);
+        if(getPref(last)===slot.id)clearPref(last);
+        message('Partida eliminada.');
+      }finally{await listSlots();}
+    });return;
+  }
+  if(action==='save-local'){
+    if(ctx.blocked||ctx.pending)return;
+    await task('Verificando partida',async()=>{
+      const latest=await game.read(ctx.view.universeId);
+      if(latest.revision!==ctx.view.revision){message('La partida cambió en otra pestaña. Volvé a abrirla.');return;}
+      if(ctx.lineup&&!setPref(draftKey(),JSON.stringify({...ctx.lineup,tactic:ctx.tactic,penalty:ctx.penalty})))throw Error('No se pudo guardar el XV.');
+      setPref(stamp(latest.universeId),String(Date.now()));
+      message('Guardado local verificado.');
+    });return;
+  }
+  if(action==='create'){await init(true);return}
   if(action==='retry'){if(ctx.pending)await execute(ctx.pending);return}
   if(action==='leave'){
     if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de cambiar de partida.');return}
@@ -610,7 +643,7 @@ app.addEventListener('click',async event=>{
     if(ctx.view?.mode==='CLASSIC')ctx.teamChoice=defaultTeam;
     Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,menu:false,filter:'',allDates:false,trainingDay:0});
     message('');
-    render('#universe');
+    await task('Buscando partidas',async()=>{await listSlots();message('');});
     return;
   }
   if(action==='claim'){await execute(command('MANAGE',{teamId:ctx.teamChoice}));return}
@@ -689,3 +722,4 @@ window.addEventListener('beforeunload',event=>{
   if(ctx.pending||ctx.busy){event.preventDefault();event.returnValue=''}
 });
 render();
+listSlots().then(()=>{if(!ctx.busy&&!ctx.view)render();}).catch(()=>message('No se pudieron leer las partidas de este navegador.'));

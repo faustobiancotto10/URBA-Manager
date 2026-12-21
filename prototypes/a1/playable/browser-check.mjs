@@ -269,21 +269,27 @@ try {
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
   assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v6');
-  for(const native of [true,false]){
-    if(!native)await t.evaluate("Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true});true");
-    await t.action('cinema');
-    await t.wait("document.body.classList.contains('cinema')");
-    if(native&&await t.evaluate("document.fullscreenEnabled"))await t.wait("!!document.fullscreenElement");
-    if(!native)assert.equal(await t.evaluate("!!document.fullscreenElement"),false);
-    for(const [width,height] of [[390,844],[844,390],[390,844]]){
-      await t.c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
-      await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+width/height+")<.03");
-      assert.equal(await text(t,'#replay-clock'),paused);
+  await t.c.call('Page.bringToFront');
+  assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
+  for(const mode of ['native','rejected','disabled']){
+    if(mode==='rejected')await t.evaluate("document.documentElement.requestFullscreen=()=>Promise.reject(new TypeError('not granted'));true");
+    if(mode==='disabled')await t.evaluate("Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true});true");
+    try{
+      await t.action('cinema');
+      await t.wait("document.body.classList.contains('cinema')");
+      if(mode==='native')await t.wait("!!document.fullscreenElement");
+      else assert.equal(await t.evaluate("!!document.fullscreenElement"),false);
+      for(const [width,height] of [[390,844],[844,390],[390,844]]){
+        await t.c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
+        await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+width/height+")<.03");
+        assert.equal(await text(t,'#replay-clock'),paused);
+      }
+      await t.action('cinema');
+      await t.wait("!document.body.classList.contains('cinema')&&!document.fullscreenElement");
+    }finally{
+      await t.evaluate("delete document.documentElement.requestFullscreen;delete document.fullscreenEnabled;true");
     }
-    await t.action('cinema');
-    await t.wait("!document.body.classList.contains('cinema')&&!document.fullscreenElement");
   }
-  await t.evaluate("delete document.fullscreenEnabled");
   await t.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await t.action('replay-half');
   assert.equal(await text(t,'#replay-clock'),'40:00');

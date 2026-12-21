@@ -41,7 +41,9 @@ async function tab(){
  const t=await(await fetch(endpoint+'/json/new?'+encodeURIComponent('about:blank'),{method:'PUT'})).json();const c=await cdp(t.webSocketDebuggerUrl);clients.push(c);
  await c.call('Runtime.enable');await c.call('Network.enable');await c.call('Page.enable');
  await c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
- const evaluate=async(expression)=>{const r=await c.call('Runtime.evaluate',{expression,userGesture:true,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
+ // Only fullscreen requires user activation. Giving it to fault injection
+ // would open Chrome's native beforeunload prompt on a pending transaction.
+ const evaluate=async(expression,userGesture=false)=>{const r=await c.call('Runtime.evaluate',{expression,userGesture,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
  const wait=async(expr)=>{
   for(let i=0;i<1800;i++){
    try{if(await evaluate(expr))return}
@@ -51,7 +53,7 @@ async function tab(){
   throw Error('wait '+expr);
  };
  await c.call('Page.navigate',{url:origin+'/'});await wait("!!document.querySelector('#universe')");
- const click=async(selector)=>{const q=JSON.stringify(selector);await evaluate("(()=>{const b=document.querySelector("+q+");if(!b||b.disabled)throw Error('unavailable '+ "+q+");b.click();return true})()")};
+ const click=async(selector)=>{const q=JSON.stringify(selector);await evaluate("(()=>{const b=document.querySelector("+q+");if(!b||b.disabled)throw Error('unavailable '+ "+q+");b.click();return true})()",selector==='[data-action="cinema"]')};
  const fill=async(selector,value)=>evaluate("(()=>{const x=document.querySelector("+JSON.stringify(selector)+");x.value="+JSON.stringify(value)+";x.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
  const idle=()=>wait("document.querySelector('#app')?.getAttribute('aria-busy')==='false'");
  const action=async(a)=>{const start=performance.now();await click('[data-action="'+a+'"]');await idle();console.log('UI_ACTION',a,Math.round(performance.now()-start),'ms',await evaluate("document.querySelector('#feedback').textContent"))};
@@ -271,6 +273,8 @@ try {
     if(!native)await t.evaluate("Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true});true");
     await t.action('cinema');
     await t.wait("document.body.classList.contains('cinema')");
+    if(native&&await t.evaluate("document.fullscreenEnabled"))await t.wait("!!document.fullscreenElement");
+    if(!native)assert.equal(await t.evaluate("!!document.fullscreenElement"),false);
     for(const [width,height] of [[390,844],[844,390],[390,844]]){
       await t.c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
       await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+width/height+")<.03");

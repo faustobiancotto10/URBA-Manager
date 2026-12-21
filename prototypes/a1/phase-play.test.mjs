@@ -63,3 +63,31 @@ test('V10 · complete recorded match preserves support, successful and failed du
     }
   }
 });
+
+test('V10 · two plants need time, even in an expert XV the outcome stays contested',async()=>{
+  const m=scenario(2,'wide',10);
+  for(const s of m.input.snapshots)Object.assign(s.attributes,{passing:18,carry:18});
+  const r=await simulateMatch(m);
+  assert.equal(r.status,'COMPLETED');
+  const results=new Set();
+  for(const e of r.events.filter(e=>e.payload.move==='DOUBLE_STEP')){
+    assert.equal(e.payload.stars,5);
+    const next=r.events.slice(e.sequence).find(a=>['EVASION','TACKLE','PASS','SCORE'].includes(a.type));
+    if(next?.type==='EVASION')assert.ok(next.clockMs-e.clockMs>=600);
+    results.add(next?.type);
+  }
+  assert.ok(results.has('TACKLE')&&results.has('EVASION'));
+});
+
+test('V10 · lineout obstruction permits a new throw with the awarded team feeding',async()=>{
+  const m=scenario(2,'wide',10);
+  m.input.penaltyPlan.choice='LINEOUT';
+  for(const s of m.input.snapshots)s.attributes.ruck=s.teamId===m.pins.homeTeamId?17:7;
+  const r=await simulateMatch(m);
+  assert.equal(r.status,'COMPLETED');
+  const repeat=r.events.findIndex(e=>e.payload.choice==='LINEOUT');
+  assert.ok(repeat>0);
+  assert.equal(r.events[repeat-1].payload.reason,'LINEOUT_CONTACT');
+  assert.equal(r.events[repeat+1].type,'LINEOUT');
+  assert.equal(r.events[repeat+1].payload.feedTeamId,r.events[repeat].teamId);
+});

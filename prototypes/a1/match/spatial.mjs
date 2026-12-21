@@ -130,6 +130,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   }
   function open(p,{newPossession=false,fromRuck=false,preserveOrigin=false,source}={}){
     if(v9)p.power=null;
+    if(v10)p.duelDraw=null;
     carrier=p;mode='OPEN';flight=null;contest=null;attempt=null;openAt=tick;ready=tick+3;
     previousDodge=null;breakUntil=0;breakCandidate=null;p.footwork=null;p.attemptedSkill=false;carryStart=spot(p);carryClock=clock;recycled=fromRuck;
     if(collective){
@@ -463,7 +464,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   }
 
   function intelligentMove(p,opponent,gap,bestLane,spaceHere){
-    if(p.attemptedSkill||p.footwork||p.checked>tick||!opponent||gap<(v8?1.95:1.75)||gap>(v10?6.8:v8?4.15:4.4)||age()<(collective?2:5))return;
+    if(p.attemptedSkill||p.footwork||p.checked>tick||!opponent||gap<(v8?1.95:1.75)||gap>(v10?(p.profile.stars===5?10:6.8):v8?4.15:4.4)||age()<(collective?2:5))return;
     if(waves&&(dir(p.side)*(opponent.x-p.x)<.25||Math.abs(opponent.y-p.y)>3||
         dir(p.side)*(p.vx-opponent.vx)<.6))return;
     if(!collective&&tick%4!==p.slot%4)return;
@@ -473,10 +474,18 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const support=v9?!!outlet:attackers.some(q=>q!==p&&distance(q,p)<8&&!q.offside&&dir(p.side)*(q.x-p.x)<1);
     // A runner closing at 10 m/s needs to start before the old 4 m gate.
     const closing=dir(p.side)*(p.vx-opponent.vx);
-    const window=v10?gap-clamp((closing-4)*.4,0,2.65):gap;
+    // Two changes of support require a read before the single-step window.
+    // An early decision uses the same skill draw, not another lottery each tick.
+    const ttc=(gap-1.6)/Math.max(1,closing);
+    const early=v10&&p.profile.stars===5&&ttc>=.72&&ttc<=1.14&&
+      Math.abs(p.y-opponent.y)<2.35&&Math.min(p.y,70-p.y)>4;
+    const window=early?3.4:v10?gap-clamp((closing-4)*.4,0,2.65):gap;
     if(v10&&(window>4.1||gap<2.35||defenders.some(q=>q!==opponent&&!q.offside&&
         q.down<=tick&&q.checked<=tick&&distance(p,q)<3.25)))return;
-    const move=selectFootwork(p.profile,{gap:window,support,lateral:spaceHere,load:p.load,random:[rand(),rand()],v8,wing});
+    const random=v10&&p.profile.stars===5?(p.duelDraw??=[rand(),rand()]):[rand(),rand()];
+    const move=selectFootwork(p.profile,{gap:window,support,lateral:spaceHere,load:p.load,random,v8,wing,
+      allowDouble:!v10||early});
+    if(early&&move!=='DOUBLE_STEP'&&gap>4.1)return;
     if(v10||!v8||gap<=3.55||move)p.attemptedSkill=true;
     if(!move)return;
     const {turn}=moves[move],lane=p.y===opponent.y?(p.y>35?-1:1):p.y>opponent.y?1:-1;
@@ -558,7 +567,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     if(intelligent){
       if(p.footwork&&tick>p.footwork.until)p.footwork=null;
-      if(!p.power&&!p.footwork&&!crossing&&tick>=ready&&(!collective||!halfback&&gap<(v10?6.8:v8?4.15:waves?4.35:3.8)&&Math.hypot(p.vx,p.vy)>2))intelligentMove(p,defender,gap,bestLane,best);
+      if(!p.power&&!p.footwork&&!crossing&&tick>=ready&&(!collective||!halfback&&gap<(v10?(p.profile.stars===5?10:6.8):v8?4.15:waves?4.35:3.8)&&Math.hypot(p.vx,p.vy)>2))intelligentMove(p,defender,gap,bestLane,best);
       if(p.footwork){
         const {move,started,lane,turn}=p.footwork;
         const t=tick-started;
@@ -605,14 +614,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
             reach=move==='SWERVE'?6.5:7.5;lateral=lane*turn;pace=t<2?.98:1.06;boost=1.4;
           }
           send(p,pitch(p.x+axisDir*reach,clamp(p.y+lateral,2.5,67.5)),pace,boost);
-          const triggerTick=move==='DOUBLE_STEP'?2:1;
+          const triggerTick=move==='DOUBLE_STEP'&&v10?3:move==='DOUBLE_STEP'?2:1;
           const d=p.footwork.defender;
           if(!v10&&move==='GOOSE_STEP'&&t===1&&d&&d.down<=tick&&d.checked<=tick&&!d.offside&&distance(p,d)<4.4){
             // Defenders momentarily check their feet against the mid-air goose-step hitch.
             d.vx*=.68;
           }
           if(!p.footwork.tested&&t===triggerTick&&d&&d.down<=tick&&d.checked<=tick&&!d.offside&&
-              distance(p,d)<4.1&&axisDir*(d.x-p.x)>-.2&&
+              distance(p,d)<(v10&&move==='DOUBLE_STEP'?5.6:4.1)&&axisDir*(d.x-p.x)>-.2&&
               (['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT','PACE'].includes(move)||v9&&move==='DUMMY_PASS')){
             p.footwork.tested=true;
             const supportCover=defenders.some(q=>q!==d&&q.down<=tick&&q.checked<=tick&&!q.offside&&distance(p,q)<4.2);

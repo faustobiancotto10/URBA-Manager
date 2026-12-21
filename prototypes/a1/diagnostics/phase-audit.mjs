@@ -18,12 +18,19 @@ export function measure(m,r,counts={}){
   assert.equal(r.events.at(-1).type,'MATCH_END');
   const slots=new Map(m.input.teams.flatMap(t=>t.starters.map(p=>[p.playerId,p.position])));
   const inc=k=>counts[k]=(counts[k]??0)+1;
-  let prevRuck=null;
+  let prevRuck=null,delivery=null;
   inc('games');
   for(const {type,teamId,period,payload:p,actorIds} of r.events){
     const sign=direction(teamId,m.pins.homeTeamId,period);
     if(type==='SUBSTITUTION')slots.set(p.inPlayerId,p.position);
-    if(type==='RUCK'&&p.outcome==='RETAINED')prevRuck=actorIds[0];
+    if(type==='RUCK'&&p.outcome==='RETAINED'){
+      prevRuck=actorIds[0];
+      if(p.pick)inc(slots.get(prevRuck)<=8?'pickForward':'pickBack');
+      if(p.recycleMs)inc(p.recycleMs>4000?'slowBall':'quickBall');
+    }
+    if(type==='RECEPTION'&&p.receiverId===delivery?.targetId&&delivery.link)inc('caught'+delivery.link);
+    delivery=type==='PASS'?p:null;
+    if(type==='SKILL')inc(p.move);
     if(type==='CARRY'&&prevRuck===p.actorId&&progress(p.from.x,sign)>=95&&sign*p.metersDelta>.5)
       inc(slots.get(p.actorId)<=8?'closeForward':'closeBack');
     if(!['RUCK','PICKUP'].includes(type))prevRuck=null;

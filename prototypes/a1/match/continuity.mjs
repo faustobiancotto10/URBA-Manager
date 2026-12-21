@@ -12,14 +12,15 @@ export function prepareWaves(plan,defenders,tactic,slow){
     if(role.job==='pivot')role.y=clamp(role.y+plan.way*1.4,2,68);
   }
 }
-export function noteRelease(plan,p,q,tick){
+export function noteRelease(plan,p,q,tick,offload){
   const {way,sign,wave}=plan;
   const flank=Math.sign(q.y-p.y)||way;
   wave.delivery=q;
-  wave.returns.delete(q);
-  if(p.slot>8&&p.slot!==9&&Math.abs(q.y-p.y)<10&&sign*(p.x-q.x)<6){
+  wave.returns.clear();
+  if(!offload&&p.slot>9&&Math.abs(q.y-p.y)<8.5&&sign*(p.x-q.x)<4.5&&
+      !plan.passers.has(q)&&!plan.broken&&p.profile.agility+p.profile.vision>18){
     const y=q.y+flank*3.6;
-    if(y>2&&y<68)wave.returns.set(p,{q,flank,until:tick+14});
+    if(y>2&&y<68)wave.returns.set(p,{q,flank,until:tick+13,inside:q.y-flank*3.6});
   }
 }
 
@@ -43,11 +44,17 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
   }
   const wrap=wave.returns.get(p);
   if(wrap&&wrap.q===lead&&tick<wrap.until){
-    const around=wrap.flank*(p.y-ref.y)>.3;
-    return run(around?'RETURN':'LOOP',ref.x-sign*(around?1.8:4.6),ref.y+wrap.flank*4.2,1);
+    const around=wrap.flank*(p.y-ref.y)>.3&&depth>0;
+    return run(around?'RETURN':'LOOP',ref.x-sign*(around?1.2:depth<0?6.5:3),ref.y+wrap.flank*4.8,1);
   }
   if(plan.passers.has(p))return run('TRAIL',ref.x-sign*2.6,ref.y+flank*3.6,.87);
   if(r.job==='half')return run('TRAIL',ref.x-sign*3.1,ref.y-way*2.3,.93);
+  // A back coming from depth can straighten on the inside shoulder of the
+  // pivot. Offer a flat target before the passer commits to the loop.
+  if((head?.job==='pivot'||head?.job==='sweep')&&r.job==='unders'&&gap<11){
+    const depthAtCatch=clamp(sign*p.vx*.45+.85,1.4,3.5);
+    return run('CUT',ref.x+sign*(depth>depthAtCatch?2:-depthAtCatch),ref.y+way*3.7,.89);
+  }
   const mate=r.group!==undefined&&r.group===head?.group;
   const behind=head?.group!==undefined&&['pivot','sweep','strike'].includes(r.job)&&gap<11;
   const lineSide=Math.sign(r.y-(head?.y??ref.y))||flank;
@@ -71,7 +78,7 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
   const delay=(first?0:r.job==='pivot'?2:second?5:1)+(slow?1:0);
   const launch=plan.released!==null&&tick-plan.released>=delay;
   const plane=first?1.1:r.job==='pivot'?3.9:r.job==='unders'?2.1:second?4.4:2.45;
-  const eta=clamp(outside/(16+lead.skill.passing*.37),.4,1)+.2;
+  const eta=clamp(outside/(16+(lead?.skill.passing??10)*.37),.4,1)+.2;
   const closing=Math.max(0,sign*p.vx-speed);
   const reserve=plane+closing*eta*.68;
   const connected=outside<(second?13:16)&&gap<18;
@@ -95,7 +102,7 @@ export function connection(plan,p,q,to,defence){
   const pressure=defence.filter(d=>sign*(d.x-p.x)>-.6&&sign*(d.x-p.x)<6&&Math.abs(d.y-p.y)<4);
   const value=clamp((p.profile.decisions+p.profile.vision-p.load*7)/28,.45,1.2);
   const link=(name,bonus)=>({name,bonus:bonus*value});
-  if(wave.returns.get(q)?.q===p&&plan.routes.get(q)?.task==='RETURN')return link('LOOP',5.3);
+  if(wave.returns.get(q)?.q===p&&plan.routes.get(q)?.task==='RETURN'&&dx<5)return link('LOOP',6.3);
   if(screen&&q.slot<=8&&b.group!==undefined){
     if(a.group===b.group&&Math.abs(dy)<6)return link(way*dy<0?'POP':'TIP',pressure.length?3.3:1.3);
     if(a.group!==b.group&&Math.abs(dy)>5)return link('TRANSFER',1+wave.tactic.width);
@@ -105,7 +112,12 @@ export function connection(plan,p,q,to,defence){
     const outlet=defence.some(d=>sign*(d.x-p.x)>0&&sign*(d.x-p.x)<7&&Math.abs(d.y-to.y)<2.7);
     return link('BEHIND',-1.6+width*2+Math.min(2,pressure.length)*1.2-(outlet?1.65:0)-(progress(p.x,sign)<22?2:0));
   }
-  if(plan.routes.get(q)?.task==='CUT')return link('ANGLE',1.35);
+  if(plan.routes.get(q)?.task==='CUT')return link('ANGLE',dx<2.8&&Math.abs(dy)<7?5.6:1.35);
+  if(p.slot===9&&b.job==='pivot'&&wave.tactic.width>.5&&dx<7){
+    const screen=[...plan.roles].some(([a,r])=>r.job==='tip'&&!r.group&&!plan.bound.has(a)&&
+      sign*(a.x-q.x)>1&&Math.abs(a.y-q.y)<7);
+    if(screen)return link('SECOND',2.8+wave.tactic.width*2.4);
+  }
   if(p.slot===9&&b.job==='tip'&&!b.group)return link('FRONT',1.7);
   if(way*dy<0&&dx<3&&Math.abs(dy)<7&&!plan.passers.has(q))return link('SWITCH',pressure.length?1.8:.1);
   return link(null,0);
@@ -151,7 +163,7 @@ export function readContest(c,cleaners,guards,tick,sign){
     const decision=g.profile.decisions-g.load*6;
     if(c.formed||c.firstClean<=tick){
       c.settled=true;
-      if(tick-c.firstClean>=2&&speed>3.4&&decision<10&&g.profile.flair>14)return 'LATE_HANDS';
+      if(c.formed&&tick-c.firstClean>=2&&speed>3.4&&decision<10&&g.profile.flair>14)return 'LATE_HANDS';
       return;
     }
     if(!square)return;

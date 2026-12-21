@@ -1,6 +1,7 @@
 # Estado actual — 2026-12-20
 
 ## Primera · continuidad sobre V4
+Cuarto corte. Cambios de ángulo y tap con repliegue. Probado con node --experimental-strip-types --test continuity.test.mjs (5 aprobadas). En 20 cruces se completó un solo redoble. Revisar la defensa de los corredores que cortan y la frecuencia de elecciones al touch. Comparar con diagnostics/phase-audit.mjs 4 5 y 5 5. Pendientes regresión completa y publicación.
 Tercer corte. Rasgos físicos deterministas, reacción al tackle y postura de carrera. La muestra de 20 partidos (5 5) dio 12 intentos de 50:22, 4 aciertos, 202 quiebres y 181 tries. Revisar si el movimiento iniciado con el rival ya superado se cuenta como evasión. El redoble queda profundo por la velocidad del receptor. Prueba 1× en curso.
 Segundo corte v5. La pesca lee la llegada antes de formarse el ruck. Hay penales en ambos sentidos y decisiones automáticas de scrum, palos, touch o tap. El 50:22 lee alcance y cobertura. En ocho partidos de desarrollo hubo 2 intentos deliberados y 2 aciertos, 61 quiebres y 153 penales. Revisar casos más amplios, redobles y presentación visual antes de integrar. Último corte arriba.
 

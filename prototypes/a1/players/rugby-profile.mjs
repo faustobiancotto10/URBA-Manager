@@ -59,9 +59,35 @@ export const moves=Object.freeze({
   DOUBLE_STEP:{stars:5,label:'Doble cambio de paso',setup:2.7,turn:3.8,difficulty:3.1}
 });
 
-export function selectFootwork(profile,{gap,support,load,lateral,random}){
+const v8Ranges={
+  PACE:[2.05,3.6],SIDE_STEP:[2.05,3.75],SWERVE:[2.65,4.35],
+  BODY_FEINT:[1.95,3.55],DUMMY_PASS:[2.0,3.65],GOOSE_STEP:[2.25,4.1],DOUBLE_STEP:[2.25,4.05]
+};
+
+export function selectFootwork(profile,{gap,support,load,lateral,random,v8=false}){
   const chance=limit(.15+profile.flair*.012+(profile.decisions-10)*.005+Math.max(0,lateral)*.015-load*.24,.08,.62);
   if(random[0]>=chance)return null;
+  if(v8){
+    const candidates=Object.entries(moves).filter(([name,move])=>{
+      if(move.stars>profile.stars||(name==='DUMMY_PASS'&&!support))return false;
+      const [lo,hi]=v8Ranges[name];
+      return gap>=lo&&gap<=hi;
+    });
+    if(!candidates.length)return null;
+    const flair=Math.max(0,profile.flair-9);
+    const space=Math.max(0,lateral);
+    const ranked=candidates.map(([name,move])=>{
+      const base=name==='SIDE_STEP'?1.65+space*.14:
+        name==='GOOSE_STEP'?2.15+flair*.18+space*.06:
+        name==='DOUBLE_STEP'?2.5+flair*.2+space*.08:
+        name==='SWERVE'?.78+space*.09:
+        name==='BODY_FEINT'?1.0+flair*.05:
+        name==='DUMMY_PASS'?.88:.82;
+      return {name,move,weight:base};
+    });
+    let draw=random[1]*ranked.reduce((total,item)=>total+item.weight,0);
+    return (ranked.find(item=>(draw-=item.weight)<=0)??ranked.at(-1)).name;
+  }
   const candidates=Object.entries(moves).filter(([name,move])=>move.stars<=profile.stars&&
     Math.abs(gap-move.setup)<1.45&&(name!=='DUMMY_PASS'||support));
   if(!candidates.length)return null;

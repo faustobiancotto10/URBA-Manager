@@ -4,7 +4,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {FLOW_LAWS_MODEL} from '../match/spatial-laws.mjs';
+import {FOOTWORK_MODEL} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -480,7 +480,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=FLOW_LAWS_MODEL;
+    payload.phaseModel=FOOTWORK_MODEL;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);

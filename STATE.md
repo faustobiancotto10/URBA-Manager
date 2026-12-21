@@ -1,11 +1,18 @@
 # Estado actual — 2026-12-21
 **Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md).
 
-## Primera · V7 candidato en `corcho/xv-v7`
+## Primera · V8 cambios de paso y goose step en `corcho/sidestep-goosestep`
 
-Base pública verificada en Pages: `8873c5bb3a69` (`corcho/playable-consolidation`, merge PR #30, CI `50722302221`, deploy Pages run `50723191615`, modelo público `rugby-spatial-v6`). Se verificó en vivo en `https://faustobiancotto10.github.io/URBA-Manager/playable/` con `urba-build=8873c5bb3a69`, CSS versionado, partida nueva `verify-v6-8873c5`, entrenamiento doble, partido `rugby-spatial-v6`, pausa, avance a `80:00` (`Final 26 : 12`), recarga y reproducción idéntica sin errores de consola.
+Base: `f49c1ed` (`corcho/playable-consolidation`, merge PR #31 con `rugby-spatial-v7`). Se fija el hash histórico de V7 (`2f43b475f1c063a688c5aac26125168cb116553f5293ace21ea962a36cf78607`) junto con V3, V5 y V6, y se introduce `rugby-spatial-v8` para los nuevos partidos jugables.
 
-El siguiente candidato deportivo `rugby-spatial-v7` vive en `corcho/xv-v7` ([cambios, métricas V6 vs V7 y límites](docs/MOTOR-XV-V7.md)). Preserva los hashes V3, V4, V5 y V6 (`571f39f9054122e6cb5936f30a745eda06262aeac07795fdfdbf7e2699647afe`).
+- **Física y selección (`spatial.mjs`, `rugby-profile.mjs`)**: los cambios de paso (`SIDE_STEP`, `DOUBLE_STEP`) y `GOOSE_STEP` ahora se activan con distancia útil (2,0–4,1 m) en vez de quedar bloqueados por `SWERVE` al entrar en 4,3 m. Ejecutan fases diferenciadas de freno/apoyo, corte lateral agudo y aceleración explosiva (`boost` acotado a ≤ 9,15 m/s y saltos ≤ 1,83 m/tick), con desequilibrio real del defensor (`WRONG`) balanceado para conservar el equilibrio general (en 12 partidos V7 vs V8: 650 vs 655 pts, 88 vs 88 tries, 3324 vs 3310 tackles; `SIDE_STEP` 124 → 327 con 82 evasiones, `GOOSE_STEP` 28 → 102 con 23 evasiones). También corrige en V8 el cierre de ventaja de scrum cuando se patea bajo ventaja.
+- **Animación y visor (`athlete.mjs`, `pitch.mjs`)**: ventana persistente de habilidad durante toda la ejecución (no se corta al emitirse `CARRY`/`EVASION`), dirección real de corte (`lane` / `skillDir`), poses diferenciadas de apoyo lateral, cruce y aceleración frontal, suspensión aérea en `GOOSE_STEP` con rodilla alta y sombra dinámica, reacción `WRONG` desequilibrada, y marcas sutiles de pasto/tierra y estelas de aceleración en Canvas.
+
+## Primera · V7 integrado en `corcho/playable-consolidation` (`f49c1ed`)
+
+Base anterior verificada en Pages: `8873c5bb3a69` (`corcho/playable-consolidation`, merge PR #30, CI `50722302221`, deploy Pages run `50723191615`, modelo público `rugby-spatial-v6`).
+
+El motor deportivo `rugby-spatial-v7` se integró vía PR #31 ([cambios, métricas V6 vs V7 y límites](docs/MOTOR-XV-V7.md)). Preserva los hashes V3, V4, V5 y V6 (`571f39f9054122e6cb5936f30a745eda06262aeac07795fdfdbf7e2699647afe`).
 
 ## Primera · V6 publicada (`8873c5bb3a69`)
 

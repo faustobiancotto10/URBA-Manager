@@ -4,7 +4,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {FOOTWORK_MODEL} from '../match/spatial-laws.mjs';
+import {TEMPO_MODEL} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -444,7 +444,9 @@ function startReplay(){
       (action?.kind==='TRY'||action?.type==='PENALTY_DECISION')&&clock-current.clockMs>1800&&
       upcoming.clockMs-clock>3500;
     const fast=ctx.replayMode==='director'&&report.segment.fast;
-    const speed=report.celebration?.56:ctx.replaySpeed*(fast?(report.segments?38:12):placing?8:1);
+    // Don't multiply director compression by the user's full speed again.
+    const speed=report.celebration?.56:fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
+      placing?Math.min(16,ctx.replaySpeed*8):ctx.replaySpeed;
     const step=placing?Math.min(elapsed*speed,(upcoming.clockMs-clock-3000)/1000):elapsed*speed;
     report.elapsed=Math.min(report.motion.duration,report.elapsed+step);
     const sample=motionAt(report.motion,report.elapsed);
@@ -480,7 +482,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=FOOTWORK_MODEL;
+    payload.phaseModel=TEMPO_MODEL;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);

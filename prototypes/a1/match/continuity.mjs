@@ -188,7 +188,7 @@ export function readContest(c,cleaners,guards,tick,sign,v7=false){
   }
 }
 
-export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,history,v7=false}){
+export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,history,v7=false,v9=false}){
   const depth=100-progress(point.x,sign),offset=Math.abs(35-point.y);
   const range=Math.hypot(depth,offset),angle=Math.atan2(offset,depth);
   const probability=clamp(.66+kicker.skill.goalKicking*.032-range*.012-angle*.26,.1,.91);
@@ -205,7 +205,12 @@ export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,
   const defenders=defence.filter(p=>distance(p,point)<10&&sign*(p.x-point.x)>1);
   const support=attack.filter(p=>distance(p,point)<8&&p.down<=history.tick);
   const tap=depth<32?.88+tactic.pace+.24*(support.length-defenders.length)+(depth<8?.55:0):-Infinity;
-  return Object.entries({GOAL:posts,TOUCH:touch,SCRUM:scrum,TAP:tap}).sort((a,b)=>b[1]-a[1])[0][0];
+  // An acute angle is expensive even if the infringement was close to goal.
+  // Protect the option of a late winning kick. Prefer a five-metre throw otherwise.
+  const mustScore=closing&&score>=-3&&score<=0;
+  const wide=v9?clamp((offset-14)/16,0,1)*(.62+angle*.78)*(mustScore?.24:1):0;
+  const lineValue=v9&&offset>18&&depth<=33?.42*(history.lines+2)/(history.throws+3):0;
+  return Object.entries({GOAL:posts-wide,TOUCH:touch+lineValue,SCRUM:scrum,TAP:tap}).sort((a,b)=>b[1]-a[1])[0][0];
 }
 
 // Read the bounce corridor, not just the paint at the end of the kick.

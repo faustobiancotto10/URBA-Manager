@@ -7,3 +7,7 @@ Rama de trabajo `corcho/xv-v9`, basada en `25b3cd1` (V8, PR #32). Destino `corch
 - #1, #7–8, #15–18. Revisar salida física del scrum, opciones de backs, distribución del ciego, compensación defensiva y patada corta contextual.
 - #4–6, #10–14, #19–20. Medir metros de contacto, intención de potencia, fatiga, sprint, evasión, engaño y reacción. V8 registra 21 amagues de pase en la muestra, falta hacerlos legibles.
 - Antes de integrar, probar reproducción, regresión y navegador, guardar resultados y comprobar el SHA de Pages y el modelo en una partida nueva. Conservar versiones previas por phaseModel.
+
+## Segundo respaldo
+
+Activado TEMPO_MODEL en nuevos partidos. Se ajustan frenado en marcas fijas, presión por el hombro, impulso compartido en el contacto, fatiga por esfuerzos y sprint, penal AUTO, arribo y competencia de apoyos, contraruck y gesto de levantar la pelota. Ejecutar `node diagnostics/tempo.mjs 9 2` y comparar con 8. La mediana de piso a pase en V8 fue 6 s (1508 entregas) y en el primer ensayo con contacto revisado 2,6 s (676 entregas en 4 partidos). Revisar exceso de contrarucks ganados, estabilidad y orientación de la recogida. Pendientes principales de la lista anterior siguen siendo scrum, backs, coberturas, engaño y patada corta.

@@ -227,3 +227,5 @@ Una identidad portable y un único escritor activo; persistir contexto y estado 
 - Los nombres del JavaScript y CSS publicados incluyen la revisión. Esto evita reutilizar código o estilos de una versión anterior después de cargar el HTML nuevo en Pages.
 
 - En Top 14, la fecha lógica deriva del día real del fixture. No se debe forzar una progresión semanal continua: el fixture publicado incluye recesos. La repetición táctica reconstruye apoyo y dibujo desde eventos confirmados, sin atribuir el movimiento ilustrativo a datos reales.
+
+V11 · Para navegar por grabaciones usar el tick local de cada mitad. El reloj de juego se puede detener y dos segmentos comparten una muestra. Mantener la cinta fuera del estado canónico y contrastar las huellas de entrada y log antes de reutilizarla.

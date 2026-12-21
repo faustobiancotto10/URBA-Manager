@@ -46,3 +46,14 @@ test('V11 · contacto, ayudas, posesión y control del archivo',async()=>{
   for(const key of ['FRONT','CHASE','SIDE','DIAGONAL','JOIN','DOUBLE','CLEAR','FAILED'])assert.ok(counts[key],key);
   assert.ok(a.events.some(e=>e.type==='OFFLOAD'));
 });
+
+import {replayIndex,replayPosition} from './playable/replay.mjs';
+test('Repetición con preparación, reloj parado y segmentos solapados',()=>{
+  const timeline=[1,2].flatMap(period=>[{period,durationMs:12000,sampleMs:200},
+    {period,durationMs:20000,sampleMs:200},{period,checkpoint:true}]);
+  const frames=[{period:2,clockMs:2000,tick:130,events:[{type:'SCORE',kind:'TRY'}]}];
+  const [moment]=replayIndex(frames,timeline);
+  assert.deepEqual(moment.start,{index:3,elapsed:8});
+  assert.deepEqual(moment.end,{index:4,elapsed:16});
+  assert.deepEqual(replayPosition(timeline,1,-4),{index:0,elapsed:0});
+});

@@ -128,3 +128,38 @@ export function scoringTry(frames,after,through){
   }
   return null;
 }
+
+// Tick time survives a stopped match clock. Segments share a boundary sample.
+export function replayPosition(timeline,period,seconds){
+  let elapsed=Math.max(0,seconds);
+  for(const [index,part] of timeline.entries()){
+    if(part.period!==period)continue;
+    if(part.checkpoint)return {index,elapsed:0};
+    if(elapsed<=part.durationMs/1000)return {index,elapsed};
+    elapsed-=part.durationMs/1000;
+  }
+  throw Error('REPLAY_PERIOD');
+}
+export function replayIndex(frames,timeline){
+  const moments=[],step=timeline[0]?.sampleMs/1000;
+  if(!step)return moments;
+  for(const [index,frame] of frames.entries()){
+    const {events:[e],period,tick}=frame;
+    if(!Number.isInteger(tick))continue;
+    const title=e.type==='SCORE'&&e.kind==='TRY'?'Try':e.card?'Tarjeta':
+      e.type==='GOAL_ATTEMPT'?'Penal a los palos':e.type==='DROP_ATTEMPT'?'Drop':
+      e.type==='LINE_BREAK'?'Quiebre':e.reason==='INTERCEPTION'?'Intercepción':
+      e.fifty?'50:22':e.reason==='HELD_UP'?'Try evitado':'';
+    if(!title)continue;
+    const seconds=tick*step;
+    let start=seconds-18;
+    for(let i=index-1;i>=0&&frames[i].period===period&&frames[i].tick*step>=start;i--){
+      if(['RESTART','SCRUM','LINEOUT','STOPPAGE'].includes(frames[i].events[0].type)){
+        start=Math.max(start,frames[i].tick*step-2);break;
+      }
+    }
+    moments.push({title:matchClock(frame)+' · '+title,index,team:e.teamId,period,
+      start:replayPosition(timeline,period,start),end:replayPosition(timeline,period,seconds+2)});
+  }
+  return moments;
+}

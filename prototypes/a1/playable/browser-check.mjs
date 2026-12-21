@@ -75,7 +75,7 @@ async function load(t,id,create=false){
   ids.set(id,key);return;
  }
  await t.evaluate("localStorage.setItem('urba-playable-last',"+JSON.stringify(ids.get(id)??id)+")");
- await t.c.call('Page.reload');await resume(t);
+ await t.evaluate("document.body.replaceChildren()");await t.c.call('Page.reload');await resume(t);
 }
 try {
  await start();
@@ -267,7 +267,7 @@ try {
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
-    ['replay-toggle','cinema','replay-half','replay-end','report-back']);
+    ['rewind','replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
   await t.fill('#replay-speed','8');
@@ -283,7 +283,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v10');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v11');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){
@@ -335,6 +335,13 @@ try {
   assert.ok(replay.late&&replay.fast&&replay.normal,JSON.stringify(replay));
   assert.ok(replay.tries.every(tone=>['own','rival'].includes(tone)),JSON.stringify(replay));
   assert.match(await text(t,'#final-score'),/^Final \d+ : \d+$/);
+  const final=await text(t,'#final-score');
+  await t.fill('#replay-jump','0');
+  assert.ok(await t.evaluate("!!document.querySelector('.match-canvas')"));
+  await t.action('rewind');
+  await t.evaluate('window.runReplay()');
+  await t.action('review-back');
+  assert.equal(await text(t,'#final-score'),final);
   await t.action('replay-toggle');await t.action('replay-end');
   assert.equal(await text(t,'#replay-clock'),'80:00');
   await t.go('Calendario');await t.action('simulate-rival');

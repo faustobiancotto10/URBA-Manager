@@ -1,4 +1,5 @@
 # Estado actual — 2026-12-21
+V11 habilitada en la rama para partidos nuevos. Cinta y selector de jugadas en prueba. Ver docs/XV-V11.md.
 V11 ya incluye el selector local, el primer motor de contacto y las pruebas de compatibilidad. La publicación continúa en V10 durante el desarrollo.
 **V11 en desarrollo** · [Estado y próximos pasos](docs/XV-V11.md). V10 integrada por PR 34 y verificada en Pages, 1323c0b.
 **V10 en trabajo** · [Auditoría y continuación](docs/XV-V10.md), rama corcho/xv-v10. V9 sigue siendo la base de comparación.

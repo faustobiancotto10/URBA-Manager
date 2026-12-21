@@ -3,8 +3,8 @@ import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
-import {matchClock,replayCue,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {PHASE_PLAY} from '../match/spatial-laws.mjs';
+import {matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
+import {DUELS} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -348,7 +348,8 @@ async function showReport(fixtureId,replay=false) {
     const plan=replayTimeline(report);
     const cards=report.frames.flatMap(({period,clockMs,events:[e]})=>e.card?[{
       ...e,start:(period-1)*2400000+clockMs,home:e.teamId===f.homeTeamId}]:[]);
-    ctx.report={f,...report,...plan,cards,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
+    const moments=replayIndex(report.frames,plan.timeline);
+    ctx.report={f,...report,...plan,cards,moments,watched:replay?-1:report.frames.length,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
       motion:null,celebration:null};
     setReplaySegment(0);
     message(replay?'Guardado confirmado':'');
@@ -369,7 +370,20 @@ function setReplaySegment(index,continuous=false){
     segment.checkpoint?null:prepareMotion(report,segment,previous);
   const first=report.motion?.samples[0].index??segment.frameIndex;
   if(!continuous)report.seen=segment.checkpoint?first:first-1;
+  if(segment.checkpoint)report.watched=Math.max(report.watched,first);
   displayedCue=null;
+}
+
+function reviewAt(position,clip=null,play=false){
+  const r=ctx.report;
+  const resume=r.review?.resume??{index:r.selected,elapsed:r.elapsed,play:r.running};
+  stopReplay();
+  r.review=clip?{...clip,resume}:null;
+  setReplaySegment(position.index);
+  r.elapsed=position.elapsed;
+  if(r.motion)r.seen=motionAt(r.motion,r.elapsed).index;
+  render();
+  if(play&&r.motion)startReplay();
 }
 
 function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
@@ -388,7 +402,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const sanctions=app.querySelector('#sanctions');
   if(sanctions.textContent!==cardText)sanctions.textContent=cardText;
   const pace=app.querySelector('#replay-pace');
-  const paceLabel=report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
+  const paceLabel=!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
@@ -401,9 +415,20 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   }
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
+  const select=app.querySelector('#replay-jump');
+  report.watched=Math.max(report.watched,sample.index);
+  if(select){
+    for(let i=select.options.length-1;i<report.moments.length;i++){
+      const cue=report.moments[i];
+      if(cue.index>report.watched)break;
+      const team=ctx.view.clubs.find(c=>c.teamId===cue.team);
+      select.add(new Option(cue.title+(team?' · '+team.name:''),String(i)));
+    }
+    select.disabled=select.options.length===1;
+  }
   const {score,title}=replayCue(report,sample.index);
   app.querySelector('#phase-title').textContent=sample.official?.signal==='ADVANTAGE'?'Ventaja':
-    report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
+    !report.review&&report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
 }
 
@@ -416,7 +441,7 @@ function replayButton(){
 }
 
 function nextSegment(report,index){
-  if(ctx.replayMode!=='highlights')return index;
+  if(report.review||ctx.replayMode!=='highlights')return index;
   while(index<report.endIndex&&report.timeline[index].fast)index++;
   return index;
 }
@@ -428,7 +453,8 @@ function startReplay(){
     setReplaySegment(nextSegment(report,report.selected===report.endIndex?0:report.selected+1));
     render('[data-action="replay-toggle"]');
   }
-  if(report.motion&&report.segment.fast&&ctx.replayMode==='highlights'){
+  if(report.review?.done){reviewAt(report.review.start,report.review,true);return;}
+  if(!report.review&&report.motion&&report.segment.fast&&ctx.replayMode==='highlights'){
     setReplaySegment(nextSegment(report,report.selected));
     render('[data-action="replay-toggle"]');
   }
@@ -449,20 +475,25 @@ function startReplay(){
     const clock=report.motion.samples[0].clockMs+report.elapsed*1000;
     const upcoming=report.frames[report.seen+1];
     // Compress the dead time placing the tee, never the attempt or grounding.
-    const placing=report.segments&&ctx.replayMode!=='full'&&upcoming?.events[0].type==='POSTS_KICK'&&
+    const placing=!report.review&&report.segments&&ctx.replayMode!=='full'&&upcoming?.events[0].type==='POSTS_KICK'&&
       (action?.kind==='TRY'||action?.type==='PENALTY_DECISION')&&clock-current.clockMs>1800&&
       upcoming.clockMs-clock>3500;
-    const fast=ctx.replayMode==='director'&&report.segment.fast;
+    const fast=!report.review&&ctx.replayMode==='director'&&report.segment.fast;
     // Don't multiply director compression by the user's full speed again.
     const speed=report.celebration?.56:fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
       placing?Math.min(16,ctx.replaySpeed*8):ctx.replaySpeed;
     const step=placing?Math.min(elapsed*speed,(upcoming.clockMs-clock-3000)/1000):elapsed*speed;
     report.elapsed=Math.min(report.motion.duration,report.elapsed+step);
+    const end=report.review?.end;
+    const done=end&&(end.index===report.selected&&report.elapsed>=end.elapsed||
+      report.timeline[end.index].checkpoint&&end.index===report.selected+1&&report.elapsed>=report.motion.duration);
+    if(done&&end.index===report.selected)report.elapsed=end.elapsed;
     const sample=motionAt(report.motion,report.elapsed);
     const tryTeam=scoringTry(report.frames,report.seen,sample.index);
     report.seen=Math.max(report.seen,sample.index);
     if(tryTeam)report.celebration={teamId:tryTeam,remaining:1.1};
     paintReplay(sample);
+    if(done){report.review.done=true;stopReplay();replayButton();return;}
     if(!report.celebration&&report.elapsed>=report.motion.duration){
       const next=nextSegment(report,report.selected+1);
       setReplaySegment(next,next===report.selected+1);
@@ -491,7 +522,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=PHASE_PLAY;
+    payload.phaseModel=DUELS;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);
@@ -565,6 +596,11 @@ app.addEventListener('change',event=>{
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
   if(input.name==='career-team')ctx.teamChoice=input.value;
   if(input.id==='club-detail'){ctx.clubDetail=input.value;render('#club-detail')}
+  if(input.id==='replay-jump'&&input.value!==''){
+    const clip=ctx.report.moments[Number(input.value)];
+    if(clip&&clip.index<=ctx.report.watched)reviewAt(clip.start,clip,true);
+    return;
+  }
   if(input.id==='replay-speed'){ctx.replaySpeed=Number(input.value);return;}
   if(input.id==='replay-camera'){
     ctx.replayCamera=input.value;
@@ -572,6 +608,7 @@ app.addEventListener('change',event=>{
     return;
   }
   if(input.id==='replay-mode'&&ctx.report){
+    if(ctx.report.review)return;
     if(input.value==='quick'){
       stopReplay();setReplaySegment(ctx.report.endIndex);render('#replay-mode');
     }else{
@@ -670,7 +707,18 @@ app.addEventListener('click',async event=>{
   if(action==='all-dates'){ctx.allDates=!ctx.allDates;render('[data-action="all-dates"]');return}
   if(action==='report'){await showReport(button.dataset.fixture);return}
   if(action==='report-back'){toTab(ctx.tab);return}
+  if(action==='review-back'){
+    const pos=ctx.report.review.resume;
+    reviewAt(pos,null,pos.play);return;
+  }
+  if(action==='rewind'){
+    const r=ctx.report,period=r.segment.period;
+    const prior=r.timeline.slice(0,r.selected).filter(s=>s.period===period).reduce((n,s)=>n+s.durationMs/1000,0);
+    const pos=replayPosition(r.timeline,period,prior+r.elapsed-10);
+    reviewAt(pos,r.review?{...r.review,done:false}:null,r.running);return;
+  }
   if(action==='replay-half'||action==='replay-end'){
+    ctx.report.review=null;
     stopReplay();
     setReplaySegment(action==='replay-half'?ctx.report.halfIndex:ctx.report.endIndex);
     render('[data-action="replay-toggle"]');

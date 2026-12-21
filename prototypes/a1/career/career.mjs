@@ -56,7 +56,7 @@ export async function createCareerInitial(options){
 export async function transition(base,input){
   return transitionSnapshot(snapshot(base),snapshot(input));
 }
-async function transitionSnapshot(b,c){
+async function transitionSnapshot(b,c,capture){
   const {edition:e,cycle:s,journal}=b.state;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null;
@@ -123,7 +123,12 @@ async function transitionSnapshot(b,c){
       }
       const p=preparePlayerFixture(s,e,fixtureId,manager);
       if(p.status!=='READY')return reject(p.reason);
-      const result=await simulateMatch(p.match);
+      const result=await simulateMatch(p.match,capture?{capture:true,continuous:true}:{});
+      if(result.segments){
+        const {logHash,inputHash,segments}=result;
+        capture({logHash,inputHash,segments});
+        delete result.segments;
+      }
       if(result.status!=='COMPLETED')return reject('MATCH_INTERRUPTED');
       next=await applyPlayerMatch(s,e,p.match,result,manager);events=result.events;resultRef=fixtureId;
     }else if(c.type==='CLOSE_WEEK'&&(exact(c.payload,['day','dispositions'])||
@@ -226,7 +231,7 @@ const baseChanged=()=>Error('CAREER_BASE_CHANGED');
 // private; test fault injection is separate from the command payload.
 export async function openCareer(name,{signal}={}){
   const store=await openPersistence(name,MANIFEST,{signal}),verify=createVerifier();
-  let latest;
+  let latest,lastTape;
   const checked=async id=>{
     // The adapter verifies the stored bytes on every read. Reuse the domain
     // replay and aggregates only for the same verified snapshot.
@@ -279,24 +284,29 @@ export async function openCareer(name,{signal}={}){
         teamId,teamId===confirmed.pinned.input.penaltyPlan.teamId?TACTICS[play.payload.tactic]:
           edition.clubs.find(club=>club.teamId===teamId).tactics
       ]));
-      const replay=await simulateMatch({...confirmed.pinned,seed:cycle.seed,tactics},{capture:true,continuous:true});
+      const replay=lastTape?.logHash===confirmed.logHash&&lastTape.inputHash===confirmed.inputHash
+        ?lastTape:await simulateMatch({...confirmed.pinned,seed:cycle.seed,tactics},{capture:true,continuous:true});
       ok(replay.logHash===confirmed.logHash&&replay.inputHash===confirmed.inputHash,'CAREER_REPLAY_DIVERGENCE');
-      segments=replay.segments;
+      segments=structuredClone(replay.segments);
+      lastTape={segments:replay.segments,inputHash:confirmed.inputHash,logHash:confirmed.logHash};
     }
-    return snapshot({frames,teams,...(segments?{segments}:{}),phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)});
+    return {...(segments?{segments}:{}),...snapshot({frames,teams,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};
   }
   async function execute(input,fault='NONE'){
     const prepared=await prepareCommand(input),c=prepared.command;
     for(let i=0;i<16;i++){
       const {envelope:b}=await checked(c.universeId),gate=classify(b,prepared);
       if(gate.kind!=='READY')return gate;
-      const d=await transition(b,c),bytes=canonicalJSON(b);
+      let tape;
+      const d=await transitionSnapshot(snapshot(b),snapshot(c),value=>{tape=value}),bytes=canonicalJSON(b);
       try{
-        return await store.execute(c,(actual,command)=>{
+        const outcome=await store.execute(c,(actual,command)=>{
           if(canonicalJSON(actual)!==bytes)throw baseChanged();
           ok(eq(command,c),'CAREER_COMMAND_CHANGED');
           return d;
         },fault);
+        if(tape&&outcome.kind==='COMMITTED')lastTape=tape;
+        return outcome;
       }catch(e){if(e.message!=='CAREER_BASE_CHANGED')throw e;}
     }
     throw Error('CAREER_RETRY_LIMIT');

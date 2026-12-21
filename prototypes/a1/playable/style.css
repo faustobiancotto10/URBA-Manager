@@ -271,3 +271,4 @@ body.cinema{overflow:hidden;background:#061727;overscroll-behavior:none}
 @keyframes saving{to{background-position:100% 0}}
 @media(prefers-reduced-motion:reduce){.save-progress{animation:none}}
 @media(max-width:510px){.saved-row>div{flex-basis:68%}.saved-row button,.preparation button{flex:1}.preparation>div{flex-basis:100%}}
+#replay-jump{max-width:15em;text-overflow:ellipsis}.cinema #replay-jump{max-width:10em}

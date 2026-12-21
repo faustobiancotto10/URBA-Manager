@@ -556,9 +556,10 @@ function reportView(ctx) {
   const playLabel=report.running?'Pausar':finished?'Volver a ver':
     segment.checkpoint?'Seguir al segundo tiempo':'Reproducir';
   const controls=`<div class="clip-controls">
-    <label class="replay-speed">Vista <select id="replay-mode"><option value="director" ${ctx.replayMode==='director'?'selected':''}>Automática</option><option value="full" ${ctx.replayMode==='full'?'selected':''}>Partido completo</option><option value="highlights" ${ctx.replayMode==='highlights'?'selected':''}>Destacados</option><option value="quick">Resultado directo</option></select></label>
+    <label class="replay-speed">Vista <select id="replay-mode" ${report.review?"disabled":""}><option value="director" ${ctx.replayMode==='director'?'selected':''}>Automática</option><option value="full" ${ctx.replayMode==='full'?'selected':''}>Partido completo</option><option value="highlights" ${ctx.replayMode==='highlights'?'selected':''}>Destacados</option><option value="quick">Resultado directo</option></select></label>
     <label class="replay-speed">Ritmo <select id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
     <label class="replay-speed">Cámara <select id="replay-camera"><option value="auto" ${ctx.replayCamera==='auto'?'selected':''}>Jugada</option><option value="close" ${ctx.replayCamera==='close'?'selected':''}>Cercana</option><option value="full" ${ctx.replayCamera==='full'?'selected':''}>Cancha entera</option></select></label>
+    ${report.segments?'<label class="replay-speed">Repetir <select id="replay-jump"><option value="">Elegí una jugada</option>'+report.moments.map((m,i)=>m.index<=report.watched?'<option value="'+i+'">'+esc(m.title+(m.team?' · '+teamName(ctx,m.team):''))+'</option>':'').join('')+'</select></label>'+btn(ctx,'↶ 10 s','rewind')+(report.review?btn(ctx,'Volver al partido','review-back','','primary'):''):''}
     ${btn(ctx,playLabel,'replay-toggle','','primary')}
     ${btn(ctx,'⛶ Pantalla completa','cinema','aria-pressed="false"','cinema-toggle')}
     ${btn(ctx,'Ir al entretiempo','replay-half',segment.period>1||segment.checkpoint?'disabled':'','subtle')}

@@ -33,3 +33,9 @@ Rama corcho/xv-v11 sobre 1323c0b, destino corcho/playable-consolidation. V10 sig
 Nuevos partidos de Primera con DUELS. La selección de jugadas recorre los mismos segmentos capturados al confirmar el partido. Se indexa por tick de cada período incluso con el reloj detenido. Ventana de hasta 18 segundos de construcción, botón de 10 s atrás, pausa, ritmo y retorno al punto anterior. La sesión conserva la última cinta en memoria. Al recargar o abrir otra fecha se reconstruye una vez con el método histórico y se cotejan los hashes. No hay archivo persistente de los fotogramas todavía.
 
 Ocho partidos en Node 22.16.0 con diagnostics/duels.mjs 2 dieron 49 tries, 87 descargas, 45 handoffs limpios y 64 fallidos, 122 sidesteps, 4 goose, 7 entradas y salidas en cada sentido, 13 frenadas. El doble cambio está disponible en caso controlado de cinco estrellas pero ausente en esa muestra. Los 1717 segundos defensores sobre 3063 contactos indican que hay que revisar la frecuencia y el espacio para sumarse. La cámara habitual aún superpone cuerpos en la segunda ayuda.
+
+### Evidencia del candidato 9c98754
+
+Secuencias de simulación capturadas en Chromium 143 a cámara automática. Tres segundos a 12 cuadros por segundo, reducidos de 960 × 540 a 640 × 360. El muestreo de la grabación limita la fluidez. El contacto con dos defensores puede ocultar la descarga. Revisar separación y perfil de la cámara.
+
+[Sidestep](xv/v11-SIDE_STEP.webp) · [Goose step](xv/v11-GOOSE_STEP.webp) · [Tackle con retroceso](xv/v11-DRIVEN_BACK.webp) · [Handoff](xv/v11-CLEAR.webp) · [Descarga en caída](xv/v11-FALL.webp)

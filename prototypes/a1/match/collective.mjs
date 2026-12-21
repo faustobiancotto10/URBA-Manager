@@ -8,7 +8,7 @@ const available=(p,tick)=>p.down<=tick&&!p.offside&&p.checked<=tick;
 const byChannel=(a,b)=>a.y-b.y||a.slot-b.slot;
 const metres=(x,y)=>({x,y:clamp(y,2,68)});
 const sideWidth=(y,way)=>way>0?70-y:y;
-export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=false){
+export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=false,phasePlay=false){
   const open=mark.y<35?1:-1;
   function assess(way){
     const width=sideWidth(mark.y,way);
@@ -21,7 +21,14 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
   }
   const short=sideWidth(mark.y,-open);
   const premium=tempo?clamp((26-short)*.15,0,2.6):0;
-  const way=assess(-open)>assess(open)+premium?-open:open;
+  let way=assess(-open)>assess(open)+premium?-open:open;
+  if(phasePlay&&previous){
+    const same=previous.way,room=sideWidth(mark.y,same);
+    const swing=assess(-same)-assess(same);
+    const numbers=attack.filter(p=>available(p,tick)&&same*(p.y-mark.y)<-1&&distance(p,mark)<15).length;
+    if(room>=14&&(swing<1.55||numbers<2))way=same;
+    else if(room<11)way=-same;
+  }
   const room=sideWidth(mark.y,way),wide=tactic.width>.65&&room>25;
   const roles=new Map();
   const assign=(p,job,y,depth,delay=0,angle=0)=>p&&roles.set(p,{job,y:clamp(y,2.5,67.5),depth,delay,angle});
@@ -77,11 +84,11 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
     const blind=[...roles].filter(([p,r])=>available(p,tick)&&open*(r.y-mark.y)<-1)
       .sort(([a],[b])=>Math.abs(a.y-mark.y)-Math.abs(b.y-mark.y));
     const budget=Math.max(1,Math.floor(short/6))+(way===open?0:1);
-    blind.slice(budget).forEach(([,r],i)=>{
+    blind.slice(budget).filter(([,r])=>!phasePlay||r.job==='edge').forEach(([,r],i)=>{
       r.y=lane((way===open?1:-1)*(5+i*5));r.depth=5.5+i*.9;r.angle=open*2;
     });
   }
-  return {tempo,way,roles,mark:{x:mark.x,y:mark.y},shape:wide?'2-4-2':'1-3-3-1',sign,
+  return {phasePlay,tempo,way,roles,mark:{x:mark.x,y:mark.y},shape:wide?'2-4-2':'1-3-3-1',sign,
     front:mark.x,released:null,readAt:tick,press:null,cover:null,defence:new Map()};
 }
 

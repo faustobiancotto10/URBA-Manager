@@ -64,12 +64,12 @@ const v8Ranges={
   BODY_FEINT:[1.95,3.55],DUMMY_PASS:[2.0,3.65],GOOSE_STEP:[2.25,4.1],DOUBLE_STEP:[2.25,4.05]
 };
 
-export function selectFootwork(profile,{gap,support,load,lateral,random,v8=false,wing=false}){
+export function selectFootwork(profile,{gap,support,load,lateral,random,v8=false,wing=false,allowDouble=true}){
   const chance=limit(.15+(wing?.15:0)+profile.flair*.012+(profile.decisions-10)*.005+Math.max(0,lateral)*.015-load*.24,.08,.62);
   if(random[0]>=chance)return null;
   if(v8){
     const candidates=Object.entries(moves).filter(([name,move])=>{
-      if(move.stars>profile.stars||(name==='DUMMY_PASS'&&!support))return false;
+      if(!allowDouble&&name==='DOUBLE_STEP'||move.stars>profile.stars||(name==='DUMMY_PASS'&&!support))return false;
       const [lo,hi]=v8Ranges[name];
       return gap>=lo&&gap<=hi;
     });

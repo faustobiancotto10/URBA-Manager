@@ -1,3 +1,4 @@
+import {penaltyPlanAllowed} from '../match/penalty.mjs';
 import {isSpatialModel} from '../match/spatial-laws.mjs';
 import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 // Experimental career composition. UI never supplies pins, logs, reducers or decisions.
@@ -116,7 +117,7 @@ async function transitionSnapshot(b,c){
         if(typeof tactic!=='string'||!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
         manager={teamId,selection,tactics:TACTICS[tactic]};
         if(enhanced){
-          if(!(enhancedPhases(phaseModel)||isSpatialModel(phaseModel))||!['AUTO','GOAL','TOUCH','TAP'].includes(penalty))return reject('MANAGER_TACTICS');
+          if(!(enhancedPhases(phaseModel)||isSpatialModel(phaseModel))||!penaltyPlanAllowed(phaseModel,penalty))return reject('MANAGER_TACTICS');
           Object.assign(manager,{phaseModel,penalty});
         }
       }

@@ -1,3 +1,4 @@
+import {podRoute} from './pods.mjs';
 import {clamp,distance,pitch,progress} from './spatial-laws.mjs';
 
 const mobile=(p,t)=>!p.offside&&p.down<=t&&p.checked<=t;
@@ -17,7 +18,7 @@ export function noteRelease(plan,p,q,tick,offload){
   const flank=Math.sign(q.y-p.y)||way;
   wave.delivery=q;
   wave.returns.clear();
-  if(!offload&&p.slot>9&&Math.abs(q.y-p.y)<8.5&&sign*(p.x-q.x)<4.5&&
+  if(!offload&&p.slot>9&&Math.abs(q.y-p.y)<(plan.phasePlay?10:8.5)&&sign*(p.x-q.x)<4.5&&
       !plan.passers.has(q)&&!plan.broken&&p.profile.agility+p.profile.vision>18){
     const y=q.y+flank*3.6;
     if(y>2&&y<68)wave.returns.set(p,{q,flank,until:tick+13,inside:q.y-flank*3.6});
@@ -36,7 +37,11 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
     const old=plan.routes.get(p);
     let target=pitch(x,y);
     if(old?.task===task&&distance(target,old.target)<.65)target=old.target;
-    plan.routes.set(p,{task,target,pace});
+    if(plan.phasePlay&&old&&['HOLD','SET','RUN','FIX'].includes(task)&&
+       ['HOLD','SET','RUN','FIX'].includes(old.task)&&old.until>tick&&depth>1.4){
+      send(p,old.target,old.pace);return;
+    }
+    plan.routes.set(p,{task,target,pace,until:tick+3});
     send(p,target,pace);
   };
   if(plan.bound.has(p)||!mobile(p,tick)){
@@ -47,6 +52,7 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
     const around=wrap.flank*(p.y-ref.y)>.3&&depth>0;
     return run(around?'RETURN':'LOOP',ref.x-sign*(around?1.2:depth<0?6.5:3),ref.y+wrap.flank*4.8,1);
   }
+  if(plan.phasePlay&&podRoute(plan,p,lead,ref,tick,run))return;
   if(plan.passers.has(p))return run('TRAIL',ref.x-sign*2.6,ref.y+flank*3.6,.87);
   if(r.job==='half')return run('TRAIL',ref.x-sign*3.1,ref.y-way*2.3,.93);
   // A back coming from depth can straighten on the inside shoulder of the
@@ -120,7 +126,8 @@ export function connection(plan,p,q,to,defence){
   const pressure=defence.filter(d=>sign*(d.x-p.x)>-.6&&sign*(d.x-p.x)<6&&Math.abs(d.y-p.y)<4);
   const value=clamp((p.profile.decisions+p.profile.vision-p.load*7)/28,.45,1.2);
   const link=(name,bonus)=>({name,bonus:bonus*value});
-  if(wave.returns.get(q)?.q===p&&plan.routes.get(q)?.task==='RETURN'&&dx<5)return link('LOOP',6.3);
+  if(wave.returns.get(q)?.q===p&&plan.routes.get(q)?.task==='RETURN'&&dx<5)
+    return link('LOOP',plan.phasePlay&&!defence.some(d=>distance(d,to)<3)?10.5:6.3);
   if(screen&&q.slot<=8&&b.group!==undefined){
     if(a.group===b.group&&Math.abs(dy)<6)return link(way*dy<0?'POP':'TIP',pressure.length?3.3:1.3);
     if(a.group!==b.group&&Math.abs(dy)>5)return link('TRANSFER',1+wave.tactic.width);

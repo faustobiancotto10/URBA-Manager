@@ -41,7 +41,9 @@ async function tab(){
  const t=await(await fetch(endpoint+'/json/new?'+encodeURIComponent('about:blank'),{method:'PUT'})).json();const c=await cdp(t.webSocketDebuggerUrl);clients.push(c);
  await c.call('Runtime.enable');await c.call('Network.enable');await c.call('Page.enable');
  await c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
- const evaluate=async(expression)=>{const r=await c.call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
+ // Only fullscreen requires user activation. Giving it to fault injection
+ // would open Chrome's native beforeunload prompt on a pending transaction.
+ const evaluate=async(expression,userGesture=false)=>{const r=await c.call('Runtime.evaluate',{expression,userGesture,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
  const wait=async(expr)=>{
   for(let i=0;i<1800;i++){
    try{if(await evaluate(expr))return}
@@ -51,7 +53,7 @@ async function tab(){
   throw Error('wait '+expr);
  };
  await c.call('Page.navigate',{url:origin+'/'});await wait("!!document.querySelector('#universe')");
- const click=async(selector)=>{const q=JSON.stringify(selector);await evaluate("(()=>{const b=document.querySelector("+q+");if(!b||b.disabled)throw Error('unavailable '+ "+q+");b.click();return true})()")};
+ const click=async(selector)=>{const q=JSON.stringify(selector);await evaluate("(()=>{const b=document.querySelector("+q+");if(!b||b.disabled)throw Error('unavailable '+ "+q+");b.click();return true})()",selector==='[data-action="cinema"]')};
  const fill=async(selector,value)=>evaluate("(()=>{const x=document.querySelector("+JSON.stringify(selector)+");x.value="+JSON.stringify(value)+";x.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
  const idle=()=>wait("document.querySelector('#app')?.getAttribute('aria-busy')==='false'");
  const action=async(a)=>{const start=performance.now();await click('[data-action="'+a+'"]');await idle();console.log('UI_ACTION',a,Math.round(performance.now()-start),'ms',await evaluate("document.querySelector('#feedback').textContent"))};
@@ -252,7 +254,7 @@ try {
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
-    ['replay-toggle','replay-half','replay-end','report-back']);
+    ['replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
   const position=await t.evaluate("document.querySelector('.match-canvas').dataset.ball");
@@ -266,6 +268,29 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v6');
+  await t.c.call('Page.bringToFront');
+  assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
+  for(const mode of ['native','rejected','disabled']){
+    if(mode==='rejected')await t.evaluate("document.documentElement.requestFullscreen=()=>Promise.reject(new TypeError('not granted'));true");
+    if(mode==='disabled')await t.evaluate("Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true});true");
+    try{
+      await t.action('cinema');
+      await t.wait("document.body.classList.contains('cinema')");
+      if(mode==='native')await t.wait("!!document.fullscreenElement");
+      else assert.equal(await t.evaluate("!!document.fullscreenElement"),false);
+      for(const [width,height] of [[390,844],[844,390],[390,844]]){
+        await t.c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
+        await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+width/height+")<.03");
+        assert.equal(await text(t,'#replay-clock'),paused);
+      }
+      await t.action('cinema');
+      await t.wait("!document.body.classList.contains('cinema')&&!document.fullscreenElement");
+    }finally{
+      await t.evaluate("delete document.documentElement.requestFullscreen;delete document.fullscreenEnabled;true");
+    }
+  }
+  await t.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await t.action('replay-half');
   assert.equal(await text(t,'#replay-clock'),'40:00');
   // Drive the real animation callbacks with a virtual clock. Only the

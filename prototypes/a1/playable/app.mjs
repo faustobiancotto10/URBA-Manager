@@ -4,7 +4,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {CONTINUITY_MODEL} from '../match/spatial-laws.mjs';
+import {LAWS_MODEL} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -61,7 +61,52 @@ function saveAttempt(command) {
   if(!setPref(attempts+command.universeId,JSON.stringify(command)))throw Error('Habilitá el almacenamiento local para guardar la operación.');
 }
 
+// Keep the native fullscreen target alive across half-time and replay rebuilds.
+let cinema=false,hideControls;
+function resizePitch(){
+  if(ctx.report?.motion&&drawPitch)paintReplay();
+}
+function reveal(){
+  document.body.classList.remove('controls-hidden');
+  clearTimeout(hideControls);
+  if(cinema&&ctx.report?.running)hideControls=setTimeout(()=>{
+    if(ctx.report?.running&&!document.activeElement?.matches('.clip-controls select'))
+      document.body.classList.add('controls-hidden');
+  },3500);
+}
+function updateScreen(){
+  const b=app.querySelector('[data-action=cinema]');
+  if(!b)return;
+  b.textContent=cinema?'⛶ Salir':'⛶ Pantalla completa';
+  b.setAttribute('aria-pressed',String(cinema));
+  reveal();
+}
+async function screenMode(on){
+  cinema=on;
+  document.body.classList.toggle('cinema',on);
+  updateScreen();
+  resizePitch();
+  try{
+    if(on&&document.fullscreenEnabled)await document.documentElement.requestFullscreen();
+    else if(!on&&document.fullscreenElement)await document.exitFullscreen();
+  }catch{/* iOS and embedded views retain the CSS viewport. */}
+  resizePitch();
+}
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement&&cinema)screenMode(false);
+  else resizePitch();
+});
+document.addEventListener('keydown',e=>{
+  if(!cinema)return;
+  reveal();
+  if(e.key==='Escape')screenMode(false);
+});
+for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(type,()=>{if(cinema)reveal()});
+window.addEventListener('resize',resizePitch);
+window.visualViewport?.addEventListener('resize',resizePitch);
+
 function render(focus) {
+  if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
   if(ctx.report?.motion){
@@ -69,6 +114,7 @@ function render(focus) {
     displayedCue=null;
     paintReplay();
   }
+  if(ctx.report)updateScreen();
   if(focus)app.querySelector(focus)?.focus({preventScroll:true});
 }
 
@@ -291,7 +337,9 @@ async function showReport(fixtureId,replay=false) {
   await task('Cargando el informe',async()=>{
     const report=await game.matchReport(ctx.view.universeId,fixtureId);
     const plan=replayTimeline(report);
-    ctx.report={f,...report,...plan,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
+    const cards=report.frames.flatMap(({period,clockMs,events:[e]})=>e.card?[{
+      ...e,start:(period-1)*2400000+clockMs,home:e.teamId===f.homeTeamId}]:[]);
+    ctx.report={f,...report,...plan,cards,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
       motion:null,celebration:null};
     setReplaySegment(0);
     message(replay?'Guardado confirmado':'');
@@ -321,8 +369,17 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const clock=app.querySelector('#replay-clock');
   const matchTime=matchClock({period:report.segment.period,clockMs:sample.clockMs});
   if(clock.textContent!==matchTime)clock.textContent=matchTime;
+  const now=(report.segment.period-1)*2400000+sample.clockMs;
+  const cards=report.cards.filter(c=>c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
+  const cardText=cards.map(c=>{
+    const remaining=Math.ceil((c.ruling.until-now)/1000);
+    const timer=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+    return (c.home?'L':'V')+c.number+' '+(c.card==='RED'?'🟥':'🟨 '+timer);
+  }).join(' · ');
+  const sanctions=app.querySelector('#sanctions');
+  if(sanctions.textContent!==cardText)sanctions.textContent=cardText;
   const pace=app.querySelector('#replay-pace');
-  const paceLabel=report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
+  const paceLabel=!cards.length&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
@@ -336,11 +393,13 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
   const {score,title}=replayCue(report,sample.index);
-  app.querySelector('#phase-title').textContent=report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
+  app.querySelector('#phase-title').textContent=sample.official?.signal==='ADVANTAGE'?'Ventaja':
+    report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
 }
 
 function replayButton(){
+  if(cinema)reveal();
   const report=ctx.report,button=app.querySelector('[data-action="replay-toggle"]');
   if(button)button.textContent=report.running?'Pausar':
     report.selected===report.endIndex?'Volver a ver':
@@ -421,7 +480,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=CONTINUITY_MODEL;
+    payload.phaseModel=LAWS_MODEL;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);
@@ -540,6 +599,7 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='cinema'){await screenMode(!cinema);return;}
   if(action==='create'||action==='load'){await init(action==='create');return}
   if(action==='retry'){if(ctx.pending)await execute(ctx.pending);return}
   if(action==='leave'){

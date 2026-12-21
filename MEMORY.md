@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Sanciones y reproducción V6
+
+El índice de cada dorsal en el seguimiento se mantiene incluso durante una exclusión. Usar el bit de ausencia al interpolar y descontar el intervalo de exclusión de la exposición en la validación. La señal puede coexistir con PENALTY_DECISION en el mismo tick. Leer INFRINGEMENT en el evento previo. En cámara de conversión comprobar que el tee no caiga bajo los controles en horizontal.
+
 ## Medir el receptor y la línea exterior por separado
 
 En una recepción del 9 no basta con medir la velocidad del destinatario. Leer también la posición de cada exterior en el mismo tick. En V4 casi todos los destinatarios avanzaban aunque el 7,2 % de los exteriores habilitados de la muestra ya estaban adelantados. Distinguir el patrón nominal de una conexión recibida. Conservar la prueba de hash de la versión previa y servir las dependencias del motor en los tres servidores de navegador. Ver [V5](docs/MOTOR-XV-V5.md).

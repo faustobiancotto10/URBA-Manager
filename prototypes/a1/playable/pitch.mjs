@@ -1,5 +1,5 @@
 import {clubMedia} from './club-media.mjs';
-import {buildAthlete,uniform,drawBody,drawBall,poseAt} from './athlete.mjs';
+import {buildAthlete,uniform,drawBody,drawBall,plantFeet,poseAt} from './athlete.mjs';
 
 const W=960,H=560;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -91,14 +91,14 @@ function actionFor(event,prior,id,age,runner){
   return runner.hold==='down'?'DOWN':runner.hold==='ruck'?'RUCK':runner.hold==='scrum'?'SCRUM':'RUN';
 }
 
-function cameraTarget(sample,view,direction,airborne,W){
-  if(view==='full')return {x:50,y:35,unit:W/123};
+function cameraTarget(sample,view,direction,airborne,W,H){
+  if(view==='full')return {x:50,y:35,unit:Math.min(W/123,H/57)};
   const {ball,dots}=sample;
   const near=dots.filter(p=>Math.hypot(p.x-ball.x,p.y-ball.y)<17);
   const centroid=near.reduce((sum,p)=>sum+p.y,0)/(near.length||1);
   const width=near.length?Math.max(...near.map(p=>p.y))-Math.min(...near.map(p=>p.y)):0;
   const close=view==='close'||W<800;
-  const unit=airborne?(close?16:13.5):close?clamp(33-width*.27,23,32):clamp(26-width*.24,18,25);
+  const unit=Math.min(H/18,airborne?(close?16:13.5):close?clamp(33-width*.27,23,32):clamp(26-width*.24,18,25));
   const ahead=direction*(near.length<6?6:3);
   const x=clamp(ball.x+ahead,W/(unit*2)-9,109-W/(unit*2));
   const y=clamp(near.length?mix(ball.y,centroid,.32):ball.y,close?10:14,close?60:56);
@@ -106,7 +106,7 @@ function cameraTarget(sample,view,direction,airborne,W){
 }
 
 function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
-  const target=cameraTarget(sample,view,sign,airborne,W);
+  const target=cameraTarget(sample,view,sign,airborne,W,H);
   const movement=cut?1:1-Math.exp(-dt*3.8);
   camera.unit=mix(camera.unit,target.unit,cut?1:1-Math.exp(-dt*2));
   camera.x=mix(camera.x,target.x,movement);
@@ -115,14 +115,15 @@ function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
   if(view!=='full'){
     const margin=W*.34/unit;
     camera.x=clamp(camera.x,sample.ball.x-margin,sample.ball.x+margin);
-    camera.y=clamp(camera.y,sample.ball.y-H*.48/unit,sample.ball.y+H*.44/unit);
+    const elevation=airborne?sample.ball.height:0;
+    camera.y=clamp(camera.y,sample.ball.y-H*.36/unit,sample.ball.y+H*.44/unit-elevation);
   }
   const {x,y}=camera;
   const project=p=>[W/2+(p.x-x+(p.y-y)*.085)*unit,H*.528+(p.y-y)*unit*.72];
   return project;
 }
 
-function projectBall(sample,event,age,actors,project,scale){
+function projectBall(sample,event,age,actors,project,scale,heightScale){
   const {ball}=sample;
   const [x,y]=project(ball);
   const owner=actors.find(p=>p.runner.active&&!p.runner.id);
@@ -158,7 +159,7 @@ function projectBall(sample,event,age,actors,project,scale){
     }
   }
   const launch=kicks.has(event.type)&&age<.22?player(from):null;
-  const height=ball.height*scale*5;
+  const height=ball.height*heightScale;
   const u=clamp(age/.22,0,1);
   return {x:launch?mix(launch.boot[0],x,u):x,y:launch?mix(launch.boot[1],y-height,u):y-height,
     angle:ball.height>.2?age*6:.3,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
@@ -168,10 +169,23 @@ export function bindPitch(root,report,playerName){
   const canvas=root.querySelector('.match-canvas');
   const c=canvas?.getContext('2d',{alpha:false});
   if(!c)return null;
-  const narrow=typeof matchMedia!=='undefined'&&matchMedia('(max-width: 560px)').matches;
-  const W=canvas.width=narrow?640:960,H=canvas.height=narrow?672:560;
+  let W,H,density;
+  function fit(){
+    const box=canvas.getBoundingClientRect();
+    const w=Math.max(1,box.width),h=Math.max(1,box.height);
+    const ratio=w/h;
+    // One uniform projection, independent of physical resolution and orientation.
+    W=ratio<1?Math.max(526,ratio*850):Math.min(1320,Math.max(820,ratio*505));
+    H=W/ratio;
+    const d=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2350000/(w*h)));
+    const px=Math.round(w*d),py=Math.round(h*d);
+    if(canvas.width!==px||canvas.height!==py){canvas.width=px;canvas.height=py;}
+    density=px/W;
+    c.setTransform(density,0,0,density,0,0);
+  }
   const kits=matchKits(report.teams).map(uniform);
   const camera={x:50,y:35,unit:10};
+  kits.push({...uniform(['#ff6947','#2c153e','solid']),shorts:'#192339',socks:'#192339'});
   const models=new Map(),tracks=new Map();
   const lineups=report.teams.map(team=>new Map([
     ...team.starters.map(p=>[p.position,p.playerId]),
@@ -179,6 +193,8 @@ export function bindPitch(root,report,playerName){
   ]));
   let lastTime=null,priorView=null;
   return (sample,view='auto')=>{
+    fit();
+    if(sample.dots.some(p=>p.absent))sample={...sample,dots:sample.dots.filter(p=>!p.absent)};
     const frame=report.frames[sample.index],event=frame.events[0];
     const prior=report.frames[sample.index-1]?.events[0];
     const clock=(frame.period-1)*2400000+(sample.playMs??sample.clockMs);
@@ -191,14 +207,43 @@ export function bindPitch(root,report,playerName){
     const release=next?.events[0].type==='CARRY'?report.frames[sample.index+2]:next;
     const until=release?.period===frame.period?(release.clockMs-sample.clockMs)/1000:Infinity;
     const forward=team=>(team===0)===(frame.period===1)?1:-1;
-    const project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view,W,H);
+    const playing=sample.playMs??sample.clockMs;
+    const before=next?.events[0];
+    const onTee=before?.type==='POSTS_KICK'&&before.kind!=='DROP'&&
+      playing>(frame.tick!=null?frame.tick*200:frame.clockMs)+5400;
+    const airborne=event.type==='POSTS_KICK';
+    const after=(event.type.endsWith('_ATTEMPT')||event.type==='SCORE'&&event.kind!=='TRY')&&
+      playing-(frame.tick!=null?frame.tick*200:frame.clockMs)<2350;
+    const inGoal=view!=='full'&&(onTee||airborne||after);
+    const kicking=onTee?next:airborne?frame:report.frames[sample.index-(event.type==='SCORE'?2:1)];
+    const shotDir=forward(report.teams.findIndex(t=>t.teamId===kicking?.events[0]?.teamId));
+    const goal=shotDir>0?100:0;
+    const strike=kicking?.events[0],shot=strike?.shot;
+    let project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view,W,H);
+    // Behind the kicker, the posts separate horizontally and the crossbar
+    // and ball use exactly the same metres-to-height conversion.
+    if(inGoal){
+      const at=shot?.from??sample.ball;
+      const depth=Math.abs(goal-at.x);
+      const start=Math.min(30,W/(Math.abs(at.y-35)+20),H*.45/((depth+4.9)*.58));
+      const t=onTee?0:after?1:clamp((playing-kicking.tick*200)/(strike.airMs||1800),0,1);
+      const travel=t*t*(3-2*t);
+      const zoom=Math.min(W/22,H/21,start*1.85);
+      const middle=mix((35+at.y)*.5,35,travel);
+      const unit=mix(start,Math.max(start,zoom),travel);
+      camera.goal={middle,unit};
+      project=p=>[W*.5+(p.y-middle)*unit*shotDir,H*(.35+travel*.15)+(goal-p.x)*shotDir*unit*.58];
+    }else camera.goal=null;
     priorView=view;
-    const scale=clamp(camera.unit*.078,.48,2.32);
+    const visualUnit=inGoal?camera.goal.unit:camera.unit;
+    const scale=clamp(visualUnit*.078,.48,2.32);
     const age=Math.max(0,((sample.playMs??sample.clockMs)-(frame.tick!=null?frame.tick*200:frame.clockMs))/1000);
+    canvas.dataset.active=sample.dots.length;
     const holder=sample.dots.find(dot=>dot.active);
     const pressure=holder?sample.dots.filter(dot=>dot.key[0]!==holder.key[0]&&!dot.offside&&dot.hold!=='down')
       .sort((a,b)=>Math.hypot(a.x-holder.x,a.y-holder.y)-Math.hypot(b.x-holder.x,b.y-holder.y))[0]:null;
-    const actors=sample.dots.map(runner=>{
+    const officials=sample.official?[{...sample.official,key:'2-9',id:'official',number:'R'}]:[];
+    const actors=sample.dots.concat(officials).map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
       if(!models.has(id))models.set(id,buildAthlete(id,slot));
@@ -209,13 +254,15 @@ export function bindPitch(root,report,playerName){
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
       const set=['maul','ruck','drive','scrum','lineout','lift'].includes(runner.hold);
       const slide=side>=0&&team!==side&&!set&&speed<4.1&&Math.abs(dy)>Math.abs(dx)*1.4&&speed>.6;
-      const desired=slide?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
+      const retreat=!set&&side>=0&&team!==side&&speed<3.6&&dx*forward(team)<-.015*dt;
+      const desired=team===2&&runner.signal?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       const heading=facing+turn*Math.min(1,dt*9);
-      const stride=(prev?.stride??slot*.67)+dist*clamp(3.24-speed*.205,1.65,3.1)/model.stride;
-      let action=actionFor(event,prior,id,age,runner);
+      const steps=plantFeet(prev?.steps,runner.x,runner.y,heading,dt,model,(slot*.618)%1);
+      const stride=steps.phase*Math.PI*2;
+      let action=team===2?'RUN':actionFor(event,prior,id,age,runner);
       const reacting=runner.reaction&&runner.hold!=='drive';
       const reactionStart=reacting&&prev?.reaction===runner.reaction?prev.reactionStart:clock;
       if(reacting)action=runner.reaction;
@@ -226,22 +273,32 @@ export function bindPitch(root,report,playerName){
       const away=pressure?Math.sign((runner.y-pressure.y)*Math.cos(heading)-(runner.x-pressure.x)*Math.sin(heading)):0;
       const hand=gap<5&&away?away:prev?.hand||1;
       const tuck=mix(prev?.tuck??0,carry?hand:0,clamp(dt*(ready?14:6),0,1));
-      tracks.set(id,{x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
+      const grounded=['DOWN','TRY','FALL'].includes(action);
+      const previous=prev?.lower??(action==='DOWN'?1:0);
+      const lower=clamp(previous+(grounded?3.65:-2.65)*dt,0,1);
+      const target=release?.events[0];
+      const offering=target&&passes.has(target.type)&&target.actorIds[1]===id&&until<.65||passes.has(event.type)&&event.actorIds[1]===id;
+      const offer=mix(prev?.offer??0,Number(offering),Math.min(1,dt*10));
+      tracks.set(id,{steps,lower,offer,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
       const partner=action==='PASS'?sample.dots.find(dot=>{
         const [s]=dot.key.split('-');
         return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];
       }):null;
       const sidePass=partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
-      const pose=poseAt({heading,speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        model,sidePass,tuck,shield,slide:Number(slide),driveOff:clamp((speed-(prev?.speed??speed))/(dt*6||1),0,1),
+      const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
+        model,steps,lower,offer,signal:runner.signal,bank:clamp(turn*speed,-1.55,1.55),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp((speed-(prev?.speed??speed))/(dt*6||1),0,1),
         brake:clamp(((prev?.speed??speed)-speed)*.55,0,1)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
       return {id,model,team,runner,xy,pose,action,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
-    }).sort((a,b)=>a.runner.y-b.runner.y);
+    }).sort((a,b)=>a.xy[1]-b.xy[1]);
     field(c,project,W,H);
-    const ball=projectBall(sample,event,age,actors,project,scale);
+    const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
+    if(onTee&&sample.ball.height<.2){
+      fill(c,'#ff963c',ball.x-5*scale,ball.y-2*scale,10*scale,3*scale);
+      ball.angle=1.38;ball.y-=6*scale;ball.state='tee';
+    }
     const point=project(sample.ball);
     c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();
     for(const actor of actors){
@@ -262,24 +319,37 @@ export function bindPitch(root,report,playerName){
       drawBody(c,pose,model,kits[team],runner.number);
       c.restore();
     }
-    posts(c,project,0,camera.unit*.72);posts(c,project,100,camera.unit*.72);
+    const past=inGoal&&shotDir*(sample.ball.x-goal)>.02;
+    if(past)drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
+    posts(c,project,0,visualUnit*.72);posts(c,project,100,visualUnit*.72);
+    // A ball kicked from touch can cross outside, then appear BETWEEN the
+    // uprights on its way out. Briefly mark the actual plane crossing.
+    if(inGoal&&after&&shot&&!['BLOCK','SHORT'].includes(strike.impact)&&age<1.1){
+      const [x,y]=project(shot.to);
+      const made=event.type==='SCORE'||event.success;
+      c.save();c.globalAlpha=1-age/1.1;
+      c.strokeStyle=made?'#caff85':'#ff915e';c.lineWidth=3;
+      c.beginPath();c.arc(x,y-shot.height*visualUnit*.72,7+age*6,0,Math.PI*2);c.stroke();c.restore();
+    }
     if(grounding){
       // Keep the scoring hand visible through a congested goal-line finish.
       c.save();c.translate(...grounding.xy);c.scale(scale,scale);
       drawBody(c,grounding.pose,grounding.model,kits[grounding.team],grounding.runner.number);
       c.restore();
     }
-    drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
+    if(!past)drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
     const owner=actors.find(a=>a.runner.active);
     if(owner&&playerName&&view!=='full'){
       const label=owner.runner.number+'  '+playerName(owner.id);
-      c.font=narrow?'bold 21px system-ui':'bold 17px system-ui';
+      c.font=W<800?'bold 21px system-ui':'bold 17px system-ui';
       const w=c.measureText(label).width+22;
       fill(c,'#0b2539e3',12,H-46,w,33);
       fill(c,kits[owner.team].base,12,H-46,5,33);
       c.textAlign='left';c.fillStyle='white';c.fillText(label,24,H-23);
     }
-    canvas.dataset.players=String(actors.length);
+    canvas.dataset.model=report.phaseModel??"legacy";
+    canvas.dataset.players=String(sample.dots.length);
+    canvas.dataset.official=sample.official?.signal??(sample.official?'RUN':'');
     canvas.dataset.action=event.type;
     canvas.dataset.ball=sample.ball.x.toFixed(2)+','+sample.ball.y.toFixed(2);
     canvas.dataset.ballState=ball.state;

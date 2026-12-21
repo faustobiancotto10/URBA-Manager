@@ -22,7 +22,7 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous){
   const way=assess(-open)>assess(open)?-open:open;
   const room=sideWidth(mark.y,way),wide=tactic.width>.65&&room>25;
   const roles=new Map();
-  const assign=(p,job,y,depth,delay=0,angle=0)=>roles.set(p,{job,y:clamp(y,2.5,67.5),depth,delay,angle});
+  const assign=(p,job,y,depth,delay=0,angle=0)=>p&&roles.set(p,{job,y:clamp(y,2.5,67.5),depth,delay,angle});
   const lane=n=>mark.y+way*n;
   const first=Math.min(room*.45,8.6+tactic.width*2);
   const second=first+Math.min(16,(room-first)*.59);
@@ -39,7 +39,7 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous){
   else {pod(first,3,0);pod(second,3,5);}
   for(const y of wide?[4,10,60,66]:[5,65])channels.push({job:'edge',y,depth:7,delay:7,angle:0});
   channels.sort((a,b)=>a.y-b.y);
-  pack.forEach((p,i)=>roles.set(p,channels[i]));
+  pack.forEach((p,i)=>roles.set(p,channels[Math.round(i*7/Math.max(1,pack.length-1))]));
   const backs=attack.filter(p=>p.slot>8);
   const link=backs.filter(p=>[10,12,13].includes(p.slot)).sort((a,b)=>{
     const cost=p=>distance(p,metres(mark.x-sign*7,lane(first+3)))+(p.slot===10?0:5)+(available(p,tick)?0:20);
@@ -52,7 +52,7 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous){
     const fold=channels.filter(r=>r.job!=='edge'&&r.delay===5);
     for(const role of fold)role.y=lane(-Math.min(10,opposite*.52))+(role.y-lane(second));
     channels.sort((a,b)=>a.y-b.y);
-    pack.forEach((p,i)=>roles.set(p,channels[i]));
+    pack.forEach((p,i)=>roles.set(p,channels[Math.round(i*7/Math.max(1,pack.length-1))]));
   }
   const farWing=way===1?14:11;
   const runners=backs.filter(p=>p!==link&&[10,12,13].includes(p.slot)).sort(byChannel);
@@ -116,7 +116,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   const line=ready.filter(p=>!deep.includes(p)).sort(byChannel);
   const threats=attack.filter(p=>available(p,tick)&&sign*(p.x-ref.x)<2&&Math.abs(p.x-ref.x)<15).sort(byChannel);
   const roles=new Map();
-  const add=(p,job,y)=>roles.set(p,{job,y:clamp(y,1.5,68.5)});
+  const add=(p,job,y)=>p&&roles.set(p,{job,y:clamp(y,1.5,68.5)});
   const centres=[];
   const low=Math.max(1.8,ref.y-(remaining<18?25:33)),high=Math.min(68.2,ref.y+(remaining<18?25:33));
   for(let i=0;i<line.length;i++){

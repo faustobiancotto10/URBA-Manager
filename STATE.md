@@ -1,4 +1,9 @@
 # Estado actual — 2026-12-20
+**Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md). Revisar el estado de PR 30 antes de publicar.
+
+## Primera · V6 en corcho/xv-v6
+
+La base pública al iniciar era 2c1c28e7bfd1. Revisar el estado de PR 24 y el indicador urba-build antes de retomar. [Avances, pruebas y tareas abiertas](docs/MOTOR-XV-V6.md). Conservar V5 para los registros anteriores. No publicar un hash V6 intermedio si quedan cambios en la semilla o el orden de eventos.
 
 ## Primera · continuidad V5
 

@@ -1,4 +1,5 @@
 # Estado actual — 2026-12-21
+**V10 en trabajo** · [Auditoría y continuación](docs/XV-V10.md), rama corcho/xv-v10. V9 sigue siendo la base de comparación.
 **Primera V9** · [Cambios, diagnóstico y grabaciones](docs/XV-V9.md) del [PR 33](https://github.com/faustobiancotto10/URBA-Manager/pull/33). Verificar el estado del PR y la etiqueta urba-build antes de atribuir una versión a Pages.
 **Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md).
 

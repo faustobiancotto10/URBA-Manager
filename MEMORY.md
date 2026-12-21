@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Motor XV · V10
+
+Partir de a8bb4a9. Comparar las mismas ocho combinaciones de táctica y semilla, conservar el modelo de los partidos históricos. Ver docs/XV-V10.md.
+
 ## Visor y motor V9 · 2026-12-21
 
 - Medir desde la caída hasta el primer pase del distribuidor. recycleMs por sí solo excluye la recogida y el armado. Desactivar la separación genérica entre jugadores ligados o que levantan en la base. Su geometría específica ya separa los cuerpos.

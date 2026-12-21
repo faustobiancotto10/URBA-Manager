@@ -1,9 +1,15 @@
-# Estado actual — 2026-12-20
-**Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md). Revisar el estado de PR 30 antes de publicar.
+# Estado actual — 2026-12-21
+**Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md).
 
-## Primera · V6 en corcho/xv-v6
+## Primera · V7 candidato en `corcho/xv-v7`
 
-La base pública al iniciar era 2c1c28e7bfd1. Revisar el estado de PR 24 y el indicador urba-build antes de retomar. [Avances, pruebas y tareas abiertas](docs/MOTOR-XV-V6.md). Conservar V5 para los registros anteriores. No publicar un hash V6 intermedio si quedan cambios en la semilla o el orden de eventos.
+Base pública verificada en Pages: `8873c5bb3a69` (`corcho/playable-consolidation`, merge PR #30, CI `50722302221`, deploy Pages run `50723191615`, modelo público `rugby-spatial-v6`). Se verificó en vivo en `https://faustobiancotto10.github.io/URBA-Manager/playable/` con `urba-build=8873c5bb3a69`, CSS versionado, partida nueva `verify-v6-8873c5`, entrenamiento doble, partido `rugby-spatial-v6`, pausa, avance a `80:00` (`Final 26 : 12`), recarga y reproducción idéntica sin errores de consola.
+
+El siguiente candidato deportivo `rugby-spatial-v7` vive en `corcho/xv-v7` ([cambios, métricas V6 vs V7 y límites](docs/MOTOR-XV-V7.md)). Preserva los hashes V3, V4, V5 y V6 (`571f39f9054122e6cb5936f30a745eda06262aeac07795fdfdbf7e2699647afe`).
+
+## Primera · V6 publicada (`8873c5bb3a69`)
+
+PR #30 integrado en `corcho/playable-consolidation` tras corregir el foco de pestaña (`Page.bringToFront`) y probar rechazo nativo de pantalla completa en `playable/browser-check.mjs` (CI verde `50722302221`). [Avances, pruebas y evidencia V6](docs/MOTOR-XV-V6.md). Conservar V5 y V6 para los registros anteriores.
 
 ## Primera · continuidad V5
 

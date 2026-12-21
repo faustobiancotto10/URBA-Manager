@@ -31,22 +31,30 @@ export function plantFeet(prior,x,y,angle,dt,model,seed=0){
   const c=Math.cos(angle),s=Math.sin(angle);
   const speed=Math.min(10,d/(dt||1));
   const vx=speed*dx/(d||1),vy=speed*dy/(d||1);
+  const prevVx=prior?.vx??vx,prevVy=prior?.vy??vy;
+  const dvx=vx-prevVx,dvy=vy-prevVy;
+  const brakeForce=dt>0?clamp((Math.hypot(prevVx,prevVy)-speed)/(dt*8),0,1):0;
+  const turnDelta=prior?Math.abs(Math.atan2(Math.sin(angle-prior.angle),Math.cos(angle-prior.angle))):0;
+  const cutting=turnDelta>.22||brakeForce>.35;
   const across=Math.abs(vy*c-vx*s),back=vx*c+vy*s<-.25;
+  const diagBack=back&&across>.25;
   const sprint=clamp((speed-1.35)/5.8,0,1);
-  const cycle=model.stride*(1.15+.36*speed)*(back?.79:1-.21*across/(speed||1));
+  const cycle=model.stride*(1.15+.36*speed)*(diagBack?.72:back?.79:1-.21*across/(speed||1));
   const duty=.61-.30*Math.sqrt(sprint);
   const phase=(((prior&&!prior.moving&&speed>.1)?(seed<.5?0:.5)+duty*.5:prior?.phase??seed)+d/cycle)%1;
   const feet=[-1,1].map((sign,i)=>{
     const q=(phase+i*.5)%1,old=prior?.feet[i];
     const half=duty*cycle*.5;
-    const width=sign*(.165*model.width+.04*across/(speed||1));
+    const width=sign*(.165*model.width+.04*across/(speed||1)+(diagBack?.045:0));
     const baseX=x-s*width,baseY=y+c*width;
     const contact=q<duty;
-    const locked=old&&old.contact&&contact&&q>=old.q&&dt<.23&&Math.hypot(old.x-x,old.y-y)<.87;
+    const locked=old&&old.contact&&contact&&q>=old.q&&dt<.23&&turnDelta<.45&&Math.hypot(old.x-x,old.y-y)<.87;
     if(locked)return {...old,q};
     const swing=clamp((q-duty)/(1-duty),0,1);
     const reach=contact?half-q*cycle:half;
-    const targetX=baseX+reach*vx/(speed||1),targetY=baseY+reach*vy/(speed||1);
+    const cutX=cutting&&!contact?clamp(dvx*.02,-.12,.12):0;
+    const cutY=cutting&&!contact?clamp(dvy*.02,-.12,.12):0;
+    const targetX=baseX+reach*vx/(speed||1)+cutX,targetY=baseY+reach*vy/(speed||1)+cutY;
     if(contact||speed<.08)return {x:targetX,y:targetY,z:0,q,contact};
     const arc=Math.sin(Math.PI*swing);
     const ease=1-(1-swing)**2;
@@ -56,7 +64,7 @@ export function plantFeet(prior,x,y,angle,dt,model,seed=0){
       y:blend(startY,targetY,ease)-arc*vy*.034,
       z:arc*(.11+.39*sprint)*(1.2-.45*swing)*Math.min(speed,1)};
   });
-  return {x,y,moving:speed>.1,feet,phase,back,across,sprint,duty,angle};
+  return {x,y,vx,vy,moving:speed>.1,feet,phase,back,across,sprint,duty,angle};
 }
 
 function solveLeg(point,steps,i,pelvis,model){
@@ -64,25 +72,29 @@ function solveLeg(point,steps,i,pelvis,model){
   const c=Math.cos(steps.angle),s=Math.sin(steps.angle);
   const along=(dx*c+dy*s)*12.82,side=(dy*c-dx*s)*12.82;
   const ankle=1.35+foot.z*12.82;
-  const drop=(pelvis-ankle)*model.height;
-  const length=Math.hypot(along,drop)||1;
+  const drop=Math.max(1,(pelvis-ankle)*model.height);
+  const maxReach=15.18*model.height;
+  const rawLength=Math.hypot(along,drop)||1;
+  const length=Math.min(rawLength,maxReach);
   const bend=Math.sqrt(Math.max(0,(7.62*model.height)**2-length*length*.25));
-  const knee=point(along*.5+bend*drop/length,(side+(i?1:-1)*2.1*model.width)*.5,
-    pelvis-(drop*.5-bend*along/length)/model.height);
+  const kneeForward=Math.max(along*.5+bend*drop/rawLength,along*.5+1.1);
+  const knee=point(kneeForward,(side+(i?1:-1)*2.1*model.width)*.5,
+    pelvis-(drop*.5-bend*along/rawLength)/model.height);
   return {knee,toe:point(along,side,ankle)};
 }
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const t=clamp(age,0,1),pulse=Math.sin(t*Math.PI);
   const miss=action==='MISS'||action==='CLIP';
   const fall=action==='DOWN'||action==='TRY'||action==='FALL';
   const ground=lower??(action==='FALL'?clamp(t*3.6,0,1):action==='DOWN'?1:action==='TRY'?clamp(t*2.8,0,1):0);
-  const maul=action==='MAUL',wrap=action==='WRAP'||action==='TACKLE',bind=action==='SCRUM';
+  const maul=action==='MAUL',wrap=action==='WRAP'||action==='TACKLE',bind=action==='SCRUM',lift=action==='LIFT';
   const brace=miss||['RUCK','SCRUM','TACKLE','WRAP','MAUL'].includes(action);
+  const braceAmt=braceMix??(brace?1:0);
   const drive=brace?Math.sin(age*12)*.85:0;
   const settle=wrap?clamp(t*2,0,1):0;
   const goose=action==='GOOSE_STEP'?Math.sin(Math.PI*clamp(t/.66,0,1)):0;
@@ -94,24 +106,29 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const phase=stride+(action==='PACE'?Math.max(0,t-.28)*5:0)-goose*1.1+(action==='DOUBLE_STEP'?t*3:0);
   // A planted foot stays low while the opposite knee drives through.
   const gait=steps?Math.cos((steps.phase-.025)*2*Math.PI):Math.sin(phase);
-  const weight=steps?clamp(speed*1.4,0,1)*(1-ground)*(brace?.16:1)*(1-goose)*(1-jump):0;
+  const weight=steps?clamp(speed*1.4,0,1)*(1-ground)*(1-braceAmt*.84)*(1-goose)*(1-jump):0;
   const twist=gait*weight*(.48+run*.85);
   const roll=bank*weight+Math.sin(phase)*weight*.38;
   const gaitDrive=gait*run;
-  const lift=goose*5.4+jump*8+(steps?(1-Math.cos((steps.phase-steps.duty*.5)*4*Math.PI))*.55*weight:Math.abs(gaitDrive)*1.7);
-  const pelvis=blend(15.4+lift-(maul?2:brace?5:0)-Math.abs(sweep)*2-settle*3-brake,3,ground);
-  const lean=blend(maul?5.3+drive:brace?8.5+drive: .45+run*1.58+driveOff*1.85-goose*3.8-kick*3-brake*2.5,10,ground);
-  const chest=pelvis+blend(maul?7:bind?2.7:brace?4.4:9.2,0,ground);
+  const liftY=goose*5.4+jump*8+(steps?(1-Math.cos((steps.phase-steps.duty*.5)*4*Math.PI))*.55*weight:Math.abs(gaitDrive)*1.7);
+  const lowCatch=action==='CATCH'&&catchHeight<.55?1:0;
+  const highCatch=action==='CATCH'&&catchHeight>1.5?1:0;
+  const pelvis=blend(15.4+liftY-(maul?2:5)*braceAmt-Math.abs(sweep)*2-settle*3-brake-lowCatch*2.4,3,ground);
+  const freeLean=.45+run*1.58+driveOff*1.85-goose*3.8-kick*3-brake*2.5;
+  const contactLean=maul?5.3+drive:8.5+drive;
+  const lean=blend(blend(freeLean,contactLean,braceAmt),10,ground);
+  const chest=pelvis+blend(blend(9.2,maul?7:bind?2.7:4.4,braceAmt),0,ground);
   const point=(f,s,z)=>[f*forward-s*lateral,(f*lateral+s*forward)*.6-z*model.height];
   const hip=point(0,0,pelvis),neck=point(lean,sweep*3+roll,chest);
   const head=point(lean+1.3+ground*3.5,sweep*3+roll*.8,chest+5.1*(1-ground)+.9);
   const single=carrier&&action!=='TRY'&&!brace?Math.abs(tuck):0;
-  const armsBusy=carrier||action==='LIFT'||['PASS','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
-  const overhead=action==='THROW'||action==='LINEOUT'||action==='LIFT';
+  const armsBusy=carrier||['PASS','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
+  const overhead=action==='THROW'||action==='LINEOUT'||highCatch;
   const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
-  const grip=point(lean+4.5+reach+push*1.1-single*(1.7+shield*1.1),
-    1.7*(1-single)+tuck*4.8+sweep*2+push*(sidePass||-1)*5,
-    fall?blend(chest-2,1.8,ground):overhead?chest+(action==='LIFT'?5:9):chest-2.4+reach*.48-single*(1.25+gaitDrive*.65));
+  const gripZ=fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
+    chest-2.4+reach*.48-single*(1.25+gaitDrive*.65)+offloadReady*2.6;
+  const grip=point(lean+4.5+reach+push*1.1-single*(1.7+shield*1.1)+offloadReady*1.2,
+    1.7*(1-single)+tuck*4.8+sweep*2+push*(sidePass||-1)*5+(action==='CATCH'?catchSide*3.4:0),gripZ);
   const limbs=[];
   for(const side of [-1,1]){
     const front=side===1;
@@ -137,10 +154,25 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     const free=side*tuck<0?single:0;
     const elbow=point(lean+blend(wrap?6:armsBusy?1.2:-swing*5-1.4,-swing*6-1.4,free),
       side*5.7+sweep*3,chest+(overhead?4:armsBusy?-4:-5));
-    const hand=armsBusy?[grip[0]+side*1.8,grip[1]+side*1.6]:
+    let hand=armsBusy?[grip[0]+side*1.8,grip[1]+side*1.6]:
       point(lean+(wrap?8:brace?4.4:2.7-swing*6),side*(wrap?2:3.8),
         chest-(wrap?6:maul?1:brace?3:4+swing*4));
-    if(offer&&!armsBusy&&!brace&&!fall){
+    if(bind){
+      // Slot-specific scrum binds: front row wide on shoulders, locks deep, loose forwards angled in.
+      const frontRow=slot>=1&&slot<=3,lock=slot===4||slot===5;
+      const e=point(lean+(frontRow?2.8:3.4),side*(frontRow?6.2:lock?3.6:4.8),chest-(lock?2.5:1.2));
+      const h=point(lean+(frontRow?5.6:lock?6.4:5.8),side*(frontRow?4.4:lock?2.2:slot===8?2.4:3.5),chest-(frontRow?1.5:lock?3.6:2.6));
+      elbow.splice(0,2,...e);hand=h;
+    }else if(lift){
+      const e=point(lean+1.8,side*4.4,chest+3.5);
+      const h=point(lean+3.2,side*2.6,chest+7.5);
+      elbow.splice(0,2,...e);hand=h;
+    }else if(maul){
+      const e=point(lean+2.4,side*4.8,chest-1.6);
+      const h=point(lean+5.4,side*3.1,chest-1.4);
+      elbow.splice(0,2,...e);hand=h;
+    }
+    if(offer&&!armsBusy&&!brace&&!fall&&!lift){
       const target=point(lean+6,side*3.7,chest-1.1);
       for(let j=0;j<2;j++)hand[j]=blend(hand[j],target[j],offer);
     }
@@ -149,7 +181,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
       for(let j=0;j<2;j++)hand[j]=blend(hand[j],swingHand[j],free);
     }
     if(signal&&side===1){
-      const up=['YELLOW','RED','TRY'].includes(signal);
+      const up=['YELLOW','RED','TRY','FLAG_UP'].includes(signal);
       const a=point(lean+2,5,chest+(up?5:2));
       const b=point(lean+(up?2:7),up?5:9,chest+(up?11:signal==='PENALTY'?5:0));
       elbow.splice(0,2,...a);hand.splice(0,2,...b);
@@ -251,6 +283,11 @@ export function drawBody(c,pose,model,kit,number){
     const [x,y]=limbs.find(l=>l.side===1).hand;
     c.fillStyle=ink;c.fillRect(x-3.5,y-10,7,10);
     c.fillStyle=pose.signal==='RED'?'#ff273e':'#ffe827';c.fillRect(x-2.5,y-9,5,8);
+  }else if(pose.signal==='FLAG_UP'){
+    const [x,y]=limbs.find(l=>l.side===1).hand;
+    c.strokeStyle='#f4f8fb';c.lineWidth=1.5;c.beginPath();c.moveTo(x,y+1);c.lineTo(x,y-13);c.stroke();
+    c.fillStyle='#ff7c2a';c.fillRect(x,y-13,8,5.5);
+    c.fillStyle='#ffe83b';c.fillRect(x+4,y-13,4,5.5);
   }
 }
 

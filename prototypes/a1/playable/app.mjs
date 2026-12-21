@@ -4,7 +4,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {LAWS_MODEL} from '../match/spatial-laws.mjs';
+import {FLOW_LAWS_MODEL} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -379,7 +379,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const sanctions=app.querySelector('#sanctions');
   if(sanctions.textContent!==cardText)sanctions.textContent=cardText;
   const pace=app.querySelector('#replay-pace');
-  const paceLabel=!cards.length&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
+  const paceLabel=report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
@@ -480,7 +480,7 @@ async function play(f,manual) {
     const {starters,bench}=ctx.lineup;
     payload.selection={starters,bench};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=LAWS_MODEL;
+    payload.phaseModel=FLOW_LAWS_MODEL;
     payload.penalty=ctx.penalty;
   }
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);

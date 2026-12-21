@@ -88,9 +88,9 @@ export function replayCue(report,index){
   const frame=report.frames[index],event=frame.events[0];
   const contact={BAR:'Travesaño',POST:'Poste',SHORT:'Quedó corta',BLOCK:'Patada tapada'};
   const foul=event.type==='PENALTY_DECISION'?report.frames[index-1]?.events[0]:event;
-  const calls={DELIBERATE_KNOCK:'Knock-on deliberado',HOLDING_ON:'Retención',HIGH_TACKLE:'Tackle alto',LATE_HANDS:'Manos en el ruck',RUCK_OFFSIDE:'Offside',OFF_FEET:'Fuera de pie'};
+  const calls={DELIBERATE_KNOCK:'Knock-on deliberado',HOLDING_ON:'Retención',HIGH_TACKLE:'Tackle alto',LATE_HANDS:'Manos en el ruck',RUCK_OFFSIDE:'Offside',OFF_FEET:'Fuera de pie',SIDE_ENTRY:'Entrada lateral',NOT_ROLLING:'No liberar',SCRUM_PENALTY:'Penal de scrum'};
   const title=event.type==='ADVANTAGE'?(event.outcome==='OVER'?'Terminó la ventaja':event.kind==='SCRUM'?'Ventaja de scrum':'Ventaja de penal'):
-    event.reason==='INTERCEPTION'?'Intercepción':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Advertencia':''):
+    event.reason==='INTERCEPTION'?'Intercepción':event.reason==='FORWARD_PASS'?'Pase forward':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Advertencia':''):
     event.type.endsWith('_ATTEMPT')&&!event.success?(contact[event.impact]??'Desviada'):
     event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):
@@ -101,6 +101,7 @@ export function replayCue(report,index){
 }
 
 import {officiate} from './match-motion.mjs';
+import {isLawsModel} from '../match/spatial-laws.mjs';
 export function replayTimeline(report){
   const {frames,segments}=report;
   const half=frames.findIndex(frame=>frame.period===1&&frame.events[0].type==='PERIOD_END');
@@ -113,7 +114,7 @@ export function replayTimeline(report){
         .map(range=>({...range,period,continuous:true}));
     timeline.push(...parts,{period,checkpoint:period===1?'Entretiempo':'Fin del partido',frameIndex:stop});
   }
-  if(segments&&report.phaseModel==='rugby-spatial-v6')officiate(timeline,frames,report.teams);
+  if(segments&&isLawsModel(report.phaseModel))officiate(timeline,frames,report.teams);
   return {timeline,halfIndex:timeline.findIndex(item=>item.checkpoint&&item.period===1),endIndex:timeline.length-1};
 }
 

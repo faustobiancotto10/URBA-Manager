@@ -86,7 +86,7 @@ export function significantSequences(events,home){
       add(i,p.ruling.card==='RED'?'Expulsión':'Exclusión temporal',13);
       ranges.at(-1).tickEnd=event.payload.tick+20;
       opportunity=null;
-    }else if(event.type==='INFRINGEMENT'&&territory(event,event.possessionBefore)>=73&&
+    }else if(event.type==='INFRINGEMENT'&&event.possessionBefore&&territory(event,event.possessionBefore)>=73&&
       events[i+1]?.payload.choice!=='GOAL'){
       add(i,'Penal clave en campo rival',7);
       opportunity=null;

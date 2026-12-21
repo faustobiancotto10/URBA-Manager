@@ -80,10 +80,100 @@ test('minutes and the tracked team exclude a player during a real sin bin',async
   assert.equal(Math.round(Object.values(result.minutesPlayed).reduce((a,b)=>a+b,0)*60000),30*4800000-loss);
 });
 
-import {advantageDecision} from './match/discipline.mjs';
+import {advantageDecision,tackleRisk} from './match/discipline.mjs';
+import {penaltyRead} from './match/continuity.mjs';
+import {officiate} from './playable/match-motion.mjs';
+import {moves} from './players/rugby-profile.mjs';
+import {TACTICS} from './career/career.mjs';
+
 test('secure possession in space can suffice for scrum advantage but not for a penalty',()=>{
   assert.equal(advantageDecision('SCRUM',2,true,true,false),'OVER');
   assert.equal(advantageDecision('PENALTY',2,true,true,false),'PLAY');
   assert.equal(advantageDecision('PENALTY',2,false,true,true),'RETURN');
   assert.equal(advantageDecision('PENALTY',13,true,false,false),'OVER');
+  assert.equal(advantageDecision('PENALTY',9,true,false,false,true),'OVER');
+  assert.equal(advantageDecision('PENALTY',14,false,false,false,true),'OVER');
+  assert.equal(advantageDecision('SCRUM',0,true,true,false,true),'OVER');
+});
+
+test('V6 published archive fixture still produces its recorded hash',async()=>{
+  const result=await simulateMatch(scenario(0,'territory',6));
+  assert.equal(result.logHash,'571f39f9054122e6cb5936f30a745eda06262aeac07795fdfdbf7e2699647afe');
+});
+
+test('V7 determinism, continuous track parity, and officiating with touch judges',async()=>{
+  const m=scenario(0,'wide',7);
+  const result=await simulateMatch(m,{capture:true,continuous:true});
+  assert.equal(result.status,'COMPLETED');
+  assert.equal(result.logHash,(await simulateMatch(m)).logHash);
+  assert.equal(result.events.filter(e=>e.payload.kind==='TRY').length,result.events.filter(e=>e.type==='CONVERSION_ATTEMPT').length);
+  const frames=result.events.map(e=>({period:e.period,clockMs:e.clockMs,teamId:e.teamId,events:[{...e.payload,type:e.type,teamId:e.teamId,actorIds:e.actorIds}]}));
+  officiate(result.segments,frames,m.input.teams);
+  assert.ok(result.segments.every(s=>s.officials?.length===s.samples.length&&s.assistants?.length===s.samples.length));
+  assert.ok(result.segments.some(s=>s.assistants.some(pair=>pair.some(a=>a.signal==='FLAG_UP'))));
+});
+
+test('forced place-kick impacts cover block, post, crossbar, short and wide in both directions',()=>{
+  const kicker={skill:{goalKicking:14,kicking:14},load:0};
+  for(const sign of [-1,1]){
+    const from={x:50+sign*22,y:35};
+    const blocked=strike(from,sign,kicker,'CONVERSION',()=>.5,true);
+    assert.equal(blocked.impact,'BLOCK');
+    assert.equal(blocked.land.z,0);
+    assert.ok(sign*(flightPoint(blocked,from,.35).x-from.x)<sign*blocked.velocity.x*.35);
+
+    const shortShot=strike({x:50-sign*25,y:35},sign,{skill:{goalKicking:6,kicking:4},load:.6},'PENALTY',()=>0);
+    assert.equal(shortShot.impact,'SHORT');
+    assert.equal(shortShot.land.z,0);
+
+    const base=strike(from,sign,kicker,'PENALTY',()=>.5);
+    const postShot={...base,impact:'POST',land:{...base.land,y:37.8},velocity:{...base.velocity,y:(37.8-from.y)/base.seconds}};
+    const post=flightPoint(postShot,from,base.seconds+.25);
+    const bar=flightPoint({...base,impact:'BAR',land:{...base.land,z:3}},from,base.seconds+.25);
+    assert.ok(sign*(post.x-base.land.x)<0&&post.y>37.8);
+    assert.ok(sign*(bar.x-base.land.x)<0);
+  }
+});
+
+test('locomotion handles braking, sharp turns, diagonal backpedal, slot binds and all skills cleanly',()=>{
+  const model=buildAthlete('agile',12);
+  let prior=null;
+  // Sprint, brake, sharp pivot, then diagonal backpedal
+  const path=[
+    ...Array.from({length:25},(_,i)=>({x:i*.12,y:0,a:0})),
+    ...Array.from({length:15},(_,i)=>({x:3+i*.03,y:i*.04,a:Math.PI*.35})),
+    ...Array.from({length:20},(_,i)=>({x:3.45-i*.05,y:.6+i*.05,a:0}))
+  ];
+  for(const step of path){
+    const steps=plantFeet(prior,step.x,step.y,step.a,1/60,model);
+    const pose=poseAt({steps,heading:step.a,speed:3.5,model,stride:steps.phase*Math.PI*2,action:'RUN',age:.2,slot:12,braceMix:0});
+    assert.ok([...pose.hip,...pose.neck,...pose.head,...pose.grip].every(Number.isFinite));
+    for(const limb of pose.limbs)assert.ok([...limb.knee,...limb.toe,...limb.elbow,...limb.hand].every(Number.isFinite));
+    prior=steps;
+  }
+  const front=poseAt({heading:0,speed:0,stride:0,action:'SCRUM',age:.2,model:buildAthlete('p1',1),slot:1});
+  const lock=poseAt({heading:0,speed:0,stride:0,action:'SCRUM',age:.2,model:buildAthlete('p4',4),slot:4});
+  assert.notDeepEqual(front.limbs[0].hand,lock.limbs[0].hand);
+  const actions=[...Object.keys(moves),'FALL','WRONG','CLIP','MISS','LIFT','MAUL','CATCH'];
+  for(const action of actions){
+    const p=poseAt({heading:0,speed:5,stride:1,action,age:.3,carrier:true,model,slot:11,catchHeight:action==='CATCH'?2.1:1,catchSide:.6,offloadReady:.5});
+    assert.ok([...p.hip,...p.head,...p.grip].every(Number.isFinite),action);
+  }
+});
+
+test('yellow card spans halftime cleanly and V7 discipline separates penalty, yellow and red',()=>{
+  const judge=referee();
+  const call=judge({team:0,id:'p7',reason:'HIGH_TACKLE',time:2160000,danger:1});
+  assert.equal(call.card,'YELLOW');
+  assert.equal(call.until,2760000); // 36:00 -> 46:00 across 40:00 halftime
+  const carrier={x:50,y:35,vx:5,vy:2};
+  const moderate={x:50.6,y:36,vx:-3,vy:0,load:0,skill:{defense:10},profile:{decisions:10}};
+  const high={x:50.6,y:36,vx:-6,vy:-1.5,load:.2,skill:{defense:8},profile:{decisions:8}};
+  assert.equal(tackleRisk(carrier,moderate,1,false,()=>0,true).danger,0);
+  assert.equal(tackleRisk(carrier,high,1,false,()=>0,true).danger,2);
+  assert.equal(tackleRisk(carrier,high,1,true,()=>0,true).danger,1);
+  const k={slot:10,skill:{goalKicking:15,ruck:10},load:0,down:0,x:72,y:35};
+  const closeOpts={point:{x:72,y:35},sign:1,kicker:k,score:0,left:1500,tactic:TACTICS.balanced,attack:[k],defence:[],history:{lines:2,throws:3,drive:0,tick:10},v7:true};
+  assert.equal(penaltyRead(closeOpts),'GOAL');
+  assert.notEqual(penaltyRead({...closeOpts,score:-5,left:120}),'GOAL');
 });

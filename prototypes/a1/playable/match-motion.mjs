@@ -427,7 +427,7 @@ export function trackedMotion(clip){
     return {index,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
-        power:!!(flags&32768),counter:!!(flags&16384),absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
+        fend:flags&65536?1:flags&131072?-1:0,bump:!!(flags&262144),power:!!(flags&32768),counter:!!(flags&16384),absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
         offside:!!(flags&2),hold:flags&1?'down':flags&256?'lift':flags&128?'drive':flags&64?'maul':flags&32?'ruck':flags&16?'scrum':flags&8?'lineout':null};
     })};
   });

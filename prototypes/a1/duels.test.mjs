@@ -26,3 +26,23 @@ test('V11 · repertorio y apoyos',()=>{
   assert.ok(strideAt('STOP_GO',.36).pace<.24);
   assert.ok(strideAt('IN_OUT',.2).lateral<0&&strideAt('IN_OUT',.62).lateral>0);
 });
+
+test('V11 · contacto, ayudas, posesión y control del archivo',async()=>{
+  const m=scenario(0,'wide',11);
+  const a=await simulateMatch(m,{capture:true,continuous:true}),b=await simulateMatch(m);
+  assert.equal(a.status,'COMPLETED');
+  assert.equal(a.logHash,b.logHash);
+  const counts={};
+  for(const [i,e] of a.events.entries()){
+    const {contact:c,fend,outcome}=e.payload;
+    if(fend)counts[fend]=true;
+    if(c){
+      counts[c.angle]=true;
+      if(c.assist){counts[c.assist]=true;assert.equal(e.actorIds.length,2);}
+      if(outcome==='DOMINANT'&&c.net!==undefined)assert.ok(c.net<-.45);
+      if(c.release)assert.equal(a.events[i+1].type,'OFFLOAD');
+    }
+  }
+  for(const key of ['FRONT','CHASE','SIDE','DIAGONAL','JOIN','DOUBLE','CLEAR','FAILED'])assert.ok(counts[key],key);
+  assert.ok(a.events.some(e=>e.type==='OFFLOAD'));
+});

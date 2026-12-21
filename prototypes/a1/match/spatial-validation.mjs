@@ -122,7 +122,15 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         break;
       case 'TACKLE':
         unchanged();
-        ok(actors.length===1&&t===nextTeam(before,home,away)&&teamOf(p.carrierId)===before&&p.carrierId===carrier&&
+        if(input.phaseModel===DUELS){
+          const c=p.contact;
+          ok(c&&['FRONT','DIAGONAL','SIDE','CHASE'].includes(c.angle)&&integer(c.ticks,4,14)&&
+            (c.net===undefined||Number.isFinite(c.net)&&(c.net<-.45)===(p.outcome==='DOMINANT'))&&
+            Array.isArray(p.tacklerIds)&&p.tacklerIds.length===actors.length&&
+            actors.every((id,j)=>id===p.tacklerIds[j]&&roster?.active.has(id))&&
+            (actors.length===1?!c.assist:actors.length===2&&['DOUBLE','JOIN'].includes(c.assist)&&integer(c.joinTick,1,c.ticks-1)),'WRAP');
+        }
+        ok((actors.length===1||input.phaseModel===DUELS&&actors.length===2)&&t===nextTeam(before,home,away)&&teamOf(p.carrierId)===before&&p.carrierId===carrier&&
           actor(p.tacklerIds?.[0])&&['DOMINANT','HELD','GROUNDED'].includes(p.outcome),'TACKLE');break;
       case 'RUCK':
         unchanged();

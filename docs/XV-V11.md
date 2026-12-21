@@ -15,3 +15,9 @@ Rama corcho/xv-v11 sobre 1323c0b, destino corcho/playable-consolidation. V10 sig
 3. Repeticiones sobre muestras sin volver a decidir. Sustituciones en interrupciones. No activar roja de 20 sin fuente específica de competición.
 4. Revisar persistencia local IndexedDB, selector de partidas sin ID, protección de revisiones, carga y preparación.
 5. Probar cámara normal y acelerada en Chromium, comparar semillas, correr npm run check y controles de navegador. Activar V11 en playable/app y browser-check solo después de las pruebas de motor. Verificar CI del SHA exacto, PR a publicación y etiqueta urba-build de Pages.
+
+## Segundo corte
+
+- match/spatial conserva el vector relativo de entrada, empuje y asistencia con segundo tackleador. Se reevalúa el apoyo para soltar en el contacto. Handoff con brazo opuesto a la pelota y cuatro desenlaces en duels. El registro de carrera lleva los datos al visor. Altura según tiempo de vuelo para pases, costura giratoria y orden de dibujo por profundidad.
+- Ejecutar node diagnostics/duels.mjs 2 /tmp/clips11.json. Muestra intermedia de ocho partidos con 113 descargas, 56 handoffs limpios, 68 parciales, 45 demoras y 69 fallos. Hubo seis goose y ningún doble. Demasiada participación de segundos tackleadores y demasiado juego efectivo. Chromium a 960 × 540 mostró la flexión, salto y pelota tapada en scrum, también aglomeraciones y poca lectura de algunas ayudas.
+- Corrección posterior para recibir kicks por carriles estables y atribuir dominio por desplazamiento real. Repetir métricas en el candidato. No se ha activado V11 en la interfaz.

@@ -40,3 +40,29 @@ export function chooseDuel(profile,{ttc,space,speed,load,support,edge,outside,co
   for(const [m,w] of choices)if((pick-=w)<0)return m;
   return null;
 }
+
+// A fend needs a free arm on the near shoulder. Contact is below the neck.
+// It buys time against a reaching arm, less so against a square double hit.
+export function fend(p,q,sign,second,random){
+  const offset=Math.abs(p.y-q.y),speed=sign*p.vx;
+  if(p.power||speed<1.7||offset<.38||sign*(q.x-p.x)<-.8)return null;
+  const a=p.profile,b=q.profile;
+  const attempt=.12+(a.flair-9)*.012+(a.decisions-9)*.009+offset*.086-
+    (second?.18:0)-p.load*.23;
+  if(random()>=clamp(attempt,.02,.54))return null;
+  const leverage=(p.build.width-q.build.width)*7+(p.build.height-q.build.height)*3;
+  const force=p.skill.carry*.72+a.balance*.41+a.agility*.22+a.acceleration*.15+
+    a.decisions*.18+leverage+speed*.36-p.load*7;
+  const grip=q.skill.defense*.89+b.balance*.37+b.decisions*.36-q.load*6+
+    (second?4:0)+Math.max(0,-q.vx*sign)*.37;
+  const result=force-grip+(random()-.5)*14;
+  return {side:Math.sign(q.y-p.y),result:result>5?'CLEAR':result>1?'PARTIAL':result>-2?'DELAY':'FAILED'};
+}
+
+export function approach(p,q,sign){
+  const dx=q.x-p.x,dy=q.y-p.y,dist=Math.hypot(dx,dy)||1;
+  const forward=sign*dx/dist,side=dy/dist;
+  const angle=forward<-.48?'CHASE':forward>.8?'FRONT':forward>.3?'DIAGONAL':'SIDE';
+  return {angle,x:dx/dist*.97,y:side*.97,flank:Math.sign(dy)||1,
+    drift:clamp((p.vy+q.vy)*.24-side*.52,-1.65,1.65)};
+}

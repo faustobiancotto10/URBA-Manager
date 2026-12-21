@@ -93,7 +93,7 @@ function solveLeg(point,steps,i,pelvis,model){
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,impact=null,fend=0,bump=false}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const t=clamp(age,0,1),st=clamp(skillAge??age,0,1),pulse=Math.sin(t*Math.PI);
@@ -139,17 +139,20 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const liftY=goose*7.4+jump*8+(steps?(1-Math.cos((steps.phase-steps.duty*.5)*4*Math.PI))*.55*weight:Math.abs(gaitDrive)*1.7);
   const lowCatch=action==='CATCH'&&catchHeight<.55?1:0;
   const highCatch=action==='CATCH'&&catchHeight>1.5?1:0;
-  const stepDrop=(isSide?cutLoad*2.1:0)+(action==='STOP_GO'?paceCheck*3.6:0)+setLoad*1.45+cutLoad*(isFeint?1.3:4.7)+cutDrive*2.3+goosePlant*4.1+burst*1.3+paceCheck*1.4+wrong*1.7;
+  const driven=impact?.duel==='DRIVEN_BACK',chase=impact?.angle==='CHASE';
+  const shoulder=impact?.angle==='SIDE'||impact?.angle==='DIAGONAL'?impact.flank:0;
+  const stepDrop=(bump?2:0)+(impact&&!carrier&&chase?3.5:0)+(isSide?cutLoad*2.1:0)+(action==='STOP_GO'?paceCheck*3.6:0)+setLoad*1.45+cutLoad*(isFeint?1.3:4.7)+cutDrive*2.3+goosePlant*4.1+burst*1.3+paceCheck*1.4+wrong*1.7;
   const pelvis=blend(15.4+liftY-scoop*6.9-(power?2.45:0)-(counter?1.8:0)-(maul?2:5)*braceAmt-Math.abs(sweep)*.55-stepDrop-settle*3-brake-lowCatch*2.4,3,ground);
   const freeLean=(isSide?cutLoad*3.5:0)+.45+cutLoad*1.6+cutDrive*2.8+setLoad*1.7+scoop*7.5+(power?4.1:0)+run*1.58+driveOff*2.1+burst*4.5-goose*4.7-paceCheck*2.5-wrong*3.1-kick*3-brake*2.5;
   const contactLean=counter?10.4+drive:maul?5.3+drive:8.5+drive;
-  const lean=blend(blend(freeLean,contactLean,braceAmt),10,ground);
+  const bindAngle=impact?(carrier?(driven?-4.8:chase?9.2:5.8):driven?11.7:chase?13.5:8.8):contactLean;
+  const lean=blend(blend(freeLean+(bump?3:0),bindAngle,braceAmt),driven&&carrier?-9:10,ground);
   const chest=pelvis-scoop*4.3-(power?2:0)+blend(blend(9.2,maul?7:bind?2.7:4.4,braceAmt),0,ground);
   const point=(f,s,z)=>[f*forward-s*lateral,(f*lateral+s*forward)*.6-z*model.height];
-  const shift=cutDir*(cutDrive*3.15-cutLoad*2.5);
+  const shift=shoulder*(carrier?2.3:-1.4)+cutDir*(cutDrive*3.15-cutLoad*2.5);
   const hip=point(0,shift,pelvis),neck=point(lean,sweep*3.1+roll,chest);
   const head=point(lean+1.3+ground*3.5+burst*.8,sweep*3.2+roll*.85-cutLoad*cutDir*1.5,chest+5.1*(1-ground)+.9);
-  const single=carrier&&!scoop&&!fake&&action!=='TRY'&&!brace?Math.abs(tuck):0;
+  const single=fend?1:carrier&&!scoop&&!fake&&action!=='TRY'&&!brace?Math.abs(tuck):0;
   const armsBusy=scoop||carrier||['PASS','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
   const overhead=action==='THROW'||action==='LINEOUT'||highCatch;
   const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
@@ -257,6 +260,17 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
       const pump=armSwing*(5.6+burst*1.6)*(1-goose)-goose*3.6;
       const swingHand=point(lean+2.2-pump+burst*1.2,side*(4.8+cutDrive*3.8+cutLoad*4+extension*2.2),chest-3.2-armSwing*(3.2+burst*.8));
       for(let j=0;j<2;j++)hand[j]=blend(hand[j],swingHand[j],free);
+    }
+    if(impact&&!carrier){
+      // Lower wrap from a chase, staggered shoulders when closing side-on.
+      const low=chase?6.5:driven?3:4.8;
+      elbow.splice(0,2,...point(lean+3,side*6.6,chest-low*.45));
+      hand=point(lean+8+side*shoulder*1.8,side*2.6,chest-low);
+    }
+    if(fend===side){
+      const extend=.54+.46*Math.sin(Math.PI*clamp(age/.6,0,1));
+      elbow.splice(0,2,...point(lean+4.5*extend,side*7.8,chest-2));
+      hand=point(lean+10*extend,side*(5+extend*4.8),chest-1.6);
     }
     if(signal&&side===1){
       const up=['YELLOW','RED','TRY','FLAG_UP'].includes(signal);
@@ -369,10 +383,12 @@ export function drawBody(c,pose,model,kit,number){
   }
 }
 
-export function drawBall(c,x,y,angle,scale){
+export function drawBall(c,x,y,angle,scale,spin=0){
   c.save();c.translate(x,y);c.rotate(angle);c.scale(scale,scale);
   c.beginPath();c.ellipse(0,0,5.8,3.25,0,0,Math.PI*2);
   c.fillStyle='#fff7d0';c.fill();c.strokeStyle='#162834';c.lineWidth=1.25;c.stroke();
   c.fillStyle='#cf5026';c.fillRect(-3.8,-2.1,1.6,4.2);c.fillRect(2.2,-2.1,1.6,4.2);
-  c.fillStyle='#564435';c.fillRect(-1.6,-.5,3.2,.9);c.restore();
+  c.strokeStyle='#543323';c.lineWidth=1.03;
+  c.beginPath();c.moveTo(-4,0);c.quadraticCurveTo(0,4.6*Math.sin(spin),4,0);c.stroke();
+  c.fillStyle='#392e2c';c.fillRect(-1.6,Math.sin(spin)*2-.46,3.2,.92);c.restore();
 }

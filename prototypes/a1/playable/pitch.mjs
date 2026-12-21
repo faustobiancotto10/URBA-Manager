@@ -197,14 +197,17 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
       // Close the remaining reach over the last quarter of the flight.
       const catchUp=clamp((u-.75)*4,0,1);
       return {x:mix(x+reach(0),b.grip[0],catchUp),y:mix(y+reach(1)-Math.max(0,ball.height-.9)*scale*5,b.grip[1],catchUp),
-        angle:Math.atan2(b.xy[1]-a.xy[1],b.xy[0]-a.xy[0]),state:'pass'};
+        angle:Math.atan2(b.xy[1]-a.xy[1],b.xy[0]-a.xy[0])+
+          (event.type==='OFFLOAD'?.62*(1-u)*Math.sin(7*u):event.delivery==='SPIN'?.07*Math.sin(12*u):.16*(1-u)),
+        spin:event.delivery==='SPIN'?age*23:event.type==='OFFLOAD'?age*8:u*.7,state:'pass'};
     }
   }
   const launch=kicks.has(event.type)&&age<.22?player(from):null;
   const height=ball.height*heightScale;
   const u=clamp(age/.22,0,1);
   return {x:launch?mix(launch.boot[0],x,u):x,y:launch?mix(launch.boot[1],y-height,u):y-height,
-    angle:ball.height>.2?age*6:.3,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
+    spin:event.kind==='TERRITORY'?age*20:0,
+    angle:event.kind==='TERRITORY'?.14*Math.sin(age*3):ball.height>.2?age*(event.type==='POSTS_KICK'?12:event.kind==='GRUBBER'?19:8):.3,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
 }
 
 export function bindPitch(root,report,playerName){
@@ -335,6 +338,8 @@ export function bindPitch(root,report,playerName){
         const allow=.09+.91*clamp((skill.age-.56)/.35,0,1);
         desired=square+allow*Math.atan2(Math.sin(desired-square),Math.cos(desired-square));
       }
+      if(runner.hold==='drive'&&!runner.active&&holder)
+        desired=Math.atan2(holder.y-runner.y,holder.x-runner.x);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       // Keep the chest over the plant while the hips lead the cut.
       const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?
@@ -357,10 +362,13 @@ export function bindPitch(root,report,playerName){
       const carry=!scoop&&skill?.move!=='DUMMY_PASS'&&runner.active&&!ready&&!set&&action!=='TRY'&&(speed>4.6||gap<3.6);
       const away=pressure?Math.sign((runner.y-pressure.y)*Math.cos(heading)-(runner.x-pressure.x)*Math.sin(heading)):0;
       const hand=skill&&skill.move!=='DUMMY_PASS'?(skill.event.lane*forward(team)||prev?.hand||1):gap<5&&away?away:prev?.hand||1;
-      const tuck=mix(prev?.tuck??0,carry?hand:0,clamp(dt*(ready?14:6),0,1));
+      const fend=runner.fend*forward(team)||0;
+      const tuck=fend?-fend:mix(prev?.tuck??0,carry?hand:0,clamp(dt*(ready?14:6),0,1));
       const grounded=['DOWN','TRY','FALL'].includes(action);
       const previous=prev?.lower??(action==='DOWN'?1:0);
-      const lower=clamp(previous+(grounded?3.65:-2.65)*dt,0,1);
+      const impact=runner.hold==='drive'?event.contact:null;
+      const fold=impact?clamp((age/(impact.ticks*.2)-.54)/.46,0,1):0;
+      const lower=Math.max(fold*.85,clamp(previous+(grounded?3.65:-2.65)*dt,0,1));
       const inBrace=['RUCK','SCRUM','TACKLE','WRAP','MAUL','MISS','CLIP'].includes(action);
       const braceRate=(inBrace?6.5:4.5)/(model.inertia||1);
       const braceMix=clamp((prev?.braceMix??Number(inBrace))+(inBrace?braceRate:-braceRate)*dt,0,1);
@@ -384,7 +392,7 @@ export function bindPitch(root,report,playerName){
       const sidePass=skill?.move==='DUMMY_PASS'?-skillDir:partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        atBoot,model,steps,lower,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
+        atBoot,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);
@@ -455,8 +463,17 @@ export function bindPitch(root,report,playerName){
       }
       if(runner.offside)fill(c,'#f7b166',x-3,y+4,6,2);
     }
+    // Ground depth is sorted with the athletes. A body in front of a
+    // low ball occludes only the overlapping pixels. No hidden-ball timer.
+    const owner=actors.find(a=>a.runner.active);
+    const behindBodies=!inGoal&&ball.state!=='grounding'&&ball.state!=='tee'&&
+      (owner||sample.ball.height<1.6);
+    const depth=owner?owner.xy[1]+.15:point[1]+(ball.state==='scrum'?-scale*3:0);
+    let painted=false;
+    const paintBall=()=>{drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale),ball.spin);painted=true;};
     const grounding=actors.find(a=>a.action==='TRY');
     for(const {xy:[x,y],pose,model,team,runner,action} of actors){
+      if(behindBodies&&!painted&&y>depth)paintBall();
       if(action==='TRY')continue;
       if(x< -60||x>W+60||y< -40||y>H+90)continue;
       c.save();c.translate(x,y);c.scale(scale,scale);
@@ -464,7 +481,7 @@ export function bindPitch(root,report,playerName){
       c.restore();
     }
     const past=inGoal&&shotDir*(sample.ball.x-goal)>.02;
-    if(past)drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
+    if(past&&!painted)paintBall();
     posts(c,project,0,visualUnit*.72);posts(c,project,100,visualUnit*.72);
     // A ball kicked from touch can cross outside, then appear BETWEEN the
     // uprights on its way out. Briefly mark the actual plane crossing.
@@ -486,8 +503,7 @@ export function bindPitch(root,report,playerName){
       c.save();c.strokeStyle='#fff199cc';c.lineWidth=2;
       c.beginPath();c.ellipse(ball.x,ball.y,8.5*scale,4.2*scale,0,0,Math.PI*2);c.stroke();c.restore();
     }
-    if(!past)drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
-    const owner=actors.find(a=>a.runner.active);
+    if(!painted)paintBall();
     if(owner&&playerName&&view!=='full'){
       const label=owner.runner.number+'  '+playerName(owner.id);
       c.font=W<800?'bold 21px system-ui':'bold 17px system-ui';

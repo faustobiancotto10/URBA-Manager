@@ -93,7 +93,7 @@ export function replayCue(report,index){
     event.intent==='CHIP'?'Sombrerito':event.combination==='BACK_DOOR'?'Pase por detrás':
     event.combination==='TRAIL_IN'?'Entrada por dentro':event.combination==='CUT'?'Corte en ángulo':
     event.reason==='COUNTER_RUCK'?'Contraruck · recuperación':event.counter?'Contraruck resistido':
-    event.outcome==='DOMINANT'?'Tackle dominante':event.reason==='INTERCEPTION'?'Intercepción':event.reason==='FORWARD_PASS'?'Pase forward':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Advertencia':''):
+    event.outcome==='BUMP'?'Topetazo':event.outcome==='DOMINANT'?'Tackle dominante':event.reason==='INTERCEPTION'?'Intercepción':event.reason==='FORWARD_PASS'?'Pase forward':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Advertencia':''):
     event.type.endsWith('_ATTEMPT')&&!event.success?(contact[event.impact]??'Desviada'):
     event.kind==='DROP_22'?'Salida de 22':event.intent==='FIELD'?'Penal al campo':event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):

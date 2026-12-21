@@ -1,3 +1,4 @@
+import {cycle as skillDurations} from '../match/stride.mjs';
 import {clubMedia} from './club-media.mjs';
 import {buildAthlete,uniform,drawBody,drawBall,plantFeet,poseAt} from './athlete.mjs';
 
@@ -67,7 +68,7 @@ function posts(c,project,x,scale){
 
 const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED']);
 const kicks=new Set(['KICK','BOX_KICK','POSTS_KICK']);
-const skillDurations={SIDE_STEP:1.25,DOUBLE_STEP:1.55,GOOSE_STEP:1.35,BODY_FEINT:1.15,PACE:1.25,SWERVE:1.15,DUMMY_PASS:.95};
+
 const skillBreaks=new Set(['TACKLE','PASS','OFFLOAD','SET_PIECE_FEED','KICK','BOX_KICK','POSTS_KICK','RUCK','TURNOVER','STOPPAGE','RESTART','SCORE','INFRINGEMENT','SCRUM','LINEOUT']);
 function activeSkillFor(frames,index,id,playing,runner){
   if(!runner.active||['down','ruck','scrum','maul','drive','lift'].includes(runner.hold))return null;
@@ -108,6 +109,7 @@ function actionFor(event,prior,id,age,runner,skill){
     if(['HIGH_BALL','RECEPTION'].includes(event.type)&&actor===id&&age<.24)return 'CATCH';
   }
   if(skill)return skill.move;
+  if(runner.hold==='lineout')return 'LINE_READY';
   return runner.hold==='down'?'DOWN':runner.hold==='ruck'?'RUCK':runner.hold==='scrum'?'SCRUM':'RUN';
 }
 
@@ -329,7 +331,9 @@ export function bindPitch(root,report,playerName){
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
       const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
-      const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?17:9;
+      // Keep the chest over the plant while the hips lead the cut.
+      const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?
+        (skill.age<.31?3.4:7.2):9;
       const heading=skipped||runner.signal==='PENALTY'?desired:facing+turn*Math.min(1,dt*turnRate);
       const seed=(slot*.618)%1;
       const priorSteps=skipped?{
@@ -345,9 +349,9 @@ export function bindPitch(root,report,playerName){
       const gap=pressure&&runner.active?Math.hypot(pressure.x-runner.x,pressure.y-runner.y):30;
       const ready=until<.55&&passes.has(release?.events[0].type)&&release.events[0].actorIds[0]===id;
       const shield=clamp((4-gap)/2,0,1);
-      const carry=!scoop&&!skill&&runner.active&&!ready&&!set&&action!=='TRY'&&(speed>4.6||gap<3.6);
+      const carry=!scoop&&skill?.move!=='DUMMY_PASS'&&runner.active&&!ready&&!set&&action!=='TRY'&&(speed>4.6||gap<3.6);
       const away=pressure?Math.sign((runner.y-pressure.y)*Math.cos(heading)-(runner.x-pressure.x)*Math.sin(heading)):0;
-      const hand=gap<5&&away?away:prev?.hand||1;
+      const hand=skill&&skill.move!=='DUMMY_PASS'?(skill.event.lane*forward(team)||prev?.hand||1):gap<5&&away?away:prev?.hand||1;
       const tuck=mix(prev?.tuck??0,carry?hand:0,clamp(dt*(ready?14:6),0,1));
       const grounded=['DOWN','TRY','FALL'].includes(action);
       const previous=prev?.lower??(action==='DOWN'?1:0);
@@ -363,7 +367,7 @@ export function bindPitch(root,report,playerName){
       let skillDir=1;
       if(skill){
         const lane=skill.event.lane;
-        skillDir=lane!=null?(lane*Math.cos(heading)>=0?1:-1):(away||Math.sign(turn)||1);
+        skillDir=lane!=null?lane*forward(team):(away||Math.sign(turn)||1);
       }else if(action==='WRONG'&&holder){
         skillDir=Math.sign((holder.y-runner.y)*Math.cos(heading)-(holder.x-runner.x)*Math.sin(heading))||1;
       }
@@ -403,7 +407,7 @@ export function bindPitch(root,report,playerName){
         const st=skill.age,mv=skill.move;
         const plantPhase=mv==='SIDE_STEP'?(st>.10&&st<.54?(st-.10)/.44:0):
           mv==='DOUBLE_STEP'?(st>.05&&st<.32?(st-.05)/.27:st>.34&&st<.66?(st-.34)/.32:0):
-          mv==='GOOSE_STEP'?(st>.52&&st<.84?(st-.52)/.32:0):0;
+          mv==='GOOSE_STEP'?(st>.33&&st<.54?(st-.33)/.21:0):0;
         if(plantPhase>0){
           const cutSide=mv==='DOUBLE_STEP'&&st<.33?-skillDir:skillDir;
           const fx=pose.forward,fy=pose.lateral;

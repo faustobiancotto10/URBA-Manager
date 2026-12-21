@@ -21,7 +21,7 @@ export const tacticLabels = {
   wide: ['Juego abierto', 'Buscá el 2-4-2 si hay ancho. El wing ciego puede entrar por dentro y el 15 sumarse desde el fondo.']
 };
 const namePool = ['Simón','Nicolás','Lautaro','Benjamín','Ramiro','Facundo','Valentín','Ignacio','Tomás','Juan','Enzo','Mateo','Dante','Pedro','Julián','Bruno','Marcos','Lisandro','Manuel','Santiago','Martín','Joaquín','Emilio'];
-export const penaltyLabels={AUTO:'Decide el capitán',GOAL:'A los palos si está a tiro',TOUCH:'Al touch y lineout',TAP:'Jugar rápido'};
+export const penaltyLabels={AUTO:'Decide el capitán',GOAL:'A los palos si está a tiro',TOUCH:'Al touch y lineout',TAP:'Jugar rápido',SCRUM:'Pedir scrum',FIELD:'Patear al campo',LINEOUT:'Repetir lineout si corresponde'};
 const academyFocuses={SKILLS:'Pase y patadas',DEFENSE:'Defensa y tackle',CONTACT:'Contacto y ruck'};
 const surnamePool = ['Quiroga','Almada','Aguirre','Ríos','Paz','Funes','Salvatierra','Roldán','Costa','Ibarra','Crespo','Acosta','Pereyra','Correa','Núñez','Beltrán','Montes','Ferrer','Roca','Bravo','Ponce','Olmedo','Aranda'];
 

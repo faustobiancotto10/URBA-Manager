@@ -92,7 +92,7 @@ function solveLeg(point,steps,i,pelvis,model){
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,skillDir=1,skillAge=null,scoop=0,power=false,counter=false}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const t=clamp(age,0,1),st=clamp(skillAge??age,0,1),pulse=Math.sin(t*Math.PI);
@@ -142,7 +142,11 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     (isSide||isDouble||isFeint)?cutDir*(cutDrive*2.05-cutLoad*1.1):
     isGoose?dir*(goose*.65+gooseBurst*.95):
     action==='SWERVE'?dir*pulse*1.35:0;
-  const kick=action==='KICK'?Math.sin(Math.PI*clamp(t*1.9,0,1)):0;
+  // Place kick: backswing, foot beside the tee at t=0, extension and follow through.
+  const placing=atBoot!==null&&atBoot>-.36&&atBoot<.52;
+  const wind=placing&&atBoot<0?Math.sin(Math.PI*(-atBoot)/.36):0;
+  const contact=placing?clamp(1-Math.abs(atBoot)/.17,0,1):0;
+  const kick=placing?(atBoot>0?Math.sin(Math.PI*atBoot/.52):0):action==='KICK'&&atBoot===null?Math.sin(Math.PI*clamp(t*1.9,0,1)):0;
   const fake=action==='DUMMY_PASS'?Math.sin(Math.PI*clamp(st/.66,0,1)):0;
   const push=action==='DUMMY_PASS'?fake*1.8:action==='PASS'?1-t:0;
   const phase=stride+(isPace?Math.max(0,st-.28)*5.4:0)-goose*1.2+(isDouble?st*3.8:0)+burst*4.8;
@@ -150,7 +154,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const gait=steps?Math.cos((steps.phase-.025)*2*Math.PI):Math.sin(phase);
   const footworkPose=clamp(cutLoad*.92+cutDrive*.95+wrong*.82,0,.95);
   const weight=steps?clamp(speed*1.4,0,1)*(1-ground)*(1-braceAmt*.84)*(1-goose)*(1-jump)*(1-footworkPose):0;
-  const twist=fake*sidePass*3+gait*weight*(.48+run*.85)+(cutDrive*cutDir*1.4-cutLoad*cutDir*.9);
+  const twist=(placing?2.6*(wind-kick):0)+fake*sidePass*3+gait*weight*(.48+run*.85)+(cutDrive*cutDir*1.4-cutLoad*cutDir*.9);
   const roll=bank*weight+Math.sin(phase)*weight*.38+cutDir*cutDrive*1.45-cutDir*cutLoad*.75-wrong*dir*1.4;
   const gaitDrive=gait*run;
   const liftY=goose*7.4+jump*8+(steps?(1-Math.cos((steps.phase-steps.duty*.5)*4*Math.PI))*.55*weight:Math.abs(gaitDrive)*1.7);
@@ -212,6 +216,15 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
         toe[j]=blend(toe[j],leg.toe[j],amount);
       }
     }
+    if(placing){
+      const plant=front?contact+wind:clamp(contact+wind*.65+kick,0,1);
+      const ankle=front?point(5-14*wind,2.2,1+6*wind):point(-kick*5,-2.6,1);
+      const joint=front?point(4-6*wind,2,pelvis-6):point(2-kick*3,-2.6,pelvis-6);
+      for(let j=0;j<2;j++){
+        toe[j]=blend(toe[j],ankle[j],plant);
+        knee[j]=blend(knee[j],joint[j],plant);
+      }
+    }
     const shoulder=point(lean-twist*side,sweep*3.1+roll+side*4.1*model.width,chest-.5);
     const free=side*tuck<0?single:0;
     const armSwing=clamp(swing,-.85,.85);
@@ -251,7 +264,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     if(signal&&side===1){
       const up=['YELLOW','RED','TRY','FLAG_UP'].includes(signal);
       const a=point(lean+2,5,chest+(up?5:2));
-      const b=point(lean+(up?2:7),up?5:9,chest+(up?11:signal==='PENALTY'?5:0));
+      const b=point(lean+(up?2:signal==='PENALTY'?11:7),up?5:signal==='PENALTY'?4:9,chest+(up?11:signal==='PENALTY'?5:0));
       elbow.splice(0,2,...a);hand.splice(0,2,...b);
     }
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});

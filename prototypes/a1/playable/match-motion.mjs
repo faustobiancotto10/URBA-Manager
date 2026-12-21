@@ -325,7 +325,7 @@ export function prepareMotion(report,clip,previous){
 // A single path per half, sampled on the same clock as the teams. Reading it
 // does not consume the match RNG. Rewinding or skipping a clip preserves it.
 export function officiate(segments,frames,teams){
-  let half,prev,ref,flank,signal,expires,seen,assist,prevA;
+  let half,prev,ref,flank,signal,penaltySign,expires,seen,assist,prevA;
   for(const clip of segments){
     if(!clip.samples)continue;
     if(clip.period!==half){
@@ -345,6 +345,7 @@ export function officiate(segments,frames,teams){
         if(e.type==='ADVANTAGE'){
           signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
         }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||['KNOCK_ON','FORWARD_PASS'].includes(e.reason)||e.type==='SCORE'){
+          if(call?.type==='INFRINGEMENT')penaltySign=e.type==='PENALTY_DECISION'?-sign:sign;
           signal=call?.card??(call?.type==='INFRINGEMENT'?'PENALTY':e.kind==='TRY'?'TRY':e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM');
           expires=ms+(call?.card?3500:2100);
         }
@@ -380,7 +381,7 @@ export function officiate(segments,frames,teams){
       });
       prevA=assist.map(a=>({...a}));
       clip.assistants.push(prevA);
-      return prev={ms,x:ref.x,y:ref.y,signal,sign};
+      return prev={ms,x:ref.x,y:ref.y,signal,sign:signal==='PENALTY'?penaltySign:sign};
     });
   }
 }

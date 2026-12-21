@@ -321,13 +321,16 @@ export function bindPitch(root,report,playerName){
       const slide=side>=0&&team!==side&&!set&&speed<4.1&&Math.abs(dy)>Math.abs(dx)*1.4&&speed>.6;
       const retreat=!set&&side>=0&&team!==side&&speed<3.6&&dx*forward(team)<-.015*dt;
       const scoop=scoopFrame?.events[0].actorIds[0]===id?bend*bend*(3-2*bend):0;
-      const desired=scoop>.1?(forward(team)>0?0:Math.PI):team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
+      const place=onTee&&strike?.actorIds[0]===id;
+      const atBoot=place?(playing-kicking.tick*200)/1000:airborne&&event.kind!=='DROP'&&event.actorIds[0]===id?age:null;
+      const align=atBoot!==null&&atBoot>=-2.7&&atBoot<.6;
+      const desired=align?Math.atan2(35-shot.from.y,goal-shot.from.x):runner.signal==='PENALTY'?(runner.sign>0?0:Math.PI):scoop>.1?(forward(team)>0?0:Math.PI):team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
       const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?17:9;
-      const heading=skipped?desired:facing+turn*Math.min(1,dt*turnRate);
+      const heading=skipped||runner.signal==='PENALTY'?desired:facing+turn*Math.min(1,dt*turnRate);
       const seed=(slot*.618)%1;
       const priorSteps=skipped?{
         x:runner.x-dx,y:runner.y-dy,angle:heading,moving:true,feet:[],
@@ -372,7 +375,7 @@ export function bindPitch(root,report,playerName){
       const sidePass=skill?.move==='DUMMY_PASS'?-skillDir:partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        model,steps,lower,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
+        atBoot,model,steps,lower,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);

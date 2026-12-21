@@ -34,7 +34,7 @@ export function captain({point,sign,kicker,score,left,tactic,attack,defence,hist
     SCRUM:depth<=16&&edge>.35?1.05+edge*.46+tactic.carryBias+finish*.25+(depth<9?.43:0):-Infinity,
     TAP:support.length&&support.length>guards.length?.39+tactic.pace+finish*.66+
       .31*(support.length-guards.length)+(depth<8?.48:0):-Infinity,
-    FIELD:depth>42&&target.room>14&&target.chase+3<target.room&&support.some(p=>sign*(p.x-point.x)<=0&&p.speed>6.4)?
+    FIELD:(urgent||history.throws>=3&&retain<.64||tactic.kickBias>.64&&depth>78)&&depth>42&&target.room>14&&target.chase+3<target.room&&support.some(p=>sign*(p.x-point.x)<=0&&p.speed>6.4)?
       .31+Math.min(21,target.room)*.045+tactic.kickBias*.87+(urgent?.4:0):-Infinity
   };
   return Object.keys(values).sort((a,b)=>values[b]-values[a])[0];

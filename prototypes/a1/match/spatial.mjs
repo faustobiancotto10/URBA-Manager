@@ -5,6 +5,7 @@ import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
 import {referee,tackleRisk,advantageDecision} from './discipline.mjs';
 import {moves,buildTraits,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
+import {rebuildPod,distribution} from './pods.mjs';
 import {captain,fieldTarget} from './penalty.mjs';
 import {PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
@@ -56,7 +57,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   let plan=null,canClear=false,ruckSpeed=0;
   function organise(side,origin,retain,source='RUCK'){
     const previous=retain?plan:null;
-    plan=planPhase(own(side),own(1-side),origin,dir(side),tacticsOf(side),tick,retain?plan:null,v9);
+    plan=planPhase(own(side),own(1-side),origin,dir(side),tacticsOf(side),tick,retain?plan:null,v9,v10);
+    if(v10)plan.shortRuns=previous&&carrier?.slot<=8&&previous.passers.size<=1?(previous.shortRuns??0)+1:0;
     plan.side=side;
     if(unit)readPhase(plan,previous,source,tacticsOf(side),own(side),own(1-side),tick);
     if(waves)prepareWaves(plan,own(1-side),tacticsOf(side),ruckSpeed>4);
@@ -379,7 +381,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         const path=clamp(sign*q.vx,-3,5)*.46+(role?.job==='tip'?1:0)+(inside?-.34:.22);
         const quality=unit?passingWindow(plan,p,q,to,route.time,lane,tick):0;
         const linkRead=waves?connection(plan,p,q,to,lane):null;
-        const value=(linkRead?.bonus??0)+quality+window*vision+path+(close?attack.carryBias*2:attack.width*1.65)+
+        const value=(offload?0:distribution(plan,p,q,to,tick))+(linkRead?.bonus??0)+quality+window*vision+path+(close?attack.carryBias*2:attack.width*1.65)+
           (link?1:0)+(p.slot===9&&recycled?2.6:0)+(offload?.85:0)-
           (intercept?4*vision:0)-depth*.18-distance(to,p)*.055;
         return [{q,to:spot(to),shape,depth,backtracking:backward,kickingOutlet:outlet,value}];
@@ -412,7 +414,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(waves&&!setPiece)noteRelease(plan,p,q,tick,offload);
     const route=v9&&!setPiece&&!offload?plan.routes.get(q)?.task:null;
     const combination=['TRAIL_IN','BACK_DOOR','CUT','RETURN'].includes(route)?route:null;
-    emit(type,p.side,{actorId:p.id,targetId:q.id,pattern,...(combination?{combination}:{}),...(link?{link}:{}),from,to,airMs:frames*TICK_MS},[p,q],from,possession);
+    const unitInfo=v10&&!setPiece&&plan.pod&&p.slot===9?{
+      direction:plan.way,unitIds:plan.pod.map(a=>a.id),outletId:plan.outlet?.id??null}:null;
+    emit(type,p.side,{actorId:p.id,targetId:q.id,pattern,...unitInfo,...(combination?{combination}:{}),...(link?{link}:{}),from,to,airMs:frames*TICK_MS},[p,q],from,possession);
     flight={kind:'PASS',start:tick,end:tick+frames,from,land:to,side:p.side,kicker:p,receiver:q,
       peak:setPiece?2.6:.37,setPiece,orig:possession,penalty:false};
     carrier=null;mode='FLIGHT';lastTouch=p.side;
@@ -892,6 +896,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         const opponents=challenge?rival.slice(0,join?2:1):[];
         contest.bound={attack:friendly.slice(0,challenge?2:1),defence:opponents};
         if(unit)bindWorkers(plan,[p,q,...contest.bound.attack,...opponents],tick);
+        if(v10)rebuildPod(plan,tick);
       }
       friendly.splice(0,friendly.length,...contest.bound.attack);
       rival.splice(0,rival.length,...contest.bound.defence);
@@ -1582,6 +1587,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
   }
   function withSpacing(p,target){
+    if(v10&&plan?.pod?.includes(p)&&plan?.pod?.includes(carrier)&&!plan.bound.has(p))return target;
     if(v9&&mode==='CONTACT'&&(contest.distributor===p||
       contest.bound?.attack.includes(p)||contest.bound?.defence.includes(p)))return target;
     if(unit&&(mode==='MAUL'&&contest.members.includes(p)||mode==='DRIVE'&&p===contest.q||flight?.setPiece))return target;
@@ -1715,7 +1721,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(waves&&p.checked>tick&&p.reaction==='WRONG'&&!grounded){
           moveAthlete(p,pitch(p.x+p.vx*.35,p.y+p.vy*.42),.47);continue;
         }
-        if(v9)p.parking=mode==='SETUP'||mode==='POSTS'||!!flight?.setPiece||mode==='CONTACT';
+        if(v9)p.parking=v10&&p!==carrier&&p!==flight?.receiver&&
+          (mode==='PENALTY_KICK'||mode==='PICKUP'||mode==='OPEN'&&target?.pace<.66)||mode==='SETUP'||mode==='POSTS'||!!flight?.setPiece||mode==='CONTACT';
         const pace=grounded?0:target?.pace??.48;
         if(waves){
           p.settle=!p.parking&&p!==carrier&&p!==flight?.receiver&&mode!=='SETUP'&&mode!=='POSTS'&&

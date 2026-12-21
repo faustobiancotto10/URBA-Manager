@@ -1,5 +1,9 @@
 # Estado actual — 2026-12-20
 
+## Primera · continuidad sobre V4
+
+Base publicada 53f025cf2e2f, rama corcho/continuidad-xv. En prototypes/a1 ejecutar `node --experimental-strip-types diagnostics/phase-audit.mjs 4 2` para repetir ocho partidos (dos encuentros por cuatro planes). V4 dio 2599 tackles, 71 quiebres registrados, 239 evasiones, 89 pescas, 105 penales (45 palos, 50 touch, 10 rápidos), 8 aciertos 50:22 en 25 intentos deliberados. Los 323 PULLBACK solo clasifican pase de forward a back por profundidad, sin comprobar el pod. La salida del ruck elige al 9 o al 10. Revisar relevo, sincronización, línea defensiva, pesca y pie, luego movimiento y prueba 1×. Conservar el registro de V4 al cambiar de modelo.
+
 ## Primera · motor XV v4
 
 Rama corcho/lectura-xv, código 6b058a98813cd689d384ce85f1ce2bad218786d2, continuación de la v3 de 37c044fd7dcd. [Cambios, pruebas, capturas y pendientes](docs/MOTOR-XV-V4.md). Se probaron seis encuentros comparables, otros 32 partidos y dos recorridos de Canvas. Consultar CI y Pages para confirmar el estado de integración. La publicación se hace por PR hacia corcho/playable-consolidation, sin tocar main. Comparar urba-build con los primeros doce caracteres del merge publicado.

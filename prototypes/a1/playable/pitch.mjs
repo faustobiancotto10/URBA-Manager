@@ -115,7 +115,8 @@ function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
   if(view!=='full'){
     const margin=W*.34/unit;
     camera.x=clamp(camera.x,sample.ball.x-margin,sample.ball.x+margin);
-    camera.y=clamp(camera.y,sample.ball.y-H*.48/unit,sample.ball.y+H*.44/unit);
+    const elevation=airborne?sample.ball.height:0;
+    camera.y=clamp(camera.y,sample.ball.y-H*.36/unit,sample.ball.y+H*.44/unit-elevation);
   }
   const {x,y}=camera;
   const project=p=>[W/2+(p.x-x+(p.y-y)*.085)*unit,H*.528+(p.y-y)*unit*.72];

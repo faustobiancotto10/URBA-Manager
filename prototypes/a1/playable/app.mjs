@@ -393,7 +393,8 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
   const {score,title}=replayCue(report,sample.index);
-  app.querySelector('#phase-title').textContent=report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
+  app.querySelector('#phase-title').textContent=sample.official?.signal==='ADVANTAGE'?'Ventaja':
+    report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
 }
 

@@ -41,7 +41,7 @@ async function tab(){
  const t=await(await fetch(endpoint+'/json/new?'+encodeURIComponent('about:blank'),{method:'PUT'})).json();const c=await cdp(t.webSocketDebuggerUrl);clients.push(c);
  await c.call('Runtime.enable');await c.call('Network.enable');await c.call('Page.enable');
  await c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
- const evaluate=async(expression)=>{const r=await c.call('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
+ const evaluate=async(expression)=>{const r=await c.call('Runtime.evaluate',{expression,userGesture:true,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value};
  const wait=async(expr)=>{
   for(let i=0;i<1800;i++){
    try{if(await evaluate(expr))return}
@@ -266,6 +266,21 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v6');
+  for(const native of [true,false]){
+    if(!native)await t.evaluate("Object.defineProperty(document,'fullscreenEnabled',{value:false,configurable:true});true");
+    await t.action('cinema');
+    await t.wait("document.body.classList.contains('cinema')");
+    for(const [width,height] of [[390,844],[844,390],[390,844]]){
+      await t.c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
+      await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+width/height+")<.03");
+      assert.equal(await text(t,'#replay-clock'),paused);
+    }
+    await t.action('cinema');
+    await t.wait("!document.body.classList.contains('cinema')&&!document.fullscreenElement");
+  }
+  await t.evaluate("delete document.fullscreenEnabled");
+  await t.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await t.action('replay-half');
   assert.equal(await text(t,'#replay-clock'),'40:00');
   // Drive the real animation callbacks with a virtual clock. Only the

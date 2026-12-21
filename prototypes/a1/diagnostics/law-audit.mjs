@@ -26,6 +26,7 @@ for(const tactic of ['territory','wide','balanced','carries'])for(let i=0;i<coun
       inc(p.kind);
       if(teamId===m.pins.homeTeamId&&['BOX','TERRITORY'].includes(p.kind))inc('homeKicks');
     }
+    if(type==='ADVANTAGE')inc(p.kind+'_'+p.outcome);
     if(type==='KICK_TOUCH'&&p.fifty)inc('won5022');
     if(type==='SCORE')inc(p.kind);
     if(type==='PENALTY_DECISION')inc('choice_'+p.choice);

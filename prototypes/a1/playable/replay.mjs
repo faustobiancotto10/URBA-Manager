@@ -88,8 +88,9 @@ export function replayCue(report,index){
   const frame=report.frames[index],event=frame.events[0];
   const contact={BAR:'Travesaño',POST:'Poste',SHORT:'Quedó corta',BLOCK:'Patada tapada'};
   const foul=event.type==='PENALTY_DECISION'?report.frames[index-1]?.events[0]:event;
-  const calls={HOLDING_ON:'Retención',HIGH_TACKLE:'Tackle alto',LATE_HANDS:'Manos en el ruck',RUCK_OFFSIDE:'Offside',OFF_FEET:'Fuera de pie'};
-  const title=foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Advertencia':''):
+  const calls={DELIBERATE_KNOCK:'Knock-on deliberado',HOLDING_ON:'Retención',HIGH_TACKLE:'Tackle alto',LATE_HANDS:'Manos en el ruck',RUCK_OFFSIDE:'Offside',OFF_FEET:'Fuera de pie'};
+  const title=event.type==='ADVANTAGE'?(event.outcome==='OVER'?'Terminó la ventaja':event.kind==='SCRUM'?'Ventaja de scrum':'Ventaja de penal'):
+    event.reason==='INTERCEPTION'?'Intercepción':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Advertencia':''):
     event.type.endsWith('_ATTEMPT')&&!event.success?(contact[event.impact]??'Desviada'):
     event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):

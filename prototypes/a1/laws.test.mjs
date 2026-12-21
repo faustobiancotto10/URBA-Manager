@@ -63,8 +63,8 @@ test('team warning expires, second yellow sends off and dangerous contact can be
   assert.equal(call(710000,4,1).card,'RED');
   assert.equal(call(740000,6,2).card,'RED');
 });
-test('minutes exclude all time in the bin, including yellow cards spanning the interval',async()=>{
-  const m=scenario(0,'territory',6);
+test('minutes and the tracked team exclude a player during a real sin bin',async()=>{
+  const m=scenario(1,'territory',6);
   const result=await simulateMatch(m,{capture:true,continuous:true});
   let loss=0;
   for(const event of result.events){
@@ -78,4 +78,12 @@ test('minutes exclude all time in the bin, including yellow cards spanning the i
   }
   assert.ok(loss>0);
   assert.equal(Math.round(Object.values(result.minutesPlayed).reduce((a,b)=>a+b,0)*60000),30*4800000-loss);
+});
+
+import {advantageDecision} from './match/discipline.mjs';
+test('secure possession in space can suffice for scrum advantage but not for a penalty',()=>{
+  assert.equal(advantageDecision('SCRUM',2,true,true,false),'OVER');
+  assert.equal(advantageDecision('PENALTY',2,true,true,false),'PLAY');
+  assert.equal(advantageDecision('PENALTY',2,false,true,true),'RETURN');
+  assert.equal(advantageDecision('PENALTY',13,true,false,false),'OVER');
 });

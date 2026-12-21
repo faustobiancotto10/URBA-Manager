@@ -33,3 +33,9 @@ export function tackleRisk(p,q,sign,cut,rand){
   const danger=highForce&&!cut?2:highForce||closing>7.7&&!cut?1:0;
   return {danger,closing:Math.round(closing*10),mitigation:!!cut};
 }
+
+// Judgement thresholds in metres, deliberately not in seconds.
+export function advantageDecision(kind,gain,free,passing,stopped){
+  if(kind==='SCRUM'?(gain>=5||free&&(passing&&gain>=-2||gain>=1)):gain>=17||free&&gain>=10)return 'OVER';
+  return stopped?'RETURN':'PLAY';
+}

@@ -184,10 +184,16 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         carrier=actors[0];pass=null;break;
       case 'HANDLING_ERROR':
         unchanged();ok(pass&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
+      case 'ADVANTAGE':
+        unchanged();
+        ok(laws&&before===t&&actors.length===1&&teamOf(actors[0])===nextTeam(t,home,away)&&
+          ['PLAY','OVER','RETURN'].includes(p.outcome)&&motionPoint(p.origin)&&
+          (p.kind==='SCRUM'&&p.reason==='KNOCK_ON'||p.kind==='PENALTY'&&p.reason==='LATE_HANDS'),'ADVANTAGE');
+        break;
       case 'INFRINGEMENT':
         ok(before&&after===null&&actor(actors[0])&&p.offendingTeamId===t&&
           (waves&&p.reason==='HOLDING_ON'?t===before&&actors[0]===carrier:
-            t===nextTeam(before,home,away)&&(p.reason==='RUCK_OFFSIDE'||laws&&p.reason==='HIGH_TACKLE'||waves&&['OFF_FEET','LATE_HANDS'].includes(p.reason))),'PENALTY');
+            t===nextTeam(before,home,away)&&(p.reason==='RUCK_OFFSIDE'||laws&&['HIGH_TACKLE','DELIBERATE_KNOCK'].includes(p.reason)||waves&&['OFF_FEET','LATE_HANDS'].includes(p.reason))),'PENALTY');
         if(laws){
           const id=actors[0],danger=p.evidence?.danger;
           ok(integer(danger,0,p.reason==='HIGH_TACKLE'?2:0)&&integer(p.number,1,23),'EVIDENCE');

@@ -340,7 +340,9 @@ export function officiate(segments,frames,teams){
       if(i!==seen){
         seen=i;
         const call=e.type==='PENALTY_DECISION'?frames[i-1]?.events[0]:e;
-        if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||e.reason==='KNOCK_ON'||e.type==='SCORE'){
+        if(e.type==='ADVANTAGE'){
+          signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
+        }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||e.reason==='KNOCK_ON'||e.type==='SCORE'){
           signal=call?.card??(call?.type==='INFRINGEMENT'?'PENALTY':e.kind==='TRY'?'TRY':e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM');
           expires=ms+(call?.card?3500:2100);
         }

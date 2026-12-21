@@ -6,12 +6,15 @@ const round=n=>Math.round(n*100)/100;
 // solve for the horizontal component that crosses the line on that tick.
 export function strike(from,sign,kicker,kind,random,blocked=false){
   const dx=100-progress(from.x,sign),dy=35-from.y;
-  const distance=Math.hypot(dx,dy),angle=Math.atan2(Math.abs(dy),dx);
+  const distance=Math.hypot(dx,dy);
   const noise=()=>random()+random()+random()-1.5;
   const drop=kind==='DROP';
-  const scatter=(.078-.003*kicker.skill.goalKicking+kicker.load*.035+(drop?.028:0))*(1+angle*.6);
-  const offset=noise()*distance*scatter*Math.min(2,1/Math.max(.4,Math.cos(angle)));
-  const targetY=round(clamp(35+offset,1,69));
+  // Dispersion is angular. The three centred samples have SD 0.5.
+  // At 32 m, a strong kicker has about 1.9 m lateral SD front on.
+  // An oblique approach narrows the available angle between the uprights.
+  const scatter=.168-.0032*kicker.skill.goalKicking+kicker.load*.045+(drop?.032:0);
+  const heading=clamp(Math.atan2(dy,dx)+noise()*scatter,-1.548,1.548);
+  const targetY=round(clamp(from.y+dx*Math.tan(heading),1,69));
   const range=Math.hypot(dx,targetY-from.y);
   const power=16.2+kicker.skill.kicking*.5+noise()*2.1-kicker.load*3+(drop?-1.4:0);
   const elevation=clamp(.52+.004*(distance-25)+noise()*.10,.34,.85);

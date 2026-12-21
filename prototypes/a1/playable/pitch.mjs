@@ -91,14 +91,14 @@ function actionFor(event,prior,id,age,runner){
   return runner.hold==='down'?'DOWN':runner.hold==='ruck'?'RUCK':runner.hold==='scrum'?'SCRUM':'RUN';
 }
 
-function cameraTarget(sample,view,direction,airborne,W){
-  if(view==='full')return {x:50,y:35,unit:W/123};
+function cameraTarget(sample,view,direction,airborne,W,H){
+  if(view==='full')return {x:50,y:35,unit:Math.min(W/123,H/57)};
   const {ball,dots}=sample;
   const near=dots.filter(p=>Math.hypot(p.x-ball.x,p.y-ball.y)<17);
   const centroid=near.reduce((sum,p)=>sum+p.y,0)/(near.length||1);
   const width=near.length?Math.max(...near.map(p=>p.y))-Math.min(...near.map(p=>p.y)):0;
   const close=view==='close'||W<800;
-  const unit=airborne?(close?16:13.5):close?clamp(33-width*.27,23,32):clamp(26-width*.24,18,25);
+  const unit=Math.min(H/18,airborne?(close?16:13.5):close?clamp(33-width*.27,23,32):clamp(26-width*.24,18,25));
   const ahead=direction*(near.length<6?6:3);
   const x=clamp(ball.x+ahead,W/(unit*2)-9,109-W/(unit*2));
   const y=clamp(near.length?mix(ball.y,centroid,.32):ball.y,close?10:14,close?60:56);
@@ -106,7 +106,7 @@ function cameraTarget(sample,view,direction,airborne,W){
 }
 
 function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
-  const target=cameraTarget(sample,view,sign,airborne,W);
+  const target=cameraTarget(sample,view,sign,airborne,W,H);
   const movement=cut?1:1-Math.exp(-dt*3.8);
   camera.unit=mix(camera.unit,target.unit,cut?1:1-Math.exp(-dt*2));
   camera.x=mix(camera.x,target.x,movement);
@@ -168,8 +168,20 @@ export function bindPitch(root,report,playerName){
   const canvas=root.querySelector('.match-canvas');
   const c=canvas?.getContext('2d',{alpha:false});
   if(!c)return null;
-  const narrow=typeof matchMedia!=='undefined'&&matchMedia('(max-width: 560px)').matches;
-  const W=canvas.width=narrow?640:960,H=canvas.height=narrow?672:560;
+  let W,H,density;
+  function fit(){
+    const box=canvas.getBoundingClientRect();
+    const w=Math.max(1,box.width),h=Math.max(1,box.height);
+    const ratio=w/h;
+    // One uniform projection, independent of physical resolution and orientation.
+    W=ratio<1?Math.max(526,ratio*850):Math.min(1320,Math.max(820,ratio*505));
+    H=W/ratio;
+    const d=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2350000/(w*h)));
+    const px=Math.round(w*d),py=Math.round(h*d);
+    if(canvas.width!==px||canvas.height!==py){canvas.width=px;canvas.height=py;}
+    density=px/W;
+    c.setTransform(density,0,0,density,0,0);
+  }
   const kits=matchKits(report.teams).map(uniform);
   const camera={x:50,y:35,unit:10};
   const models=new Map(),tracks=new Map();
@@ -179,6 +191,7 @@ export function bindPitch(root,report,playerName){
   ]));
   let lastTime=null,priorView=null;
   return (sample,view='auto')=>{
+    fit();
     const frame=report.frames[sample.index],event=frame.events[0];
     const prior=report.frames[sample.index-1]?.events[0];
     const clock=(frame.period-1)*2400000+(sample.playMs??sample.clockMs);
@@ -273,7 +286,7 @@ export function bindPitch(root,report,playerName){
     const owner=actors.find(a=>a.runner.active);
     if(owner&&playerName&&view!=='full'){
       const label=owner.runner.number+'  '+playerName(owner.id);
-      c.font=narrow?'bold 21px system-ui':'bold 17px system-ui';
+      c.font=W<800?'bold 21px system-ui':'bold 17px system-ui';
       const w=c.measureText(label).width+22;
       fill(c,'#0b2539e3',12,H-46,w,33);
       fill(c,kits[owner.team].base,12,H-46,5,33);

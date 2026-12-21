@@ -537,6 +537,7 @@ function reportView(ctx) {
     <label class="replay-speed">Ritmo <select id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
     <label class="replay-speed">Cámara <select id="replay-camera"><option value="auto" ${ctx.replayCamera==='auto'?'selected':''}>Jugada</option><option value="close" ${ctx.replayCamera==='close'?'selected':''}>Cercana</option><option value="full" ${ctx.replayCamera==='full'?'selected':''}>Cancha entera</option></select></label>
     ${btn(ctx,playLabel,'replay-toggle','','primary')}
+    ${btn(ctx,'⛶ Pantalla completa','cinema','aria-pressed="false"','cinema-toggle')}
     ${btn(ctx,'Ir al entretiempo','replay-half',segment.period>1||segment.checkpoint?'disabled':'','subtle')}
     ${btn(ctx,'Ir al final','replay-end',finished?'disabled':'','subtle')}
     ${btn(ctx,'Volver','report-back','','subtle')}

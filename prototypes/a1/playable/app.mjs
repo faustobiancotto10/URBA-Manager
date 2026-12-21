@@ -61,7 +61,52 @@ function saveAttempt(command) {
   if(!setPref(attempts+command.universeId,JSON.stringify(command)))throw Error('Habilitá el almacenamiento local para guardar la operación.');
 }
 
+// Keep the native fullscreen target alive across half-time and replay rebuilds.
+let cinema=false,hideControls;
+function resizePitch(){
+  if(ctx.report?.motion&&drawPitch)paintReplay();
+}
+function reveal(){
+  document.body.classList.remove('controls-hidden');
+  clearTimeout(hideControls);
+  if(cinema&&ctx.report?.running)hideControls=setTimeout(()=>{
+    if(ctx.report?.running&&!document.activeElement?.matches('.clip-controls select'))
+      document.body.classList.add('controls-hidden');
+  },3500);
+}
+function updateScreen(){
+  const b=app.querySelector('[data-action=cinema]');
+  if(!b)return;
+  b.textContent=cinema?'⛶ Salir':'⛶ Pantalla completa';
+  b.setAttribute('aria-pressed',String(cinema));
+  reveal();
+}
+async function screenMode(on){
+  cinema=on;
+  document.body.classList.toggle('cinema',on);
+  updateScreen();
+  resizePitch();
+  try{
+    if(on&&document.fullscreenEnabled)await document.documentElement.requestFullscreen();
+    else if(!on&&document.fullscreenElement)await document.exitFullscreen();
+  }catch{/* iOS and embedded views retain the CSS viewport. */}
+  resizePitch();
+}
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement&&cinema)screenMode(false);
+  else resizePitch();
+});
+document.addEventListener('keydown',e=>{
+  if(!cinema)return;
+  reveal();
+  if(e.key==='Escape')screenMode(false);
+});
+for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(type,()=>{if(cinema)reveal()});
+window.addEventListener('resize',resizePitch);
+window.visualViewport?.addEventListener('resize',resizePitch);
+
 function render(focus) {
+  if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
   if(ctx.report?.motion){
@@ -69,6 +114,7 @@ function render(focus) {
     displayedCue=null;
     paintReplay();
   }
+  if(ctx.report)updateScreen();
   if(focus)app.querySelector(focus)?.focus({preventScroll:true});
 }
 
@@ -341,6 +387,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
 }
 
 function replayButton(){
+  if(cinema)reveal();
   const report=ctx.report,button=app.querySelector('[data-action="replay-toggle"]');
   if(button)button.textContent=report.running?'Pausar':
     report.selected===report.endIndex?'Volver a ver':
@@ -540,6 +587,7 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='cinema'){await screenMode(!cinema);return;}
   if(action==='create'||action==='load'){await init(action==='create');return}
   if(action==='retry'){if(ctx.pending)await execute(ctx.pending);return}
   if(action==='leave'){

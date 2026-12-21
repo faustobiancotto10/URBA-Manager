@@ -200,3 +200,55 @@ test('V11 · pateadores con variación individual, lineouts completos y scrums s
   assert.ok(scrums>0&&maxSetup<=38,`scrums=${scrums}, maxSetup=${maxSetup}s`);
 });
 
+import {referee,policyFor} from './match/discipline.mjs';
+
+test('V11 · tarjeta roja de 20 minutos parametrizable y diferenciada de roja definitiva',()=>{
+  const perm=referee(policyFor('PERMANENT'));
+  const rPerm=perm({team:'A',id:'p1',reason:'HIGH_TACKLE',time:300000,danger:2});
+  assert.equal(rPerm.card,'RED');
+  assert.equal(rPerm.until,null);
+  assert.equal(rPerm.redKind,undefined);
+
+  const mod=referee(policyFor('RED_20_MIN'));
+  const r20=mod({team:'A',id:'p2',reason:'HIGH_TACKLE',time:300000,danger:2});
+  assert.equal(r20.card,'RED');
+  assert.equal(r20.redKind,'RED_20_MIN');
+  assert.equal(r20.banned,true);
+  assert.equal(r20.until,1500000);
+
+  const rDelib=mod({team:'A',id:'p3',reason:'HIGH_TACKLE',time:400000,danger:3});
+  assert.equal(rDelib.card,'RED');
+  assert.equal(rDelib.redKind,'PERMANENT');
+  assert.equal(rDelib.banned,true);
+  assert.equal(rDelib.until,null);
+
+  const y1=mod({team:'B',id:'p4',reason:'HIGH_TACKLE',time:500000,danger:1});
+  assert.equal(y1.card,'YELLOW');
+  const y2=mod({team:'B',id:'p4',reason:'HIGH_TACKLE',time:1200000,danger:1});
+  assert.equal(y2.card,'RED');
+  assert.equal(y2.second,true);
+  assert.equal(y2.redKind,'RED_20_MIN');
+  assert.equal(y2.until,2400000);
+});
+
+test('V11 · cambio en vivo conserva historia previa exacta y modifica el partido desde la próxima interrupción',async()=>{
+  const base=scenario(0,'wide',11);
+  const firstPlan=base.input.teams[0].plannedSubstitutions[0];
+  const mA=structuredClone(base);
+  mA.input.teams[0].plannedSubstitutions=[];
+  const mB=structuredClone(base);
+  mB.input.teams[0].plannedSubstitutions=[{period:2,notBeforeClockMs:480000,outPlayerId:firstPlan.outPlayerId,inPlayerId:firstPlan.inPlayerId}];
+  const [resA,resB]=await Promise.all([simulateMatch(mA),simulateMatch(mB)]);
+  assert.equal(resA.status,'COMPLETED');
+  assert.equal(resB.status,'COMPLETED');
+  const before48=e=>e.period===1||(e.period===2&&e.clockMs<480000);
+  const preA=resA.events.filter(before48).map(e=>`${e.period}:${e.clockMs}:${e.type}`);
+  const preB=resB.events.filter(before48).map(e=>`${e.period}:${e.clockMs}:${e.type}`);
+  assert.deepEqual(preA,preB,'el tramo anterior al minuto del cambio debe permanecer idéntico');
+  const subEvent=resB.events.find(e=>e.type==='SUBSTITUTION'&&e.actorIds[1]===firstPlan.inPlayerId);
+  assert.ok(subEvent,'el cambio en vivo debe ejecutarse en una interrupción válida');
+  assert.ok(subEvent.period===2&&subEvent.clockMs>=480000);
+  assert.notEqual(resA.logHash,resB.logHash,'el partido debe reflejar el cambio tras ejecutarse');
+});
+
+

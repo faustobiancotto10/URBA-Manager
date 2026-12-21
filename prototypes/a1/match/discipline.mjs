@@ -1,6 +1,12 @@
 // Local simulation policy. The window and thresholds are referee judgement,
-// not mandatory counts in Law 9. No elite replacement trial assumed.
-export const amateur=Object.freeze({yellowMs:600000,windowMs:480000,teamWarning:3,individualLimit:3});
+// not mandatory counts in Law 9.
+// World Rugby adopted the 20-minute red card as an optional competition law
+// from July 2026; URBA's 2026 Reglamento de Competencias keeps permanent
+// expulsion without confirming a 20-minute trial for Top 14 2027. Therefore
+// redMode defaults to 'PERMANENT' and can be configured to 'RED_20_MIN'.
+export const amateur=Object.freeze({yellowMs:600000,windowMs:480000,teamWarning:3,individualLimit:3,redMode:'PERMANENT',red20Ms:1200000});
+export const red20=Object.freeze({...amateur,redMode:'RED_20_MIN'});
+export const policyFor=mode=>mode==='RED_20_MIN'?red20:amateur;
 
 export function referee(policy=amateur){
   const history=new Map(),cautioned=new Set();
@@ -12,9 +18,14 @@ export function referee(policy=amateur){
     const escalation=same.length>=policy.teamWarning||repeated;
     const yellow=escalation||danger===1;
     const second=yellow&&cautioned.has(id);
-    const card=danger===2||second?'RED':yellow?'YELLOW':null;
+    const card=danger>=2||second?'RED':yellow?'YELLOW':null;
     if(card==='YELLOW')cautioned.add(id);
     history.set(team,card?group.filter(f=>f.reason!==reason):[...group,{reason,id,time}]);
+    if(card==='RED'&&policy.redMode==='RED_20_MIN'){
+      const permanent=danger>=3;
+      return {card:'RED',redKind:permanent?'PERMANENT':'RED_20_MIN',banned:true,
+        warning:false,second,until:permanent?null:time+policy.red20Ms};
+    }
     return {card,warning:!card&&warning,second,until:card==='YELLOW'?time+policy.yellowMs:null};
   };
 }

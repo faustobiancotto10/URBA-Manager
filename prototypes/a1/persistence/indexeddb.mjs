@@ -62,6 +62,38 @@ function cas(db,id,expectedCanonical,next,fault){
     };
   });
 }
+const REPLAY_STORE='replays',REPLAY_VERSION=1,MAX_REPLAYS=12;
+function openReplayDB(name){
+  if(typeof indexedDB==='undefined')return Promise.resolve(null);
+  return new Promise(resolve=>{
+    try{
+      const req=indexedDB.open(name+':replays',1);
+      req.onupgradeneeded=()=>{
+        if(!req.result.objectStoreNames.contains(REPLAY_STORE))req.result.createObjectStore(REPLAY_STORE);
+      };
+      req.onerror=()=>resolve(null);
+      req.onblocked=()=>resolve(null);
+      req.onsuccess=()=>{
+        const rdb=req.result;
+        rdb.onversionchange=()=>rdb.close();
+        resolve(rdb);
+      };
+    }catch{resolve(null);}
+  });
+}
+function replayTx(rdb,mode,run){
+  if(!rdb)return Promise.resolve(null);
+  return new Promise(resolve=>{
+    try{
+      const tx=rdb.transaction(REPLAY_STORE,mode);
+      let val=null;
+      tx.oncomplete=()=>resolve(val);
+      tx.onabort=()=>resolve(null);
+      run(tx.objectStore(REPLAY_STORE),v=>{val=v;});
+    }catch{resolve(null);}
+  });
+}
+
 export async function openPersistence(name,expectedManifest,{signal}={}){
   const manifest=snapshot(expectedManifest);
   // Validate shape even when opening an empty database.
@@ -69,6 +101,48 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
   validateManifest(manifest);
   requireThat(typeof name==='string'&&name.length>0,'INVALID_DB_NAME');
   const db=await openDB(name,signal);
+  let replayDbPromise=null;
+  const replayDb=()=>replayDbPromise??=openReplayDB(name);
+  async function getReplay(universeId,fixtureId){
+    const rdb=await replayDb();
+    const rec=await replayTx(rdb,'readonly',(s,finish)=>{
+      const req=s.get(universeId+':'+fixtureId);req.onsuccess=()=>finish(req.result??null);
+    });
+    return rec&&rec.version===REPLAY_VERSION?rec:null;
+  }
+  async function putReplay(record){
+    const rdb=await replayDb();
+    if(!rdb||!record?.universeId||!record?.fixtureId)return false;
+    const key=record.universeId+':'+record.fixtureId;
+    const entry={version:REPLAY_VERSION,...record,savedAt:Date.now()};
+    return Boolean(await replayTx(rdb,'readwrite',(s,finish)=>{
+      s.put(entry,key);
+      const list=[];
+      const cur=s.openCursor();
+      cur.onsuccess=()=>{
+        const c=cur.result;
+        if(c){list.push({key:c.key,savedAt:c.value?.savedAt??0});c.continue();return;}
+        if(list.length>MAX_REPLAYS){
+          list.sort((a,b)=>a.savedAt-b.savedAt);
+          for(const old of list.slice(0,list.length-MAX_REPLAYS))s.delete(old.key);
+        }
+        finish(true);
+      };
+    }));
+  }
+  async function clearReplays(universeId){
+    const rdb=await replayDb();
+    if(!rdb)return;
+    await replayTx(rdb,'readwrite',(s,finish)=>{
+      const cur=s.openCursor();
+      cur.onsuccess=()=>{
+        const c=cur.result;
+        if(!c){finish(true);return;}
+        if(String(c.key).startsWith(universeId+':'))s.delete(c.key);
+        c.continue();
+      };
+    });
+  }
   async function read(id){
     requireThat(typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id),'INVALID_UNIVERSE');
     const raw=await getRaw(db,id);
@@ -113,7 +187,7 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
     const base=await read(id);
     requireThat(base.checksum===checksum,'STALE_SLOT');
     const expected=canonicalJSON(base);
-    return transaction(db,'readwrite',(store,finish,fail)=>{
+    const removed=await transaction(db,'readwrite',(store,finish,fail)=>{
       const req=store.get(id);
       req.onsuccess=()=>{
         try{
@@ -122,6 +196,8 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
         }catch(e){fail(e);}
       };
     });
+    await clearReplays(id);
+    return removed;
   }
-  return {catalog,remove,create,read,execute,close:()=>db.close()};
+  return {catalog,remove,create,read,execute,getReplay,putReplay,clearReplays,close:()=>{db.close();replayDbPromise?.then(r=>r?.close());}};
 }

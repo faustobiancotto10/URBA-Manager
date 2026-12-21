@@ -1,4 +1,4 @@
-import {referee} from './discipline.mjs';
+import {referee,policyFor} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
@@ -23,7 +23,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&penaltyPlanAllowed(input.phaseModel,plan.choice),'PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&integer(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events),'SCOPE');
-  const rulingFor=referee(),excluded=new Map();
+  const rulingFor=referee(policyFor(input.redCardMode)),excluded=new Map(),red20Ready=new Map();
   const played=new Map([...players.keys()].map(id=>[id,0]));
   const scores={[home]:0,[away]:0},seen=new Set();
   const minutes=()=>Object.fromEntries([...played].map(([id,ms])=>[id,ms/60000]));
@@ -219,7 +219,11 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           ok(integer(danger,0,p.reason==='HIGH_TACKLE'?2:0)&&integer(p.number,1,23),'EVIDENCE');
           const expected=rulingFor({team:t,id,reason:p.reason,time:now,danger});
           ok(Object.entries(expected).every(([key,value])=>p.ruling?.[key]===value),'SANCTION');
-          if(expected.card)excluded.set(t+'/'+roster.active.get(id),expected.until??Infinity);
+          if(expected.card){
+            const key=t+'/'+roster.active.get(id);
+            excluded.set(key,expected.redKind==='RED_20_MIN'?Infinity:(expected.until??Infinity));
+            if(expected.redKind==='RED_20_MIN')red20Ready.set(key,{outId:id,readyAt:expected.until});
+          }
         }
         award=nextTeam(t,home,away);feed=null;carrier=null;break;
       case 'PENALTY_DECISION':{
@@ -282,7 +286,17 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         if(p.reason==='UNPLAYABLE'){ok(p.feedTeamId===before,'SCRUM_FEED');feed=before;}
         carrier=null;pass=null;kick=null;break;
       case 'SUBSTITUTION':{
-        const s=roster?.plan[roster.index],position=roster?.active.get(p.outPlayerId);
+        const position=roster?.active.get(p.outPlayerId);
+        if(input.phaseModel===DUELS&&p.reason==='RED_20_MIN'){
+          const key=t+'/'+position,pending=red20Ready.get(key);
+          ok(before===null&&after===null&&pending&&pending.outId===p.outPlayerId&&now>=pending.readyAt&&
+            position===p.position&&roster.bench.has(p.inPlayerId)&&actors.length===2&&
+            actors[0]===p.outPlayerId&&actors[1]===p.inPlayerId,'SUBSTITUTION');
+          excluded.delete(key);red20Ready.delete(key);
+          roster.active.delete(p.outPlayerId);roster.bench.delete(p.inPlayerId);roster.active.set(p.inPlayerId,position);
+          break;
+        }
+        const s=roster?.plan[roster.index];
         ok(before===null&&after===null&&s&&due(s,e)&&position===p.position&&s.outPlayerId===p.outPlayerId&&
           s.inPlayerId===p.inPlayerId&&roster.bench.get(p.inPlayerId)?.has(position)&&actors.length===2&&
           actors[0]===p.outPlayerId&&actors[1]===p.inPlayerId,'SUBSTITUTION');

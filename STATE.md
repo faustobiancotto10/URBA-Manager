@@ -1,7 +1,7 @@
 # Estado actual — 2026-12-21
 **V11 continuación integral en `corcho/xv-v11` ([PR #35](https://github.com/faustobiancotto10/URBA-Manager/pull/35))** · [Mandato V11](docs/MANDATO-V11.md) · [Matriz de aceptación](docs/XV-V11-MATRIZ.md) · [Bitácora V11](docs/XV-V11.md).
 Base publicada en Pages: V10 (`1323c0b`, PR #34). Último estado auditado de arranque: `9a98c1e` (corregida regresión de CI en `career/browser-check.mjs` e `integration/browser-check.mjs` por `/match/set-play.mjs` faltante en `served`).
-V11 habilitada en la rama para partidos nuevos. Cinta, selector de jugadas, banco programado, lateralidad y lineout en consolidación y validación integral.
+V11 habilitada en la rama para partidos nuevos. Hitos 5–6 (cambios en vivo con `previewMatch`, roja de 20 min parametrizable, repeticiones persistidas en IndexedDB paralela, previa renovada, verificación de sobre en una pasada) implementados: Node 211/211 y 4 browser-checks en Chromium PASS en el árbol local. Pendiente: muestra amplia, capturas finales, CI en el SHA final de PR #35.
 **V10 en trabajo** · [Auditoría y continuación](docs/XV-V10.md), rama corcho/xv-v10 (integrada en `1323c0b`). V9 sigue siendo la base de comparación histórica.
 V10 ya está activa en Primera en la rama de trabajo, con diagnósticos reproducibles y pruebas de regresión en phase-play.test.mjs. Verificar Actions y la etiqueta pública antes de dar por publicado.
 **Primera V9** · [Cambios, diagnóstico y grabaciones](docs/XV-V9.md) del [PR 33](https://github.com/faustobiancotto10/URBA-Manager/pull/33). Verificar el estado del PR y la etiqueta urba-build antes de atribuir una versión a Pages.

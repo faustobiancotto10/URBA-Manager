@@ -1,5 +1,5 @@
 // Experimental save boundary, not domain validation or an approved contract.
-import {canonicalJSON, canonicalHash, validateManifest, assertSameManifest} from '../deterministic.ts';
+import {canonicalJSON, canonicalHash, sha256Hex, validateManifest, assertSameManifest} from '../deterministic.ts';
 const own=(x,k)=>Object.hasOwn(x,k);
 const token=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(x);
 const hex=(x,n)=>typeof x==='string'&&x.length===n&&/^[a-f0-9]+$/.test(x);
@@ -34,16 +34,33 @@ function checkBody(b,manifest,universeId){
   return b;
 }
 export async function sealBody(body,manifest,universeId){
-  const b=checkBody(snapshot(body),manifest,universeId);
-  return {...b,checksum:await canonicalHash(b)};
+  const bodyJson=canonicalJSON(body);
+  const b=checkBody(JSON.parse(bodyJson),manifest,universeId);
+  return {...b,checksum:await sha256Hex(bodyJson)};
 }
 export async function verifyEnvelope(raw,manifest,universeId){
-  const e=snapshot(raw);
-  exact(e,[...bodyKeys,'checksum'],'INVALID_ENVELOPE');
-  const {checksum,...body}=e;
-  requireThat(hex(checksum,64)&&checksum===await canonicalHash(body),'CHECKSUM_MISMATCH');
-  checkBody(body,manifest,universeId);
-  return e;
+  if(!record(raw))throw Error('INVALID_ENVELOPE');
+  const proto=Object.getPrototypeOf(raw);
+  if(proto!==Object.prototype&&proto!==null)throw Error('INVALID_OBJECT');
+  const rawKeys=Reflect.ownKeys(raw);
+  if(rawKeys.some(k=>typeof k!=='string'))throw Error('INVALID_OBJECT');
+  if(rawKeys.length!==bodyKeys.length+1||!own(raw,'checksum')||!bodyKeys.every(k=>own(raw,k))){
+    snapshot(raw);
+    throw Error('INVALID_ENVELOPE');
+  }
+  const csDesc=Object.getOwnPropertyDescriptor(raw,'checksum');
+  if(!csDesc||!('value' in csDesc)||!csDesc.enumerable)throw Error('INVALID_OBJECT');
+  canonicalJSON(csDesc.value);
+  const body={};
+  for(const k of bodyKeys){
+    const d=Object.getOwnPropertyDescriptor(raw,k);
+    if(!d||!('value' in d)||!d.enumerable)throw Error('INVALID_OBJECT');
+    body[k]=d.value;
+  }
+  const bodyJson=canonicalJSON(body);
+  requireThat(hex(csDesc.value,64)&&csDesc.value===await sha256Hex(bodyJson),'CHECKSUM_MISMATCH');
+  const clean=checkBody(JSON.parse(bodyJson),manifest,universeId);
+  return {...clean,checksum:csDesc.value};
 }
 export async function initialEnvelope(manifest,universeId,initial){
   const m=snapshot(manifest),i=snapshot(initial);
@@ -64,7 +81,7 @@ export async function prepareNext(envelope,prepared,decision,manifest){
   requireThat(classify(envelope,prepared).kind==='READY','NOT_READY');
   const d=snapshot(decision), {command:c,requestHash}=prepared;
   requireThat(record(d)&&typeof d.accepted==='boolean','INVALID_DECISION');
-  const {checksum,...body}=snapshot(envelope);
+  const {checksum,...body}=envelope;
   let next=body,reasonCodes=[],resultRef=null;
   if(d.accepted){
     exact(d,['accepted','state','simDate','appendEvents','cursors','resultRef'],'INVALID_DECISION');

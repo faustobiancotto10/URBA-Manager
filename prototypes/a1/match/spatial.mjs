@@ -4,7 +4,7 @@ import {readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,connection} 
 import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,chooseLane,contactDrive,formationTarget,touchMark} from './unit.mjs';
 import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
-import {referee,tackleRisk,advantageDecision} from './discipline.mjs';
+import {referee,policyFor,tackleRisk,advantageDecision} from './discipline.mjs';
 import {moves,repertoire,buildTraits,playerStyle,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
 import {strideAt} from './stride.mjs';
 import {rebuildPod,distribution} from './pods.mjs';
@@ -86,7 +86,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   let allowed5022=false,openAt=0,elapsedLive=0,phaseStart=mark,attackOrigin=mark,previousDodge=null,abort=null,recycled=false,breakCandidate=null;
   const dir=side=>direction(teams[side],teams[0],period);
   let advantage=null;
-  const rulingFor=referee(),excluded=new Map();
+  const rulingFor=referee(policyFor(input.redCardMode)),excluded=new Map(),banned=new Set(),redPending=new Map();
   const time=()=>(period-1)*HALF_MS+clock;
   const own=side=>players.filter(p=>p.side===side&&!p.absent);
   const bySlot=(side,n)=>{
@@ -229,6 +229,22 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         emit('SUBSTITUTION',side,{outPlayerId:out.id,inPlayerId:next.id,position:slot},[out,next],ball,null);
         players[players.indexOf(out)]=next;
         r.active.delete(out.id);r.active.set(next.id,slot);r.bench.delete(next.id);r.index++;
+      }
+      if(v11&&redPending.size){
+        for(const [slotKey,entry] of [...redPending.entries()]){
+          if(entry.side!==side||time()<entry.readyAt)continue;
+          const out=players.find(p=>p.id===entry.outId);
+          if(!out){redPending.delete(slotKey);continue;}
+          const benchIds=[...r.bench.keys()];
+          const pick=benchIds.find(id=>r.bench.get(id)?.has(entry.slot))??(entry.slot>3?benchIds[0]:null);
+          if(!pick)continue;
+          const number=input.teams.find(t=>t.teamId===teams[side]).bench.findIndex(p=>p.playerId===pick)+16;
+          excluded.delete(slotKey);redPending.delete(slotKey);
+          const next=player(pick,side,entry.slot,number,point(50,.15));
+          emit('SUBSTITUTION',side,{outPlayerId:out.id,inPlayerId:next.id,position:entry.slot,reason:'RED_20_MIN'},[out,next],ball,null);
+          players[players.indexOf(out)]=next;
+          r.active.delete(out.id);r.active.set(next.id,entry.slot);r.bench.delete(next.id);
+        }
       }
     }
   }
@@ -1742,7 +1758,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const team=teams[offender.side],id=offender.id;
     const ruling=laws?rulingFor({team,id,time:time(),reason,danger:evidence.danger}):null;
     if(ruling?.card){
-      excluded.set(offender.side*16+offender.slot,ruling.until??Infinity);
+      const key=offender.side*16+offender.slot;
+      if(ruling.banned)banned.add(offender.id);
+      if(ruling.redKind==='RED_20_MIN'){
+        excluded.set(key,Infinity);
+        redPending.set(key,{outId:offender.id,side:offender.side,slot:offender.slot,readyAt:ruling.until});
+      }else excluded.set(key,ruling.until??Infinity);
       offender.absent=true;
     }
     emit('INFRINGEMENT',offender.side,{offendingTeamId:team,reason,...(laws?{ruling,evidence,number:offender.number}:{})},[offender],mark,null);
@@ -2027,7 +2048,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       if(tick>0&&tick<=HALF_MS/TICK_MS){
         for(const p of players){
           if(p.absent){
-            if(time()>=excluded.get(p.side*16+p.slot)){
+            if(!banned.has(p.id)&&time()>=excluded.get(p.side*16+p.slot)){
               Object.assign(p,{absent:false,x:50,y:.15,vx:0,vy:0,checked:0,down:0,offside:false,retreat:null});
               if(plan?.side===p.side&&!plan.roles.has(p))
                 plan.roles.set(p,{job:'edge',depth:6,delay:0,y:4,angle:0});

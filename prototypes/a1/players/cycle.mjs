@@ -200,7 +200,7 @@ function selectedRoster(players, selection,modern) {
  const {starters, bench} = selection;
  if(modern&&own(selection,'minutes')){
   ok(Array.isArray(selection.minutes)&&selection.minutes.length===8&&
-    selection.minutes.every(x=>[0,40,45,50,55,60,65,70,75].includes(x)),'MANAGER_LINEUP');
+    selection.minutes.every(x=>Number.isInteger(x)&&x>=0&&x<=79),'MANAGER_LINEUP');
  }
  ok((exact(selection,['starters','bench'])||modern&&exact(selection,['starters','bench','minutes']))&&Array.isArray(starters)&&starters.length===15&&Array.isArray(bench)&&bench.length===8,'MANAGER_LINEUP');
  const ids = [...starters,...bench];
@@ -218,6 +218,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
  if(manager?.phaseModel){
   m.input.phaseModel=manager.phaseModel;m.pins.phaseModel=manager.phaseModel;
   m.input.penaltyPlan={teamId:manager.teamId,choice:manager.penalty};
+  if(manager.redCardMode==='RED_20_MIN')m.input.redCardMode='RED_20_MIN';
  }
  const seniorId=id=>n.academy?.seniorSlots[id]??id;
  for(const team of m.input.teams){
@@ -251,7 +252,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
     // only if both allow that interval; otherwise choose a conservative lower bound.
     const modern=manager?.phaseModel===DUELS;
     const requested=manual?.minutes?.[manual.bench.indexOf(b.playerId)];
-    const automatic=modern&&requested===undefined&&(pos<=5||a.fatigue.RUNNING>.24||effective(b).carry>effective(a).carry);
+    const automatic=modern&&requested===undefined&&(pos<=5||a.fatigue.RUNNING>.22||a.fatigue.CONTACT>.24||effective(b).carry>effective(a).carry);
     if(cap<80||(modern?requested>0||automatic:pos===1)){
      const target=requested||((pos<=3?50:60)+pos%3*5);
      const at=modern&&cap>=80?Math.max(target,80-bc):Math.max(20,80-bc);

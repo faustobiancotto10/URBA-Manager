@@ -1,6 +1,6 @@
 import {moves,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
-import {CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -16,7 +16,7 @@ const nextTeam=(t,home,away)=>t===home?away:home;
 // The tracking samples are derived from the seed at report time, not stored.
 export function validateSpatialLog(input,pins,scope,events,{rosters,players,nominalShortfalls}){
   const {homeTeamId:home,awayTeamId:away}=pins;
-  const plan=input.penaltyPlan,waves=input.phaseModel===CONTINUITY_MODEL;
+  const plan=input.penaltyPlan,laws=input.phaseModel===LAWS_MODEL,waves=laws||input.phaseModel===CONTINUITY_MODEL;
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&['AUTO','GOAL','TOUCH','TAP'].includes(plan.choice),'PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&integer(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events),'SCOPE');
@@ -209,7 +209,9 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           Number.isFinite(p.height)&&p.height>=0&&Number.isFinite(p.distance)&&
           Math.abs(p.distance-distance(p.from,{x:right,y:35}))<.03&&Number.isFinite(p.angle)&&
           Math.abs(p.angle-Math.atan2(Math.abs(p.from.y-35),Math.abs(right-p.from.x))*180/Math.PI)<.04&&
-          p.success===(Math.abs(p.to.y-35)<2.8&&p.height>=3)&&after===null&&
+          (!laws||p.impact===prev.payload.impact&&[null,'SHORT','POST','BAR','BLOCK'].includes(p.impact)&&
+            (p.impact!=='BLOCK'||conversion&&teamOf(p.chargeId)===nextTeam(t,home,away)))&&
+          p.success===((!laws||!p.impact)&&Math.abs(p.to.y-35)<2.8&&p.height>=3)&&after===null&&
           prev?.type==='POSTS_KICK'&&prev.payload.kind===p.kind&&prev.payload.kickerId===p.kickerId&&
           same(prev.payload.from,p.from)&&same(prev.payload.to,p.to)&&prev.payload.height===p.height&&p.tick-prev.payload.tick===p.airMs/TICK_MS&&
           (conversion?before===null&&tryEvent&&tryEvent.teamId===t&&p.tryEventId===tryEvent.eventId&&

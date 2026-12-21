@@ -86,7 +86,9 @@ const labels={
 
 export function replayCue(report,index){
   const frame=report.frames[index],event=frame.events[0];
-  const title=event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
+  const contact={BAR:'Travesaño',POST:'Poste',SHORT:'Quedó corta',BLOCK:'Patada tapada'};
+  const title=event.type.endsWith('_ATTEMPT')&&!event.success?(contact[event.impact]??'Desviada'):
+    event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):
     event.type==='KICK_TOUCH'&&event.fifty?'50:22':
     event.type==='SKILL'?moves[event.move]?.label??'Evasión':

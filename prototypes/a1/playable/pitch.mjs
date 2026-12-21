@@ -122,7 +122,7 @@ function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
   return project;
 }
 
-function projectBall(sample,event,age,actors,project,scale){
+function projectBall(sample,event,age,actors,project,scale,heightScale){
   const {ball}=sample;
   const [x,y]=project(ball);
   const owner=actors.find(p=>p.runner.active&&!p.runner.id);
@@ -158,7 +158,7 @@ function projectBall(sample,event,age,actors,project,scale){
     }
   }
   const launch=kicks.has(event.type)&&age<.22?player(from):null;
-  const height=ball.height*scale*5;
+  const height=ball.height*heightScale;
   const u=clamp(age/.22,0,1);
   return {x:launch?mix(launch.boot[0],x,u):x,y:launch?mix(launch.boot[1],y-height,u):y-height,
     angle:ball.height>.2?age*6:.3,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
@@ -204,9 +204,32 @@ export function bindPitch(root,report,playerName){
     const release=next?.events[0].type==='CARRY'?report.frames[sample.index+2]:next;
     const until=release?.period===frame.period?(release.clockMs-sample.clockMs)/1000:Infinity;
     const forward=team=>(team===0)===(frame.period===1)?1:-1;
-    const project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view,W,H);
+    const playing=sample.playMs??sample.clockMs;
+    const before=next?.events[0];
+    const onTee=before?.type==='POSTS_KICK'&&before.kind!=='DROP'&&
+      playing>(frame.tick!=null?frame.tick*200:frame.clockMs)+5400;
+    const airborne=event.type==='POSTS_KICK';
+    const after=(event.type.endsWith('_ATTEMPT')||event.type==='SCORE'&&event.kind!=='TRY')&&
+      playing-(frame.tick!=null?frame.tick*200:frame.clockMs)<2350;
+    const inGoal=view!=='full'&&(onTee||airborne||after);
+    const kicking=onTee?next:airborne?frame:report.frames[sample.index-(event.type==='SCORE'?2:1)];
+    const shotDir=forward(report.teams.findIndex(t=>t.teamId===kicking?.events[0]?.teamId));
+    const goal=shotDir>0?100:0;
+    let project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view,W,H);
+    // Behind the kicker, the posts separate horizontally and the crossbar
+    // and ball use exactly the same metres-to-height conversion.
+    if(inGoal){
+      if(!camera.goal||onTee){
+        const at=sample.ball;
+        const depth=Math.abs(goal-at.x);
+        camera.goal={middle:(35+at.y)*.5,unit:Math.min(30,W/(Math.abs(at.y-35)+20),H/(depth*.58+18))};
+      }
+      const {middle,unit}=camera.goal;
+      project=p=>[W*.5+(p.y-middle)*unit*shotDir,H*.39+(goal-p.x)*shotDir*unit*.58];
+    }else camera.goal=null;
     priorView=view;
-    const scale=clamp(camera.unit*.078,.48,2.32);
+    const visualUnit=inGoal?camera.goal.unit:camera.unit;
+    const scale=clamp(visualUnit*.078,.48,2.32);
     const age=Math.max(0,((sample.playMs??sample.clockMs)-(frame.tick!=null?frame.tick*200:frame.clockMs))/1000);
     const holder=sample.dots.find(dot=>dot.active);
     const pressure=holder?sample.dots.filter(dot=>dot.key[0]!==holder.key[0]&&!dot.offside&&dot.hold!=='down')
@@ -246,7 +269,7 @@ export function bindPitch(root,report,playerName){
       }):null;
       const sidePass=partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
-      const pose=poseAt({heading,speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
+      const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
         model,sidePass,tuck,shield,slide:Number(slide),driveOff:clamp((speed-(prev?.speed??speed))/(dt*6||1),0,1),
         brake:clamp(((prev?.speed??speed)-speed)*.55,0,1)});
       const xy=project(runner);
@@ -254,7 +277,11 @@ export function bindPitch(root,report,playerName){
       return {id,model,team,runner,xy,pose,action,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).sort((a,b)=>a.runner.y-b.runner.y);
     field(c,project,W,H);
-    const ball=projectBall(sample,event,age,actors,project,scale);
+    const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
+    if(onTee&&sample.ball.height<.2){
+      fill(c,'#ff963c',ball.x-5*scale,ball.y-2*scale,10*scale,3*scale);
+      ball.angle=1.38;ball.y-=6*scale;ball.state='tee';
+    }
     const point=project(sample.ball);
     c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();
     for(const actor of actors){
@@ -275,14 +302,16 @@ export function bindPitch(root,report,playerName){
       drawBody(c,pose,model,kits[team],runner.number);
       c.restore();
     }
-    posts(c,project,0,camera.unit*.72);posts(c,project,100,camera.unit*.72);
+    const past=inGoal&&shotDir*(sample.ball.x-goal)>.02;
+    if(past)drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
+    posts(c,project,0,visualUnit*.72);posts(c,project,100,visualUnit*.72);
     if(grounding){
       // Keep the scoring hand visible through a congested goal-line finish.
       c.save();c.translate(...grounding.xy);c.scale(scale,scale);
       drawBody(c,grounding.pose,grounding.model,kits[grounding.team],grounding.runner.number);
       c.restore();
     }
-    drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
+    if(!past)drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
     const owner=actors.find(a=>a.runner.active);
     if(owner&&playerName&&view!=='full'){
       const label=owner.runner.number+'  '+playerName(owner.id);
@@ -292,6 +321,7 @@ export function bindPitch(root,report,playerName){
       fill(c,kits[owner.team].base,12,H-46,5,33);
       c.textAlign='left';c.fillStyle='white';c.fillText(label,24,H-23);
     }
+    canvas.dataset.model=report.phaseModel??"legacy";
     canvas.dataset.players=String(actors.length);
     canvas.dataset.action=event.type;
     canvas.dataset.ball=sample.ball.x.toFixed(2)+','+sample.ball.y.toFixed(2);

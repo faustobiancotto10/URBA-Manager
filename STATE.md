@@ -2,6 +2,8 @@
 
 ## Primera · continuidad sobre V4
 
+Primer corte v5. El registro v4 sigue disponible. Repetir phase-audit con 5 2. Se implementó la sincronización, canales y lectura del pod. En ocho partidos hubo 450 pases entre forwards y 347 pases detrás del pod. Revisar exceso de evasiones y ausencia de redobles completados. Siguen pendientes contacto, pie, movimiento y validación.
+
 Base publicada 53f025cf2e2f, rama corcho/continuidad-xv. En prototypes/a1 ejecutar `node --experimental-strip-types diagnostics/phase-audit.mjs 4 2` para repetir ocho partidos (dos encuentros por cuatro planes). V4 dio 2599 tackles, 71 quiebres registrados, 239 evasiones, 89 pescas, 105 penales (45 palos, 50 touch, 10 rápidos), 8 aciertos 50:22 en 25 intentos deliberados. Los 323 PULLBACK solo clasifican pase de forward a back por profundidad, sin comprobar el pod. La salida del ruck elige al 9 o al 10. Revisar relevo, sincronización, línea defensiva, pesca y pie, luego movimiento y prueba 1×. Conservar el registro de V4 al cambiar de modelo.
 
 ## Primera · motor XV v4

@@ -218,17 +218,21 @@ export function bindPitch(root,report,playerName){
     const kicking=onTee?next:airborne?frame:report.frames[sample.index-(event.type==='SCORE'?2:1)];
     const shotDir=forward(report.teams.findIndex(t=>t.teamId===kicking?.events[0]?.teamId));
     const goal=shotDir>0?100:0;
+    const strike=kicking?.events[0],shot=strike?.shot;
     let project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view,W,H);
     // Behind the kicker, the posts separate horizontally and the crossbar
     // and ball use exactly the same metres-to-height conversion.
     if(inGoal){
-      if(!camera.goal||onTee){
-        const at=sample.ball;
-        const depth=Math.abs(goal-at.x);
-        camera.goal={middle:(35+at.y)*.5,unit:Math.min(30,W/(Math.abs(at.y-35)+20),H*.45/((depth+4.9)*.58))};
-      }
-      const {middle,unit}=camera.goal;
-      project=p=>[W*.5+(p.y-middle)*unit*shotDir,H*.35+(goal-p.x)*shotDir*unit*.58];
+      const at=shot?.from??sample.ball;
+      const depth=Math.abs(goal-at.x);
+      const start=Math.min(30,W/(Math.abs(at.y-35)+20),H*.45/((depth+4.9)*.58));
+      const t=onTee?0:after?1:clamp((playing-kicking.tick*200)/(strike.airMs||1800),0,1);
+      const travel=t*t*(3-2*t);
+      const zoom=Math.min(W/22,H/21,start*1.85);
+      const middle=mix((35+at.y)*.5,35,travel);
+      const unit=mix(start,Math.max(start,zoom),travel);
+      camera.goal={middle,unit};
+      project=p=>[W*.5+(p.y-middle)*unit*shotDir,H*(.35+travel*.15)+(goal-p.x)*shotDir*unit*.58];
     }else camera.goal=null;
     priorView=view;
     const visualUnit=inGoal?camera.goal.unit:camera.unit;
@@ -318,6 +322,15 @@ export function bindPitch(root,report,playerName){
     const past=inGoal&&shotDir*(sample.ball.x-goal)>.02;
     if(past)drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale));
     posts(c,project,0,visualUnit*.72);posts(c,project,100,visualUnit*.72);
+    // A ball kicked from touch can cross outside, then appear BETWEEN the
+    // uprights on its way out. Briefly mark the actual plane crossing.
+    if(inGoal&&after&&shot&&!['BLOCK','SHORT'].includes(strike.impact)&&age<1.1){
+      const [x,y]=project(shot.to);
+      const made=event.type==='SCORE'||event.success;
+      c.save();c.globalAlpha=1-age/1.1;
+      c.strokeStyle=made?'#caff85':'#ff915e';c.lineWidth=3;
+      c.beginPath();c.arc(x,y-shot.height*visualUnit*.72,7+age*6,0,Math.PI*2);c.stroke();c.restore();
+    }
     if(grounding){
       // Keep the scoring hand visible through a congested goal-line finish.
       c.save();c.translate(...grounding.xy);c.scale(scale,scale);

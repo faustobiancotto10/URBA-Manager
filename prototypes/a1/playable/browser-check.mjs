@@ -252,7 +252,7 @@ try {
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
-    ['replay-toggle','replay-half','replay-end','report-back']);
+    ['replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
   const position=await t.evaluate("document.querySelector('.match-canvas').dataset.ball");

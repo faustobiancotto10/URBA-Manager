@@ -1,5 +1,11 @@
 # Memoria continua de Corcho
 
+## Pantalla completa en Chromium headless y ventaja/disciplina V7 — 2026-12-21
+
+- En Chromium `--headless=new` con múltiples pestañas abiertas vía CDP `/json/new`, una pestaña nueva arranca sin foco (`document.hasFocus() === false`) y `requestFullscreen()` rechaza con `TypeError: not granted` aunque `document.fullscreenEnabled === true` y se envíe `userGesture: true`. Llamar a `Page.bringToFront` en la pestaña activa antes del clic de cine y probar explícitamente los tres casos (nativo aceptado, nativo rechazado con `fullscreenEnabled: true` y `fullscreenEnabled: false`).
+- En V6 las ventajas de scrum fallaban 10/10 porque el infractor que perdía la pelota (`knockOn`) quedaba habilitado a <1,5 m y tackleaba al receptor rival en el tick siguiente (200 ms). Marcar `checked` y reacción al infractor que pierde la pelota y permitir continuidad tras el primer contacto en ventaja de penal elevó las ventajas cumplidas en la misma muestra de 12 partidos sin forzar frecuencias (scrum: 0/10 → 7/17; penal: 3/49 → 5/33 + 3 tries).
+- Dos corredores de frente suman 8–10 m/s de velocidad de cierre (`closing`); usar `closing > 7,7` como umbral de amarilla en `tackleRisk` disparaba tarjeta en casi todos los tackles altos (23 amarillas en 12 partidos, 6 en un solo partido). Separar penal simple, amarilla y roja con umbrales calibrados de cierre + cruce + falta de control redujo el exceso a 5 amarillas en 12 partidos.
+
 ## Sanciones y reproducción V6
 
 El índice de cada dorsal en el seguimiento se mantiene incluso durante una exclusión. Usar el bit de ausencia al interpolar y descontar el intervalo de exclusión de la exposición en la validación. La señal puede coexistir con PENALTY_DECISION en el mismo tick. Leer INFRINGEMENT en el evento previo. En cámara de conversión comprobar que el tee no caiga bajo los controles en horizontal.

@@ -21,21 +21,31 @@ export function referee(policy=amateur){
 
 // A late upright reach across a changing running line can go above the shoulder.
 // Use the relative closing velocity, not an independent foul roll per minute.
-export function tackleRisk(p,q,sign,cut,rand){
+export function tackleRisk(p,q,sign,cut,rand,v7=false){
   const closing=sign*(p.vx-q.vx);
   const crossing=Math.abs(p.vy-q.vy);
   if(closing<4.4||crossing<1.4||Math.abs(p.y-q.y)<.44)return null;
   const control=(q.profile.decisions+q.skill.defense)*.5-6*q.load;
   const late=crossing*.9+closing*.55+5-control;
-  if(late<=0||rand()>Math.min(.12,late*.013))return null;
+  if(late<=0||rand()>Math.min(v7?.10:.12,late*(v7?.011:.013)))return null;
   // Direct head contact at force, with mitigation for a sudden drop or cut.
+  if(v7){
+    const highForce=closing>10.6&&crossing>3.1&&late>4.6;
+    const mediumForce=closing>9.2&&crossing>2.3&&late>3.2;
+    const danger=highForce&&!cut?2:(highForce||mediumForce&&!cut)?1:0;
+    return {danger,closing:Math.round(closing*10),mitigation:!!cut};
+  }
   const highForce=closing>9.4&&crossing>3&&late>4;
   const danger=highForce&&!cut?2:highForce||closing>7.7&&!cut?1:0;
   return {danger,closing:Math.round(closing*10),mitigation:!!cut};
 }
 
 // Judgement thresholds in metres, deliberately not in seconds.
-export function advantageDecision(kind,gain,free,passing,stopped){
+export function advantageDecision(kind,gain,free,passing,stopped,v7=false){
+  if(v7){
+    if(kind==='SCRUM'?(gain>=5||free&&(passing&&gain>=0||gain>=2)):gain>=14||free&&gain>=9)return 'OVER';
+    return stopped?'RETURN':'PLAY';
+  }
   if(kind==='SCRUM'?(gain>=5||free&&(passing&&gain>=-2||gain>=1)):gain>=17||free&&gain>=10)return 'OVER';
   return stopped?'RETURN':'PLAY';
 }

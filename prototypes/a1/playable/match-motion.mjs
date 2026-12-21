@@ -325,16 +325,18 @@ export function prepareMotion(report,clip,previous){
 // A single path per half, sampled on the same clock as the teams. Reading it
 // does not consume the match RNG. Rewinding or skipping a clip preserves it.
 export function officiate(segments,frames,teams){
-  let half,prev,ref,flank,signal,expires,seen;
+  let half,prev,ref,flank,signal,expires,seen,assist,prevA;
   for(const clip of segments){
     if(!clip.samples)continue;
     if(clip.period!==half){
-      half=clip.period;prev=null;ref={x:49,y:29,vx:0,vy:0};
+      half=clip.period;prev=null;prevA=null;ref={x:49,y:29,vx:0,vy:0};
+      assist=[{x:50,y:-1.2,signal:null},{x:50,y:71.2,signal:null}];
       flank=-1;signal=null;seen=-1;
     }
+    clip.assistants=[];
     clip.officials=clip.samples.map(row=>{
       const [i,x,y,,rx,ry,ms]=row;
-      if(prev&&ms===prev.ms&&ms<2400000)return prev;
+      if(prev&&ms===prev.ms&&ms<2400000){clip.assistants.push(prevA);return prev;}
       const frame=frames[i],e=frame.events[0];
       const sign=(teams[0].teamId===(frame.teamId??e.teamId))===(half===1)?1:-1;
       if(i!==seen){
@@ -342,7 +344,7 @@ export function officiate(segments,frames,teams){
         const call=e.type==='PENALTY_DECISION'?frames[i-1]?.events[0]:e;
         if(e.type==='ADVANTAGE'){
           signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
-        }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||e.reason==='KNOCK_ON'||e.type==='SCORE'){
+        }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||['KNOCK_ON','FORWARD_PASS'].includes(e.reason)||e.type==='SCORE'){
           signal=call?.card??(call?.type==='INFRINGEMENT'?'PENALTY':e.kind==='TRY'?'TRY':e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM');
           expires=ms+(call?.card?3500:2100);
         }
@@ -368,6 +370,16 @@ export function officiate(segments,frames,teams){
       const step=Math.min(1,1.42/(Math.hypot(ax,ay)||1));
       ref.vx+=ax*step;ref.vy+=ay*step;
       ref.x=clamp(ref.x+ref.vx*.2,0,100);ref.y=clamp(ref.y+ref.vy*.2,0,70);
+      const goalFlag=signal==='GOAL'||signal==='TRY';
+      const touchFlag=signal==='TOUCH'||e.reason==='CARRIER_TOUCH';
+      assist=assist.map((a,idx)=>{
+        const targetX=clamp(x+(idx?2:-2),0,100);
+        const nx=a.x+clamp(targetX-a.x,-1.5,1.5);
+        const flag=goalFlag||(touchFlag&&(idx===0?y<35:y>=35));
+        return {x:nx,y:idx?71.2:-1.2,signal:flag?'FLAG_UP':null};
+      });
+      prevA=assist.map(a=>({...a}));
+      clip.assistants.push(prevA);
       return prev={ms,x:ref.x,y:ref.y,signal,sign};
     });
   }
@@ -388,7 +400,9 @@ export function motionAt(motion,seconds){
     const position=mix(p1,p2,curve)+v1*t*(t-1)*(t-1)+v2*t*t*(t-1);
     return clamp(position,Math.min(p1,p2),Math.max(p1,p2));
   };
-  return {...a,official:a.official?between(a.official,b.official):null,playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
+  return {...a,official:a.official?between(a.official,b.official):null,
+    assistants:a.assistants&&b.assistants?a.assistants.map((item,idx)=>between(item,b.assistants[idx])):null,
+    playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
     dots:a.dots.map((dot,index)=>{
       if(!motion.step)return between(dot,b.dots[index]);
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
@@ -406,7 +420,7 @@ export function trackedMotion(clip){
   const samples=clip.samples.map((row,i)=>{
     if(row.length>97)shirts=row.slice(97);
     const [index,x,y,height,ruckX,ruckY,clockMs]=row;
-    return {index,official:clip.officials?.[i],clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+    return {index,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
         absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,

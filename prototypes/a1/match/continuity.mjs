@@ -151,7 +151,7 @@ export function markChannels(plan,line,centres,threats,ref){
 
 // The first player on feet may lift before the ruck forms. A subsequent
 // cleaner can dislodge him. No second lottery once the ball is secured.
-export function readContest(c,cleaners,guards,tick,sign){
+export function readContest(c,cleaners,guards,tick,sign,v7=false){
   const [g]=guards;
   const {mark,p}=c;
   if(cleaners.length)c.firstClean??=tick;
@@ -163,6 +163,7 @@ export function readContest(c,cleaners,guards,tick,sign){
     const decision=g.profile.decisions-g.load*6;
     if(c.formed||c.firstClean<=tick){
       c.settled=true;
+      if(v7&&c.formed&&Math.abs(g.y-mark.y)>1.08&&sign*(g.x-mark.x)<.4&&speed>2.6&&decision<11)return 'SIDE_ENTRY';
       if(c.formed&&tick-c.firstClean>=2&&speed>3.4&&decision<10&&g.profile.flair>14)return 'LATE_HANDS';
       return;
     }
@@ -187,7 +188,7 @@ export function readContest(c,cleaners,guards,tick,sign){
   }
 }
 
-export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,history}){
+export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,history,v7=false}){
   const depth=100-progress(point.x,sign),offset=Math.abs(35-point.y);
   const range=Math.hypot(depth,offset),angle=Math.atan2(offset,depth);
   const probability=clamp(.66+kicker.skill.goalKicking*.032-range*.012-angle*.26,.1,.91);
@@ -195,11 +196,12 @@ export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,
   const pack=team=>team.filter(p=>p.slot<=8).reduce((n,p)=>n+p.skill.ruck*(1-p.load*.4),0)/8;
   const advantage=pack(attack)-pack(defence);
   const posts=depth>45||range>31+kicker.skill.goalKicking*1.18?-Infinity:
+    v7?probability*3.55+(Math.abs(score)<=7?.42:0)+(closing&&score>=-3&&score<=0?1.4:0)-(needTry?3.2:0):
     probability*3+(closing&&score>=-3&&score<=0?1.4:0)- (needTry?3:0);
   const corner=Math.max(0,depth-30);
-  const touch=.87+tactic.kickBias*.52+clamp((22-corner)*.026,-.1,.56)+
+  const touch=(v7?.62:.87)+tactic.kickBias*.52+clamp((22-corner)*.026,-.1,.56)+
     (history.lines+2)/(history.throws+3)*.48+clamp(history.drive*.12,-.35,.5)-(depth<12?.5:0);
-  const scrum=depth<=14?1.25+advantage*.30+tactic.carryBias+.48*(depth<8)+(needTry?.44:0):-Infinity;
+  const scrum=depth<=(v7?12:14)?(v7?1.42:1.25)+advantage*(v7?.34:.30)+tactic.carryBias*(v7?.9:1)+.48*(depth<8)+(needTry?.44:0):-Infinity;
   const defenders=defence.filter(p=>distance(p,point)<10&&sign*(p.x-point.x)>1);
   const support=attack.filter(p=>distance(p,point)<8&&p.down<=history.tick);
   const tap=depth<32?.88+tactic.pace+.24*(support.length-defenders.length)+(depth<8?.55:0):-Infinity;

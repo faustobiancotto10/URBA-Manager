@@ -79,3 +79,14 @@ test('Orientación del pie y alternativas de lineout en los dos sentidos',()=>{
   }
   assert.equal(seen.size,7);
 });
+
+import {readFileSync} from 'node:fs';
+test('Los tres servidores locales sirven todos los módulos importados por match/spatial.mjs',()=>{
+  const spatial=readFileSync(new URL('./match/spatial.mjs',import.meta.url),'utf8');
+  const needed=[...spatial.matchAll(/from '\.\/([a-z0-9-]+\.mjs)'/g)].map(m=>'/match/'+m[1]);
+  assert.ok(needed.includes('/match/set-play.mjs')&&needed.includes('/match/duels.mjs'));
+  for(const file of ['./playable/server.mjs','./career/browser-check.mjs','./integration/browser-check.mjs']){
+    const src=readFileSync(new URL(file,import.meta.url),'utf8');
+    for(const mod of needed)assert.ok(src.includes(mod),`${file} missing ${mod}`);
+  }
+});

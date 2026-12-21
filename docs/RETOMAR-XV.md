@@ -1,7 +1,7 @@
 # Corcho · retomar acá
 
-Ver primero [la revisión V9 de Primera](XV-V9.md) y el [PR 33](https://github.com/faustobiancotto10/URBA-Manager/pull/33). V7 y V8 ya se integraron. La información de V6 y V7 de abajo es histórica.
-Leer AGENTS.md, CORCHO.md, STATE.md y MEMORY.md de la rama vigente. Un solo escritor. Objetivo exclusivo de esta etapa, calidad de partido XV de Primera. Conservar carrera, IndexedDB, clubes, fixture y planteles. No subir el video personal del usuario. Las capturas de docs/xv son del propio Canvas.
+**V11 activa en `corcho/xv-v11` ([PR #35](https://github.com/faustobiancotto10/URBA-Manager/pull/35) contra `corcho/playable-consolidation` `1323c0b`)**: leer primero [el mandato integral V11](MANDATO-V11.md), [la matriz de aceptación](XV-V11-MATRIZ.md) y [la bitácora técnica V11](XV-V11.md). V7, V8, V9 y V10 ya se integraron; las notas inferiores de V6–V9 son históricas.
+Leer AGENTS.md, CORCHO.md, START.md, STATE.md y MEMORY.md de la rama vigente. Un solo escritor. Objetivo de esta etapa: finalización integral, profundización deportiva y validación de Primera XV V11. Conservar carrera, IndexedDB, clubes, fixture, planteles y hashes V3–V10. No subir referencias privadas del usuario. Las capturas de `docs/xv/` son del propio Canvas.
 
 ## Estado de entrega y primer paso
 

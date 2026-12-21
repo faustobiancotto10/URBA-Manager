@@ -51,6 +51,24 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
   if(r.job==='half')return run('TRAIL',ref.x-sign*3.1,ref.y-way*2.3,.93);
   // A back coming from depth can straighten on the inside shoulder of the
   // pivot. Offer a flat target before the passer commits to the loop.
+  if(plan.tempo&&lead?.slot>=10&&lead!==p&&gap<16&&depth>-.65&&gain<12){
+    const outside=way*(p.y-ref.y);
+    const layer=lead.slot===10||lead.slot===12||head?.job==='pivot';
+    const tracking=wave.defenders.filter(d=>mobile(d,tick)&&sign*(d.x-ref.x)>0&&
+      sign*(d.x-ref.x)<10&&Math.abs(d.y-ref.y)<10);
+    const drift=tracking.reduce((v,d)=>v+way*d.vy,0);
+    if(layer&&r.job==='unders'&&outside>1.3)
+      return run('CUT',ref.x+sign*3.5,ref.y+way*(drift>1?-1.3:2.8),.98);
+    const runner=[11,14,15].includes(p.slot);
+    const screen=[...roles].some(([a,role])=>role.job==='unders'&&a!==lead&&
+      !plan.bound.has(a)&&way*(a.y-ref.y)>1&&way*(a.y-ref.y)<9&&sign*(a.x-p.x)>1.2);
+    if(layer&&screen&&outside>3&&['strike','sweep'].includes(r.job)&&drift<4)
+      return run('BACK_DOOR',ref.x-sign*(depth>5?1.9:3.4),ref.y+way*9.6,.86);
+    if(runner&&gap>3&&depth>1.2&&gap<12.5&&(drift>1||!screen||outside<0)){
+      const shoulder=ref.y+Math.sign(p.y-ref.y)*2.5;
+      return run('TRAIL_IN',ref.x+sign*3.2,shoulder,.99);
+    }
+  }
   if((head?.job==='pivot'||head?.job==='sweep')&&r.job==='unders'&&gap<11){
     const depthAtCatch=clamp(sign*p.vx*.45+.85,1.4,3.5);
     return run('CUT',ref.x+sign*(depth>depthAtCatch?2:-depthAtCatch),ref.y+way*3.7,.89);
@@ -111,6 +129,14 @@ export function connection(plan,p,q,to,defence){
     const width=wave.tactic.width;
     const outlet=defence.some(d=>sign*(d.x-p.x)>0&&sign*(d.x-p.x)<7&&Math.abs(d.y-to.y)<2.7);
     return link('BEHIND',-1.6+width*2+Math.min(2,pressure.length)*1.2-(outlet?1.65:0)-(progress(p.x,sign)<22?2:0));
+  }
+  if(plan.tempo){
+    const task=plan.routes.get(q)?.task;
+    if(task==='TRAIL_IN')return link('ANGLE',dx<4.4&&Math.abs(dy)<9?4.8:1.2);
+    if(task==='BACK_DOOR'){
+      const bite=defence.some(d=>sign*(d.x-p.x)>0&&sign*(d.x-p.x)<7&&way*(d.y-p.y)>1&&way*(d.y-p.y)<6);
+      return link('BEHIND',bite?7.4:2.8);
+    }
   }
   if(plan.routes.get(q)?.task==='CUT')return link('ANGLE',dx<2.8&&Math.abs(dy)<7?5.6:1.35);
   if(p.slot===9&&b.job==='pivot'&&wave.tactic.width>.5&&dx<7){
@@ -209,7 +235,8 @@ export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,
   // Protect the option of a late winning kick. Prefer a five-metre throw otherwise.
   const mustScore=closing&&score>=-3&&score<=0;
   const wide=v9?clamp((offset-14)/16,0,1)*(.62+angle*.78)*(mustScore?.24:1):0;
-  const lineValue=v9&&offset>18&&depth<=33?.42*(history.lines+2)/(history.throws+3):0;
+  const lineValue=v9&&depth<=33&&!mustScore?
+    (.24+(offset>18?.42:0)+tactic.carryBias*.35)*(history.lines+2)/(history.throws+3):0;
   return Object.entries({GOAL:posts-wide,TOUCH:touch+lineValue,SCRUM:scrum,TAP:tap}).sort((a,b)=>b[1]-a[1])[0][0];
 }
 

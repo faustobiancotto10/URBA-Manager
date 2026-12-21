@@ -1,13 +1,8 @@
 # Estado actual — 2026-12-20
 
-## Primera · continuidad sobre V4
-Cuarto corte. Cambios de ángulo y tap con repliegue. Probado con node --experimental-strip-types --test continuity.test.mjs (5 aprobadas). En 20 cruces se completó un solo redoble. Revisar la defensa de los corredores que cortan y la frecuencia de elecciones al touch. Comparar con diagnostics/phase-audit.mjs 4 5 y 5 5. Pendientes regresión completa y publicación.
-Tercer corte. Rasgos físicos deterministas, reacción al tackle y postura de carrera. La muestra de 20 partidos (5 5) dio 12 intentos de 50:22, 4 aciertos, 202 quiebres y 181 tries. Revisar si el movimiento iniciado con el rival ya superado se cuenta como evasión. El redoble queda profundo por la velocidad del receptor. Prueba 1× en curso.
-Segundo corte v5. La pesca lee la llegada antes de formarse el ruck. Hay penales en ambos sentidos y decisiones automáticas de scrum, palos, touch o tap. El 50:22 lee alcance y cobertura. En ocho partidos de desarrollo hubo 2 intentos deliberados y 2 aciertos, 61 quiebres y 153 penales. Revisar casos más amplios, redobles y presentación visual antes de integrar. Último corte arriba.
+## Primera · continuidad V5
 
-Primer corte v5. El registro v4 sigue disponible. Repetir phase-audit con 5 2. Se implementó la sincronización, canales y lectura del pod. En ocho partidos hubo 450 pases entre forwards y 347 pases detrás del pod. Revisar exceso de evasiones y ausencia de redobles completados. Siguen pendientes contacto, pie, movimiento y validación.
-
-Base publicada 53f025cf2e2f, rama corcho/continuidad-xv. En prototypes/a1 ejecutar `node --experimental-strip-types diagnostics/phase-audit.mjs 4 2` para repetir ocho partidos (dos encuentros por cuatro planes). V4 dio 2599 tackles, 71 quiebres registrados, 239 evasiones, 89 pescas, 105 penales (45 palos, 50 touch, 10 rápidos), 8 aciertos 50:22 en 25 intentos deliberados. Los 323 PULLBACK solo clasifican pase de forward a back por profundidad, sin comprobar el pod. La salida del ruck elige al 9 o al 10. Revisar relevo, sincronización, línea defensiva, pesca y pie, luego movimiento y prueba 1×. Conservar el registro de V4 al cambiar de modelo.
+Base V4 publicada 53f025cf2e2f. Rama corcho/continuidad-xv, motor en 58023176553d7a8a98010d93d7a07a6841d08449. [Mediciones, criterios, evidencia en movimiento y pendientes](docs/MOTOR-XV-V5.md). En prototypes/a1 correr diagnostics/phase-audit.mjs con 4 5 y 5 5 y luego diagnostics/depth.mjs usando Node 22.16.0 con --experimental-strip-types. Verificar el último PR de esta rama y el SHA de Pages antes de retomar. Priorizar redobles en profundidad, tiempos de reciclaje, cobertura y decisiones de penal.
 
 ## Primera · motor XV v4
 

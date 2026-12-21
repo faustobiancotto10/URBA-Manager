@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Medir el receptor y la línea exterior por separado
+
+En una recepción del 9 no basta con medir la velocidad del destinatario. Leer también la posición de cada exterior en el mismo tick. En V4 casi todos los destinatarios avanzaban aunque el 7,2 % de los exteriores habilitados de la muestra ya estaban adelantados. Distinguir el patrón nominal de una conexión recibida. Conservar la prueba de hash de la versión previa y servir las dependencias del motor en los tres servidores de navegador. Ver [V5](docs/MOTOR-XV-V5.md).
+
 ## Separar el impulso de contacto del desplazamiento libre
 
 La velocidad libre después de sujetar permitía ganar varios metros incluso al perder el contacto. Verificar la trayectoria relativa entre muestras y medir la fase completa, incluida la salida y los apoyos. Para la congestión frente al ingoal reproducir fixture 14, semilla decimal 826, tactical-samples, Territorio. Comprobar alcance inmediato y pelota arriba además de la posición del portador. Ver [v4](docs/MOTOR-XV-V4.md).

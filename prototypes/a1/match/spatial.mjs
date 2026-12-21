@@ -1069,7 +1069,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }else{
       for(const p of own(side)){
         const behind=collective?6+(p.slot*7%11)*.86:4;
-        const width=collective?lanes[p.slot]*.68+((p.slot*13)%63+3)*.32:lanes[p.slot];
+        const width=laws?4+(p.slot-1)*4.4:collective?lanes[p.slot]*.68+((p.slot*13)%63+3)*.32:lanes[p.slot];
         send(p,pitch(where.x-sign*behind,width),.68);
       }
       if(laws&&kind==='CONVERSION'){

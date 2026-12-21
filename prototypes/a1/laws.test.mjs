@@ -26,3 +26,27 @@ test('V6 confirms the same chronology with or without a playback track',async()=
   assert.equal(result.events.filter(e=>e.payload.kind==='TRY').length,result.events.filter(e=>e.type==='CONVERSION_ATTEMPT').length);
   assert.ok(result.segments.some(s=>s.samples.some(r=>r[1]>100||r[1]<0)));
 });
+
+import {plantFeet,buildAthlete,poseAt} from './playable/athlete.mjs';
+test('stance locks to the pitch while the hip advances and the other foot travels',()=>{
+  for(const speed of [1.4,3.6,7.9]){
+    let prior,locked=0;
+    const model=buildAthlete('runner',7);
+    for(let i=0;i<150;i++){
+      const steps=plantFeet(prior,i*speed/60,0,0,1/60,model);
+      const pose=poseAt({steps,heading:0,speed,model,stride:steps.phase*Math.PI*2,action:'RUN',age:0});
+      for(const [j,f] of steps.feet.entries()){
+        const old=prior?.feet[j];
+        const limb=pose.limbs[j];
+        assert.ok([...limb.knee,...limb.toe].every(Number.isFinite));
+        if(i>1&&f.contact&&old?.contact){
+          locked++;
+          assert.equal(f.x,old.x);
+          assert.ok(Math.abs(steps.x+limb.toe[0]/12.82-old.x)<1e-6);
+        }
+      }
+      prior=steps;
+    }
+    assert.ok(locked>55);
+  }
+});

@@ -1,5 +1,5 @@
 import {clubMedia} from './club-media.mjs';
-import {buildAthlete,uniform,drawBody,drawBall,poseAt} from './athlete.mjs';
+import {buildAthlete,uniform,drawBody,drawBall,plantFeet,poseAt} from './athlete.mjs';
 
 const W=960,H=560;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -222,10 +222,10 @@ export function bindPitch(root,report,playerName){
       if(!camera.goal||onTee){
         const at=sample.ball;
         const depth=Math.abs(goal-at.x);
-        camera.goal={middle:(35+at.y)*.5,unit:Math.min(30,W/(Math.abs(at.y-35)+20),H/(depth*.58+18))};
+        camera.goal={middle:(35+at.y)*.5,unit:Math.min(30,W/(Math.abs(at.y-35)+20),H*.45/((depth+4.9)*.58))};
       }
       const {middle,unit}=camera.goal;
-      project=p=>[W*.5+(p.y-middle)*unit*shotDir,H*.39+(goal-p.x)*shotDir*unit*.58];
+      project=p=>[W*.5+(p.y-middle)*unit*shotDir,H*.35+(goal-p.x)*shotDir*unit*.58];
     }else camera.goal=null;
     priorView=view;
     const visualUnit=inGoal?camera.goal.unit:camera.unit;
@@ -245,12 +245,14 @@ export function bindPitch(root,report,playerName){
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
       const set=['maul','ruck','drive','scrum','lineout','lift'].includes(runner.hold);
       const slide=side>=0&&team!==side&&!set&&speed<4.1&&Math.abs(dy)>Math.abs(dx)*1.4&&speed>.6;
-      const desired=slide?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
+      const retreat=!set&&side>=0&&team!==side&&speed<3.6&&dx*forward(team)<-.015*dt;
+      const desired=slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       const heading=facing+turn*Math.min(1,dt*9);
-      const stride=(prev?.stride??slot*.67)+dist*clamp(3.24-speed*.205,1.65,3.1)/model.stride;
+      const steps=plantFeet(prev?.steps,runner.x,runner.y,heading,dt,model,(slot*.618)%1);
+      const stride=steps.phase*Math.PI*2;
       let action=actionFor(event,prior,id,age,runner);
       const reacting=runner.reaction&&runner.hold!=='drive';
       const reactionStart=reacting&&prev?.reaction===runner.reaction?prev.reactionStart:clock;
@@ -262,7 +264,13 @@ export function bindPitch(root,report,playerName){
       const away=pressure?Math.sign((runner.y-pressure.y)*Math.cos(heading)-(runner.x-pressure.x)*Math.sin(heading)):0;
       const hand=gap<5&&away?away:prev?.hand||1;
       const tuck=mix(prev?.tuck??0,carry?hand:0,clamp(dt*(ready?14:6),0,1));
-      tracks.set(id,{x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
+      const grounded=['DOWN','TRY','FALL'].includes(action);
+      const previous=prev?.lower??(action==='DOWN'?1:0);
+      const lower=clamp(previous+(grounded?3.65:-2.65)*dt,0,1);
+      const target=release?.events[0];
+      const offering=target&&passes.has(target.type)&&target.actorIds[1]===id&&until<.65||passes.has(event.type)&&event.actorIds[1]===id;
+      const offer=mix(prev?.offer??0,Number(offering),Math.min(1,dt*10));
+      tracks.set(id,{steps,lower,offer,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
       const partner=action==='PASS'?sample.dots.find(dot=>{
         const [s]=dot.key.split('-');
         return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];
@@ -270,12 +278,12 @@ export function bindPitch(root,report,playerName){
       const sidePass=partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        model,sidePass,tuck,shield,slide:Number(slide),driveOff:clamp((speed-(prev?.speed??speed))/(dt*6||1),0,1),
+        model,steps,lower,offer,bank:clamp(turn*speed,-1.55,1.55),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp((speed-(prev?.speed??speed))/(dt*6||1),0,1),
         brake:clamp(((prev?.speed??speed)-speed)*.55,0,1)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
       return {id,model,team,runner,xy,pose,action,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
-    }).sort((a,b)=>a.runner.y-b.runner.y);
+    }).sort((a,b)=>a.xy[1]-b.xy[1]);
     field(c,project,W,H);
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
     if(onTee&&sample.ball.height<.2){

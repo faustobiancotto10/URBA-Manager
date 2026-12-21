@@ -64,8 +64,8 @@ const v8Ranges={
   BODY_FEINT:[1.95,3.55],DUMMY_PASS:[2.0,3.65],GOOSE_STEP:[2.25,4.1],DOUBLE_STEP:[2.25,4.05]
 };
 
-export function selectFootwork(profile,{gap,support,load,lateral,random,v8=false}){
-  const chance=limit(.15+profile.flair*.012+(profile.decisions-10)*.005+Math.max(0,lateral)*.015-load*.24,.08,.62);
+export function selectFootwork(profile,{gap,support,load,lateral,random,v8=false,wing=false}){
+  const chance=limit(.15+(wing?.15:0)+profile.flair*.012+(profile.decisions-10)*.005+Math.max(0,lateral)*.015-load*.24,.08,.62);
   if(random[0]>=chance)return null;
   if(v8){
     const candidates=Object.entries(moves).filter(([name,move])=>{
@@ -83,7 +83,7 @@ export function selectFootwork(profile,{gap,support,load,lateral,random,v8=false
         name==='SWERVE'?.78+space*.09:
         name==='BODY_FEINT'?1.0+flair*.05:
         name==='DUMMY_PASS'?.88:.82;
-      return {name,move,weight:base};
+      return {name,move,weight:wing&&name==='SWERVE'?base*.25:base};
     });
     let draw=random[1]*ranked.reduce((total,item)=>total+item.weight,0);
     return (ranked.find(item=>(draw-=item.weight)<=0)??ranked.at(-1)).name;

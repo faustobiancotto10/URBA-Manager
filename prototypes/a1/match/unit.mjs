@@ -143,13 +143,21 @@ export function contactDrive(p,q,sign,dominant){
   return {metres,ticks:Math.ceil(3+Math.abs(metres)*1.6)};
 }
 
-export function formationTarget(kind,p,mark,taking){
+export function formationTarget(kind,p,mark,taking,tempo=false){
   const {x,y}=mark,side=y<35?1:-1,n=p.slot;
   if(kind==='SCRUM'){
     if(n===9)return pitch(x-taking*.45,y+side*3.4);
     const row=n<=3?0:n<=7?1:2;
     const channel=[0,-1,0,1,-.52,.52,-1.55,1.55,0][n];
     if(n<=8)return pitch(x-taking*(.66+1.24*row),y+channel*1.29);
+    if(tempo){
+      const room=side>0?70-y:y;
+      const wide=side>0?14:11;
+      const [offset,depth]=n===10?[9.2,9.8]:n===12?[15.5,11.7]:
+        n===13?[Math.min(room-10,23),13.6]:n===15?[17.8,17.5]:
+        n===wide?[room-3,14]:[-Math.min(11,67-room),9.4];
+      return pitch(x-taking*depth,y+side*offset);
+    }
   }else{
     if(n===2)return pitch(x-taking*.75,y+side*1.5);
     if(n===9)return pitch(x-taking*4,y+side*8);

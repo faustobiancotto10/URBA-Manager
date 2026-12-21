@@ -217,3 +217,23 @@ test('sidestep directionality, acceleration burst lean, and goose-step lift are 
   assert.ok(gooseHang.lift>6&&gooseHang.neck[0]<0,'goose-step hitch suspends body upright/back');
   assert.ok(gooseBurst.lift<2&&gooseBurst.burst>.6&&gooseBurst.neck[0]>gooseHang.neck[0]+6,'goose-step burst pitches sharply forward');
 });
+
+test('fast playback cannot drag a boot through multiple skipped stance cycles',()=>{
+  const model=buildAthlete('fast',14), speed=8;
+  let prior,x=0;
+  const cycle=model.stride*(1.15+.36*speed);
+  for(const dt of [1/60,8/60,8/30,cycle/speed,1.4,5]){
+    for(let i=0;i<80;i++){
+      x+=speed*dt;
+      const steps=plantFeet(prior,x,1,0,dt,model,.73);
+      const pose=poseAt({steps,heading:0,speed,model,stride:steps.phase*2*Math.PI,action:'RUN',age:0});
+      for(const f of steps.feet)assert.ok(Math.hypot(f.x-x,f.y-1)<1.55);
+      for(const l of pose.limbs)assert.ok(Math.hypot(...l.toe)<18);
+      prior=steps;
+    }
+  }
+});
+test('V8 archive reproduces its published event history',async()=>{
+  assert.equal((await simulateMatch(scenario(0,'territory',8))).logHash,
+    '1ba395e5325ddeee7d81098486fba6a7906dbed26aa2bf546edb2008ef18706f');
+});

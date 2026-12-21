@@ -8,7 +8,7 @@ const available=(p,tick)=>p.down<=tick&&!p.offside&&p.checked<=tick;
 const byChannel=(a,b)=>a.y-b.y||a.slot-b.slot;
 const metres=(x,y)=>({x,y:clamp(y,2,68)});
 const sideWidth=(y,way)=>way>0?70-y:y;
-export function planPhase(attack,defence,mark,sign,tactic,tick,previous){
+export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=false){
   const open=mark.y<35?1:-1;
   function assess(way){
     const width=sideWidth(mark.y,way);
@@ -19,7 +19,9 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous){
     return Math.min(40,width)*(.035+tactic.width*.05)+support*.56-markers*.79+
       (previous?.way===way?.35:0);
   }
-  const way=assess(-open)>assess(open)?-open:open;
+  const short=sideWidth(mark.y,-open);
+  const premium=tempo?clamp((26-short)*.15,0,2.6):0;
+  const way=assess(-open)>assess(open)+premium?-open:open;
   const room=sideWidth(mark.y,way),wide=tactic.width>.65&&room>25;
   const roles=new Map();
   const assign=(p,job,y,depth,delay=0,angle=0)=>p&&roles.set(p,{job,y:clamp(y,2.5,67.5),depth,delay,angle});
@@ -69,7 +71,17 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous){
       assign(p,wrap?'wrap':'blind',lane(wrap?3:-8),wrap?9:5.6,wrap?4:1,way*(wrap?4:-1));
     }
   }
-  return {way,roles,mark:{x:mark.x,y:mark.y},shape:wide?'2-4-2':'1-3-3-1',sign,
+  if(tempo){
+    // Reserve a post and width on the blind side. Reload the surplus through
+    // the inside shoulder instead of parking two pods against the sideline.
+    const blind=[...roles].filter(([p,r])=>available(p,tick)&&open*(r.y-mark.y)<-1)
+      .sort(([a],[b])=>Math.abs(a.y-mark.y)-Math.abs(b.y-mark.y));
+    const budget=Math.max(1,Math.floor(short/6))+(way===open?0:1);
+    blind.slice(budget).forEach(([,r],i)=>{
+      r.y=lane((way===open?1:-1)*(5+i*5));r.depth=5.5+i*.9;r.angle=open*2;
+    });
+  }
+  return {tempo,way,roles,mark:{x:mark.x,y:mark.y},shape:wide?'2-4-2':'1-3-3-1',sign,
     front:mark.x,released:null,readAt:tick,press:null,cover:null,defence:new Map()};
 }
 
@@ -112,7 +124,14 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   const remaining=100-progress(ref.x,sign);
   // Avoid swapping the two backfield wings on every crossing of midfield.
   if(!plan.deepWing||ref.y<26||ref.y>44)plan.deepWing=ref.y<35?14:11;
-  const deep=ready.filter(p=>p.slot===15||p.slot===plan.deepWing||plan.routes&&p.slot===9&&remaining>9);
+  const overload=flank=>{
+    const ahead=p=>flank*(p.y+p.vy*.55-ref.y)>4&&Math.abs(p.x-ref.x)<17;
+    const runners=attack.filter(a=>available(a,tick)&&!plan.bound.has(a)&&ahead(a)&&sign*(a.x-ref.x)<2).length;
+    return runners-ready.filter(a=>a.slot!==15&&a.slot!==plan.deepWing&&a.slot!==9&&ahead(a)).length;
+  };
+  const left=plan.tempo?overload(-1):0,right=plan.tempo?overload(1):0;
+  const fold=right>left&&right>0?1:left>0?-1:0;
+  const deep=ready.filter(p=>p.slot===15||p.slot===plan.deepWing||!fold&&plan.routes&&p.slot===9&&remaining>9);
   const line=ready.filter(p=>!deep.includes(p)).sort(byChannel);
   const threats=attack.filter(p=>available(p,tick)&&sign*(p.x-ref.x)<2&&Math.abs(p.x-ref.x)<15).sort(byChannel);
   const roles=new Map();
@@ -123,7 +142,10 @@ function organiseLine(plan,group,attack,ref,tick,guard){
     const rank=(i+.5)/line.length;
     const receiver=threats[Math.floor(rank*threats.length)];
     const y=low+(high-low)*rank;
-    centres.push(receiver?y+clamp((receiver.y-y)*.45,-2,2):y);
+    const shift=fold*clamp(Math.max(left,right)*2,0,6);
+    const aim=receiver?receiver.y+(plan.tempo?receiver.vy*.55:0):y;
+    const match=plan.tempo?clamp((aim-y)*.56,-5,5):clamp((aim-y)*.45,-2,2);
+    centres.push(clamp(y+match+shift,1.5,68.5));
   }
   if(plan.routes){
     // Hold the same shoulder through successive reads. Only hand over a

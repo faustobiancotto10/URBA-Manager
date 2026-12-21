@@ -257,6 +257,8 @@ try {
     ['replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
+  await t.fill('#replay-speed','8');
+  assert.equal(await t.evaluate("document.querySelector('#replay-speed').value"),'8');
   const position=await t.evaluate("document.querySelector('.match-canvas').dataset.ball");
   await t.wait("document.querySelector('.match-canvas').dataset.ball!=="+JSON.stringify(position));
   await t.action('replay-toggle');
@@ -268,7 +270,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v8');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v9');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){

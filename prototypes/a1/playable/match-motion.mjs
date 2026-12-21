@@ -408,7 +408,10 @@ export function motionAt(motion,seconds){
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
       if(dot.absent!==end.absent)return dot;
       if(dot.number!==end.number)return between(dot,end);
-      return {...dot,x:smooth(prior.x,dot.x,end.x,after.x),y:smooth(prior.y,dot.y,end.y,after.y)};
+      // A director cut may skip whole strides. Expose the local velocity
+      // independently of how many frames have actually been painted.
+      return {...dot,vx:(end.x-dot.x)/step,vy:(end.y-dot.y)/step,
+        x:smooth(prior.x,dot.x,end.x,after.x),y:smooth(prior.y,dot.y,end.y,after.y)};
     })};
 }
 
@@ -423,7 +426,7 @@ export function trackedMotion(clip){
     return {index,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
-        absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
+        power:!!(flags&32768),counter:!!(flags&16384),absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
         offside:!!(flags&2),hold:flags&1?'down':flags&256?'lift':flags&128?'drive':flags&64?'maul':flags&32?'ruck':flags&16?'scrum':flags&8?'lineout':null};
     })};
   });

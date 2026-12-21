@@ -1,7 +1,7 @@
 import {referee} from './discipline.mjs';
 import {moves,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
-import {isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -207,9 +207,10 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'PENALTY_DECISION':{
         unchanged();
         const within=100-progress(location.x,offense)<=45.04;
+        const requested=input.phaseModel===TEMPO_MODEL?withinPosts(location.x,location.y,offense):within;
         ok(before===null&&t===award&&p.awardedTeamId===t&&(['GOAL','TOUCH','TAP'].includes(p.choice)||waves&&p.choice==='SCRUM')&&
           (p.choice!=='GOAL'||within)&&
-          (plan.teamId!==t||plan.choice==='AUTO'||p.choice===(plan.choice==='GOAL'&&!within?'TOUCH':plan.choice)),'PENALTY_CHOICE');
+          (plan.teamId!==t||plan.choice==='AUTO'||p.choice===(plan.choice==='GOAL'&&!requested?'TOUCH':plan.choice)),'PENALTY_CHOICE');
         if(p.choice==='TAP'||p.choice==='SCRUM')feed=t;
         break;
       }

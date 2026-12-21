@@ -1,6 +1,6 @@
 import {moves,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
-import {isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -16,7 +16,7 @@ const nextTeam=(t,home,away)=>t===home?away:home;
 // The tracking samples are derived from the seed at report time, not stored.
 export function validateSpatialLog(input,pins,scope,events,{rosters,players,nominalShortfalls}){
   const {homeTeamId:home,awayTeamId:away}=pins;
-  const plan=input.penaltyPlan;
+  const plan=input.penaltyPlan,waves=input.phaseModel===CONTINUITY_MODEL;
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&['AUTO','GOAL','TOUCH','TAP'].includes(plan.choice),'PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&integer(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events),'SCOPE');
@@ -181,15 +181,17 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'HANDLING_ERROR':
         unchanged();ok(pass&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
       case 'INFRINGEMENT':
-        ok(t===nextTeam(before,home,away)&&after===null&&actor(actors[0])&&p.offendingTeamId===t&&p.reason==='RUCK_OFFSIDE','PENALTY');
-        award=before;carrier=null;break;
+        ok(before&&after===null&&actor(actors[0])&&p.offendingTeamId===t&&
+          (waves&&p.reason==='HOLDING_ON'?t===before&&actors[0]===carrier:
+            t===nextTeam(before,home,away)&&(p.reason==='RUCK_OFFSIDE'||waves&&['OFF_FEET','LATE_HANDS'].includes(p.reason))),'PENALTY');
+        award=nextTeam(t,home,away);carrier=null;break;
       case 'PENALTY_DECISION':{
         unchanged();
         const within=100-progress(location.x,offense)<=45.04;
-        ok(before===null&&t===award&&p.awardedTeamId===t&&['GOAL','TOUCH','TAP'].includes(p.choice)&&
+        ok(before===null&&t===award&&p.awardedTeamId===t&&(['GOAL','TOUCH','TAP'].includes(p.choice)||waves&&p.choice==='SCRUM')&&
           (p.choice!=='GOAL'||within)&&
           (plan.teamId!==t||plan.choice==='AUTO'||p.choice===(plan.choice==='GOAL'&&!within?'TOUCH':plan.choice)),'PENALTY_CHOICE');
-        if(p.choice==='TAP')feed=t;
+        if(p.choice==='TAP'||p.choice==='SCRUM')feed=t;
         break;
       }
       case 'POSTS_KICK':

@@ -1,4 +1,4 @@
-import {prepareWaves,noteRelease,connection} from './continuity.mjs';
+import {readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,connection} from './continuity.mjs';
 import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,chooseLane,contactDrive,formationTarget,touchMark} from './unit.mjs';
 import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
@@ -47,6 +47,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   const teams=[pins.homeTeamId,pins.awayTeamId];
   const teamTactics=intelligent?teams.map(team=>withClubStyle(tactics[team],team)):null;
   const events=[],track=[[],[]];
+  const form=[0,1].map(()=>({lines:0,throws:0,drive:0}));
   const scores=[0,0],spent=new Map([...snapshots.keys()].map(id=>[id,0]));
   let period=1,tick=0,clock=0,mode='SETUP',possession=null;
   let players=[],carrier=null,mark=point(50,35),ball={...mark,z:0};
@@ -199,6 +200,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const jumper=unit&&kind==='SCRUM'?bySlot(rival,8):nearest(own(rival).filter(p=>p.slot<=8),receiver)[0];
       const steal=(unit&&kind==='SCRUM'||distance(receiver,jumper)<5)&&rand()<clamp(.14+(jumper.skill.ruck-receiver.skill.ruck)*.02,.045,.26);
       const winner=steal?jumper:receiver;
+      if(waves&&kind==='LINEOUT'){form[side].throws++;if(!steal)form[side].lines++;}
       emit(kind,winner.side,{feedTeamId:teams[side],winnerTeamId:teams[winner.side],receiverId:winner.id,
         outcome:steal?'STOLEN':'RETAINED'},[winner,thrower],where,null);
       launchPass(thrower,winner,'SET_PIECE',false,true);
@@ -365,18 +367,19 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
 
   function kickPlan(p,kind,gap){
     const sign=dir(p.side),field=progress(p.x,sign);
-    const tactical22=field>=33&&field<50&&allowed5022&&p.skill.kicking>=10;
-    const touch=kind!=='BOX'&&(field<22&&rand()<(collective&&!canClear?.28:.67)||tactical22&&rand()<.57);
+    const tactical22=waves?kind!=='BOX'&&allowed5022&&cornerRead(p,sign,defenders,gap,tacticsOf(p.side),tick):field>=33&&field<50&&allowed5022&&p.skill.kicking>=10;
+    const touch=kind!=='BOX'&&(field<22&&rand()<(collective&&!canClear?.28:.67)||tactical22&&(waves||rand()<.57));
     const edge=p.y>35?70:0;
     const kickDistance=kind==='BOX'?14+p.skill.kicking*.52:18+p.skill.kicking*1.34;
-    const aimX=tactical22&&touch?81+rand()*9:field+kickDistance+(rand()-.5)*12;
+    const spread=waves&&tactical22?clamp(22-p.skill.kicking+p.load*8+Math.max(0,5-gap),3,16):0;
+    const aimX=tactical22&&touch?(waves?83+(rand()-.5)*spread:81+rand()*9):field+kickDistance+(rand()-.5)*12;
     const depth=into(p.side,clamp(aimX,8,98));
     const safeLanes=[7,19,35,51,63].map(y=>({y,space:nearest(defenders,point(depth,y))[0]}))
-      .map(entry=>({y:entry.y,value:entry.space?distance(entry.space,point(depth,entry.y)):17}))
+      .map(entry=>({y:entry.y,value:(entry.space?distance(entry.space,point(depth,entry.y)):17)-(waves?Math.max(0,Math.abs(entry.y-p.y)-20):0)}))
       .sort((a,b)=>b.value-a.value);
     const lane=kind==='BOX'?clamp(p.y+(p.y<35?1:-1)*(5+rand()*7),5,65):safeLanes[0].y;
     const error=(rand()-.5)*(21-p.skill.kicking)*(1.03+Math.max(0,4-gap)*.22);
-    const aim=touch?edge+(edge===0?-1:1)*4:clamp(lane+error,3,67);
+    const aim=touch?(waves&&tactical22?clamp(edge+(edge===0?-1:1)*1.4+error*.65,-6,76):edge+(edge===0?-1:1)*4):clamp(lane+error,3,67);
     const intent=field<=22?'EXIT':tactical22&&touch?'FIFTY_OPTION':kind==='BOX'?'CONTEST':'SPACE';
     launchKick(p,kind==='BOX'?'BOX':'TERRITORY',point(depth,aim),intent);
   }
@@ -429,8 +432,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         const {move,started,lane,turn}=p.footwork;
         const t=tick-started;
         const bias=move==='DOUBLE_STEP'&&t<3?-lane:lane;
-        const pace=(move==='GOOSE_STEP'||move==='PACE')&&t<3?.55:1.06;
-        send(p,pitch(p.x+axisDir*9,clamp(p.y+bias*turn,2.5,67.5)),pace);
+        const pace=waves?move==='GOOSE_STEP'?(t<2?.46:1.03):move==='PACE'?(t<2?.49:1.06):
+          move==='DOUBLE_STEP'?(t<4?.72:1):move==='SIDE_STEP'&&t<2?.74:1:(move==='GOOSE_STEP'||move==='PACE')&&t<3?.55:1.06;
+        const reach=waves?move==='SIDE_STEP'?3:move==='DOUBLE_STEP'?2.7:move==='SWERVE'?6:move==='BODY_FEINT'?4:9:9;
+        send(p,pitch(p.x+axisDir*reach,clamp(p.y+bias*turn,2.5,67.5)),pace);
         if(t>=5&&axisDir*(p.x-p.footwork.defender.x)>.7&&distance(p,p.footwork.defender)>2.1){
           const avoided=p.footwork.defender;
           p.footwork=null;breakUntil=tick+13;
@@ -458,6 +463,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const nine=optionsFor(p).find(option=>option.q.slot===9);
       if(nine&&attack.carryBias<.7){launchPass(p,nine.q,'SCRUM_EXIT',false,false,nine.to);return;}
     }
+    if(waves&&plan.pick===p&&recycled&&age()<6)return;
+    if(waves&&gap>4&&age()<7&&[...plan.wave.returns].some(([a,w])=>w.q===p&&
+      w.until>tick&&distance(a,p)<8&&w.flank*(a.y-p.y)<1.8))return;
     const bestPass=optionsFor(p)[0];
     const safe=p.slot===9||p.slot===10||p.slot===15;
     if(intelligent){
@@ -516,10 +524,23 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       (activeMove ? .17-moves[activeMove.move].difficulty*.021:0)+(behind?.15:0)-(cover?.08:0),.025,.52):
       clamp(footwork+strength*.015+(behind?.12:0)+(p.slot<=8?.02:0)-(cover?.09:0),.06,.43);
     if(intelligent)p.footwork=null;
-    const escape=unit?(squareHit?.56:1)*(supportHit?.48:1):1;
+    const planted=waves&&squareHit&&Math.abs(q.vy)<2.4;
+    const split=waves&&activeMove&&tick-activeMove.started>=2&&
+      (Math.abs(p.vy-q.vy)>2||Math.abs(q.y-p.y)>.9);
+    const read=waves?clamp((q.skill.defense+q.profile.decisions-20)*.024-q.load*.35,-.3,.35):0;
+    const escape=waves?(planted?.5:1)*(supportHit?.32:cover?.7:1)*(1-read)*(activeMove&&!split?.54:1):unit?(squareHit?.56:1)*(supportHit?.48:1):1;
     if(rand()<chance*escape){
       carry();
       q.checked=tick+12;
+      if(waves){
+        const crossed=q.vy*(p.y-q.y)<-1.3;
+        const dive=behind&&Math.abs(q.vx-p.vx)>5&&q.profile.balance-q.load*6<12;
+        const partial=!crossed&&!dive&&distance(p,q)<1.35;
+        q.checked=tick+(dive?11:crossed?6:partial?4:3);
+        q.reaction=dive?'FALL':crossed?'WRONG':partial?'CLIP':'MISS';
+        if(dive)q.down=tick+8;
+        if(partial){p.vx*=.64;p.vy*=.7;}
+      }
       const lane=q.y<p.y?1:-1;
       const gap=space(pitch(p.x+sign*7,p.y+lane*3),side);
       if(gap>=3.5&&gain>=.5&&(!previousDodge||tick-previousDodge>8)){
@@ -617,23 +638,46 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       friendly.splice(0,friendly.length,...contest.bound.attack);
       rival.splice(0,rival.length,...contest.bound.defence);
     }
-    for(const a of friendly.slice(0,2))send(a,pitch(mark.x-sign*.9,mark.y+(a.y<mark.y?-.55:.55)),.93);
-    for(const a of rival.slice(0,2))send(a,pitch(mark.x+sign*.9,mark.y+(a.y<mark.y?-.55:.55)),.89);
-    const scrumHalf=bySlot(side,9),next=scrumHalf===p?bySlot(side,10):scrumHalf;
+    if(waves){
+      const place=(group,axis)=>group.slice(0,2).forEach((a,i)=>{
+        const y=group.length>1?(i?-.62:.62):0;
+        send(a,pitch(mark.x+axis*(i?1.2:.76),mark.y+y),.91);
+      });
+      place(friendly,-sign);place(rival,sign);
+    }
+    if(!waves)for(const a of friendly.slice(0,2))send(a,pitch(mark.x-sign*.9,mark.y+(a.y<mark.y?-.55:.55)),.93);
+    if(!waves)for(const a of rival.slice(0,2))send(a,pitch(mark.x+sign*.9,mark.y+(a.y<mark.y?-.55:.55)),.89);
+    const scrumHalf=bySlot(side,9);
+    let next=scrumHalf===p?bySlot(side,10):scrumHalf;
+    if(waves&&progress(mark.x,sign)>91){
+      if(!contest.pick){
+        const free=available(attackers).filter(a=>a.slot<=8&&!friendly.includes(a)&&a.checked<=tick&&
+          sign*(a.x-mark.x)<.2&&distance(a,mark)<9);
+        const openEdge=defenders.filter(d=>d!==q&&distance(d,mark)<4&&sign*(d.x-mark.x)>0).length===0;
+        if(free.length&&(!openEdge||distance(next,mark)>3||tacticsOf(side).carryBias>.5))contest.pick=free[0];
+      }
+      if(contest.pick){send(next,pitch(mark.x-sign*3,mark.y+plan.way*3),.7);next=contest.pick;}
+    }
     send(next,pitch(mark.x-sign*1.9,mark.y+.75),.92);
     const cleaners=friendly.filter(a=>distance(a,mark)<=2.2).slice(0,2);
     const guards=rival.filter(a=>distance(a,mark)<=2.2).slice(0,2);
     contest.cleaners=cleaners;contest.guards=guards;
+    if(waves){
+      const outcome=readContest(contest,cleaners,guards,tick,sign);
+      if(outcome==='JACKAL'){recover(contest.fisher,outcome);return;}
+      if(outcome==='HOLDING_ON'){awardPenalty(p,1-side,outcome);return;}
+      if(outcome){awardPenalty(guards[0],side,outcome);return;}
+    }
     if(!contest.formed&&cleaners.length&&guards.length){
       if(unit)contest.engaged=tick;
       contest.formed=true;
       emit('RUCK',side,{outcome:'FORMED',retainedByTeamId:null},[...cleaners,...guards],mark);
     }
     const jackal=guards[0];
-    if(past===8&&!contest.formed&&jackal&&cleaners.length===0&&rand()<clamp(.21+(jackal.skill.ruck-p.skill.ruck)*.025,.09,.42)){
+    if(!waves&&past===8&&!contest.formed&&jackal&&cleaners.length===0&&rand()<clamp(.21+(jackal.skill.ruck-p.skill.ruck)*.025,.09,.42)){
       recover(jackal,'JACKAL');return;
     }
-    if(unit&&guards.length>0&&!contest.formed&&past===6&&guards.length>cleaners.length&&
+    if(unit&&!waves&&guards.length>0&&!contest.formed&&past===6&&guards.length>cleaners.length&&
       distance(guards[0],mark)<1.45&&(!friendly[0]||distance(friendly[0],mark)>5.5&&guards[0].skill.ruck>p.skill.ruck)){
       recover(guards[0],'JACKAL');return;
     }
@@ -651,7 +695,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       guards.every(g=>distance(g,mark)<1.6)&&resistance>p.profile.balance*.7){
       recover(guards[0],'COUNTER_RUCK');return;
     }
-    if(guards.length>cleaners.length&&rand()<(intelligent?.23:.15)+.05*(guards.length-cleaners.length)){
+    if(!waves&&guards.length>cleaners.length&&rand()<(intelligent?.23:.15)+.05*(guards.length-cleaners.length)){
       recover(guards[0],'COUNTER_RUCK');return;
     }
     const infringer=collective?available(defenders).find(a=>distance(a,mark)<3.5&&sign*(a.x-mark.x)<1.8):guards[0];
@@ -660,7 +704,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const offender=guards.find(g=>sign*(g.x-mark.x)<.1&&Math.abs(g.y-mark.y)>1.3);
       awardPenalty(offender,side,'RUCK_OFFSIDE');return;
     }
-    if(infringer&&rand()<.042){
+    if(!waves&&infringer&&rand()<.042){
       awardPenalty(infringer,side,'RUCK_OFFSIDE');return;
     }
     if(past>=65&&distance(next,mark)>2.8){
@@ -684,7 +728,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(bound!==p)bound.checked=tick+7;
       }
     }
-    emit('RUCK',side,{outcome:'RETAINED',retainedByTeamId:teams[side]},[p],mark);
+    if(waves)plan.pick=contest.pick===p?p:null;
+    emit('RUCK',side,{...(waves?{recycleMs:(tick-contest.started)*TICK_MS,pick:plan.pick===p}:{}),outcome:'RETAINED',retainedByTeamId:teams[side]},[p],mark);
     // The half must reach the mark. The pickup is resolved at that position.
     if(distance(p,mark)>1.3){
       mode='PICKUP';contest={p,mark};return;
@@ -719,7 +764,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const indirect=kind==='TERRITORY'&&edge!==null&&!direct&&!missedBounce;
     const rate=edge===null?1:(edge-from.y)/(to.y-from.y);
     const exit=spot(point(mix(from.x,to.x,rate),edge??to.y));
-    const bounce=indirect?spot(point(mix(from.x,exit.x,.77),mix(from.y,exit.y,.80))):null;
+    const bounce=indirect?spot(point(mix(from.x,exit.x,waves?.86:.77),mix(from.y,exit.y,waves?.85:.80))):null;
     const land=bounce??exit;
     const ticks=Math.ceil((intelligent?Math.min(duration,6.4):duration)/dt);
     const eligible=allowed5022&&kind==='TERRITORY';
@@ -820,6 +865,13 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
 
       return;
     }
+    if(waves&&f.touch&&f.bounce&&ratio>=.75&&ratio<1&&ball.z<1.95){
+      const cover=nearest(own(1-f.side).filter(d=>d.down<=tick&&d.checked<=tick),ball)[0];
+      if(cover&&distance(cover,ball)<1.5){
+        emit('HIGH_BALL',cover.side,{winnerId:cover.id,kickingTeamId:teams[f.side],outcome:'RECEIVED',cleared:null,contenderClearance:null},[cover],ball,cover.side);
+        completeKick(cover,f);return;
+      }
+    }
     if(f.touch&&ratio>=1){
       ball={...f.exit,z:0};
       const fifty=fiftyTwentyTwo(f.from,f.exit,dir(f.side),{bounced:!!f.bounce,eligible:f.eligible});
@@ -883,6 +935,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     // Release a visible ball to the half while there is still space. When
     // he is late, the carrier peels off and remains live.
     carry();
+    if(waves)form[side].drive=.55*form[side].drive+.45*distanceWon;
     const outlet=leadPass(p,nine,sign,plan.roles.get(nine));
     for(const a of [...bind,...resist])a.checked=tick+4;
     contest=null;
@@ -929,13 +982,16 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     emit('INFRINGEMENT',offender.side,{offendingTeamId:teams[offender.side],reason},[offender],mark,null);
     const distanceFromGoal=100-progress(mark.x,dir(side));
     const pref=input.penaltyPlan.teamId===teams[side]?input.penaltyPlan.choice:'AUTO';
-    const choice=pref==='AUTO'?distanceFromGoal<=41&&rand()<.71?'GOAL':distanceFromGoal>12?'TOUCH':'TAP':pref==='GOAL'&&distanceFromGoal>45?'TOUCH':pref;
+    const choice=waves&&pref==='AUTO'?penaltyRead({point:mark,sign:dir(side),kicker:specialist(side),
+      score:scores[side]-scores[1-side],left:(2-period)*2400+(HALF_MS-clock)/1000,tactic:tacticsOf(side),
+      attack:own(side),defence:own(1-side),history:{...form[side],tick}}):pref==='AUTO'?distanceFromGoal<=41&&rand()<.71?'GOAL':distanceFromGoal>12?'TOUCH':'TAP':pref==='GOAL'&&distanceFromGoal>45?'TOUCH':pref;
     emit('PENALTY_DECISION',side,{awardedTeamId:teams[side],choice},[],mark,null);
     if(choice==='GOAL')startPosts('PENALTY',specialist(side),mark,null);
     else if(choice==='TOUCH'){
       restart={kind:'PENALTY_KICK',side,where:mark,at:tick+8};
       carrier=null;contest=null;mode='PENALTY_KICK';
-    }else beginSetup('DEAD_BALL_RESTART',side,mark,18);
+    }else if(choice==='SCRUM')beginSetup('SCRUM',side,mark,150);
+    else beginSetup('DEAD_BALL_RESTART',side,mark,waves?1:18);
   }
   function penaltyKick(){
     substitutions();
@@ -1048,6 +1104,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const ids=players.map(p=>p.number);
     const positions=players.flatMap(p=>{
       let flags=(p.down>tick?1:0)|(p.offside?2:0)|(p===carrier?4:0);
+      if(waves&&p.reaction&&p.checked>tick){
+        flags|=({FALL:512,WRONG:1024,CLIP:2048,MISS:4096})[p.reaction];
+      }
       if(collective){
         if((mode==='SETUP'||unit&&flight?.setPiece)&&p.slot<=8&&distance(p,mark)<17&&
           (!unit||tick>=restart.at-34)){

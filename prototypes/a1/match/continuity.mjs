@@ -136,3 +136,71 @@ export function markChannels(plan,line,centres,threats,ref){
   }
   return targets;
 }
+
+// The first player on feet may lift before the ruck forms. A subsequent
+// cleaner can dislodge him. No second lottery once the ball is secured.
+export function readContest(c,cleaners,guards,tick,sign){
+  const [g]=guards;
+  const {mark,p}=c;
+  if(cleaners.length)c.firstClean??=tick;
+  if(!g||c.settled)return;
+  const close=distance(g,mark)<1.38;
+  if(!c.hands&&close){
+    const square=sign*(g.x-mark.x)>.28&&Math.abs(g.y-mark.y)<1.02;
+    const speed=Math.hypot(g.vx,g.vy);
+    const decision=g.profile.decisions-g.load*6;
+    if(c.formed||c.firstClean<=tick){
+      c.settled=true;
+      if(tick-c.firstClean>=2&&speed>3.4&&decision<10&&g.profile.flair>14)return 'LATE_HANDS';
+      return;
+    }
+    if(!square)return;
+    if(speed>4.1&&speed*2.6>g.profile.balance+1&&decision<11&&Math.abs(g.vy)>2.3)return 'OFF_FEET';
+    // No lift with the shoulders still travelling through the tackle.
+    if(speed>3.5||cleaners.length)return;
+    c.hands=tick;c.fisher=g;
+  }
+  if(!c.hands)return;
+  if(!guards.includes(c.fisher)){c.settled=true;return;}
+  const lift=tick-c.hands;
+  const control=c.fisher.skill.ruck+c.fisher.profile.balance*.45-c.fisher.load*6;
+  const protect=p.skill.ruck+p.profile.balance*.35-p.load*5;
+  if(cleaners.length&&control+lift*2<cleaners.reduce((n,a)=>n+a.skill.ruck*(1-a.load*.5),0)+6){
+    c.settled=true;return;
+  }
+  if(lift>=2&&control>protect+1&&c.hands-c.started<=3&&p.profile.decisions-p.load*5<11)return 'HOLDING_ON';
+  if(lift>=clamp(Math.ceil(5+(protect-control)*.28),3,7)){
+    c.settled=true;
+    if(!cleaners.length||control>protect+cleaners.length*4)return 'JACKAL';
+  }
+}
+
+export function penaltyRead({point,sign,kicker,score,left,tactic,attack,defence,history}){
+  const depth=100-progress(point.x,sign),offset=Math.abs(35-point.y);
+  const range=Math.hypot(depth,offset),angle=Math.atan2(offset,depth);
+  const probability=clamp(.66+kicker.skill.goalKicking*.032-range*.012-angle*.26,.1,.91);
+  const closing=left<480,needTry=closing&&score<=-4&&score>=-7;
+  const pack=team=>team.filter(p=>p.slot<=8).reduce((n,p)=>n+p.skill.ruck*(1-p.load*.4),0)/8;
+  const advantage=pack(attack)-pack(defence);
+  const posts=depth>45||range>31+kicker.skill.goalKicking*1.18?-Infinity:
+    probability*3+(closing&&score>=-3&&score<=0?1.4:0)- (needTry?3:0);
+  const corner=Math.max(0,depth-30);
+  const touch=.87+tactic.kickBias*.52+clamp((22-corner)*.026,-.1,.56)+
+    (history.lines+2)/(history.throws+3)*.48+clamp(history.drive*.12,-.35,.5)-(depth<12?.5:0);
+  const scrum=depth<=14?1.25+advantage*.30+tactic.carryBias+.48*(depth<8)+(needTry?.44:0):-Infinity;
+  const defenders=defence.filter(p=>distance(p,point)<10&&sign*(p.x-point.x)>1);
+  const support=attack.filter(p=>distance(p,point)<8&&p.down<=history.tick);
+  const tap=depth<32?.88+tactic.pace+.24*(support.length-defenders.length)+(depth<8?.55:0):-Infinity;
+  return Object.entries({GOAL:posts,TOUCH:touch,SCRUM:scrum,TAP:tap}).sort((a,b)=>b[1]-a[1])[0][0];
+}
+
+// Read the bounce corridor, not just the paint at the end of the kick.
+export function cornerRead(p,sign,defence,gap,tactic,tick){
+  const field=progress(p.x,sign),edge=p.y<35?0:70;
+  const length=Math.hypot(82-field,edge-p.y);
+  const reach=22+p.skill.kicking*1.65-p.load*6;
+  if(field>50||length>reach+2||gap<3.4)return false;
+  const landing=pitch(p.x+sign*(82-field)*.9,p.y*.1+edge*.9);
+  const cover=Math.min(...defence.filter(d=>mobile(d,tick)).map(d=>(distance(d,landing)+Math.max(0,sign*(landing.x-d.x))*.21)/(d.speed*(1-d.load*.23))+.65));
+  return cover>2.45&&cover+(reach-length)*.13+tactic.kickBias+p.profile.vision*.08>5.35;
+}

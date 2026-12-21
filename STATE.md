@@ -1,6 +1,7 @@
 # Estado actual — 2026-12-20
 
 ## Primera · continuidad sobre V4
+Segundo corte v5. La pesca lee la llegada antes de formarse el ruck. Hay penales en ambos sentidos y decisiones automáticas de scrum, palos, touch o tap. El 50:22 lee alcance y cobertura. En ocho partidos de desarrollo hubo 2 intentos deliberados y 2 aciertos, 61 quiebres y 153 penales. Revisar casos más amplios, redobles y presentación visual antes de integrar. Último corte arriba.
 
 Primer corte v5. El registro v4 sigue disponible. Repetir phase-audit con 5 2. Se implementó la sincronización, canales y lectura del pod. En ocho partidos hubo 450 pases entre forwards y 347 pases detrás del pod. Revisar exceso de evasiones y ausencia de redobles completados. Siguen pendientes contacto, pie, movimiento y validación.
 

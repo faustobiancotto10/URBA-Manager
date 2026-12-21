@@ -264,6 +264,9 @@ try {
   await plan(t);await plan(t,true);
   await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);
   await t.action('selection');await t.fill('#tactic-preset','wide');await t.fill('#penalty-choice','GOAL');
+  await t.fill('[data-replace="0"]','40');
+  await t.action('bench-auto');
+  await t.fill('[data-replace="0"]','40');
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
@@ -335,6 +338,7 @@ try {
   assert.ok(replay.late&&replay.fast&&replay.normal,JSON.stringify(replay));
   assert.ok(replay.tries.every(tone=>['own','rival'].includes(tone)),JSON.stringify(replay));
   assert.match(await text(t,'#final-score'),/^Final \d+ : \d+$/);
+  assert.match(await text(t,'#app'),/Cambios realizados/);
   const final=await text(t,'#final-score');
   await t.fill('#replay-jump','0');
   assert.ok(await t.evaluate("!!document.querySelector('.match-canvas')"));

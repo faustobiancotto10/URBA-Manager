@@ -5,7 +5,7 @@ import {clubMedia,documentedPlayers} from './club-media.mjs';
 import {pitchMarkup} from './pitch.mjs';
 import {realClubs, directorySource, fixtureSource, officialRounds} from './reference.mjs';
 import {ACADEMY_LEVELS,academyName} from '../players/academy.mjs';
-import {replayCue,replayScores} from './replay.mjs';
+import {matchClock,replayCue,replayScores} from './replay.mjs';
 import {youthPaths} from '../players/academy-league.mjs';
 import {ARS_PER_UNIT,financeOptions} from '../club/finances.mjs';
 
@@ -379,7 +379,8 @@ function tactics(ctx) {
     <label for="penalty-choice">Plan ante penales</label><select id="penalty-choice" ${ctx.busy?'disabled':''}>${Object.entries(penaltyLabels).map(([id,name])=>`<option value="${id}" ${ctx.penalty===id?'selected':''}>${name}</option>`).join('')}</select>
     ${f?`<p>Fecha ${f.round} · vs. ${esc(teamName(ctx,opp(f,ctx.club)))}</p>${lineup?btn(ctx,'Disputar partido '+icon('arrow'),'play',`data-fixture="${esc(f.fixtureId)}" ${ctx.blocked?' disabled':''}`,'primary'):jump(ctx,f,'Cargar XV sugerido','selection')}`:'<p class="muted">El XV se prepara para cada fecha pendiente.</p>'}`)}
     ${section('Titulares y suplentes',lineup?`<p class="muted">Elegí al titular de cada puesto. El otro jugador elegible pasa al banco. Ordená el banco con las flechas.</p><div class="lineup" id="lineup">${players}</div>
-    <h3>Banco · 8 suplentes</h3><ol class="bench">${lineup.bench.map((id,i)=>`<li><span><b>${16+i}</b> · ${esc(playerName(id))} <small>${positions[squad.find(p=>p.playerId===id)?.position]}</small></span>
+    <h3>Banco · 8 suplentes</h3><p class="muted">${Object.keys(lineup.minutes??{}).length?'Plan manual · Entran en el próximo corte habilitado desde el minuto elegido. Los demás quedan en reserva.':'Plan automático · El cuerpo técnico administra el recambio. Elegí un minuto para pasar a manual.'} Se respetan los límites de minutos.</p>${Object.keys(lineup.minutes??{}).length?btn(ctx,'Volver al plan automático','bench-auto','','subtle'):''}<ol class="bench">${lineup.bench.map((id,i)=>`<li><span><b>${16+i}</b> · ${esc(playerName(id))} <small>${positions[squad.find(p=>p.playerId===id)?.position]}</small></span>
+      <select class="change-time" data-replace="${i}" aria-label="Ingreso de ${esc(playerName(id))}">${[0,40,45,50,55,60,65,70,75].map(m=>'<option value="'+m+'" '+(m===(lineup.minutes?.[id]??0)?'selected':'')+'>'+(m===0?(Object.keys(lineup.minutes??{}).length?'Reserva':'Auto'):m===40?'Entretiempo':m+' min')+'</option>').join('')}</select>
       ${btn(ctx,'↑','bench',`data-index="${i}" data-step="-1" aria-label="Subir a ${esc(playerName(id))}" ${i===0?'disabled':''}`)}
       ${btn(ctx,'↓','bench',`data-index="${i}" data-step="1" aria-label="Bajar a ${esc(playerName(id))}" ${i===7?'disabled':''}`)}</li>`).join('')}</ol>`:'<p class="muted">Cargá el XV sugerido para revisar y cambiar la convocatoria.</p>')}
   </div>`;
@@ -566,6 +567,11 @@ function reportView(ctx) {
     ${btn(ctx,'Ir al final','replay-end',finished?'disabled':'','subtle')}
     ${btn(ctx,'Volver','report-back','','subtle')}
     </div>`;
+  const changes=report.frames.slice(0,report.seen+1).filter(f=>f.events[0].type==='SUBSTITUTION');
+  const replacements=segment.checkpoint&&changes.length?section('Cambios realizados',changes.map(row=>{
+    const e=row.events[0];
+    return '<p><b>'+matchClock(row)+' · '+esc(teamName(ctx,e.teamId))+'</b><br>↑ '+esc(playerName(e.actorIds[1]))+' · ↓ '+esc(playerName(e.actorIds[0]))+'</p>';
+  }).join('')):'';
   const statsPanel=finished?section('Estadísticas finales',`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
     ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`):'';
   return `<div class="replay-layout"><section class="panel replay-view"><header class="replay-score">
@@ -577,7 +583,7 @@ function reportView(ctx) {
       <div id="replay-try" class="replay-try" role="status" hidden></div></div>
       <b id="phase-title" class="replay-action">${segment.fast||cue.title==='Try'?'':esc(cue.title)}</b>`
       :`<p class="replay-checkpoint"${finished?' id="final-score"':''}>${finished?'Final '+cue.score[f.homeTeamId]+' : '+cue.score[f.awayTeamId]:segment.checkpoint}</p>`}
-    ${controls}</section>${statsPanel}</div>`;
+    ${controls}</section>${statsPanel}${replacements}</div>`;
 }
 function statValue(n,key) {
   return key==='possessionMs'?((n??0)/60000).toFixed(1):Math.round((n??0)*10)/10;

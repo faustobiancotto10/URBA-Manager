@@ -327,12 +327,12 @@ async function selectFixture(fixtureId) {
     if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===8){
       const ids=new Set([...draft.starters,...draft.bench]);
       if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
-        ctx.lineup={fixtureId,starters:draft.starters,bench:draft.bench};
+        ctx.lineup={fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{}};
         message('XV cargado.');
         return;
       }
     }
-    ctx.lineup={fixtureId,starters,bench};
+    ctx.lineup={fixtureId,starters,bench,minutes:{}};
     saveDraft();
     message('XV sugerido listo para editar.');
   });
@@ -520,7 +520,8 @@ async function play(f,manual) {
   if(manual){
     if(ctx.lineup?.fixtureId!==f.fixtureId){await selectFixture(f.fixtureId);return}
     const {starters,bench}=ctx.lineup;
-    payload.selection={starters,bench};
+    const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
+    payload.selection={starters,bench,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
     payload.phaseModel=DUELS;
     payload.penalty=ctx.penalty;
@@ -632,10 +633,17 @@ app.addEventListener('change',event=>{
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
   if(input.id==='penalty-choice'){ctx.penalty=input.value;saveDraft()}
   if(input.id==='academy-focus'){ctx.academyFocus=input.value}
+  if(input.dataset.replace!==undefined&&ctx.lineup){
+    const id=ctx.lineup.bench[Number(input.dataset.replace)];
+    if(!id)return;
+    ctx.lineup.minutes[id]=Number(input.value);
+    saveDraft();render('[data-replace="'+input.dataset.replace+'"]');return;
+  }
   if(input.dataset.slot!==undefined&&ctx.lineup){
     const index=Number(input.dataset.slot);
     const benchIndex=ctx.lineup.bench.indexOf(input.value);
     if(benchIndex<0)return;
+    delete ctx.lineup.minutes[input.value];
     [ctx.lineup.starters[index],ctx.lineup.bench[benchIndex]]=[input.value,ctx.lineup.starters[index]];
     saveDraft();
     render('[data-slot="'+index+'"]');
@@ -698,6 +706,9 @@ app.addEventListener('click',async event=>{
     const select=app.querySelector('[data-slot="'+slot+'"]');
     select?.scrollIntoView({block:'nearest'});select?.focus();
     return;
+  }
+  if(action==='bench-auto'&&ctx.lineup){
+    ctx.lineup.minutes={};saveDraft();render();return;
   }
   if(action==='bench'){
     const i=Number(button.dataset.index), j=i+Number(button.dataset.step);

@@ -1,5 +1,5 @@
 import {rugbyProfile} from './rugby-profile.mjs';
-import {isTacticalModel} from '../match/spatial-laws.mjs';
+import {DUELS,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
@@ -195,15 +195,19 @@ function effective(p){
  return Object.fromEntries(ATTRS.map(k=>{const w=weight[k],t=DOMAINS.reduce((a,d,i)=>a+w[i]*f[d],0),v=DOMAINS.reduce((a,d,i)=>a+w[i]*fit[d],0);return [k,skill(p.attributes[k]*(1-.30*t+.08*(v-.65))*(.90+.10*p.familiarity))]}));
 }
 // Pure adapter. Existing catalog has precisely 23 players: fail closed for a missing roster member.
-function selectedRoster(players, selection) {
+function selectedRoster(players, selection,modern) {
  if (!selection) return null;
  const {starters, bench} = selection;
- ok(exact(selection,['starters','bench'])&&Array.isArray(starters)&&starters.length===15&&Array.isArray(bench)&&bench.length===8,'MANAGER_LINEUP');
+ if(modern&&own(selection,'minutes')){
+  ok(Array.isArray(selection.minutes)&&selection.minutes.length===8&&
+    selection.minutes.every(x=>[0,40,45,50,55,60,65,70,75].includes(x)),'MANAGER_LINEUP');
+ }
+ ok((exact(selection,['starters','bench'])||modern&&exact(selection,['starters','bench','minutes']))&&Array.isArray(starters)&&starters.length===15&&Array.isArray(bench)&&bench.length===8,'MANAGER_LINEUP');
  const ids = [...starters,...bench];
  ok(new Set(ids).size===23&&players.every(p=>ids.includes(p.playerId)),'MANAGER_LINEUP');
  const byId = new Map(players.map(p=>[p.playerId,p]));
  ok(starters.every((id,i)=>byId.get(id).position===i+1),'MANAGER_POSITION');
- return {starters,bench};
+ return {starters,bench,minutes:selection.minutes};
 }
 
 export function preparePlayerFixture(s,edition,fixtureId,manager){
@@ -225,7 +229,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
    if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
    return p;
   });
-  const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection):null;
+  const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection,manager.phaseModel===DUELS):null;
   if (team.teamId===manager?.teamId&&manager.tactics) m.tactics[team.teamId]={...manager.tactics};
   if(blocked.length)continue;
   // For the three front-row positions and other duplicate positions use the fitter
@@ -245,8 +249,12 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
     const bc=availability(n,b,n.day).allowedMinutes;
     // Start fully available when possible. Use bench at 20min for prop 1
     // only if both allow that interval; otherwise choose a conservative lower bound.
-    if(cap<80||pos===1){
-     const at=Math.max(20,80-bc);
+    const modern=manager?.phaseModel===DUELS;
+    const requested=manual?.minutes?.[manual.bench.indexOf(b.playerId)];
+    const automatic=modern&&requested===undefined&&(pos<=5||a.fatigue.RUNNING>.24||effective(b).carry>effective(a).carry);
+    if(cap<80||(modern?requested>0||automatic:pos===1)){
+     const target=requested||((pos<=3?50:60)+pos%3*5);
+     const at=modern&&cap>=80?Math.max(target,80-bc):Math.max(20,80-bc);
      if(at<=cap&&at<80&&bc>=80-at){
       changes.push({outPlayerId:a.playerId,inPlayerId:b.playerId,period:at<40?1:2,notBeforeClockMs:(at%40)*60000});
      }

@@ -40,7 +40,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       e.payloadVersion===2&&typeof e.eventId==='string'&&e.eventId.length<=128&&!seen.has(e.eventId)&&
       typeof e.phaseId==='string'&&e.phaseId.startsWith('phase-'+period+'-')&&
       e.causeEventIds?.length===(prev?1:0)&&(!prev||e.causeEventIds[0]===prev.eventId)&&
-      (t===null||roster)&&Array.isArray(actors)&&actors.length<=5&&new Set(actors).size===actors.length,'EVENT_SCOPE');
+      (t===null||roster)&&Array.isArray(actors)&&actors.length<=(type==='MAUL'&&input.phaseModel===DUELS?6:5)&&new Set(actors).size===actors.length,'EVENT_SCOPE');
     ok(integer(period,1,2)&&integer(p?.tick,0,isUnitModel(input.phaseModel)?12420:12175)&&clockMs===Math.min(HALF_MS,p.tick*TICK_MS)&&
       pitchPoint(e.fieldBefore)&&pitchPoint(e.fieldAfter),'CLOCK_FIELD');
     if(prev?.period===period)ok(p.tick>=prev.payload.tick&&same(e.fieldBefore,prev.fieldAfter)&&before===prev.possessionAfter&&
@@ -57,6 +57,11 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
     }
     for(const [state,key] of [[before,'ballStatusBefore'],[after,'ballStatusAfter']]){
       ok(state===null?e[key]==='DEAD':rosters.has(state)&&e[key]==='LIVE','POSSESSION');
+    }
+    if(input.phaseModel===DUELS&&(type==='SUBSTITUTION'||type==='PERIOD_END')){
+      for(const r of rosters.values()){
+        while(r.plan[r.index]&&due(r.plan[r.index],e)&&until(r.plan[r.index].outPlayerId)>(r.plan[r.index].period-1)*HALF_MS+r.plan[r.index].notBeforeClockMs)r.index++;
+      }
     }
     if(type!=='SUBSTITUTION')ok(actors.every(id=>rosters.get(teamOf(id))?.active.has(id)&&(!laws||now>=until(id))),'ACTOR');
     if(tryEvent&&!expectedScore)ok(['POSTS_KICK','CONVERSION_ATTEMPT'].includes(type),'MISSING_CONVERSION');

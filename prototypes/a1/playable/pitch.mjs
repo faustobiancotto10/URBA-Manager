@@ -90,6 +90,7 @@ function activeSkillFor(frames,index,id,playing,runner){
 }
 function actionFor(event,prior,id,age,runner,skill){
   const [actor,recipient]=event.actorIds;
+  if(runner.hold==='jump')return 'LINEOUT';
   if(runner.hold==='lift')return 'LIFT';
   if(runner.hold==='maul')return 'MAUL';
   if(runner.hold==='drive')return runner.active?'WRAP':'TACKLE';
@@ -392,7 +393,7 @@ export function bindPitch(root,report,playerName){
       const sidePass=skill?.move==='DUMMY_PASS'?-skillDir:partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        atBoot,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
+        atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);
@@ -402,8 +403,13 @@ export function bindPitch(root,report,playerName){
     field(c,project,W,H);
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
     if(onTee&&sample.ball.height<.2){
-      fill(c,'#ff963c',ball.x-5*scale,ball.y-2*scale,10*scale,3*scale);
-      ball.angle=1.38;ball.y-=6*scale;ball.state='tee';
+      const [gx,gy]=project({x:goal,y:35});
+      const aim=Math.atan2(gy-ball.y,gx-ball.x);
+      c.save();c.translate(ball.x,ball.y);c.rotate(aim);
+      fill(c,'#ff963c',-4*scale,-2*scale,10*scale,4*scale);
+      fill(c,'#ffdb81',4*scale,-2*scale,2*scale,4*scale);
+      c.restore();
+      ball.angle=-Math.PI/2+.35*Math.cos(aim);ball.y-=6*scale;ball.state='tee';
     }
     const point=project(sample.ball);
     c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();

@@ -57,3 +57,25 @@ test('Repetición con preparación, reloj parado y segmentos solapados',()=>{
   assert.deepEqual(moment.end,{index:4,elapsed:16});
   assert.deepEqual(replayPosition(timeline,1,-4),{index:0,elapsed:0});
 });
+
+import {lineCall,approach,preferredFoot} from './match/set-play.mjs';
+test('Orientación del pie y alternativas de lineout en los dos sentidos',()=>{
+  for(const sign of [1,-1])for(const foot of [1,-1]){
+    const {back,through}=approach({x:50,y:35},sign,foot);
+    assert.ok((back.y-35)*sign*foot<0&&(through.y-35)*sign*foot>0);
+    assert.ok((through.x-back.x)*sign>0);
+    assert.equal(preferredFoot({dominantFoot:foot},'x'),foot);
+  }
+  const pack=side=>Array.from({length:8},(_,j)=>({side,slot:j+1,skill:{carry:13,passing:13},
+    profile:{balance:14,decisions:11},load:.1,build:{height:1}}));
+  let state=23;
+  const rand=()=>((state=(state*16807)%2147483647)/2147483647);
+  const seen=new Set();
+  for(let i=0;i<100;i++){
+    const call=lineCall(pack(0),pack(1),{x:i%2?90:45},1,{width:.8},rand);
+    seen.add(call.target);seen.add(call.count);seen.add(call.contest);
+    assert.equal(call.lifters[0].length,2);
+    if(!call.contest)assert.equal(call.steal,0);
+  }
+  assert.equal(seen.size,7);
+});

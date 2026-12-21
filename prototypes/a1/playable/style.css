@@ -272,3 +272,6 @@ body.cinema{overflow:hidden;background:#061727;overscroll-behavior:none}
 @media(prefers-reduced-motion:reduce){.save-progress{animation:none}}
 @media(max-width:510px){.saved-row>div{flex-basis:68%}.saved-row button,.preparation button{flex:1}.preparation>div{flex-basis:100%}}
 #replay-jump{max-width:15em;text-overflow:ellipsis}.cinema #replay-jump{max-width:10em}
+.bench li{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}
+.bench li>span{flex:1 1 12em}
+.bench .change-time{width:7.8em;font-size:.83rem;min-height:34px;padding:.35rem}

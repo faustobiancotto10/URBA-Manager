@@ -93,7 +93,7 @@ function solveLeg(point,steps,i,pelvis,model){
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,impact=null,fend=0,bump=false}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,foot=1,impact=null,fend=0,bump=false}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const t=clamp(age,0,1),st=clamp(skillAge??age,0,1),pulse=Math.sin(t*Math.PI);
@@ -133,7 +133,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const gait=steps?Math.cos((steps.phase-.025)*2*Math.PI):Math.sin(phase);
   const footworkPose=clamp(cutLoad+cutDrive+goosePlant*.86+paceCheck*.68+wrong*.82,0,.95);
   const weight=steps?clamp(speed*1.4,0,1)*(1-ground)*(1-braceAmt*.84)*(1-goose)*(1-jump)*(1-footworkPose):0;
-  const twist=(placing?2.6*(wind-kick):0)+fake*sidePass*3+gait*weight*(.48+run*.85)+(cutDrive*cutDir*2.4-cutLoad*cutDir*2.7+dir*extension*1.55);
+  const twist=(placing?foot*2.6*(wind-kick):0)+fake*sidePass*3+gait*weight*(.48+run*.85)+(cutDrive*cutDir*2.4-cutLoad*cutDir*2.7+dir*extension*1.55);
   const roll=bank*weight+Math.sin(phase)*weight*.38+cutDir*cutDrive*1.45-cutDir*cutLoad*.75-wrong*dir*1.4;
   const gaitDrive=gait*run;
   const liftY=goose*7.4+jump*8+(steps?(1-Math.cos((steps.phase-steps.duty*.5)*4*Math.PI))*.55*weight:Math.abs(gaitDrive)*1.7);
@@ -162,7 +162,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     1.7*(1-single)+tuck*4.8+sweep*2.1+push*(sidePass||-1)*5+(action==='CATCH'?catchSide*3.4:0),gripZ);
   const limbs=[];
   for(const side of [-1,1]){
-    const front=side===1;
+    const front=side===(placing?foot:1);
     // The lead leg folds and reaches regardless of the stride on entry.
     // The trailing foot supplies the takeoff instead of mirroring that knee.
     const swing=blend((brace?drive*.29:gaitDrive)*side,front?.56:-.52,goose);
@@ -214,8 +214,8 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     }
     if(placing){
       const plant=front?contact+wind:clamp(contact+wind*.65+kick,0,1);
-      const ankle=front?point(5-14*wind,2.2,1+6*wind):point(-kick*5,-2.6,1);
-      const joint=front?point(4-6*wind,2,pelvis-6):point(2-kick*3,-2.6,pelvis-6);
+      const ankle=front?point(5-14*wind,foot*2.2,1+6*wind):point(-kick*5,-foot*2.6,1);
+      const joint=front?point(4-6*wind,foot*2,pelvis-6):point(2-kick*3,-foot*2.6,pelvis-6);
       for(let j=0;j<2;j++){
         toe[j]=blend(toe[j],ankle[j],plant);
         knee[j]=blend(knee[j],joint[j],plant);
@@ -281,7 +281,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});
   }
   if(forward<0)limbs.reverse();
-  return {signal,hip,neck,head,limbs,grip,forward,lateral,ground,lift:liftY,burst,boot:limbs.find(l=>l.side===1).toe};
+  return {signal,hip,neck,head,limbs,grip,forward,lateral,ground,lift:liftY,burst,boot:limbs.find(l=>l.side===foot).toe};
 }
 
 function jersey(c,kit,x,y,w,h){

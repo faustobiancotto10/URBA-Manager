@@ -276,9 +276,9 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
             p.feedTeamId===teamOf(p.defenderId)&&progress(location.x,direction(before,home,period))===100,'HELD_UP');
           feed=p.feedTeamId;carrier=null;pass=null;kick=null;break;
         }
-        ok(t===null&&after===null&&(['DEAD_BALL','KNOCK_ON','CARRIER_TOUCH','UNPLAYABLE'].includes(p.reason)||v7&&p.reason==='FORWARD_PASS')&&
+        ok(t===null&&after===null&&(['DEAD_BALL','KNOCK_ON','CARRIER_TOUCH','UNPLAYABLE'].includes(p.reason)||v7&&p.reason==='FORWARD_PASS'||input.phaseModel===DUELS&&p.reason==='NOT_STRAIGHT')&&
           (p.reason==='DEAD_BALL'||p.reason==='UNPLAYABLE'?actors.length===0:actors.length===1&&actors[0]===p.offenderId),'STOPPAGE');
-        if(p.reason==='KNOCK_ON'||p.reason==='CARRIER_TOUCH'||p.reason==='FORWARD_PASS')feed=nextTeam(teamOf(p.offenderId),home,away);
+        if(p.reason==='KNOCK_ON'||p.reason==='CARRIER_TOUCH'||p.reason==='FORWARD_PASS'||p.reason==='NOT_STRAIGHT')feed=nextTeam(teamOf(p.offenderId),home,away);
         if(p.reason==='UNPLAYABLE'){ok(p.feedTeamId===before,'SCRUM_FEED');feed=before;}
         carrier=null;pass=null;kick=null;break;
       case 'SUBSTITUTION':{

@@ -118,7 +118,8 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   // deeper squat before the lift. Never translate feet at a fixed mark.
   const setLoad=waiting?.5+.5*Math.cos(age*2.6+slot*.42):0;
   const wrong=isWrong?Math.sin(Math.PI*clamp(t/.85,0,1)):0;
-  const jump=action==='LINEOUT'?Math.sin(Math.PI*clamp(t/.7,0,1)):0;
+  const jump=action==='LINEOUT'?Math.sin(Math.PI*clamp(t/.86,0,1)):0;
+  const liftArc=lift?Math.sin(Math.PI*clamp(t/.86,0,1)):0;
   const sweep=isWrong?-wrong*dir*2.25:
     (isSide||isDouble||isFeint)?cutDir*(cutDrive*2.25-cutLoad*(isFeint?2.65:1.65)-(motion.sell??0)*1.85):
     isGoose?dir*(goose*.65+burst*.95):
@@ -256,8 +257,8 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
       const h=point(lean+(frontRow?5.6:lock?6.4:5.8),side*(frontRow?4.4:lock?2.2:slot===8?2.4:3.5),chest-(frontRow?1.5:lock?3.6:2.6));
       elbow.splice(0,2,...e);hand=h;
     }else if(lift){
-      const e=point(lean+1.8,side*4.4,chest+3.5);
-      const h=point(lean+3.2,side*2.6,chest+7.5);
+      const e=point(lean+1.8,side*4.4,chest+1.2+liftArc*3.6);
+      const h=point(lean+3.2,side*2.6,chest+3.2+liftArc*6.2);
       elbow.splice(0,2,...e);hand=h;
     }else if(maul){
       const e=point(lean+2.4,side*4.8,chest-1.6);

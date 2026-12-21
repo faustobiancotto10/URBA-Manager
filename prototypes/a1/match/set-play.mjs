@@ -9,12 +9,14 @@ export function preferredFoot(snapshot,id){
   if(foot==='RIGHT'||foot===1)return 1;
   return playerVariation(id)%5===0?-1:1;
 }
-export function approach(where,sign,foot){
+export function approach(where,sign,foot,id=null){
   const dx=(sign>0?100:0)-where.x,dy=35-where.y;
   const d=Math.hypot(dx,dy)||1;
+  const v=id?((playerVariation(id+'#kick')&31)/31-.5):0;
+  const backLen=-4.65-v*.85,backWide=-2.25-v*.48;
   const offset=(length,width)=>pitch(where.x+(length*dx-width*dy*foot)/d,where.y+(length*dy+width*dx*foot)/d);
   // A right-footed kicker approaches from the left of the target axis.
-  return {back:offset(-4.65,-2.25),through:offset(1.9,.92)};
+  return {back:offset(backLen,backWide),through:offset(1.9,.92)};
 }
 
 export function lineCall(attack,defence,mark,sign,tactic,rand){
@@ -36,14 +38,21 @@ export function lineCall(attack,defence,mark,sign,tactic,rand){
   const quality=i=>(jumpers[i].build.height-1)*2+jumpers[i].profile.balance*.035+
     lifters[i].reduce((sum,p)=>sum+p.skill.carry*.016-p.load*.12,0);
   const error=(index/(count-1))*(20-hook.skill.passing)*.009+hook.load*.07;
-  return {hook,groups,jumpers,lifters,contest,count,index,
-    target:index===1?'FRONT':index===count-2?'BACK':'MIDDLE',
+  const target=index===1?'FRONT':index===count-2?'BACK':'MIDDLE';
+  const move=deep?'DRIVE':target==='FRONT'?'SHIFT_FRONT':target==='BACK'?'SHIFT_BACK':'PEEL';
+  return {hook,groups,jumpers,lifters,contest,count,index,target,move,
+    notStraight:clamp(error*.58+(target==='BACK'?.018:0),.012,.11),
+    scrappy:contest?clamp(.12+error*.85,.045,.25):.03,
     steal:contest?clamp(.09+error+(quality(1)-quality(0))*.19,.025,.38):0};
 }
-export function linePlace(call,p,mark,sign){
+export function linePlace(call,p,mark,sign,until=0){
   const way=mark.y<35?1:-1;
   const index=call.groups[Number(p.side!==call.hook.side)].indexOf(p);
-  if(index>=0)return pitch(mark.x-sign*.74,mark.y+way*(4.4+index*8.7/(call.count-1)));
+  if(index>=0){
+    const dummy=until>=5&&until<=15&&Math.abs(index-call.index)<=1?
+      (call.move==='SHIFT_FRONT'?1.1:call.move==='SHIFT_BACK'?-1.1:.65)*Math.sin((until-5)/10*Math.PI):0;
+    return pitch(mark.x-sign*.74,mark.y+way*(4.4+index*8.7/(call.count-1)+dummy));
+  }
   if(p.slot===2||p===call.hook)return pitch(mark.x-sign*1.5,mark.y+way*1.7);
   return pitch(mark.x-sign*10.8,mark.y+way*(18+4*(p.slot-6)));
 }

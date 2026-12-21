@@ -179,3 +179,24 @@ test('V11 · física 3D de pelota ovalada, rebotes, fricción, colisiones con po
   assert.notEqual(oneH.limbs[0].hand[1],twoH.limbs[0].hand[1],'offload a 1 mano libera el brazo opuesto');
 });
 
+test('V11 · pateadores con variación individual, lineouts completos y scrums sin esperas muertas',async()=>{
+  const a=approach({x:65,y:25},1,1,'kicker-a'),b=approach({x:65,y:25},1,1,'kicker-b');
+  assert.notEqual(a.back.x,b.back.x,'pateadores distintos presentan variación discreta de rutina');
+  for(const sign of [1,-1])for(const foot of [1,-1]){
+    const r=approach({x:50,y:35},sign,foot,'kicker-a');
+    assert.ok((r.back.y-35)*sign*foot<0&&(r.through.y-35)*sign*foot>0,'lateralidad preservada en ambos sentidos');
+  }
+  const m=scenario(0,'wide',11);
+  const res=await simulateMatch(m);
+  assert.equal(res.status,'COMPLETED');
+  let scrums=0,maxSetup=0;
+  for(let i=1;i<res.events.length;i++){
+    const e=res.events[i],prev=res.events[i-1];
+    if(e.type==='SCRUM'&&prev.period===e.period){
+      scrums++;
+      maxSetup=Math.max(maxSetup,(e.clockMs-prev.clockMs)/1000);
+    }
+  }
+  assert.ok(scrums>0&&maxSetup<=38,`scrums=${scrums}, maxSetup=${maxSetup}s`);
+});
+

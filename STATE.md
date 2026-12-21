@@ -1,15 +1,15 @@
 # Estado actual — 2026-12-21
 **Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md).
 
-## Primera · V7 candidato en `corcho/xv-v7`
+## Primera · V7 publicada en Pages (`f49c1ed6192a`)
 
-Base pública verificada en Pages: `8873c5bb3a69` (`corcho/playable-consolidation`, merge PR #30, CI `50722302221`, deploy Pages run `50723191615`, modelo público `rugby-spatial-v6`). Se verificó en vivo en `https://faustobiancotto10.github.io/URBA-Manager/playable/` con `urba-build=8873c5bb3a69`, CSS versionado, partida nueva `verify-v6-8873c5`, entrenamiento doble, partido `rugby-spatial-v6`, pausa, avance a `80:00` (`Final 26 : 12`), recarga y reproducción idéntica sin errores de consola.
+Base pública verificada en Pages: `f49c1ed6192a` (`corcho/playable-consolidation`, merge PR #31, CI `50725684429`, deploy Pages run `50726779490`, modelo público `rugby-spatial-v7`). Verificado en vivo en `https://faustobiancotto10.github.io/URBA-Manager/playable/` con `urba-build=f49c1ed6192a`, `style.f49c1ed6192a.css`, partida nueva `verify-v7-f49c1e`, entrenamiento doble, partido `rugby-spatial-v7`, reloj en movimiento y pausa, avance a `80:00` (`Final 53 : 18`), recarga e informe reproducible sin errores de consola.
 
-El siguiente candidato deportivo `rugby-spatial-v7` vive en `corcho/xv-v7` ([cambios, métricas V6 vs V7 y límites](docs/MOTOR-XV-V7.md)). Preserva los hashes V3, V4, V5 y V6 (`571f39f9054122e6cb5936f30a745eda06262aeac07795fdfdbf7e2699647afe`).
+Ver [cambios, métricas V6 vs V7 y límites](docs/MOTOR-XV-V7.md). Preserva los hashes históricos V3, V4, V5 y V6 (`571f39f9054122e6cb5936f30a745eda06262aeac07795fdfdbf7e2699647afe`). Para el próximo cambio deportivo crear `rugby-spatial-v8` y fijar el hash V7 (`2f43b475f1c063a688c5aac26125168cb116553f5293ace21ea962a36cf78607`).
 
 ## Primera · V6 publicada (`8873c5bb3a69`)
 
-PR #30 integrado en `corcho/playable-consolidation` tras corregir el foco de pestaña (`Page.bringToFront`) y probar rechazo nativo de pantalla completa en `playable/browser-check.mjs` (CI verde `50722302221`). [Avances, pruebas y evidencia V6](docs/MOTOR-XV-V6.md). Conservar V5 y V6 para los registros anteriores.
+PR #30 integrado en `corcho/playable-consolidation` tras corregir el foco de pestaña (`Page.bringToFront`) y probar rechazo nativo de pantalla completa en `playable/browser-check.mjs` (CI verde `50722302221`, deploy Pages run `50723191615`, verificado en vivo `Final 26 : 12`). [Avances, pruebas y evidencia V6](docs/MOTOR-XV-V6.md). Conservar V5 y V6 para los registros anteriores.
 
 ## Primera · continuidad V5
 

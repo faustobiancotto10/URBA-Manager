@@ -61,9 +61,12 @@ export function parseStrictJSON(source: string): unknown {
   }
   const v=read(0);ws();if(i!==source.length)throw Error('INVALID_JSON');return v;
 }
-export async function canonicalHash(value:unknown):Promise<string>{
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(canonicalJSON(value)));
+export async function sha256Hex(source:string):Promise<string>{
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source));
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+}
+export async function canonicalHash(value:unknown):Promise<string>{
+  return sha256Hex(canonicalJSON(value));
 }
 const rotl=(x:number,k:number)=>((x<<k)|(x>>>(32-k)))>>>0;
 export function xoshiro128ss(initial:readonly number[]):()=>number {

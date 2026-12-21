@@ -6,7 +6,7 @@ Simulador de gestión de rugby argentino centrado en URBA. Corcho es el único a
 
 [URBA Rugby Manager en GitHub Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/).
 
-Creá una partida con un nombre sin espacios y elegí tu club. **Continuar** te lleva al entrenamiento, la previa o el cierre de fecha. La partida se guarda en el mismo navegador.
+Elegí tu club y creá una partida. Podés retomar cada carrera desde Mis partidas. **Continuar** te lleva al entrenamiento, la previa o el cierre de fecha. La partida se guarda en el mismo navegador.
 
 ## Ejecutar localmente
 

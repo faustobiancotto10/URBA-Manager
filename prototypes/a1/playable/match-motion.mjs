@@ -408,7 +408,10 @@ export function motionAt(motion,seconds){
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
       if(dot.absent!==end.absent)return dot;
       if(dot.number!==end.number)return between(dot,end);
-      return {...dot,x:smooth(prior.x,dot.x,end.x,after.x),y:smooth(prior.y,dot.y,end.y,after.y)};
+      // A director cut may skip whole strides. Expose the local velocity
+      // independently of how many frames have actually been painted.
+      return {...dot,vx:(end.x-dot.x)/step,vy:(end.y-dot.y)/step,
+        x:smooth(prior.x,dot.x,end.x,after.x),y:smooth(prior.y,dot.y,end.y,after.y)};
     })};
 }
 

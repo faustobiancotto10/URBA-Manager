@@ -309,9 +309,11 @@ export function bindPitch(root,report,playerName){
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
       if(!models.has(id))models.set(id,buildAthlete(id,slot));
       const model=models.get(id),last=tracks.get(id),prev=Math.abs(last?.time-(clock-dt*1000))<.01?last:null;
-      const dx=runner.x-(prev?.x??runner.x),dy=runner.y-(prev?.y??runner.y);
-      const dist=Math.hypot(dx,dy);
-      const speed=dt>0?Math.min(9.5,dist/dt):prev?.speed??0;
+      const skipped=(!prev||dt>=.19)&&Number.isFinite(runner.vx)&&Number.isFinite(runner.vy);
+      const step=skipped?.2:dt;
+      const dx=skipped?runner.vx*step:runner.x-(prev?.x??runner.x);
+      const dy=skipped?runner.vy*step:runner.y-(prev?.y??runner.y);
+      const speed=step>0?Math.min(9.5,Math.hypot(dx,dy)/step):prev?.speed??0;
       const rawAccel=dt>0?clamp((speed-(prev?.speed??speed))/dt,-14,14):0;
       const accel=mix(prev?.accel??0,rawAccel,dt>0?Math.min(1,dt*12):1);
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
@@ -325,8 +327,13 @@ export function bindPitch(root,report,playerName){
       const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?17:9;
-      const heading=facing+turn*Math.min(1,dt*turnRate);
-      const steps=plantFeet(prev?.steps,runner.x,runner.y,heading,dt,model,(slot*.618)%1);
+      const heading=skipped?desired:facing+turn*Math.min(1,dt*turnRate);
+      const seed=(slot*.618)%1;
+      const priorSteps=skipped?{
+        x:runner.x-dx,y:runner.y-dy,angle:heading,moving:true,feet:[],
+        phase:(seed+playing*.001*speed/(model.stride*(1.15+.36*speed)))%1
+      }:prev?.steps;
+      const steps=plantFeet(priorSteps,runner.x,runner.y,heading,step,model,seed);
       const stride=steps.phase*Math.PI*2;
       let action=team===2?'RUN':actionFor(event,prior,id,age,runner,skill);
       const reacting=runner.reaction&&runner.hold!=='drive';
@@ -366,7 +373,7 @@ export function bindPitch(root,report,playerName){
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
         model,steps,lower,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,skillDir,skillAge:skill?.age??null,
-        bank:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
+        bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);

@@ -1,5 +1,6 @@
 # Corcho · retomar acá
 
+Ver primero [la revisión V9 de Primera](XV-V9.md) y el [PR 33](https://github.com/faustobiancotto10/URBA-Manager/pull/33). V7 y V8 ya se integraron. La información de V6 y V7 de abajo es histórica.
 Leer AGENTS.md, CORCHO.md, STATE.md y MEMORY.md de la rama vigente. Un solo escritor. Objetivo exclusivo de esta etapa, calidad de partido XV de Primera. Conservar carrera, IndexedDB, clubes, fixture y planteles. No subir el video personal del usuario. Las capturas de docs/xv son del propio Canvas.
 
 ## Estado de entrega y primer paso

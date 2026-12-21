@@ -257,6 +257,8 @@ try {
     ['replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
+  await t.fill('#replay-speed','8');
+  assert.equal(await t.evaluate("document.querySelector('#replay-speed').value"),'8');
   const position=await t.evaluate("document.querySelector('.match-canvas').dataset.ball");
   await t.wait("document.querySelector('.match-canvas').dataset.ball!=="+JSON.stringify(position));
   await t.action('replay-toggle');

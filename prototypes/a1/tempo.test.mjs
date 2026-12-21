@@ -56,3 +56,15 @@ test('V9 · replay parity, real retreat on contact and measured releases in a co
     }
   }
 });
+
+import {motionAt} from './playable/match-motion.mjs';
+test('director seeks reconstruct local stride velocity even after skipping a reversal',()=>{
+  const samples=[0,1.6,3.2,1.6,0].map((x,i)=>({
+    playMs:i*200,clockMs:i*200,ball:{x,y:1,height:1},dots:[{number:9,x,y:1}]
+  }));
+  const motion={samples,step:.2,duration:.8};
+  const back=motionAt(motion,.65).dots[0];
+  assert.equal(back.vx,-8);
+  assert.equal(back.vy,0);
+  assert.equal(motionAt(motion,.05).dots[0].vx,8);
+});

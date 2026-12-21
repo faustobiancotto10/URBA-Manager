@@ -1,5 +1,11 @@
 # Memoria continua de Corcho
 
+## Visor y motor V9 · 2026-12-21
+
+- Medir desde la caída hasta el primer pase del distribuidor. recycleMs por sí solo excluye la recogida y el armado. Desactivar la separación genérica entre jugadores ligados o que levantan en la base. Su geometría específica ya separa los cuerpos.
+- En cámara rápida, reconstruir el último apoyo y la velocidad local de las muestras vecinas. El ancla de una zancada anterior no es válida si faltó el contacto entre dos renders.
+- Comparar el punto del tackle con el fin del empuje. En V8 se registraban dominantes con avance del portador. En V9 la velocidad compartida inicial ya tiene el signo del resultado. Ver evidencias y límites en docs/XV-V9.md.
+
 ## Pantalla completa en Chromium headless y ventaja/disciplina V7 — 2026-12-21
 
 - En Chromium `--headless=new` con múltiples pestañas abiertas vía CDP `/json/new`, una pestaña nueva arranca sin foco (`document.hasFocus() === false`) y `requestFullscreen()` rechaza con `TypeError: not granted` aunque `document.fullscreenEnabled === true` y se envíe `userGesture: true`. Llamar a `Page.bringToFront` en la pestaña activa antes del clic de cine y probar explícitamente los tres casos (nativo aceptado, nativo rechazado con `fullscreenEnabled: true` y `fullscreenEnabled: false`).

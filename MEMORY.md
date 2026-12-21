@@ -1,4 +1,5 @@
 # Memoria continua de Corcho
+- V11 · Que un movimiento se pueda seleccionar en laboratorio no prueba que aparezca a velocidad real. Medir la ventana de cierre y la cobertura antes del contacto.
 
 - Medir velocidad longitudinal en recepción. La profundidad desde la marca no se vuelve a restar desde la posición retrasada del 9. Sincronizar el primer impulso con el tick de lanzamiento.
 ## Motor XV · V10

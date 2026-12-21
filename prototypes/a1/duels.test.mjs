@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {scenario} from './diagnostics/phase-audit.mjs';
+import {simulateMatch} from './match/engine.mjs';
+import {strideAt} from './match/stride.mjs';
+import {cleanRun,chooseDuel} from './match/duels.mjs';
+
+test('V10 · partido archivado no cambia con V11',async()=>{
+  assert.equal((await simulateMatch(scenario(0,'territory',10))).logHash,'1d0c28e0055a7197015f42afa8fd9bffade646168599a6aa7f3b992f47186ba3');
+});
+test('V11 · reconoce cobertura y no regala la pelota con el ingoal libre',()=>{
+  const p={x:87,y:24,speed:8,vx:7,load:0};
+  const d={x:92,y:34,speed:7,vx:0,vy:0,down:0,checked:0};
+  assert.equal(cleanRun(p,[d],1,2,13),true);
+  assert.equal(cleanRun(p,[{...d,y:26}],1,2,13),false);
+  assert.equal(cleanRun(p,[{...d,x:86,y:24,vx:9,speed:9}],1,2,13),false);
+});
+test('V11 · repertorio y apoyos',()=>{
+  const used=new Set();
+  for(const outside of [true,false])for(let i=0;i<200;i++){
+    const m=chooseDuel({stars:5,flair:17,decisions:15,agility:16,balance:13},
+      {ttc:.87,space:6,load:.1,speed:6,support:true,edge:true,outside,cover:false,drift:2,random:[.01,i/200]});
+    used.add(m);
+  }
+  for(const m of ['SIDE_STEP','SWERVE','DOUBLE_STEP','IN_OUT','OUT_IN','GOOSE_STEP','PACE','STOP_GO','DUMMY_PASS'])assert.ok(used.has(m),m);
+  assert.ok(strideAt('STOP_GO',.36).pace<.24);
+  assert.ok(strideAt('IN_OUT',.2).lateral<0&&strideAt('IN_OUT',.62).lateral>0);
+});

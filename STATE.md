@@ -1,4 +1,5 @@
 # Estado actual — 2026-12-21
+**V11 en desarrollo** · [Estado y próximos pasos](docs/XV-V11.md). V10 integrada por PR 34 y verificada en Pages, 1323c0b.
 **V10 en trabajo** · [Auditoría y continuación](docs/XV-V10.md), rama corcho/xv-v10. V9 sigue siendo la base de comparación.
 V10 ya está activa en Primera en la rama de trabajo, con diagnósticos reproducibles y pruebas de regresión en phase-play.test.mjs. Verificar Actions y la etiqueta pública antes de dar por publicado.
 **Primera V9** · [Cambios, diagnóstico y grabaciones](docs/XV-V9.md) del [PR 33](https://github.com/faustobiancotto10/URBA-Manager/pull/33). Verificar el estado del PR y la etiqueta urba-build antes de atribuir una versión a Pages.

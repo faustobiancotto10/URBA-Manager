@@ -52,6 +52,10 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
     const around=wrap.flank*(p.y-ref.y)>.3&&depth>0;
     return run(around?'RETURN':'LOOP',ref.x-sign*(around?1.2:depth<0?6.5:3),ref.y+wrap.flank*4.8,1);
   }
+  if(plan.layers&&r.job==='width'&&gap>13){
+    // Keep the far wing outside the support funnel until the ball reaches him.
+    return run('WIDTH',ref.x-sign*clamp(7.4+gap*.065-speed*.34,5,11),r.y,.78);
+  }
   if(plan.phasePlay&&podRoute(plan,p,lead,ref,tick,run))return;
   if(plan.passers.has(p))return run('TRAIL',ref.x-sign*2.6,ref.y+flank*3.6,.87);
   if(r.job==='half')return run('TRAIL',ref.x-sign*3.1,ref.y-way*2.3,.93);
@@ -80,7 +84,8 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
     return run('CUT',ref.x+sign*(depth>depthAtCatch?2:-depthAtCatch),ref.y+way*3.7,.89);
   }
   const mate=r.group!==undefined&&r.group===head?.group;
-  const behind=head?.group!==undefined&&['pivot','sweep','strike'].includes(r.job)&&gap<11;
+  const behind=head?.group!==undefined&&['pivot','sweep','strike'].includes(r.job)&&gap<11&&
+    (!plan.layers||!plan.outlet||plan.outlet===p);
   const lineSide=Math.sign(r.y-(head?.y??ref.y))||flank;
   if((mate&&gap<12)||behind){
     const width=behind?4.7:2.75;
@@ -91,7 +96,8 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
     return run(behind?'ESCAPE':'SHOULDER',ref.x-sign*(cushion-(check?0:Math.min(speed*.46,2))),
       ref.y+lineSide*width,check?.53:1);
   }
-  if(gain>4&&gap<11&&r.job!=='width'){
+  const supportLane=!plan.layers||!['edge','sweep','strike'].includes(r.job)||gain>12&&gap<7;
+  if(gain>4&&gap<11&&r.job!=='width'&&supportLane){
     return run('SUPPORT',ref.x-sign*(gap<5?1.7:2.7),ref.y+flank*(gap<5?3.1:6),.98);
   }
   // Advance the next layer only when there is time and depth for a catch.
@@ -101,7 +107,9 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
   const outside=Math.abs(r.y-ref.y);
   const delay=(first?0:r.job==='pivot'?2:second?5:1)+(slow?1:0);
   const launch=plan.released!==null&&tick-plan.released>=delay;
-  const plane=first?1.1:r.job==='pivot'?3.9:r.job==='unders'?2.1:second?4.4:2.45;
+  const layer=plan.layers&&second?clamp(outside*.14+(slow?1.2:0)+
+    (r.job==='sweep'?2:0)-speed*.15,0,4.8):0;
+  const plane=first?1.1:r.job==='pivot'?3.9:r.job==='unders'?2.1:second?4.4+layer:2.45;
   const eta=clamp(outside/(16+(lead?.skill.passing??10)*.37),.4,1)+.2;
   const closing=Math.max(0,sign*p.vx-speed);
   const reserve=plane+closing*eta*.68;
@@ -115,7 +123,7 @@ export function waveRoute(plan,p,carrier,ref,tick,send){
   }
   const lag=connected?plane:Math.max(r.depth,plane+2);
   const hold=depth<=reserve?Math.max(depth,lag):lag;
-  const anchor=depth>0&&depth<hold&&closing<1?p.x:ref.x-sign*hold;
+  const anchor=(!plan.layers||launch||depth>hold-1)&&depth>0&&depth<hold&&closing<1?p.x:ref.x-sign*hold;
   run(second?'HOLD':'SET',anchor,r.y,depth<0?.82:.49);
 }
 

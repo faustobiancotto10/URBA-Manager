@@ -326,10 +326,15 @@ export function bindPitch(root,report,playerName){
       const place=onTee&&strike?.actorIds[0]===id;
       const atBoot=place?(playing-kicking.tick*200)/1000:airborne&&event.kind!=='DROP'&&event.actorIds[0]===id?age:null;
       const align=atBoot!==null&&atBoot>=-2.7&&atBoot<.6;
-      const desired=align?Math.atan2(35-shot.from.y,goal-shot.from.x):runner.signal==='PENALTY'?(runner.sign>0?0:Math.PI):scoop>.1?(forward(team)>0?0:Math.PI):team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
+      let desired=align?Math.atan2(35-shot.from.y,goal-shot.from.x):runner.signal==='PENALTY'?(runner.sign>0?0:Math.PI):scoop>.1?(forward(team)>0?0:Math.PI):team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
       const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner);
+      if(skill&&['SIDE_STEP','DOUBLE_STEP','IN_OUT','OUT_IN'].includes(skill.move)){
+        const square=forward(team)>0?0:Math.PI;
+        const allow=.09+.91*clamp((skill.age-.56)/.35,0,1);
+        desired=square+allow*Math.atan2(Math.sin(desired-square),Math.cos(desired-square));
+      }
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       // Keep the chest over the plant while the hips lead the cut.
       const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?
@@ -405,7 +410,8 @@ export function bindPitch(root,report,playerName){
       c.restore();
       if(skill){
         const st=skill.age,mv=skill.move;
-        const plantPhase=mv==='SIDE_STEP'?(st>.10&&st<.54?(st-.10)/.44:0):
+        const plantPhase=['IN_OUT','OUT_IN','STOP_GO'].includes(mv)?clamp((st-.18)/.33,0,1):
+          mv==='SIDE_STEP'?(st>.10&&st<.54?(st-.10)/.44:0):
           mv==='DOUBLE_STEP'?(st>.05&&st<.32?(st-.05)/.27:st>.34&&st<.66?(st-.34)/.32:0):
           mv==='GOOSE_STEP'?(st>.33&&st<.54?(st-.33)/.21:0):0;
         if(plantPhase>0){
@@ -426,8 +432,9 @@ export function bindPitch(root,report,playerName){
           }
           c.restore();
         }
-        if((pose.burst??0)>.2){
-          const b=pose.burst,fx=pose.forward,fy=pose.lateral;
+        const trace=mv==='SWERVE'||mv==='DUMMY_PASS'?Math.sin(Math.PI*clamp((st-.17)/.42,0,1))*.55:0;
+        if(Math.max(trace,pose.burst??0)>.2){
+          const b=Math.max(trace,pose.burst),fx=pose.forward,fy=pose.lateral;
           c.save();
           c.strokeStyle=`rgba(235,255,240,${b*.58})`;c.lineWidth=Math.max(1.5,2.1*scale);
           c.lineCap='round';

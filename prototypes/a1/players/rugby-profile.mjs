@@ -107,3 +107,10 @@ export function buildTraits(id,slot){
   const width=(front?1.26:slot<=8?1.10:slot===9?.92:.99)+noise(5)*.24;
   return {height,width,stride:height*(1+noise(18)*.12),inertia:width*.75+height*.25};
 }
+
+// Never append to the historical move table. Old fixtures index that table.
+export const repertoire=Object.freeze({...moves,
+  IN_OUT:{stars:3,label:'Adentro y afuera',turn:3.7,difficulty:1.7},
+  OUT_IN:{stars:3,label:'Afuera y adentro',turn:3.5,difficulty:1.6},
+  STOP_GO:{stars:2,label:'Freno y arranque',turn:.2,difficulty:1.2}
+});

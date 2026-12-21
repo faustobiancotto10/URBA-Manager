@@ -1,4 +1,4 @@
-import {moves} from '../players/rugby-profile.mjs';
+import {repertoire as moves} from '../players/rugby-profile.mjs';
 import {playbackRanges} from '../match/highlights.mjs';
 
 const boundaries=new Set(['PERIOD_END','MATCH_END','RESTART','SUBSTITUTION','STOPPAGE','SCRUM','LINEOUT']);

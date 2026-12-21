@@ -1,7 +1,7 @@
-import {clamp,distance,progress,withinPosts,PHASE_PLAY} from './spatial-laws.mjs';
+import {clamp,distance,progress,withinPosts,phasePlayModel} from './spatial-laws.mjs';
 
 export const penaltyPlanAllowed=(model,choice)=>['AUTO','GOAL','TOUCH','TAP'].includes(choice)||
-  model===PHASE_PLAY&&['FIELD','SCRUM','LINEOUT'].includes(choice);
+  phasePlayModel(model)&&['FIELD','SCRUM','LINEOUT'].includes(choice);
 
 // Compare possession values in the same units as a goal. These are coaching
 // estimates, never a roll for the actual kick (see strike).

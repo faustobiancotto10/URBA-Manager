@@ -16,7 +16,17 @@ for(const choice of ['SCRUM','FIELD','LINEOUT','GOAL','TAP','TOUCH']){
     if(c==='FIELD'||c==='TOUCH'){
       assert.equal(next.type,'KICK');
       assert.equal(next.payload.intent==='FIELD',c==='FIELD');
-      if(c==='TOUCH')assert.equal(r.events[r.events.indexOf(next)+1].payload.feedTeamId,e.teamId);
+      if(c==='TOUCH'){
+        const touch=r.events.slice(r.events.indexOf(next)+1).find(a=>a.type!=='SUBSTITUTION');
+        // A catch on the field before the kick reaches touch is legal.
+        if(touch.type==='HIGH_BALL'){
+          assert.ok(touch.payload.tick-next.payload.tick<next.payload.airMs/200);
+          assert.equal(touch.payload.kickingTeamId,e.teamId);
+        }else{
+          assert.equal(touch.type,'KICK_TOUCH');
+          assert.equal(touch.payload.feedTeamId,e.teamId);
+        }
+      }
     }else if(c==='GOAL')assert.equal(next.type,'POSTS_KICK');
     else if(c==='TAP')assert.equal(next.type,'RESTART');
     else assert.ok([c,'INFRINGEMENT'].includes(next.type));

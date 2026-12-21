@@ -24,13 +24,13 @@ export function rebuildPod(plan,tick){
     const r=selected[i],old=[...roles.keys()].find(q=>roles.get(q)===r);
     roles.set(old,roles.get(p));roles.set(p,r);
     r.y=centre+(i-1)*way*2.85;
-    r.depth=i===1?3.95:5.35;
+    r.depth=i===1?5.5:6.65;
   }
   plan.pod=three;
   const pivot=[...roles.keys()].find(p=>roles.get(p).job==='pivot'&&!bound.has(p));
   if(pivot){
     plan.outlet=pivot;
-    Object.assign(roles.get(pivot),{y:clamp(centre+way*3.75,2,68),depth:7.6});
+    Object.assign(roles.get(pivot),{y:clamp(centre+way*3.75,2,68),depth:8.25});
   }
 }
 
@@ -44,16 +44,18 @@ export function podRoute(plan,p,lead,ref,tick,run){
   const prep=receiver===-1;
   const flank=behind?way:Math.sign(index-(prep?1:receiver))*way;
   const leadSpeed=clamp(sign*lead.vx,0,8);
-  const delay=behind?3:index===1?0:1;
+  const delay=behind?2:index===1?0:1;
   const reserve=behind?4.15:1.45;
   const closing=Math.max(0,sign*p.vx-leadSpeed);
   const depth=sign*(ref.x-p.x);
   const eta=clamp(Math.abs(p.y-ref.y)/19,.3,.75);
   const recover=depth<reserve+closing*closing/(2*p.brake);
   const launch=tick-plan.released>=delay;
-  const check=prep?!launch||depth<(behind?6:index===1?2:3.6):recover;
+  const check=prep?!launch||depth<(behind?3.9:index===1?1.1:2.3):recover;
   const targetY=prep?roles.get(p).y:ref.y+flank*(behind?4.25:2.75+Math.max(0,Math.abs(index-receiver)-1)*2);
-  const aim=prep?(check?-roles.get(p).depth:2.5):
+  // The 9 is already behind the last feet. Don't subtract the depth of
+  // the pod a second time when he picks up the ball.
+  const aim=prep?(check?-Math.max(0,depth):2.5):
     -reserve+leadSpeed*(check?.14:eta+.24);
   const speed=check?clamp((leadSpeed-.55)/p.speed,.26,.84):.99;
   run(prep?'PRESENT':behind?'ESCAPE':'SHOULDER',ref.x+sign*aim,targetY,speed);

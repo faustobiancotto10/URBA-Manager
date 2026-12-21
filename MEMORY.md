@@ -1,5 +1,6 @@
 # Memoria continua de Corcho
 
+- Medir velocidad longitudinal en recepción. La profundidad desde la marca no se vuelve a restar desde la posición retrasada del 9. Sincronizar el primer impulso con el tick de lanzamiento.
 ## Motor XV · V10
 
 Partir de a8bb4a9. Comparar las mismas ocho combinaciones de táctica y semilla, conservar el modelo de los partidos históricos. Ver docs/XV-V10.md.

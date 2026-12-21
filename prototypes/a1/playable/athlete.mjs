@@ -154,7 +154,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const overhead=action==='THROW'||action==='LINEOUT'||highCatch;
   const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
   const gripZ=scoop?blend(chest-2.4,1.8,scoop):fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
-    chest-2.4+goose*2.3+reach*.48-single*(1.25+gaitDrive*.65)+offloadReady*2.6;
+    chest-2.4+goose*.25+reach*.48-single*(1.25+gaitDrive*.65)+offloadReady*2.6;
   const grip=point(lean+4.5+scoop*1.6+goose*1.4+burst*1.1+reach+push*1.1-single*(1.7+shield*1.1)+offloadReady*1.2,
     1.7*(1-single)+tuck*4.8+sweep*2.1+push*(sidePass||-1)*5+(action==='CATCH'?catchSide*3.4:0),gripZ);
   const limbs=[];

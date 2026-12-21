@@ -18,11 +18,11 @@ export function strideAt(move,t){
     feint?pulse(0,.15,.32,t)*.8:0;
   const push=side?pulse(early?.1:.18,early?.25:.42,early?.42:.75,local):
     feint?pulse(.15,.31,.56,t)*.64:0;
-  const hop=hitch?pulse(.025,.23,.49,t):0;
-  const reach=hitch?pulse(.13,.33,.51,t):0;
-  const land=hitch?pulse(.36,.5,.67,t):0;
+  const hop=hitch?Math.min(ramp(.025,.22,t),1-ramp(.405,.535,t)):0;
+  const reach=hitch?pulse(.145,.37,.55,t):0;
+  const land=hitch?pulse(.424,.55,.71,t):0;
   const check=move==='PACE'?pulse(0,.19,.38,t):0;
-  const burst=side&&!early?pulse(.36,.68,1.07,local):hitch?pulse(.48,.72,1.21,t):
+  const burst=side&&!early?pulse(.36,.68,1.07,local):hitch?pulse(.5,.76,1.34,t):
     feint||move==='PACE'?pulse(.27,.57,.98,t):0;
   const brake=side?load:hop*.65+land*.83+check+load*.43;
   const lateral=side?foot*(push*1.48-.35*load):hitch?.09+.5*land+.2*burst:

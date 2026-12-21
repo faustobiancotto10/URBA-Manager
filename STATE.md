@@ -1,4 +1,5 @@
 # Estado actual — 2026-12-20
+**Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md). Revisar el estado de PR 30 antes de publicar.
 
 ## Primera · V6 en corcho/xv-v6
 

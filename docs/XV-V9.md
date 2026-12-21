@@ -1,0 +1,9 @@
+# Primera · continuidad de V9
+
+Rama de trabajo `corcho/xv-v9`, basada en `25b3cd1` (V8, PR #32). Destino `corcho/playable-consolidation`, mantener main intacta. Desde prototypes/a1 usar Node 24.
+
+- #9. Corregida la retención de apoyos de una zancada remota cuando el director salta la fase de contacto. Se limita el alcance de la pierna y se invalida el historial en cortes y ausencias. Pasaron tres pruebas específicas de laws.test.mjs, incluida la historia de V8. Falta inspección visual en navegador a ×8.
+- Siguiente bloque #21–23 y #2–3. Medir del suelo hasta el pase, separar salida limpia y contraruck, añadir recogida al distribuidor real, estabilizar paradas y revisar elección automática de penales. En cuatro partidos V8 de phase-audit 8 1 hubo 615 reciclajes de más de 4 s sobre 820, 23 decisiones de palos, 83 al touch y una rápida.
+- #1, #7–8, #15–18. Revisar salida física del scrum, opciones de backs, distribución del ciego, compensación defensiva y patada corta contextual.
+- #4–6, #10–14, #19–20. Medir metros de contacto, intención de potencia, fatiga, sprint, evasión, engaño y reacción. V8 registra 21 amagues de pase en la muestra, falta hacerlos legibles.
+- Antes de integrar, probar reproducción, regresión y navegador, guardar resultados y comprobar el SHA de Pages y el modelo en una partida nueva. Conservar versiones previas por phaseModel.

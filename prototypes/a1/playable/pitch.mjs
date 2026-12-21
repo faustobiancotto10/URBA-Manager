@@ -240,6 +240,7 @@ export function bindPitch(root,report,playerName){
     const clock=(frame.period-1)*2400000+(sample.playMs??sample.clockMs);
     const elapsed=lastTime===null?0:(clock-lastTime)/1000;
     const cut=lastTime===null||elapsed<0||elapsed>1.7;
+    if(cut)tracks.clear();
     const dt=cut?0:elapsed;
     lastTime=clock;
     const side=report.teams.findIndex(team=>team.teamId===(frame.teamId??event.teamId));
@@ -290,7 +291,7 @@ export function bindPitch(root,report,playerName){
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
       if(!models.has(id))models.set(id,buildAthlete(id,slot));
-      const model=models.get(id),prev=cut?null:tracks.get(id);
+      const model=models.get(id),last=tracks.get(id),prev=Math.abs(last?.time-(clock-dt*1000))<.01?last:null;
       const dx=runner.x-(prev?.x??runner.x),dy=runner.y-(prev?.y??runner.y);
       const dist=Math.hypot(dx,dy);
       const speed=dt>0?Math.min(9.5,dist/dt):prev?.speed??0;
@@ -338,7 +339,7 @@ export function bindPitch(root,report,playerName){
       }else if(action==='WRONG'&&holder){
         skillDir=Math.sign((holder.y-runner.y)*Math.cos(heading)-(holder.x-runner.x)*Math.sin(heading))||1;
       }
-      tracks.set(id,{steps,lower,braceMix,offer,accel,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
+      tracks.set(id,{time:clock,steps,lower,braceMix,offer,accel,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
       const partner=action==='PASS'?sample.dots.find(dot=>{
         const [s]=dot.key.split('-');
         return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];

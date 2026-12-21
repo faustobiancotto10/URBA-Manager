@@ -1,4 +1,5 @@
 # Estado actual — 2026-12-21
+**En desarrollo** · [V9 y pendientes del visor de Primera](docs/XV-V9.md).
 **Retomar motor XV** · [Entrega, pendientes y orden de verificación](docs/RETOMAR-XV.md).
 
 ## Primera · V8 cambios de paso y goose step en `corcho/sidestep-goosestep`

@@ -58,7 +58,13 @@ export function plantFeet(prior,x,y,angle,dt,model,seed=0){
     if(contact||speed<.08)return {x:targetX,y:targetY,z:0,q,contact};
     const arc=Math.sin(Math.PI*swing);
     const ease=1-(1-swing)**2;
-    const startX=old?.startX??old?.x??baseX,startY=old?.startY??old?.y??baseY;
+    // At high replay rates an entire stance can fall between two samples.
+    // Reconstruct the last toe-off instead of dragging an old world anchor.
+    const contiguous=old&&dt>0&&dt<.19&&d<cycle*.34&&old.q<=q&&turnDelta<.65;
+    const sx=old?.startX??old?.x,sy=old?.startY??old?.y;
+    const reuse=contiguous&&Math.hypot(sx-baseX,sy-baseY)<1.13;
+    const startX=reuse?sx:baseX-half*vx/(speed||1);
+    const startY=reuse?sy:baseY-half*vy/(speed||1);
     return {startX,startY,q,contact,
       x:blend(startX,targetX,ease)-arc*vx*.034,
       y:blend(startY,targetY,ease)-arc*vy*.034,
@@ -70,7 +76,8 @@ export function plantFeet(prior,x,y,angle,dt,model,seed=0){
 function solveLeg(point,steps,i,pelvis,model){
   const foot=steps.feet[i],dx=foot.x-steps.x,dy=foot.y-steps.y;
   const c=Math.cos(steps.angle),s=Math.sin(steps.angle);
-  const along=(dx*c+dy*s)*12.82,side=(dy*c-dx*s)*12.82;
+  const scale=12.82*Math.min(1,model.height/(Math.hypot(dx,dy)||1));
+  const along=(dx*c+dy*s)*scale,side=(dy*c-dx*s)*scale;
   const ankle=1.35+foot.z*12.82;
   const drop=Math.max(1,(pelvis-ankle)*model.height);
   const maxReach=15.18*model.height;
@@ -96,7 +103,7 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const maul=action==='MAUL',wrap=action==='WRAP'||action==='TACKLE',bind=action==='SCRUM',lift=action==='LIFT';
   const brace=miss||['RUCK','SCRUM','TACKLE','WRAP','MAUL'].includes(action);
   const braceAmt=braceMix??(brace?1:0);
-  const drive=brace?Math.sin(age*12)*.85:0;
+  const drive=brace&&!bind?Math.sin(age*9)*Math.min(.72,speed*.34):0;
   const settle=wrap?clamp(t*2,0,1):0;
   const isSide=action==='SIDE_STEP',isDouble=action==='DOUBLE_STEP',isGoose=action==='GOOSE_STEP';
   const isFeint=action==='BODY_FEINT',isPace=action==='PACE',isWrong=action==='WRONG';

@@ -1,3 +1,4 @@
+import {referee} from './discipline.mjs';
 import {moves,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
@@ -20,6 +21,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&['AUTO','GOAL','TOUCH','TAP'].includes(plan.choice),'PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&integer(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events),'SCOPE');
+  const rulingFor=referee(),excluded=new Map();
   const played=new Map([...players.keys()].map(id=>[id,0]));
   const scores={[home]:0,[away]:0},seen=new Set();
   const minutes=()=>Object.fromEntries([...played].map(([id,ms])=>[id,ms/60000]));
@@ -44,16 +46,18 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       (periodEnd!==period||type==='MATCH_END')&&prev.type!=='MATCH_END','CHAIN');
     else ok(type==='RESTART'&&p.kind==='KICKOFF'&&p.tick===0&&before===null&&period===(prev?2:1)&&
       (!prev||prev.period===1&&prev.type==='PERIOD_END')&&e.fieldAfter.x===5000,'KICKOFF');
+    const now=(period-1)*HALF_MS+clockMs;
+    const until=id=>excluded.get(teamOf(id)+'/'+rosters.get(teamOf(id))?.active.get(id))??0;
     const delta=clockMs-(prev?.period===period?prev.clockMs:0);
     for(const r of rosters.values())for(const id of r.active.keys()){
-      const ms=played.get(id)+delta;
+      const ms=played.get(id)+(laws?Math.max(0,Math.min(delta,now-until(id))):delta);
       if(ms>players.get(id).allowedMinutes*60000)return interrupted('ACTUAL_MINUTES_LIMIT:'+id);
       played.set(id,ms);
     }
     for(const [state,key] of [[before,'ballStatusBefore'],[after,'ballStatusAfter']]){
       ok(state===null?e[key]==='DEAD':rosters.has(state)&&e[key]==='LIVE','POSSESSION');
     }
-    if(type!=='SUBSTITUTION')ok(actors.every(id=>rosters.get(teamOf(id))?.active.has(id)),'ACTOR');
+    if(type!=='SUBSTITUTION')ok(actors.every(id=>rosters.get(teamOf(id))?.active.has(id)&&(!laws||now>=until(id))),'ACTOR');
     if(tryEvent&&!expectedScore)ok(['POSTS_KICK','CONVERSION_ATTEMPT'].includes(type),'MISSING_CONVERSION');
     if(expectedScore)ok(type==='SCORE','MISSING_SCORE');
     const actor=id=>actors[0]===id&&roster?.active.has(id);
@@ -183,7 +187,14 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'INFRINGEMENT':
         ok(before&&after===null&&actor(actors[0])&&p.offendingTeamId===t&&
           (waves&&p.reason==='HOLDING_ON'?t===before&&actors[0]===carrier:
-            t===nextTeam(before,home,away)&&(p.reason==='RUCK_OFFSIDE'||waves&&['OFF_FEET','LATE_HANDS'].includes(p.reason))),'PENALTY');
+            t===nextTeam(before,home,away)&&(p.reason==='RUCK_OFFSIDE'||laws&&p.reason==='HIGH_TACKLE'||waves&&['OFF_FEET','LATE_HANDS'].includes(p.reason))),'PENALTY');
+        if(laws){
+          const id=actors[0],danger=p.evidence?.danger;
+          ok(integer(danger,0,p.reason==='HIGH_TACKLE'?2:0)&&integer(p.number,1,23),'EVIDENCE');
+          const expected=rulingFor({team:t,id,reason:p.reason,time:now,danger});
+          ok(Object.entries(expected).every(([key,value])=>p.ruling?.[key]===value),'SANCTION');
+          if(expected.card)excluded.set(t+'/'+roster.active.get(id),expected.until??Infinity);
+        }
         award=nextTeam(t,home,away);carrier=null;break;
       case 'PENALTY_DECISION':{
         unchanged();

@@ -322,6 +322,55 @@ export function prepareMotion(report,clip,previous){
     state:{players,owner,attacking,ball,contact,pattern}};
 }
 
+// A single path per half, sampled on the same clock as the teams. Reading it
+// does not consume the match RNG. Rewinding or skipping a clip preserves it.
+export function officiate(segments,frames,teams){
+  let half,prev,ref,flank,signal,expires,seen;
+  for(const clip of segments){
+    if(!clip.samples)continue;
+    if(clip.period!==half){
+      half=clip.period;prev=null;ref={x:49,y:29,vx:0,vy:0};
+      flank=-1;signal=null;seen=-1;
+    }
+    clip.officials=clip.samples.map(row=>{
+      const [i,x,y,,rx,ry,ms]=row;
+      if(prev&&ms===prev.ms&&ms<2400000)return prev;
+      const frame=frames[i],e=frame.events[0];
+      const sign=(teams[0].teamId===(frame.teamId??e.teamId))===(half===1)?1:-1;
+      if(i!==seen){
+        seen=i;
+        const call=e.type==='PENALTY_DECISION'?frames[i-1]?.events[0]:e;
+        if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||e.reason==='KNOCK_ON'||e.type==='SCORE'){
+          signal=call?.card??(call?.type==='INFRINGEMENT'?'PENALTY':e.kind==='TRY'?'TRY':e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM');
+          expires=ms+(call?.card?3500:2100);
+        }
+      }
+      if(ms>=expires)signal=null;
+      const set=rx!=null||['SCRUM','MAUL','LINEOUT','RUCK','TACKLE'].includes(e.type);
+      const bx=rx??x,by=ry??y;
+      if(by<19)flank=1;
+      if(by>51)flank=-1;
+      const lead=set?1.7:5;
+      const tx=clamp(bx-sign*lead,1,99),ty=clamp(by+(set?4:5.7)*flank,1,69);
+      let dx=tx-ref.x,dy=ty-ref.y;
+      // Work around the receiving channel and the last feet of the pack.
+      for(let k=7;k<97;k+=3){
+        if(row[k+2]&8192)continue;
+        const a=ref.x-row[k],b=ref.y-row[k+1],sq=a*a+b*b;
+        if(sq>6)continue;
+        const repel=(6-sq)/Math.max(.3,sq);
+        dx+=a*repel;dy+=b*repel;
+      }
+      const factor=Math.min(2,7.3/(Math.hypot(dx,dy)||1));
+      const ax=dx*factor-ref.vx,ay=dy*factor-ref.vy;
+      const step=Math.min(1,1.42/(Math.hypot(ax,ay)||1));
+      ref.vx+=ax*step;ref.vy+=ay*step;
+      ref.x=clamp(ref.x+ref.vx*.2,0,100);ref.y=clamp(ref.y+ref.vy*.2,0,70);
+      return prev={ms,x:ref.x,y:ref.y,signal,sign};
+    });
+  }
+}
+
 export function motionAt(motion,seconds){
   const last=motion.samples.length-1;
   if(seconds>=motion.duration)return motion.samples[last];
@@ -337,10 +386,11 @@ export function motionAt(motion,seconds){
     const position=mix(p1,p2,curve)+v1*t*(t-1)*(t-1)+v2*t*t*(t-1);
     return clamp(position,Math.min(p1,p2),Math.max(p1,p2));
   };
-  return {...a,playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
+  return {...a,official:a.official?between(a.official,b.official):null,playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
     dots:a.dots.map((dot,index)=>{
       if(!motion.step)return between(dot,b.dots[index]);
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
+      if(dot.absent!==end.absent)return dot;
       if(dot.number!==end.number)return between(dot,end);
       return {...dot,x:smooth(prior.x,dot.x,end.x,after.x),y:smooth(prior.y,dot.y,end.y,after.y)};
     })};
@@ -354,10 +404,10 @@ export function trackedMotion(clip){
   const samples=clip.samples.map((row,i)=>{
     if(row.length>97)shirts=row.slice(97);
     const [index,x,y,height,ruckX,ruckY,clockMs]=row;
-    return {index,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+    return {index,official:clip.officials?.[i],clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
-        reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
+        absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
         offside:!!(flags&2),hold:flags&1?'down':flags&256?'lift':flags&128?'drive':flags&64?'maul':flags&32?'ruck':flags&16?'scrum':flags&8?'lineout':null};
     })};
   });

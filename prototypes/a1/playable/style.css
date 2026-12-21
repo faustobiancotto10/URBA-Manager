@@ -250,3 +250,7 @@ body.cinema{overflow:hidden;background:#061727;overscroll-behavior:none}
 .cinema .replay-score>span{min-width:0}
 .cinema .replay-score{max-width:calc(100% - 104px - env(safe-area-inset-right) - env(safe-area-inset-left))}
 .cinema .clip-controls{transform:none;left:0;right:0;margin:auto}
+#sanctions:empty{display:none}
+#sanctions{color:#fff3be;font-variant-numeric:tabular-nums}
+.cinema .replay-caption{flex-wrap:wrap;max-width:49%;z-index:3}
+.cinema .replay-action{max-width:43%}

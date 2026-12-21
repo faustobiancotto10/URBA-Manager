@@ -259,6 +259,7 @@ export async function openCareer(name,{signal}={}){
         choice:event.payload.choice??null,success:event.payload.success??null,meters:event.payload.metersDelta??null,
         defenderId:event.payload.defenderId??null,airMs:event.payload.airMs??null,intent:event.payload.intent??null,impact:event.payload.impact??null,
         position:event.payload.position??null,carrierId:event.payload.carrierId??null,contenderId:event.payload.contenderId??null,
+        ...(event.payload.ruling?{ruling:event.payload.ruling,number:event.payload.number,card:event.payload.ruling.card}:{}),
         reason:event.payload.reason??null,move:event.payload.move??null,fifty:event.payload.fifty===true,gap:event.payload.gap??null}]
     }));
     const teams=confirmed.pinned.input.teams.map(({teamId,starters,bench})=>({teamId,starters,bench}));

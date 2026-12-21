@@ -1,5 +1,9 @@
 # Estado actual — 2026-12-20
 
+## Primera · V6 en corcho/xv-v6
+
+La base pública al iniciar era 2c1c28e7bfd1. Revisar el estado de PR 24 y el indicador urba-build antes de retomar. [Avances, pruebas y tareas abiertas](docs/MOTOR-XV-V6.md). Conservar V5 para los registros anteriores. No publicar un hash V6 intermedio si quedan cambios en la semilla o el orden de eventos.
+
 ## Primera · continuidad V5
 
 Base V4 publicada 53f025cf2e2f. Rama corcho/continuidad-xv, motor en 58023176553d7a8a98010d93d7a07a6841d08449. [Mediciones, criterios, evidencia en movimiento y pendientes](docs/MOTOR-XV-V5.md). En prototypes/a1 correr diagnostics/phase-audit.mjs con 4 5 y 5 5 y luego diagnostics/depth.mjs usando Node 22.16.0 con --experimental-strip-types. Verificar el último PR de esta rama y el SHA de Pages antes de retomar. Priorizar redobles en profundidad, tiempos de reciclaje, cobertura y decisiones de penal.

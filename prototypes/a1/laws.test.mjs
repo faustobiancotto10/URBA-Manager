@@ -50,3 +50,32 @@ test('stance locks to the pitch while the hip advances and the other foot travel
     assert.ok(locked>55);
   }
 });
+
+import {referee} from './match/discipline.mjs';
+test('team warning expires, second yellow sends off and dangerous contact can be red directly',()=>{
+  const judge=referee();
+  const call=(time,id,danger=0)=>judge({time,id,team:0,reason:'LATE_HANDS',danger});
+  assert.equal(call(0,1).card,null);
+  call(25000,2);
+  assert.ok(call(50000,3).warning);
+  assert.equal(call(70000,4).until,670000);
+  assert.equal(call(690000,5).warning,false);
+  assert.equal(call(710000,4,1).card,'RED');
+  assert.equal(call(740000,6,2).card,'RED');
+});
+test('minutes exclude all time in the bin, including yellow cards spanning the interval',async()=>{
+  const m=scenario(0,'territory',6);
+  const result=await simulateMatch(m,{capture:true,continuous:true});
+  let loss=0;
+  for(const event of result.events){
+    const {ruling}=event.payload;
+    if(!ruling?.card)continue;
+    const start=(event.period-1)*2400000+event.clockMs;
+    loss+=Math.min(4800000,ruling.until??Infinity)-start;
+    const track=result.segments.filter(s=>s.period===event.period).flatMap(s=>s.samples);
+    const row=track.find(r=>r[6]===event.clockMs);
+    assert.ok(row.slice(7,97).some((flag,i)=>i%3===2&&(flag&8192)));
+  }
+  assert.ok(loss>0);
+  assert.equal(Math.round(Object.values(result.minutesPlayed).reduce((a,b)=>a+b,0)*60000),30*4800000-loss);
+});

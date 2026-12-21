@@ -3,6 +3,7 @@ import {readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,connection} 
 import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,chooseLane,contactDrive,formationTarget,touchMark} from './unit.mjs';
 import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
+import {referee,tackleRisk} from './discipline.mjs';
 import {moves,buildTraits,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
 import {LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
@@ -62,8 +63,16 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   let attackers=[],defenders=[],targets=new Map(),carryStart=null,carryClock=0,ready=0,breakUntil=0;
   let allowed5022=false,openAt=0,elapsedLive=0,phaseStart=mark,attackOrigin=mark,previousDodge=null,abort=null,recycled=false,breakCandidate=null;
   const dir=side=>direction(teams[side],teams[0],period);
-  const own=side=>players.filter(p=>p.side===side);
-  const bySlot=(side,n)=>players.find(p=>p.side===side&&p.slot===n);
+  const rulingFor=referee(),excluded=new Map();
+  const time=()=>(period-1)*HALF_MS+clock;
+  const own=side=>players.filter(p=>p.side===side&&!p.absent);
+  const bySlot=(side,n)=>{
+    const exact=players.find(p=>p.side===side&&p.slot===n&&!p.absent);
+    if(exact||!laws)return exact;
+    const group=own(side);
+    const alternatives=({2:[1,3,6],4:[5,7,8],8:[6,7,5],9:[12,13,11],10:[15,14,13]})[n]??[14,11,15];
+    return alternatives.map(slot=>group.find(p=>p.slot===slot)).find(Boolean)??group[0];
+  };
   const into=(side,x)=>dir(side)===1?x:100-x;
   const age=()=>tick-openAt;
   const tacticsOf=side=>teamTactics?.[side]??tactics[teams[side]];
@@ -85,7 +94,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const s=snapshots.get(id),outside=[11,13,14,15].includes(slot),forward=slot<=8;
     const profile=intelligent?(s.rugby??rugbyProfile({...s,position:slot})):null;
     const build=waves?buildTraits(id,slot):null;
-    return {build,brake:waves?4.05+profile.agility*.175:0,id,side,slot,number,x:p.x,y:p.y,vx:0,vy:0,
+    return {build,absent:(excluded.get(side*16+slot)??0)>time(),brake:waves?4.05+profile.agility*.175:0,id,side,slot,number,x:p.x,y:p.y,vx:0,vy:0,
       speed:waves?clamp(3.8+profile.speed*.267+(build.stride-1)*1.9-(build.width-1)*1.35,5.15,8.73):profile?4.25+profile.speed*.217:(forward?6.1:outside?8.05:7.0)+(s.attributes.carry-10)*.074,
       acceleration:waves?2.15+profile.acceleration*.257:profile?3.25+profile.acceleration*.172:forward?4.5:5.4,skill:s.attributes,down:0,checked:0,offside:false,
       profile,load:profile?clamp((s.fatigueByDomain?.RUNNING??0)*.44,0,.55):0,footwork:null,attemptedSkill:false};
@@ -144,7 +153,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(unit){
       // Travel, line call, binding, feed and restarts consume match time.
       // Keep the pre-v4 clock for already confirmed games.
-      const walk=Math.max(...players.filter(p=>p.slot<=8).map(p=>distance(p,where)/2.4));
+      const walk=Math.max(...players.filter(p=>!p.absent&&p.slot<=8).map(p=>distance(p,where)/2.4));
       const hurry=period===2&&clock>2040000&&scores[side]<scores[1-side];
       if(kind==='LINEOUT'||kind==='SCRUM'){
         const bind=kind==='SCRUM'?42:18;
@@ -551,6 +560,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const planted=waves&&squareHit&&Math.abs(q.vy)<2.4;
     const split=waves&&activeMove&&tick-activeMove.started>=2&&
       (Math.abs(p.vy-q.vy)>2||Math.abs(q.y-p.y)>.9);
+    const foul=laws&&tackleRisk(p,q,sign,split,rand);
+    if(foul){
+      carry();mark=spot(p);ball={...mark,z:0};carrier=null;
+      awardPenalty(q,side,'HIGH_TACKLE',foul);return;
+    }
     const read=waves?clamp((q.skill.defense+q.profile.decisions-20)*.024-q.load*.35,-.3,.35):0;
     const escape=waves?(planted?.5:1)*(supportHit?.32:cover?.7:1)*(1-read)*(activeMove&&!split?.54:1):unit?(squareHit?.56:1)*(supportHit?.48:1):1;
     if(rand()<chance*escape){
@@ -913,7 +927,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       beginSetup('LINEOUT',side,point(touch?.x??clamp(ball.x,5,95),ball.y===0?1:69),115);return;
     }
     if(ratio<.82||ball.z>2.6)return;
-    const all=nearest(players.filter(p=>p.down<=tick&&!f.offside.has(p)),ball);
+    const all=nearest(players.filter(p=>!p.absent&&p.down<=tick&&!f.offside.has(p)),ball);
     const first=all[0],rival=all.find(p=>p.side!==first.side);
     const threshold=ratio>=1?1.85:1.35;
     if(distance(first,ball)>threshold&&ratio<1)return;
@@ -991,9 +1005,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     ball={x:mix(f.from.x,f.land.x,alpha),y:mix(f.from.y,f.land.y,alpha),z:Math.sin(alpha*Math.PI)*.8};
     if(f.offside)chase(f);else{
       attackTargets(f.side,ball);defensiveTargets(1-f.side,ball);
-      for(const p of nearest(players.filter(p=>p.down<=tick),ball).slice(0,3))send(p,pitch(ball.x,ball.y));
+      for(const p of nearest(players.filter(p=>!p.absent&&p.down<=tick),ball).slice(0,3))send(p,pitch(ball.x,ball.y));
     }
-    const candidate=nearest(players.filter(p=>p.down<=tick&&!f.offside?.has(p)),ball)[0];
+    const candidate=nearest(players.filter(p=>!p.absent&&p.down<=tick&&!f.offside?.has(p)),ball)[0];
     if(distance(candidate,ball)>1.6)return;
     if(f.offside){
       emit('HIGH_BALL',candidate.side,{kickingTeamId:teams[f.side],winnerId:candidate.id,contenderId:null,
@@ -1010,8 +1024,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function specialist(side){
     return [...own(side)].sort((a,b)=>b.skill.goalKicking-a.skill.goalKicking||a.slot-b.slot)[0];
   }
-  function awardPenalty(offender,side,reason){
-    emit('INFRINGEMENT',offender.side,{offendingTeamId:teams[offender.side],reason},[offender],mark,null);
+  function awardPenalty(offender,side,reason,evidence={danger:0}){
+    const team=teams[offender.side],id=offender.id;
+    const ruling=laws?rulingFor({team,id,time:time(),reason,danger:evidence.danger}):null;
+    if(ruling?.card){
+      excluded.set(offender.side*16+offender.slot,ruling.until??Infinity);
+      offender.absent=true;
+    }
+    emit('INFRINGEMENT',offender.side,{offendingTeamId:team,reason,...(laws?{ruling,evidence,number:offender.number}:{})},[offender],mark,null);
     const distanceFromGoal=100-progress(mark.x,dir(side));
     const pref=input.penaltyPlan.teamId===teams[side]?input.penaltyPlan.choice:'AUTO';
     const choice=waves&&pref==='AUTO'?penaltyRead({point:mark,sign:dir(side),kicker:specialist(side),
@@ -1179,7 +1199,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(!capture)return;
     const ids=players.map(p=>p.number);
     const positions=players.flatMap(p=>{
-      let flags=(p.down>tick?1:0)|(p.offside?2:0)|(p===carrier?4:0);
+      let flags=(p.absent?8192:0)|(p.down>tick?1:0)|(p.offside?2:0)|(p===carrier?4:0);
       if(waves&&p.reaction&&p.checked>tick){
         flags|=({FALL:512,WRONG:1024,CLIP:2048,MISS:4096})[p.reaction];
       }
@@ -1222,6 +1242,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       clock=Math.min(tick*TICK_MS,HALF_MS);
       if(tick>0&&tick<=HALF_MS/TICK_MS){
         for(const p of players){
+          if(p.absent){
+            if(time()>=excluded.get(p.side*16+p.slot)){
+              Object.assign(p,{absent:false,x:50,y:.15,vx:0,vy:0,checked:0,down:0,offside:false,retreat:null});
+              if(plan?.side===p.side&&!plan.roles.has(p))
+                plan.roles.set(p,{job:'edge',depth:6,delay:0,y:4,angle:0});
+            }
+            continue;
+          }
           spent.set(p.id,spent.get(p.id)+TICK_MS);
           if(spent.get(p.id)>snapshots.get(p.id).allowedMinutes*60000){abort=p.id;break;}
         }
@@ -1264,6 +1292,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       record();
       const steps=players.map(p=>withSpacing(p,targets.get(p)));
       for(const [i,p] of players.entries()){
+        if(p.absent)continue;
         const target=steps[i],grounded=p.down>tick;
         if(waves&&p.checked>tick&&p.reaction==='WRONG'&&!grounded){
           moveAthlete(p,pitch(p.x+p.vx*.35,p.y+p.vy*.42),.47);continue;

@@ -337,7 +337,9 @@ async function showReport(fixtureId,replay=false) {
   await task('Cargando el informe',async()=>{
     const report=await game.matchReport(ctx.view.universeId,fixtureId);
     const plan=replayTimeline(report);
-    ctx.report={f,...report,...plan,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
+    const cards=report.frames.flatMap(({period,clockMs,events:[e]})=>e.card?[{
+      ...e,start:(period-1)*2400000+clockMs,home:e.teamId===f.homeTeamId}]:[]);
+    ctx.report={f,...report,...plan,cards,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
       motion:null,celebration:null};
     setReplaySegment(0);
     message(replay?'Guardado confirmado':'');
@@ -367,8 +369,17 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const clock=app.querySelector('#replay-clock');
   const matchTime=matchClock({period:report.segment.period,clockMs:sample.clockMs});
   if(clock.textContent!==matchTime)clock.textContent=matchTime;
+  const now=(report.segment.period-1)*2400000+sample.clockMs;
+  const cards=report.cards.filter(c=>c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
+  const cardText=cards.map(c=>{
+    const remaining=Math.ceil((c.ruling.until-now)/1000);
+    const timer=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+    return (c.home?'L':'V')+c.number+' '+(c.card==='RED'?'🟥':'🟨 '+timer);
+  }).join(' · ');
+  const sanctions=app.querySelector('#sanctions');
+  if(sanctions.textContent!==cardText)sanctions.textContent=cardText;
   const pace=app.querySelector('#replay-pace');
-  const paceLabel=report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
+  const paceLabel=!cards.length&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;

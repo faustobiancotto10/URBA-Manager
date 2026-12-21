@@ -74,7 +74,7 @@ function solveLeg(point,steps,i,pelvis,model){
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const t=clamp(age,0,1),pulse=Math.sin(t*Math.PI);
@@ -148,10 +148,16 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
       const swingHand=point(lean+2.8-swing*7,side*5,chest-3-swing*4.6);
       for(let j=0;j<2;j++)hand[j]=blend(hand[j],swingHand[j],free);
     }
+    if(signal&&side===1){
+      const up=['YELLOW','RED','TRY'].includes(signal);
+      const a=point(lean+2,5,chest+(up?5:2));
+      const b=point(lean+(up?2:7),up?5:9,chest+(up?11:signal==='PENALTY'?5:0));
+      elbow.splice(0,2,...a);hand.splice(0,2,...b);
+    }
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});
   }
   if(forward<0)limbs.reverse();
-  return {hip,neck,head,limbs,grip,forward,lateral,ground,boot:limbs.find(l=>l.side===1).toe};
+  return {signal,hip,neck,head,limbs,grip,forward,lateral,ground,boot:limbs.find(l=>l.side===1).toe};
 }
 
 function jersey(c,kit,x,y,w,h){
@@ -241,6 +247,11 @@ export function drawBody(c,pose,model,kit,number){
     if(cut===2)c.fillRect(-2.6,2,5.2,1.6);
   }
   c.restore();arm(limbs[1]);
+  if(['YELLOW','RED'].includes(pose.signal)){
+    const [x,y]=limbs.find(l=>l.side===1).hand;
+    c.fillStyle=ink;c.fillRect(x-3.5,y-10,7,10);
+    c.fillStyle=pose.signal==='RED'?'#ff273e':'#ffe827';c.fillRect(x-2.5,y-9,5,8);
+  }
 }
 
 export function drawBall(c,x,y,angle,scale){

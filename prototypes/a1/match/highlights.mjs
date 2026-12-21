@@ -73,6 +73,10 @@ export function significantSequences(events,home){
     }else if(event.type==='KICK_TOUCH'&&p.fifty){
       add(i,'50:22',9);
       opportunity=null;
+    }else if(event.type==='INFRINGEMENT'&&p.ruling?.card){
+      add(i,p.ruling.card==='RED'?'Expulsión':'Exclusión temporal',13);
+      ranges.at(-1).tickEnd=event.payload.tick+20;
+      opportunity=null;
     }else if(event.type==='INFRINGEMENT'&&territory(event,event.possessionBefore)>=73&&
       events[i+1]?.payload.choice!=='GOAL'){
       add(i,'Penal clave en campo rival',7);

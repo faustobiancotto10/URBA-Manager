@@ -1,4 +1,6 @@
 # Estado actual — 2026-12-21
+**[PR 36](https://github.com/faustobiancotto10/URBA-Manager/pull/36)** · Candidato con pruebas de partidos completos y secuencias de Chromium. Verificar la compilación urba-build contra el merge de Pages antes de darlo por publicado.
+**V12** · [Avances y diagnóstico](docs/XV-V12.md). Base publicada comprobada 5bba18e del PR 35. Los estados anteriores son históricos.
 **V11 continuación integral en `corcho/xv-v11` ([PR #35](https://github.com/faustobiancotto10/URBA-Manager/pull/35))** · [Mandato V11](docs/MANDATO-V11.md) · [Matriz de aceptación](docs/XV-V11-MATRIZ.md) · [Bitácora V11](docs/XV-V11.md).
 Base publicada en Pages: V10 (`1323c0b`, PR #34). Último estado auditado de arranque: `9a98c1e` (corregida regresión de CI en `career/browser-check.mjs` e `integration/browser-check.mjs` por `/match/set-play.mjs` faltante en `served`).
 V11 habilitada en la rama para partidos nuevos. Hitos 5–6 (cambios en vivo con `previewMatch`, roja de 20 min parametrizable, repeticiones persistidas en IndexedDB paralela, previa renovada, verificación de sobre en una pasada) implementados: Node 211/211 y 4 browser-checks en Chromium PASS en el árbol local. Pendiente: muestra amplia, capturas finales, CI en el SHA final de PR #35.

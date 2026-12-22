@@ -285,3 +285,23 @@ export function cornerRead(p,sign,defence,gap,tactic,tick){
   const cover=Math.min(...defence.filter(d=>mobile(d,tick)).map(d=>(distance(d,landing)+Math.max(0,sign*(landing.x-d.x))*.21)/(d.speed*(1-d.load*.23))+.65));
   return cover>2.45&&cover+(reach-length)*.13+tactic.kickBias+p.profile.vision*.08>5.35;
 }
+
+// The same two cleaners cannot win the whole contest on arrival. Track
+// progress through the gate until the ball is exposed at the back foot.
+// One settled cleaner can present quickly. A late second bind changes the
+// remaining work instead of restarting a fixed timer.
+export function clearGate(c,cleaners,guards,sign,pace){
+  const leverage=(team,axis)=>team.reduce((sum,a)=>{
+    const square=clamp(1-Math.abs(a.y-c.mark.y)*.19,.5,1);
+    const drive=clamp(axis*a.vx,-2,3)*.065;
+    return sum+(a.skill.ruck*.58+a.profile.balance*.42)*square*(1-a.load*.39+drive);
+  },0);
+  const attack=leverage(cleaners,sign);
+  const defence=leverage(guards,-sign);
+  if(!c.secured&&!cleaners.length)return 0;
+  const resistance=defence/(attack+3);
+  const handling=clamp((c.p.profile.balance+c.p.skill.ruck-22)/70-c.p.load*.22,-.28,.22);
+  const rate=(.116+pace*.038+handling*.06)/(1+1.45*resistance+.42*Number(!!c.counter));
+  c.cleared=clamp((c.cleared??0)+rate,0,1);
+  return c.cleared;
+}

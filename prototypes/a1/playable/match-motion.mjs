@@ -325,13 +325,13 @@ export function prepareMotion(report,clip,previous){
 // A single path per half, sampled on the same clock as the teams. Reading it
 // does not consume the match RNG. Rewinding or skipping a clip preserves it.
 export function officiate(segments,frames,teams){
-  let half,prev,ref,flank,signal,penaltySign,expires,seen,assist,prevA;
+  let half,prev,ref,flank,advantage,signal,penaltySign,expires,seen,assist,prevA;
   for(const clip of segments){
     if(!clip.samples)continue;
     if(clip.period!==half){
       half=clip.period;prev=null;prevA=null;ref={x:49,y:29,vx:0,vy:0};
       assist=[{x:50,y:-1.2,signal:null},{x:50,y:71.2,signal:null}];
-      flank=-1;signal=null;seen=-1;
+      flank=-1;signal=null;advantage=null;seen=-1;
     }
     clip.assistants=[];
     clip.officials=clip.samples.map(row=>{
@@ -343,6 +343,7 @@ export function officiate(segments,frames,teams){
         seen=i;
         const call=e.type==='PENALTY_DECISION'?frames[i-1]?.events[0]:e;
         if(e.type==='ADVANTAGE'){
+          advantage=e.outcome==='PLAY'?e.kind:null;
           signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
         }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||['KNOCK_ON','FORWARD_PASS'].includes(e.reason)||e.type==='SCORE'){
           if(call?.type==='INFRINGEMENT')penaltySign=e.type==='PENALTY_DECISION'?-sign:sign;
@@ -381,7 +382,7 @@ export function officiate(segments,frames,teams){
       });
       prevA=assist.map(a=>({...a}));
       clip.assistants.push(prevA);
-      return prev={ms,x:ref.x,y:ref.y,signal,sign:signal==='PENALTY'?penaltySign:sign};
+      return prev={ms,x:ref.x,y:ref.y,signal,advantage,sign:signal==='PENALTY'?penaltySign:sign};
     });
   }
 }
@@ -427,6 +428,8 @@ export function trackedMotion(clip){
     return {index,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
+        fatigue:(flags>>20&15)?(flags>>20&15)/15-1/15:undefined,
+        motionCode:flags>>24&63,recoil:!!(flags&1073741824),
         fend:flags&65536?1:flags&131072?-1:0,bump:!!(flags&262144),power:!!(flags&32768),counter:!!(flags&16384),absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
         offside:!!(flags&2),hold:flags&1?'down':flags&524288?'jump':flags&256?'lift':flags&128?'drive':flags&64?'maul':flags&32?'ruck':flags&16?'scrum':flags&8?'lineout':null};
     })};

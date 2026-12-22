@@ -1,4 +1,5 @@
 # Memoria continua de Corcho
+- V12 · Comparar siempre con Node 22.16, misma edición, semilla y táctica. El estado de un contraruck que todavía no empezó está ausente. No convertirlo directamente a número. Validar que el progreso de limpieza sea finito. Ver docs/XV-V12.md.
 - V11 · Que un movimiento se pueda seleccionar en laboratorio no prueba que aparezca a velocidad real. Medir la ventana de cierre y la cobertura antes del contacto.
 
 - Medir velocidad longitudinal en recepción. La profundidad desde la marca no se vuelve a restar desde la posición retrasada del 9. Sincronizar el primer impulso con el tick de lanzamiento.

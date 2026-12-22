@@ -98,7 +98,7 @@ export function createBall3D({x,y,z=0,vx=0,vy=0,vz=0,spin=0,spinType='TUMBLE',st
 }
 
 // Deterministic 3D step with sub-stepping to prevent tunneling on fast kicks.
-export function stepBall3D(b,dt,{players=null,ignoreIds=null,substeps=2}={}){
+export function stepBall3D(b,dt,{players=null,ignoreIds=null,substeps=2,weather=null}={}){
   const h=dt/substeps;
   let postHit=null,playerHit=null,bounced=false,outOfBounds=false;
   for(let s=0;s<substeps;s++){
@@ -110,15 +110,18 @@ export function stepBall3D(b,dt,{players=null,ignoreIds=null,substeps=2}={}){
     b.x+=b.vx*h;
     b.y+=b.vy*h;
     b.z+=b.vz*h;
-    b.spin+=h*(b.spinType==='SPIRAL'?24:b.spinType==='TUMBLE'?Math.max(4,Math.hypot(b.vx,b.vy)*2.4):8);
+    if(weather&&b.z>0){b.vx+=weather.x*h*.105;b.vy+=weather.y*h*.105;}
+    if(b.z>0||Math.hypot(b.vx,b.vy)>.1)b.spin+=h*(b.spinType==='SPIRAL'?24:b.spinType==='TUMBLE'?Math.max(4,Math.hypot(b.vx,b.vy)*2.4):8);
 
     if(b.z<=0){
       b.z=0;
       if(b.vz<-.65){
+        if(weather)ovalImpact(b,weather);else{
         const {restitution,lateralKick,forwardKick}=ovalKick(b.seed,b.bounces,b.vx,b.vy,b.vz);
         b.vz=-b.vz*restitution;
         b.vx=b.vx*.78+forwardKick;
         b.vy=b.vy*.78+lateralKick;
+        }
         b.bounces++;
         b.spinType=b.bounces>=2?'WOBBLE':'TUMBLE';
         bounced=true;
@@ -160,4 +163,38 @@ export function stepBall3D(b,dt,{players=null,ignoreIds=null,substeps=2}={}){
     }
   }
   return {ball:b,postHit,playerHit,bounced,outOfBounds};
+}
+
+// Stadium axes, metres per second. The teams change ends, the weather doesn't.
+// These are generated conditions, not observed data for a club or venue.
+export function conditions(seed,seconds){
+  const phase=(seed%360)*Math.PI/180;
+  const speed=(1+(seed>>>10)%65/10)*(1+.13*Math.sin(seconds/97+phase));
+  const angle=phase+.24*Math.sin(seconds/182);
+  return {x:Math.round(speed*Math.cos(angle)*10)/10,y:Math.round(speed*Math.sin(angle)*10)/10,
+    wet:(seed>>>17)%4===0,firm:.55+((seed>>>20)%41)/100};
+}
+
+export function ovalImpact(b,weather){
+  const speed=Math.hypot(b.vx,b.vy),vertical=Math.abs(b.vz);
+  const nose=Math.abs(Math.sin(b.spin)),tilt=Math.sin(2*b.spin);
+  const grip=weather.wet?.9:.73;
+  const bounce=(.27+.21*weather.firm+.16*nose)*(weather.wet?.84:1);
+  const skew=tilt*Math.min(3.1,vertical*.21+speed*.09);
+  const u=b.vx/(speed||1),v=b.vy/(speed||1);
+  const slide=speed*grip*(1-.21*nose);
+  b.vx=u*slide-v*skew;b.vy=v*slide+u*skew;b.vz=vertical*bounce;
+}
+
+export function aerialRead(p,ball,tick){
+  if(p.absent||p.down>tick||p.checked>tick||p.offside)return null;
+  const space=distance(p,ball);
+  const timing=clamp((p.profile.decisions+p.profile.agility)/36-p.load*.32,.23,1);
+  const reach=1.87*p.build.height+.78*timing;
+  const arm=1.03+.32*timing-.28*Math.max(0,ball.z-1.7);
+  if(space>arm||ball.z>reach)return null;
+  const commitment=clamp((ball.z-1.26)/1.18,0,1);
+  const skill=p.skill.passing*.034+p.profile.balance*.012+timing*.41;
+  const quality=skill-space*.29-Math.max(0,ball.z-1.65)*.19;
+  return {p,quality,commitment,reach};
 }

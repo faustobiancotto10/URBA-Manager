@@ -1,5 +1,5 @@
 import {rugbyProfile} from './rugby-profile.mjs';
-import {DUELS,isTacticalModel} from '../match/spatial-laws.mjs';
+import {IDENTITY,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
@@ -218,6 +218,12 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
  if(manager?.phaseModel){
   m.input.phaseModel=manager.phaseModel;m.pins.phaseModel=manager.phaseModel;
   m.input.penaltyPlan={teamId:manager.teamId,choice:manager.penalty};
+  if(manager.phaseModel===IDENTITY&&manager.selection&&own(manager.selection,'launcher')){
+   const {launcher,...selection}=manager.selection;
+   ok([10,12,13,15].includes(launcher),'MANAGER_LINEUP');
+   m.input.launcher={teamId:manager.teamId,slot:launcher};
+   manager={...manager,selection};
+  }
   if(manager.redCardMode==='RED_20_MIN')m.input.redCardMode='RED_20_MIN';
  }
  const seniorId=id=>n.academy?.seniorSlots[id]??id;
@@ -230,7 +236,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
    if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
    return p;
   });
-  const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection,manager.phaseModel===DUELS):null;
+  const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection,duelsModel(manager.phaseModel)):null;
   if (team.teamId===manager?.teamId&&manager.tactics) m.tactics[team.teamId]={...manager.tactics};
   if(blocked.length)continue;
   // For the three front-row positions and other duplicate positions use the fitter
@@ -250,7 +256,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
     const bc=availability(n,b,n.day).allowedMinutes;
     // Start fully available when possible. Use bench at 20min for prop 1
     // only if both allow that interval; otherwise choose a conservative lower bound.
-    const modern=manager?.phaseModel===DUELS;
+    const modern=duelsModel(manager?.phaseModel);
     const requested=manual?.minutes?.[manual.bench.indexOf(b.playerId)];
     const automatic=modern&&requested===undefined&&(pos<=5||a.fatigue.RUNNING>.22||a.fatigue.CONTACT>.24||effective(b).carry>effective(a).carry);
     if(cap<80||(modern?requested>0||automatic:pos===1)){

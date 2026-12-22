@@ -1,4 +1,5 @@
 # Estado actual — 2026-12-21
+V13 · c9aee6c. Dos lotes de cien reproducidos, ver docs/xv/v13/RESULTADOS.md. Revisar ejecución de drop y cierre de ventajas.
 V13 · 3fea546 integra ecec9e5 y 906837b. Ensayo de calibración y pruebas en docs/XV-V13.md. Revisar las dos muestras de 100 y la cámara en Chromium.
 V13 · 22/12. Integrada la prueba de cobertura de ecec9e5. 906837b pasó CI. Repetir el lote final y auditar las diferencias entre planteles antes de publicar.
 **V13** · [Auditoría y seguimiento](docs/XV-V13.md). Base remota 03b220a del PR 36, publicado. No modificar la reproducción V12.

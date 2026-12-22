@@ -325,35 +325,46 @@ export function prepareMotion(report,clip,previous){
 // A single path per half, sampled on the same clock as the teams. Reading it
 // does not consume the match RNG. Rewinding or skipping a clip preserves it.
 export function officiate(segments,frames,teams){
-  let half,prev,ref,flank,advantage,signal,penaltySign,expires,seen,assist,prevA;
+  let half,prev,ref,flank,advantage,signal,penaltySign,expires,seen,assist,prevA,card;
   for(const clip of segments){
     if(!clip.samples)continue;
     if(clip.period!==half){
       half=clip.period;prev=null;prevA=null;ref={x:49,y:29,vx:0,vy:0};
       assist=[{x:50,y:-1.2,signal:null},{x:50,y:71.2,signal:null}];
-      flank=-1;signal=null;advantage=null;seen=-1;
+      flank=-1;signal=null;advantage=null;seen=-1;card=null;
     }
     clip.assistants=[];
-    clip.officials=clip.samples.map(row=>{
-      const [i,x,y,,rx,ry,ms]=row;
-      if(prev&&ms===prev.ms&&ms<2400000){clip.assistants.push(prevA);return prev;}
+    clip.officials=clip.samples.map((row,index)=>{
+      const [i,x,y,,rx,ry,nominal]=row;
+      // Added time freezes the scoreboard, never the referee's movement.
+      const ms=clip.sampleMs?(clip.startMs??clip.samples[0][6])+index*clip.sampleMs:nominal;
+      if(prev&&ms===prev.ms){clip.assistants.push(prevA);return prev;}
       const frame=frames[i],e=frame.events[0];
       const sign=(teams[0].teamId===(frame.teamId??e.teamId))===(half===1)?1:-1;
       if(i!==seen){
         seen=i;
-        const call=e.type==='PENALTY_DECISION'?frames[i-1]?.events[0]:e;
+        const penaltyTry=e.kind==='PENALTY_TRY';
+        const call=e.type==='PENALTY_DECISION'||penaltyTry?frames[i-1]?.events[0]:e;
+        const colour=call?.card??call?.ruling?.card;
         if(e.type==='MARK'){
+          card=null;
           signal='FREE_KICK';expires=ms+1700;advantage=null;
         }else if(e.type==='ADVANTAGE'){
           advantage=e.outcome==='PLAY'?e.kind:null;
           signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
         }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||['KNOCK_ON','FORWARD_PASS'].includes(e.reason)||e.type==='SCORE'){
+          advantage=null;
           if(call?.type==='INFRINGEMENT')penaltySign=e.type==='PENALTY_DECISION'?-sign:sign;
-          signal=call?.card??(call?.type==='INFRINGEMENT'?'PENALTY':e.kind==='TRY'?'TRY':e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM');
-          expires=ms+(call?.card?3500:2100);
+          // The sanction and the decision can occur on the same simulation tick.
+          // Signal the award first, then show the actual disciplinary decision.
+          card=colour?{colour,at:ms+1000}:null;
+          signal=penaltyTry||e.kind==='TRY'?'TRY':call?.type==='INFRINGEMENT'?'PENALTY':
+            e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM';
+          expires=ms+(colour?3500:2100);
         }
       }
-      if(ms>=expires)signal=null;
+      if(ms>=expires){signal=null;card=null;}
+      else if(card&&ms>=card.at)signal=card.colour;
       const set=rx!=null||['SCRUM','MAUL','LINEOUT','RUCK','TACKLE'].includes(e.type);
       const bx=rx??x,by=ry??y;
       if(by<19)flank=1;
@@ -374,7 +385,7 @@ export function officiate(segments,frames,teams){
       const step=Math.min(1,1.42/(Math.hypot(ax,ay)||1));
       ref.vx+=ax*step;ref.vy+=ay*step;
       ref.x=clamp(ref.x+ref.vx*.2,0,100);ref.y=clamp(ref.y+ref.vy*.2,0,70);
-      const goalFlag=signal==='GOAL'||signal==='TRY';
+      const goalFlag=signal==='GOAL';
       const touchFlag=signal==='TOUCH'||e.reason==='CARRIER_TOUCH';
       assist=assist.map((a,idx)=>{
         const targetX=clamp(x+(idx?2:-2),0,100);

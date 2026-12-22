@@ -123,3 +123,21 @@ test('V13 · separar el antecedente del club de la mejora entrenada y de juvenil
   assert.equal(seniorProjection(promoted,-2),promoted);
   assert.equal(seniorProjection(p,-2).attributes.kicking,16-seniorPriorWeight);
 });
+
+import {officiate} from './playable/match-motion.mjs';
+test('V13 · después del 80 se ven try penal, tarjeta y fin de señal sin duplicar el paso del juez',()=>{
+  const frames=[{type:'ADVANTAGE',kind:'PENALTY',outcome:'PLAY',teamId:'a'},
+    {type:'INFRINGEMENT',teamId:'b',ruling:{card:'YELLOW'}},
+    {type:'SCORE',teamId:'a',kind:'PENALTY_TRY'}].map(e=>({events:[e]}));
+  const row=i=>[i,80,35,0,null,null,2400000,...Array.from({length:30},()=>[5,25,8192]).flat()];
+  const a={period:2,startMs:2400200,sampleMs:200,samples:[row(0),row(2),row(2)]};
+  const b={period:2,startMs:2400600,sampleMs:200,samples:Array.from({length:20},()=>row(2))};
+  officiate([a,b],frames,[{teamId:'a'},{teamId:'b'}]);
+  assert.equal(a.officials[0].advantage,'PENALTY');
+  assert.equal(a.officials[1].signal,'TRY');
+  assert.equal(a.officials[1].advantage,null);
+  assert.equal(a.assistants[1][0].signal,null);
+  assert.equal(a.officials.at(-1),b.officials[0]);
+  assert.equal(b.officials[4].signal,'YELLOW');
+  assert.equal(b.officials.at(-1).signal,null);
+});

@@ -84,3 +84,18 @@ Se encontró la rama corcho/xv-v13-verificacion desde 8b354e0. Su prueba corrido
 3fea546 integra ambos padres. En el catálogo de equipos valorados, el historial de tres temporadas introduce el mismo desplazamiento en acarreo, tackle, ruck, pase y palos, más el signo en patada. Al calcular las características físicas y mentales desde esos datos, se hereda parte de esa ventaja otra vez. Sobre los seis cruces, instrucciones wide y balanced, índices 0, 1, 4, 5, 8, 9, 12, 13, 16, 17, 20 y 21 de season.mjs, la diferencia absoluta media fue 42,92 puntos. En un ensayo conservando el 28 % de ese único antecedente compartido fue 18,58. Se eligió este factor como hipótesis ajustable de balance, sin fijar resultados por club. Esos doce casos son exploratorios y están incluidos en la muestra más grande.
 
 players/rugby-profile.mjs proyecta sólo la contribución original de catálogo antes de calcular forma, fatiga y perfil. players/cycle.mjs lo aplica sólo a adultos sintéticos del Top 14 valorado V13. Los graduados, las mejoras por entrenamiento, el catálogo base y las partidas anteriores quedan intactos. En fase de diagnóstico se aplica la misma proyección sin el ciclo semanal. En season.mjs se distinguen capturas de bloqueos y el bloqueo original, rucks constituidos y reciclajes, y eventos por equipo. 11/11 en consolidation.test.mjs y corridor-goal.test.mjs. Repetir con los 100 casos, sin descartar extremos.
+
+## Resultados de la calibración
+
+[100 pares y comparación con V12](xv/v13/RESULTADOS.md) · [Seis capturas de San Cirano](xv/v13/camara.jpg). La diferencia absoluta media bajó de 48,84 a 23,60 en los mismos cien casos, y de 49,65 a 24,28 en los 88 fuera del piloto. Los 100 partidos de c9aee6c terminaron, con 29 amarillas, ninguna roja y 37 avisos. No tomarlo como validación de la frecuencia real. El registro previo puede contar dos veces un bloqueo si también se recuperó como pelota alta, no comparar ese contador. No hubo bloqueos en el lote calibrado. Investigar 21 drops exitosos sobre 23 y 34 ventajas con desenlace no etiquetado como OVER o RETURN.
+
+Reproducción local desde prototypes/a1 con Node 22.16 y Python 3:
+
+```sh
+D=../../docs/xv/v13
+mkdir -p /tmp/xv-audit
+node --experimental-strip-types diagnostics/season.mjs 13 100 > /tmp/xv-audit/nuevo.jsonl
+python3 diagnostics/distribution.py /tmp/xv-audit "$D/v12.csv" "$D/v13a.csv" "$D/separacion.csv" "$D/previo.csv" /tmp/xv-audit/nuevo.jsonl
+```
+
+Para reconstruir el informe publicado, sustituir el último argumento por "$D/v13.csv". Se verificó igualdad byte por byte. Las mediciones no incluyen el entrenamiento semanal ni el navegador. El escenario jugable sí usó San Cirano, entrenamiento, descanso, 10 capitán, 12 lanzador, visor completo y cámara automática a ×8 con reloj de fotogramas virtual. 132 capturas del canvas, revisión por muestreo, entretiempo y final 41–20 sin excepciones. No comparte semilla con el 112–0. Después de esa corrida se corrigieron el vencimiento de señales en tiempo cumplido, el indicador de ventaja residual y la secuencia de try penal seguido de tarjeta en playable/match-motion.mjs. Las pruebas dirigidas de señales V10 y V13 pasaron.

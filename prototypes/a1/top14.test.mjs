@@ -45,8 +45,14 @@ test('Top 14: jornada completa, bonos reconstruidos y salto de semana sin fecha'
   await step('TRAIN',{day:day-4,plan:{focus:'SKILLS',minutes:55}});
   await step('TRAIN',{day:day-2,plan:null});
   await step('PLAY',{fixtureId:own.fixtureId});
+  const beforeClose=b.state.cycle.academy;
+  assert.equal(beforeClose.results.length,round);
+  assert.equal(beforeClose.results.at(-1).automatic,true);
+  assert.equal(beforeClose.results.at(-1).round,round);
+  assert.equal(beforeClose.players[0].minutes,70*round);
   await step('RIVALS',{round});
   await step('CLOSE_WEEK',{day:day+1,dispositions:[]});
+  assert.deepEqual(b.state.cycle.academy,beforeClose);
  }
  const verify=createVerifier();
  const {totals}=await verify(b);

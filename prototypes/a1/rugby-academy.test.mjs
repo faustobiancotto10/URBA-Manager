@@ -6,7 +6,7 @@ import {simulateMatch} from './match/engine.mjs';
 import {academyLeague,setYouthPath} from './players/academy-league.mjs';
 import {urbaForm} from './competition/urba-ratings.mjs';
 import {matchHighlights} from './playable/replay.mjs';
-import {academyReadModel} from './players/academy.mjs';
+import {academyReadModel,settleM19} from './players/academy.mjs';
 import {preparePlayerFixture} from './players/cycle.mjs';
 import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
 import {BREAKAWAY_PHASE_MODEL,RUGBY_PHASE_MODEL,validateSportLog} from './sport-validation.mjs';
@@ -151,4 +151,20 @@ test('a logged breakaway has a playable highlight from before the run',async()=>
   assert.ok(highlights.filter(item=>item.group==='steal').length<=2);
   assert.equal(highlights.filter(item=>frames[item.index].events[0].kind==='TRY').length,
     game.events.filter(event=>event.type==='SCORE'&&event.payload.kind==='TRY').length);
+});
+
+test('M19 A recupera huecos históricos una sola vez, conserva actas y respeta la fecha libre',async()=>{
+  const edition=makeEdition({clubCount:3}),teamId=edition.clubs[0].teamId;
+  const state={seed,universeId:edition.universeId,day:seasonDays(edition).at(-1)+1,revision:10,players:{}};
+  const first=await settleM19(state,edition,teamId);
+  const own=edition.fixtures.filter(f=>[f.homeTeamId,f.awayTeamId].includes(teamId));
+  assert.deepEqual(first.academy.results.map(r=>r.round),own.map(f=>f.round));
+  const existing=first.academy.results[1];
+  const legacy={...state,academy:{...first.academy,players:academyReadModel(state,edition,teamId).players,
+    results:[existing]}};
+  const recovered=await settleM19(legacy,edition,teamId);
+  assert.equal(recovered.academy.results.length,own.length);
+  assert.deepEqual(recovered.academy.results[1],existing);
+  assert.equal(await settleM19(recovered,edition,teamId),recovered);
+  assert.equal(recovered.revision,state.revision);
 });

@@ -44,6 +44,29 @@ function simulatedScore(seed,level,letter,round,team,home,path){
   return tries*5+Math.floor(tries*(.45+((draw>>>8)%37)/100))*2+((draw>>>16)%3)*3;
 }
 
+// The background M19 divisions use the same players as their displayed
+// rosters. Calculate attacking and defensive strength once per side.
+function strengths(state,edition,team,letter){
+  const group=academyReservePlayers(state,edition,team,'M19');
+  const squad=letter==='A'?group:youthRoster(group,team,'M19',letter,0,[]);
+  const average=key=>squad.reduce((sum,p)=>sum+p.attributes[key],0)/squad.length;
+  return {attack:(average('carry')+average('passing')+average('ruck'))/3,
+    defense:average('defense'),kicker:Math.max(...squad.map(p=>p.attributes.goalKicking))};
+}
+function reserveScore(seed,round,letter,team,other,home,power){
+  const {attack,kicker}=power.get(team),{defense}=power.get(other);
+  const chance=.38+.024*(attack-defense)+(home?.035:0);
+  const accuracy=Math.min(.92,.23+kicker*.037);
+  let score=0;
+  const roll=(i,k)=>hash([seed,round,letter,team,other,i,k].join('/'))%10000/10000;
+  for(let i=0;i<12;i++){
+    if(i%4===3){
+      if(roll(i,'goal')<.4*accuracy)score+=3;
+    }else if(roll(i,'try')<chance)score+=roll(i,'conversion')<accuracy?7:5;
+  }
+  return score;
+}
+
 function leagueSchedule(edition,teams,letter){
   if(letter==='A')return edition.fixtures;
   const circle=[...teams];
@@ -71,7 +94,7 @@ function youthRoster(players,team,level,letter,played,paths){
       :path==='RESULTS'?(skills.includes(key)?.02:.075):.055),0);
     const attributes=Object.fromEntries(Object.entries(player.attributes).map(([key,value])=>
       [key,Math.min(18,Math.round((value+adjustment+variation+gains(key))*100)/100)]));
-    return {...player,playerId,attributes,appearances:Math.max(player.appearances,played),
+    return {...player,playerId,attributes,appearances:Math.max(player.appearances,played),...(level==='M19'?{minutes:played*70}:{}),
       promoted:depth?false:player.promoted,replacements:depth?[]:player.replacements};
   });
 }
@@ -80,28 +103,42 @@ export function academyLeague(state,edition,teamId,level,group,top14){
   const division=top14?'TOP14':'CLASSIC';
   const teams=edition.clubs.map(club=>club.teamId);
   const days=seasonDays(edition);
+  const seed=edition.season===2027?state.seed:state.seed+'-'+edition.season;
   const program=pathOn(state,level,state.day);
   const squads=Object.fromEntries(academyLetters(teamId,level,division).map(letter=>{
     const enrolled=teams.filter(team=>academyLetters(team,level,division).includes(letter));
-    const rows=new Map(enrolled.map(team=>[team,{teamId:team,played:0,won:0,drawn:0,lost:0,points:0,difference:0}]));
-    const results=[];
+    const rows=new Map(enrolled.map(team=>[team,{teamId:team,played:0,won:0,drawn:0,lost:0,points:0,difference:0,pointsFor:0,pointsAgainst:0,bonus:0}]));
+    const results=[],fixtures=[];
+    const power=level==='M19'?new Map(enrolled.map(id=>[id,strengths(state,edition,id,letter)])):null;
     const training=[];
     const tableOnly=level!=='M19'||letter!=='A';
     for(const {round,homeTeamId:home,awayTeamId:away} of leagueSchedule(edition,enrolled,letter)){
       const day=days[round-1];
       const own=home===teamId||away===teamId;
       const prior=own&&letter==='A'?group.results.find(row=>row.round===round):null;
-      if(!prior&&(state.day<=day||own&&!tableOnly))continue;
+      const match={round,homeTeamId:home,awayTeamId:away,localDate:edition.fixtures.find(f=>f.round===round)?.localDate};
+      if(!prior&&(state.day<day||own&&!tableOnly)){
+        fixtures.push(match);
+        continue;
+      }
       const path=level==='M19'?'BALANCED':pathOn(state,level,day);
-      const a=prior?(home===teamId?prior.score:prior.against):simulatedScore(state.seed,level,letter,round,home,true,home===teamId?path:'BALANCED');
-      const b=prior?(away===teamId?prior.score:prior.against):simulatedScore(state.seed,level,letter,round,away,false,away===teamId?path:'BALANCED');
+      const score=(team,other,isHome)=>power&&day>(state.academyAfter??(state.academyFrom?0:state.day))
+        ?reserveScore(seed,round,letter,team,other,isHome,power)
+        :simulatedScore(seed,level,letter,round,team,isHome,team===teamId?path:'BALANCED');
+      const a=prior?(home===teamId?prior.score:prior.against):score(home,away,true);
+      const b=prior?(away===teamId?prior.score:prior.against):score(away,home,false);
+      fixtures.push({...match,homeScore:a,awayScore:b});
       for(const [team,scored,conceded] of [[home,a,b],[away,b,a]]){
         const row=rows.get(team);
         row.played++;
         row.won+=Number(scored>conceded);
         row.drawn+=Number(scored===conceded);
         row.lost+=Number(scored<conceded);
-        row.points+=scored>conceded?4:scored===conceded?2:0;
+        const bonus=Number(top14&&scored<conceded&&conceded-scored<=7);
+        row.bonus+=bonus;
+        row.points+=(scored>conceded?4:scored===conceded?2:0)+bonus;
+        row.pointsFor+=scored;
+        row.pointsAgainst+=conceded;
         row.difference+=scored-conceded;
       }
       if(own){
@@ -113,7 +150,7 @@ export function academyLeague(state,edition,teamId,level,group,top14){
     const table=[...rows.values()].sort((a,b)=>b.points-a.points||b.difference-a.difference||a.teamId.localeCompare(b.teamId));
     const base=letter==='A'?group.players:academyReservePlayers(state,edition,teamId,level);
     const players=tableOnly?youthRoster(base,teamId,level,letter,rows.get(teamId).played,training):base;
-    return [letter,{players,table,results,next:tableOnly?null:group.next}];
+    return [letter,{players,table,results,fixtures,next:tableOnly?null:group.next}];
   }));
   return {...group,program,squads};
 }

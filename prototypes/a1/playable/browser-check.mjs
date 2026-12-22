@@ -166,7 +166,15 @@ try {
   assert.equal(await a.evaluate("document.querySelectorAll('[data-team-row]').length"),4);
  });
  await check('mobile width and keyboard navigation',async()=>{
+  // The stale-save scenario left tab b in front. Background Chrome tabs can
+  // defer resize and media query events until their next rendering update.
+  await a.c.call('Page.bringToFront');
+  await a.wait("document.visibilityState==='visible'");
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
+  await a.wait("document.querySelector('#app').inert && document.querySelector('#rotate-screen').offsetHeight>0");
+  assert.match(await text(a,'#rotate-screen'),/Girá tu dispositivo para jugar/);
+  await a.c.call('Emulation.setDeviceMetricsOverride',{width:800,height:360,deviceScaleFactor:1,mobile:true});
+  await a.wait("!document.querySelector('#app').inert && !document.querySelector('#rotate-screen').offsetHeight");
   await a.click('[data-action=menu]');await a.go('Plantel');
   assert.ok(await a.evaluate('document.documentElement.scrollWidth<=innerWidth'));
   await a.c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
@@ -209,6 +217,23 @@ try {
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await a.go('Competencias');
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-team-row]')].every(r=>r.cells[2].textContent==='6')"));
+  await a.go('Juveniles');
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-squad]').length"),1);
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-academy-result]').length"),6);
+  // The classic career used only senior commands. Its six youth games must
+  // survive a cold load, and watching an old score must leave the table intact.
+  const final=await text(a,'[data-academy-result] [data-round="1"]');
+  assert.match(final,/^\d+ – \d+$/);
+  await a.action('review-game');
+  await a.fill('#review-round','1');
+  assert.equal(await a.evaluate("document.querySelectorAll('.youth-log details div').length"),15);
+  for(const [minute,score] of [[0,'0 – 0'],[70,final]]){
+    await a.evaluate("(()=>{const m=document.querySelector('#review-minute');m.value="+minute+";m.dispatchEvent(new Event('input',{bubbles:true}))})()");
+    assert.equal(await text(a,'#youth-score'),score);
+  }
+  await a.click('[data-group="youth"][data-index="0"]');
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-academy-result]').length"),6);
+  assert.ok(await a.evaluate("[...document.querySelectorAll('[data-youth-team]')].every(r=>r.cells[1].textContent==='6')"));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
  await check('Top 14 starts with real clubs, verifies a full match and simulates six rivals',async()=>{
@@ -278,6 +303,9 @@ try {
     ['rewind','replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
+  await t.click('[data-action="match-panel"][data-panel="stats"]');
+  assert.ok(await t.evaluate("document.querySelector('#live-stats').offsetHeight>0 && !document.querySelector('.sidebar').offsetHeight"));
+  await t.click('[data-action="match-panel"][data-panel="stats"]');
   await t.fill('#replay-speed','8');
   assert.equal(await t.evaluate("document.querySelector('#replay-speed').value"),'8');
   const position=await t.evaluate("document.querySelector('.match-canvas').dataset.ball");

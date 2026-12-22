@@ -10,7 +10,7 @@ import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayer
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
 import {openPersistence} from '../persistence/indexeddb.mjs';
-import {ACADEMY_LEVELS,academyReadModel,playAcademyMatch,promoteAcademyPlayer,recruitM15} from '../players/academy.mjs';
+import {ACADEMY_LEVELS,academyReservePlayers,academyReadModel,settleM19,playAcademyMatch,promoteAcademyPlayer,recruitM15} from '../players/academy.mjs';
 import {enhancedPhases} from '../sport-validation.mjs';
 import {financeAction,financeReadModel,settleFinances} from '../club/finances.mjs';
 function eq(a,b){
@@ -65,18 +65,45 @@ export async function createCareerInitial(options){
   }
   return {simDate:dateFor(e,0),seed:cycle.seed,state:{edition:e,genesis,cycle,journal:[]}};
 }
+async function startNextSeason(s,e,teamId,log){
+  const edition=makeEdition({mode:e.catalogVersion,universeId:e.universeId,season:e.season+1});
+  const fresh=await createPlayerCycle(edition,{seed:s.seed,constraints:[]});
+  const players=Object.fromEntries(Object.entries(s.players).map(([id,p])=>[id,{
+    ...p,age:p.age+1,matchMs:0,trainingMinutes:0,attendedSessions:0,fatigue:{CONTACT:0,RUNNING:0,MENTAL:0}
+  }]));
+  const graduates=s.academy?.seniorSlots??{};
+  const retained=academyReadModel(s,e,teamId).players.filter(p=>!p.promoted&&p.age<19);
+  const youth=academyReservePlayers(fresh,edition,teamId,'M19').map(incoming=>{
+    const prior=retained.find(p=>p.position===incoming.position);
+    if(!prior)return incoming;
+    return {...incoming,playerId:prior.playerId,attributes:prior.attributes,age:prior.age+1};
+  });
+  const academy={players:youth,seniorSlots:graduates,results:[]};
+  const youthPaths=Object.fromEntries(Object.entries(s.youthPaths??{}).map(([level,items])=>
+    [level,[{day:0,path:items.at(-1).path}]]));
+  const {finances}=settleFinances(s,dateFor(e,s.day),dateFor(edition,0));
+  const {table,results}=aggregates(e,s,log);
+  const history=[...(s.history??[]),{season:e.season,table,results,m19:s.academy?.results??[]}];
+  return {edition,cycle:{...fresh,players,finances,academy,youthPaths,history,
+    revision:s.revision+1,academyFrom:s.academyFrom??s.revision+1}};
+}
 // Capture caller-owned inputs before the transition can await.
 export async function transition(base,input){
   return transitionSnapshot(snapshot(base),snapshot(input));
 }
-async function transitionSnapshot(b,c,capture){
-  const {edition:e,cycle:s,journal}=b.state;
-  ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
-  let next,events=[],resultRef=null;
-  let claimedTeam=b.state.managedTeamId;
+async function transitionSnapshot(b,c,capture,modern=true){
+  const {edition:e,cycle:original,journal}=b.state;
   const teamId=managedTeam(b.state);
+  const s=modern?await settleM19(original,e,teamId):original;
+  ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
+  let next,events=[],resultRef=null,edition=e;
+  let claimedTeam=b.state.managedTeamId;
   try{
-    if(c.type==='MANAGE'&&exact(c.payload,['teamId'])){
+    if(c.type==='NEXT_SEASON'&&exact(c.payload,[])){
+      if(!modern||!teamId||!isTop14(e)||e.season>=2099)return reject('INVALID_CAREER_COMMAND');
+      if(s.day<=seasonDays(e).at(-1))return reject('PENDING_WEEK_CLOSURE');
+      ({edition,cycle:next}=await startNextSeason(s,e,teamId,b.log));
+    }else if(c.type==='MANAGE'&&exact(c.payload,['teamId'])){
       if(teamId||!clubExists(e,c.payload.teamId))return reject('MANAGER_SCOPE');
       claimedTeam=c.payload.teamId;
       next={...s,revision:s.revision+1};
@@ -93,7 +120,7 @@ async function transitionSnapshot(b,c,capture){
       next=recruitM15(club,e,teamId,financeReadModel(club,date));
     }else if(c.type==='ACADEMY_PLAY'&&(exact(c.payload,['round','focus'])||exact(c.payload,['round','focus','level']))){
       if(!teamId)return reject('MANAGER_SCOPE');
-      next=await playAcademyMatch(s,e,teamId,c.payload);
+      next=await playAcademyMatch(s,e,teamId,c.payload,modern);
     }else if(c.type==='ACADEMY_PROMOTE'&&exact(c.payload,['prospectId','replacesId'])){
       if(!teamId)return reject('MANAGER_SCOPE');
       next=promoteAcademyPlayer(s,e,teamId,c.payload);
@@ -154,14 +181,21 @@ async function transitionSnapshot(b,c,capture){
   }catch(error){if(businessErrors.has(error.message))return reject(error.message);throw error;}
   if(next.revision===s.revision)return reject('NO_DOMAIN_CHANGE');
   ok(next.revision===s.revision+1,'CAREER_REVISION');
-  const state={...b.state,cycle:next,journal:[...journal,c]};
+  if(modern&&(claimedTeam||teamId)){
+    next=await settleM19(next,edition,claimedTeam??teamId);
+    // Pin the first command under the new calendar. Older commands must
+    // reproduce their original results, including manual M19 selections.
+    if(!next.academyFrom)next={...next,academyFrom:next.revision,academyAfter:original.day};
+  }
+  const state={...b.state,edition,cycle:next,journal:[...journal,c]};
   if(claimedTeam)state.managedTeamId=claimedTeam;
-  return {accepted:true,state,simDate:dateFor(e,next.day),appendEvents:events,cursors:{commands:next.revision,fixtureEvents:b.log.length+events.length},resultRef};
+  return {accepted:true,state,simDate:dateFor(edition,next.day),appendEvents:events,cursors:{commands:next.revision,fixtureEvents:b.log.length+events.length},resultRef};
 }
 function rankTeams(a,b){
   return b.points-a.points||(b.pointsFor-b.pointsAgainst)-(a.pointsFor-a.pointsAgainst)||b.pointsFor-a.pointsFor||(a.teamId<b.teamId?-1:1);
 }
 function aggregates(e,s,log){
+  if(s.history)log=log.filter(event=>own(s.confirmed,event.fixtureId));
   const pins=Object.values(s.confirmed).map(x=>x.pinned);
   const rebuilt=reconstruct({fixtures:pins,results:[],table:{},exposureMs:{}},e.universeId,log);
   for(const p of Object.values(s.players))ok(p.matchMs===(rebuilt.exposureMs[p.playerId]??0),'CAREER_EXPOSURE');
@@ -217,14 +251,19 @@ export function createVerifier(){
       }else ok(receipt.newRevision===rev&&receipt.reasonCodes.length===1&&rejectionCodes.has(receipt.reasonCodes[0]),'CAREER_REJECTED_RECEIPT');
     }
     ok(rev===b.revision,'CAREER_RECEIPT_COUNT');
+    // Old match events stay in the journal. Replay always begins at the
+    // original edition, even when opening a save several seasons later.
+    const elapsed=state.journal.filter(c=>c.type==='NEXT_SEASON').length;
+    const first=elapsed?makeEdition({mode:e.catalogVersion,universeId:e.universeId,season:e.season-elapsed}):e;
     const prior=cache.get(id);
     const usable=prior&&eq(prior.state.edition,e)&&eq(prior.state.genesis,state.genesis)&&prior.revision<=b.revision&&eq(prior.state.journal,state.journal.slice(0,prior.revision))&&eq(prior.log,b.log.slice(0,prior.log.length));
     const baseLen=usable?prior.log.length:0;
-    let replay=usable?{revision:prior.revision,state:snapshot(prior.state),log:prior.log}:{revision:0,state:{edition:e,genesis:state.genesis,cycle:await createPlayerCycle(e,state.genesis),journal:[]},log:[]};
+    let replay=usable?{revision:prior.revision,state:snapshot(prior.state),log:prior.log}:{revision:0,state:{edition:first,genesis:state.genesis,cycle:await createPlayerCycle(first,state.genesis),journal:[]},log:[]};
     for(const c of state.journal.slice(replay.revision)){
       // Replay and journal entries already belong to this verifier. Avoid
       // serializing the growing log again for each accepted command.
-      const d=await transitionSnapshot(replay,c);
+      const modern=state.cycle.academyFrom<=replay.revision+1;
+      const d=await transitionSnapshot(replay,c,undefined,modern);
       ok(d.accepted,'CAREER_REPLAY_REJECTED');
       replay={revision:replay.revision+1,state:d.state,log:d.appendEvents.length?[...replay.log,...d.appendEvents]:replay.log};
     }
@@ -236,12 +275,22 @@ export function createVerifier(){
     return {envelope:b,totals};
   };
 }
-function model({envelope:b,totals}){
-  const {edition:e,cycle:s}=b.state;
+async function model({envelope:b,totals}){
+  const {edition:e,cycle}=b.state;
   const teamId=managedTeam(b.state);
+  // Recover even a finished legacy season on read without rewriting any
+  // signed history. The next accepted command persists the exact projection.
+  const s=await settleM19(cycle,e,teamId);
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e))])):null;
   const finances=teamId?financeReadModel(s,b.simDate):null;
-  return snapshot({universeId:b.universeId,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
+  const appearances={};
+  for(const [fixtureId,act] of Object.entries(s.confirmed)){
+    const round=e.fixtures.find(f=>f.fixtureId===fixtureId).round;
+    for(const [id,row] of Object.entries(act.exposure)){
+      if(row.ms>0)(appearances[id]??=[]).push({fixtureId,round,minutes:Math.round(row.ms/60000),contacts:row.contactActions,runs:row.runningActions});
+    }
+  }
+  return snapshot({universeId:b.universeId,appearances,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 const baseChanged=()=>Error('CAREER_BASE_CHANGED');
 // Public API: local career store, narrow UI projection. The adapter remains

@@ -2,7 +2,7 @@ import {openCareer} from '../career/career.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
-import {shell, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
+import {shell, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
@@ -35,11 +35,18 @@ const setPref=(key,value)=>{try{localStorage.setItem(key,value);return true}catc
 const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return false}};
 
 const ctx={
-  view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
-  slots:[],teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
+  view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:null,compact:matchMedia('(max-width: 1079px)').matches,
+  panels:{},slots:[],teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',penalty:'AUTO',redCardMode:'PERMANENT',academyFocus:'SKILLS',academyLevel:'M19',academySquad:'A',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   replayMode:'director',replaySpeed:1,replayCamera:'auto',shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,officialRound:1,officialClub:null
 };
+const smallScreen=matchMedia('(max-width: 1079px)');
+const portrait=matchMedia('(orientation: portrait) and (max-width: 1024px)');
+ctx.reduced=getPref('urba-reduce')==='1';
+document.body.classList.toggle('reduced',ctx.reduced);
+const cameraPref=getPref('urba-camera'),speedPref=Number(getPref('urba-speed'));
+if(['auto','close','full'].includes(cameraPref))ctx.replayCamera=cameraPref;
+if([1,2,4,8].includes(speedPref))ctx.replaySpeed=speedPref;
 let game;
 let replayFrame;
 let drawPitch;
@@ -53,7 +60,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -79,17 +86,39 @@ function reveal(){
 function updateScreen(){
   const b=app.querySelector('[data-action=cinema]');
   if(!b)return;
-  b.textContent=cinema?'⛶ Salir':'⛶ Pantalla completa';
+  b.textContent=cinema?'⛶ Salir':'⛶';
+  b.setAttribute('aria-label',cinema?'Salir de pantalla completa':'Pantalla completa');
   b.setAttribute('aria-pressed',String(cinema));
   reveal();
 }
+async function enterFullscreen(){
+  await document.documentElement.requestFullscreen();
+  try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
+}
+function orient(){
+  app.inert=portrait.matches;
+  if(portrait.matches&&ctx.report?.running){
+    stopReplay();
+    render();
+  }
+  resizePitch();
+}
+portrait.addEventListener('change',orient);
+smallScreen.addEventListener('change',()=>{
+  ctx.compact=smallScreen.matches;
+  ctx.menu=null;
+  const shell=app.querySelector('.shell');
+  shell?.classList.toggle('rail',ctx.compact);
+  shell?.classList.toggle('menu-open',!ctx.compact);
+  app.querySelector('.menu-button')?.setAttribute('aria-expanded',String(!ctx.compact));
+});
 async function screenMode(on){
   cinema=on;
   document.body.classList.toggle('cinema',on);
   updateScreen();
   resizePitch();
   try{
-    if(on&&document.fullscreenEnabled)await document.documentElement.requestFullscreen();
+    if(on&&document.fullscreenEnabled&&!document.fullscreenElement)await enterFullscreen();
     else if(!on&&document.fullscreenElement)await document.exitFullscreen();
   }catch{/* iOS and embedded views retain the CSS viewport. */}
   resizePitch();
@@ -104,10 +133,40 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')screenMode(false);
 });
 for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(type,()=>{if(cinema)reveal()});
-window.addEventListener('resize',resizePitch);
+// Reconcile the gate on return from another tab or the back-forward cache.
+window.addEventListener('pageshow',orient);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)orient()});
+window.addEventListener('resize',orient);
 window.visualViewport?.addEventListener('resize',resizePitch);
 
+let reviewTimer;
+function pauseReview(){
+  clearInterval(reviewTimer);
+  reviewTimer=null;
+}
+function showMinute(minute){
+  const slider=app.querySelector('#review-minute');
+  if(!slider){pauseReview();return}
+  slider.value=minute;
+  const events=app.querySelectorAll('.youth-log li');
+  let last;
+  for(const row of events){
+    row.hidden=Number(row.dataset.minute)>minute;
+    if(!row.hidden)last=row;
+  }
+  app.querySelector('.youth-log p').hidden=!!last;
+  app.querySelector('#youth-score').textContent=last?.dataset.score??'0 – 0';
+  app.querySelector('#review-clock').textContent=minute+'′';
+  if(minute===70)pauseReview();
+  app.querySelector('[data-action=review-play]').textContent=reviewTimer?'Pausa':minute===70?'Repetir':'Seguir';
+  const log=app.querySelector('.youth-log');
+  log.scrollTop=last?last.offsetTop+last.offsetHeight-log.clientHeight:0;
+}
+app.addEventListener('input',event=>{
+  if(event.target.id==='review-minute'){pauseReview();showMinute(Number(event.target.value))}
+});
 function render(focus) {
+  pauseReview();
   if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
@@ -128,7 +187,7 @@ function message(text,tone='') {
   if(text&&tone==='ok'){
     feedbackTimer=setTimeout(()=>{
       if(!ctx.busy&&feedback.textContent===text){feedback.textContent='';delete feedback.dataset.tone;}
-    },6000);
+    },2200);
   }
 }
 
@@ -196,6 +255,12 @@ function saveDraft() {
 }
 
 function updateCareer(view) {
+  if(ctx.view?.universeId!==view.universeId||ctx.view?.season!==view.season){
+    ctx.reviewRound=null;
+    ctx.panels.youth=0;
+    ctx.academyLevel='M19';
+    ctx.academySquad='A';
+  }
   ctx.view=view;
   ctx.club=view.managedTeamId;
   if(ctx.lineup){
@@ -248,6 +313,7 @@ async function init(create,selected) {
     ctx.tactic=Object.hasOwn(tacticLabels,draft?.tactic)?draft.tactic:'balanced';
     ctx.penalty=Object.hasOwn(penaltyLabels,draft?.penalty)?draft.penalty:'AUTO';
     ctx.redCardMode=Object.hasOwn(redCardLabels,draft?.redCardMode)?draft.redCardMode:'PERMANENT';
+    ctx.panels={};
     ctx.academyFocus='SKILLS';
     ctx.academyLevel='M19';
     ctx.academySquad='A';
@@ -317,11 +383,13 @@ function stopReplay() {
 }
 
 function toTab(tab,focus=true) {
+  if(feedback.dataset.tone==='ok')message('');
   stopReplay();
   ctx.profile=null;
   ctx.report=null;
   ctx.tab=tab;
-  ctx.menu=false;
+  ctx.calendarRound=null;
+  if(ctx.compact)ctx.menu=false;
   render(focus?'[aria-current="page"]':undefined);
   window.scrollTo(0,0);
 }
@@ -345,13 +413,13 @@ async function selectFixture(fixtureId) {
       const ids=new Set([...draft.starters,...draft.bench]);
       if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
         ctx.lineup={...leadership(draft.starters,draft),fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
-        message('XV cargado.');
+        message('XV cargado.','ok');
         return;
       }
     }
     ctx.lineup={...leadership(starters,draft),fixtureId,starters,bench,minutes:{}};
     saveDraft();
-    message('XV sugerido listo para editar.');
+    message('XV sugerido listo para editar.','ok');
   });
 }
 
@@ -479,6 +547,15 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   }
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
+  const possession=report.frames[sample.index]?.teamId;
+  for(const side of app.querySelectorAll('[data-side]')){
+    side.classList.toggle('on-ball',side.dataset.side===possession);
+    side.setAttribute('aria-label',side.title+(side.dataset.side===possession?' en posesión':''));
+  }
+  if(report.sidePanel==='stats'){
+    const board=app.querySelector('#live-stats');
+    if(board)board.innerHTML=matchCounts(report,sample.index);
+  }
   const select=app.querySelector('#replay-jump');
   report.watched=Math.max(report.watched,sample.index);
   if(select){
@@ -513,7 +590,7 @@ function replayButton(){
   const report=ctx.report,button=app.querySelector('[data-action="replay-toggle"]');
   if(button)button.textContent=report.running?'Pausar':
     report.selected===report.endIndex?'Volver a ver':
-    report.selected===report.halfIndex?'Seguir al segundo tiempo':'Reproducir';
+    report.selected===report.halfIndex?'2º tiempo':'Reproducir';
 }
 
 function nextSegment(report,index){
@@ -686,7 +763,7 @@ async function applyLiveSub(benchIndex,minute) {
   const payload=buildMatchPayload(r.f,true);
   await task('Aplicando cambio en el banco',async()=>{
     const report=await game.previewMatch(ctx.view.universeId,payload);
-    const next=buildReportState(r.f,report,true,{live:true,payload});
+    const next=buildReportState(r.f,report,true,{live:true,payload,sidePanel:r.sidePanel});
     next.watched=Math.min(watched,next.frames.length-1);
     ctx.report=next;
     if(atHalf){
@@ -710,6 +787,7 @@ async function confirmLiveMatch() {
   const payload=r.payload;
   if(await execute(command('PLAY',payload))){
     await showReport(fixtureId,false);
+    if(ctx.report&&!ctx.report.live){setReplaySegment(ctx.report.endIndex);render()}
     message('Resultado oficial confirmado y guardado.','ok');
   }
 }
@@ -744,7 +822,14 @@ async function saveTraining(rest) {
 async function advance() {
   if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de continuar.');return}
   const info=status(ctx);
-  if(info.finished)return;
+  if(info.finished){
+    if(ctx.view.mode==='TOP14'&&ctx.view.season<2099&&window.confirm('¿Iniciar la temporada '+(ctx.view.season+1)+' con un calendario generado? La tabla y los resultados anteriores quedarán en el Centro de datos.')){
+      if(await execute(command('NEXT_SEASON',{}))){
+        ctx.lineup=null;ctx.trainingDay=0;ctx.allDates=false;ctx.panels={};toTab('Inicio');
+      }
+    }
+    return;
+  }
   if(info.training.length){
     if(ctx.tab==='Entrenamiento'&&!ctx.report)await saveTraining(false);
     else toTab('Entrenamiento');
@@ -779,6 +864,12 @@ app.addEventListener('input',event=>{
 app.addEventListener('change',event=>{
   const input=event.target;
 
+  if(input.id==='default-speed'){ctx.replaySpeed=Number(input.value);setPref('urba-speed',input.value)}
+  if(input.id==='default-camera'){ctx.replayCamera=input.value;setPref('urba-camera',input.value)}
+  if(input.id==='reduce-motion'){
+    ctx.reduced=input.checked;setPref('urba-reduce',ctx.reduced?'1':'0');
+    document.body.classList.toggle('reduced',ctx.reduced);
+  }
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
   if(input.name==='career-team')ctx.teamChoice=input.value;
   if(input.id==='club-detail'){ctx.clubDetail=input.value;render('#club-detail')}
@@ -807,6 +898,7 @@ app.addEventListener('change',event=>{
     }
     return;
   }
+  if(input.id==='columns'){ctx.columns=input.value;ctx.sortBy='position';ctx.reverse=false;render('#columns')}
   if(input.id==='position'){ctx.filter=input.value;render('#position')}
   if(input.id==='official-club'){ctx.officialClub=input.value===''?null:Number(input.value);render('#official-club')}
   if(input.id==='official-round'){ctx.officialRound=Number(input.value);render('#official-round')}
@@ -814,7 +906,7 @@ app.addEventListener('change',event=>{
   if(input.id==='scout-position'){ctx.scoutPosition=input.value;render('#scout-position')}
   if(input.id==='scout-shortlist'){ctx.onlyShortlist=input.checked;render('#scout-shortlist')}
   if(input.id==='training-focus'){ctx.focus=input.value;updateAttendance()}
-  if(input.id==='training-day'){ctx.trainingDay=Number(input.value);updateAttendance()}
+  if(input.id==='training-day'){ctx.trainingDay=Number(input.value);render('#training-day')}
   if(['captain','vice'].includes(input.id)&&ctx.lineup){
     const alt=input.id==='captain'?'vice':'captain';
     if(input.value===ctx.lineup[alt])ctx.lineup[alt]=ctx.lineup[input.id];
@@ -824,6 +916,7 @@ app.addEventListener('change',event=>{
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
   if(input.id==='penalty-choice'){ctx.penalty=input.value;saveDraft()}
   if(input.id==='red-card-mode'){ctx.redCardMode=input.value;saveDraft()}
+  if(input.id==='review-round'){ctx.reviewRound=Number(input.value);render('#review-round');return}
   if(input.id==='academy-focus'){ctx.academyFocus=input.value}
   if(input.dataset.replace!==undefined&&ctx.lineup){
     const id=ctx.lineup.bench[Number(input.dataset.replace)];
@@ -847,6 +940,33 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='pane'){
+    const {group,index}=button.dataset;
+    ctx.panels[group]=Number(index);
+    render('[data-group="'+group+'"][data-index="'+index+'"]');return;
+  }
+  if(action==='sort'){
+    const key=button.dataset.key;
+    ctx.reverse=key===(ctx.sortBy??'position')?!ctx.reverse:!['name','position','status'].includes(key);
+    ctx.sortBy=key;
+    render('[data-key="'+key+'"]');return;
+  }
+  if(action==='entry'){ctx.entry=button.dataset.view;render();return}
+  if(action==='fullscreen'){
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await enterFullscreen();
+    }catch{message('Este navegador gestiona la pantalla completa.','warn')}
+    render();return;
+  }
+  if(action==='match-panel'&&ctx.report){
+    const box=app.querySelector('.replay-layout');
+    const next=button.dataset.panel===box.dataset.panel?'':button.dataset.panel;
+    ctx.report.sidePanel=box.dataset.panel=next;
+    for(const item of box.querySelectorAll('[data-action="match-panel"]'))
+      item.setAttribute('aria-pressed',String(item.dataset.panel===next));
+    displayedCue=null;resizePitch();return;
+  }
   if(action==='cinema'){await screenMode(!cinema);return;}
   if(action==='slot'||action==='remove-slot'){
     const slot=ctx.slots[Number(button.dataset.index)];
@@ -879,15 +999,19 @@ app.addEventListener('click',async event=>{
     if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de cambiar de partida.','warn');return}
     stopReplay();
     if(ctx.view?.mode==='CLASSIC')ctx.teamChoice=defaultTeam;
-    Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,menu:false,filter:'',allDates:false,trainingDay:0});
+    Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,entry:'main',menu:null,filter:'',allDates:false,trainingDay:0});
     message('');
     await task('Buscando partidas',async()=>{await listSlots();message('');});
     return;
   }
   if(action==='claim'){await execute(command('MANAGE',{teamId:ctx.teamChoice}));return}
   if(action==='refresh'){await task('Verificando guardado',async()=>{const saved=await refresh();message(saved.kind==='NONE'?'Vista actualizada.':'Hay una operación pendiente o dañada.',saved.kind==='NONE'?'ok':'warn')});return}
-  if(action==='menu'){ctx.menu=!ctx.menu;render('[data-action="menu"]');return}
-  if(action==='tab'){toTab(button.dataset.tab);return}
+  if(action==='menu'){ctx.menu=!(ctx.menu??!ctx.compact);render('[data-action="menu"]');return}
+  if(action==='tab'){
+    if(button.dataset.tab==='Táctica'&&status(ctx).own&&!ctx.lineup)await selectFixture(status(ctx).own.fixtureId);
+    else toTab(button.dataset.tab);
+    return;
+  }
   if(action==='advance'){await advance();return}
   if(action==='profile'){ctx.profile=button.dataset.player;render();window.scrollTo(0,0);return}
   if(action==='profile-back'){ctx.profile=null;render();return}
@@ -896,6 +1020,7 @@ app.addEventListener('click',async event=>{
   if(action==='position'){
     const slot=Number(button.dataset.position)-1;
     if(!ctx.lineup){const f=status(ctx).own;if(f)await selectFixture(f.fixtureId)}
+    if(ctx.panels.lineup){ctx.panels.lineup=0;render()}
     const select=app.querySelector('[data-slot="'+slot+'"]');
     select?.scrollIntoView({block:'nearest'});select?.focus();
     return;
@@ -913,6 +1038,8 @@ app.addEventListener('click',async event=>{
     [ctx.lineup.bench[i],ctx.lineup.bench[j]]=[ctx.lineup.bench[j],ctx.lineup.bench[i]];
     saveDraft();render();return;
   }
+  if(action==='round'){ctx.calendarRound=Number(button.dataset.round);ctx.allDates=false;render();return}
+  if(action==='session'){ctx.trainingDay=Number(button.dataset.day);render('[data-day="'+ctx.trainingDay+'"]');return}
   if(action==='all-dates'){ctx.allDates=!ctx.allDates;render('[data-action="all-dates"]');return}
   if(action==='report'){await showReport(button.dataset.fixture);return}
   if(action==='report-back'){toTab(ctx.tab);return}
@@ -943,11 +1070,27 @@ app.addEventListener('click',async event=>{
   if(action==='live-sub-cancel'){await applyLiveSub(Number(button.dataset.bench),0);return}
   if(action==='confirm-live'){await confirmLiveMatch();return}
   if(ctx.pending||ctx.blocked)return;
+  if(action==='review-game'){
+    ctx.reviewRound=Number(button.dataset.round);
+    ctx.panels.youth=4;
+    render('#review-round');return;
+  }
+  if(action==='review-play'){
+    const slider=app.querySelector('#review-minute');
+    if(reviewTimer)pauseReview();
+    else reviewTimer=setInterval(()=>{
+      if(document.hidden||app.inert){pauseReview();showMinute(Number(slider.value));return}
+      showMinute(Number(slider.value)+1);
+    },350);
+    showMinute(Number(slider.value)%70);return;
+  }
   if(action==='academy-level'){
+    if(ctx.panels.youth===4)ctx.panels.youth=0;
     ctx.academyLevel=button.dataset.level;ctx.academySquad='A';
     render('[data-level="'+ctx.academyLevel+'"]');return;
   }
   if(action==='academy-squad'){
+    if(ctx.panels.youth===4)ctx.panels.youth=0;
     ctx.academySquad=button.dataset.squad;
     render('[data-squad="'+ctx.academySquad+'"]');return;
   }
@@ -983,5 +1126,6 @@ app.addEventListener('error',event=>{
 window.addEventListener('beforeunload',event=>{
   if(ctx.pending||ctx.busy){event.preventDefault();event.returnValue=''}
 });
+orient();
 render();
 listSlots().then(()=>{if(!ctx.busy&&!ctx.view)render();}).catch(()=>message('No se pudieron leer las partidas de este navegador.'));

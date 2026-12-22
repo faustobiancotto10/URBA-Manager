@@ -1,4 +1,6 @@
 # Memoria continua de Corcho
+- M19 A · Probar PLAY → RIVALS → CLOSE_WEEK sin ACADEMY_PLAY. La prueba manual existente ocultó un faltante del club propio durante el cierre de Primera. Los comandos viejos se reproducen desde el origen para verificar cada partida.
+
 - V13 · Al retroceder o repetir, conservar la posición alcanzada en la línea de tiempo independientemente del reloj y del marcador que se muestran. El reloj se detiene al cumplirse cada tiempo. Para medir la velocidad del ruck hasta el pase, sumar a recycleMs el tiempo posterior a RETAINED hasta la salida de las manos.
 - V13 · Contar los inicios de tiempo por evento RESTART y clase KICKOFF. RESTART_FAULT conserva la clase de la patada original. La semilla 707 balanced produjo un segundo penal durante ventaja en Node 24 y ninguno en Node 22. Probar esa decisión con ambos sentidos de ataque y marcas fijas. FRONT_COVER y FRONT_RETURN son movimientos temporales y no deben descontar dos suplentes.
 - V13 · Seguir cada ventaja hasta perder posesión. Contar los eventos por partido no detecta cierres cruzados. En 704 balanced, evento 713, una segunda infracción borraba la primera. El visor debe recorrer los eventos entre muestras, porque la decisión del penal puede ocupar el mismo tick que la tarjeta.

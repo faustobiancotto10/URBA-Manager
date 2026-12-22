@@ -1,4 +1,6 @@
 # Estado actual — 2026-12-22
+2026-12-22 · Continuación en corcho/horizontal-m19-cierre desde 658b52eb36ab, PR 39. Pages todavía indicaba bb13174be42a. La ejecución 51151987478 pasó las pruebas unitarias y falló al girar la primera pestaña de Chromium después de abrir una segunda. Verificar el cambio de orientación visible, la recuperación de pestaña y las tres carreras antes de integrar.
+
 Interfaz horizontal y calendario M19 A en `corcho/horizontal-m19`, sobre bb13174be42a de la rama jugable. [Capturas, compatibilidad, pruebas y continuidad](docs/HORIZONTAL-M19.md).
 Regresión local 242/242. SIC, San Cirano y Newman completaron 26 jornadas de 2027 y recargaron la fecha 1 de 2028 con sus ascensos. Migración comprobada en IndexedDB desde bb13174be42a. Para verificar la publicación tras integrar, comparar `urba-build` con el prefijo de 12 caracteres del merge de `corcho/playable-consolidation`. Falta probar Safari en un equipo físico.
 

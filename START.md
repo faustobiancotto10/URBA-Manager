@@ -1,6 +1,6 @@
 # Arranque universal de Corcho
 Repositorio: https://github.com/faustobiancotto10/URBA-Manager
-Rama de trabajo activa (V11): `corcho/xv-v11` (PR #35 contra `corcho/playable-consolidation`, base publicada V10 `1323c0b`).
+Rama activa corcho/xv-v12 a partir de 5bba18e (PR 35 integrado y publicado). Retomar en [XV-V12](docs/XV-V12.md).
 Leer primero: `AGENTS.md`, `CORCHO.md`, `STATE.md`, `MEMORY.md`, [docs/MANDATO-V11.md](docs/MANDATO-V11.md), [docs/XV-V11-MATRIZ.md](docs/XV-V11-MATRIZ.md), [docs/XV-V11.md](docs/XV-V11.md) y [docs/RETOMAR-XV.md](docs/RETOMAR-XV.md). No seguir mandatos históricos retirados ni iniciar otra sesión escritora simultánea.
-Objetivo vigente: finalizar integralmente Primera XV V11 según [docs/MANDATO-V11.md](docs/MANDATO-V11.md), validando en Node 22 y Chromium sin romper compatibilidad ni hashes históricos V3–V10.
+Objetivo vigente: evolucionar Primera XV V12 y validar en Node 22 y Chromium sin romper hashes históricos hasta V11.
 Trabajar hasta el límite real de herramientas/contexto/tiempo, no detenerse tras un plan. Inspeccionar, editar, ejecutar pruebas disponibles, corregir y continuar. Si una capacidad falta, usar alternativa disponible; distinguir pruebas ejecutadas de pendientes. No prometer trabajo en segundo plano. Antes de finalizar o ante límite de uso, persistir commits progresivos en Git, actualizar `STATE.md`, `docs/XV-V11-MATRIZ.md` y `MEMORY.md` con SHA, rama, sistemas completados/parciales, pruebas, errores y próxima tarea concreta. Informar solo resultados verificados y bloqueos reales. No pedir microdecisiones. No publicar ni gastar sin autorización.

@@ -11,7 +11,7 @@ import {rebuildPod,distribution} from './pods.mjs';
 import {captain,fieldTarget} from './penalty.mjs';
 import {cleanRun,breakRead,chooseDuel,fend,approach} from './duels.mjs';
 import {classifyPass,classifyKick,passReleaseLegal,createBall3D,stepBall3D} from './ball-physics.mjs';
-import {DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {IDENTITY,DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const dt=TICK_MS/1000;
 const podSlots=[1,2,3,4,5,6,7,8];
@@ -29,7 +29,7 @@ export function moveAthlete(p,target,pace,boost=1){
   const x=target.x-p.x,y=target.y-p.y,d=Math.hypot(x,y);
   const moving=Math.hypot(p.vx,p.vy);
   // Stop at the mark instead of overshooting and reversing at 5 Hz.
-  if(p.parking&&d<.11&&moving<1.65){p.vx=p.vy=0;return;}
+  if(p.parking&&d<(p.arrival??.11)&&moving<1.65){p.vx=p.vy=0;return;}
   const idle=p.build&&p.settle&&moving<.9&&d<(p.idle?.72:.36);
   if(p.build)p.idle=!!idle;
   const rawMax=p.tempo?Math.min(9.15,p.speed*pace*(1-clamp((p.sprint-2.4)*.039,0,.21))):boost>1?Math.min(9.15,p.speed*pace):p.speed*pace;
@@ -51,7 +51,8 @@ export function moveAthlete(p,target,pace,boost=1){
 
 export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,tactics,capture}){
   const intelligent=isTacticalModel(input.phaseModel);
-  const v11=input.phaseModel===DUELS;
+  const v12=input.phaseModel===IDENTITY;
+  const v11=v12||input.phaseModel===DUELS;
   const v10=v11||input.phaseModel===PHASE_PLAY;
   const v9=v10||input.phaseModel===TEMPO_MODEL;
   const v8=v9||input.phaseModel===FOOTWORK_MODEL;
@@ -1728,7 +1729,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }else{
       ball={x:mix(f.from.x,f.land.x,alpha),y:mix(f.from.y,f.land.y,alpha),z:Math.sin(alpha*Math.PI)*.8};
     }
-    if(f.offside)chase(f);else{
+    if(f.offside){
+      if(v12){f.land=spot(ball);f.cover=null;}
+      chase(f);
+    }else{
       attackTargets(f.side,ball);defensiveTargets(1-f.side,ball);
       for(const p of nearest(players.filter(p=>!p.absent&&p.down<=tick),ball).slice(0,3))send(p,pitch(ball.x,ball.y));
     }
@@ -2108,6 +2112,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(waves&&p.checked>tick&&p.reaction==='WRONG'&&!grounded){
           moveAthlete(p,pitch(p.x+p.vx*.35,p.y+p.vy*.42),.47);continue;
         }
+        // A drop-out requires the kicker inside 8 cm. Do not park at 11 cm.
+        if(v12)p.arrival=mode==='SETUP'&&['DROP_22','GOAL_DROP'].includes(restart.kind)?.04:.11;
         if(v9)p.parking=v10&&p!==carrier&&p!==flight?.receiver&&
           (mode==='PENALTY_KICK'||mode==='PICKUP'||mode==='OPEN'&&target?.pace<.66)||mode==='SETUP'||mode==='POSTS'||!!flight?.setPiece||mode==='CONTACT';
         const pace=grounded?0:target?.pace??.48;

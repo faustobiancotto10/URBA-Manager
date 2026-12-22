@@ -2,7 +2,7 @@ import {referee,policyFor} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
-import {DUELS,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
@@ -41,7 +41,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       e.payloadVersion===2&&typeof e.eventId==='string'&&e.eventId.length<=128&&!seen.has(e.eventId)&&
       typeof e.phaseId==='string'&&e.phaseId.startsWith('phase-'+period+'-')&&
       e.causeEventIds?.length===(prev?1:0)&&(!prev||e.causeEventIds[0]===prev.eventId)&&
-      (t===null||roster)&&Array.isArray(actors)&&actors.length<=(type==='MAUL'&&input.phaseModel===DUELS?6:5)&&new Set(actors).size===actors.length,'EVENT_SCOPE');
+      (t===null||roster)&&Array.isArray(actors)&&actors.length<=(type==='MAUL'&&duelsModel(input.phaseModel)?6:5)&&new Set(actors).size===actors.length,'EVENT_SCOPE');
     ok(integer(period,1,2)&&integer(p?.tick,0,isUnitModel(input.phaseModel)?12420:12175)&&clockMs===Math.min(HALF_MS,p.tick*TICK_MS)&&
       pitchPoint(e.fieldBefore)&&pitchPoint(e.fieldAfter),'CLOCK_FIELD');
     if(prev?.period===period)ok(p.tick>=prev.payload.tick&&same(e.fieldBefore,prev.fieldAfter)&&before===prev.possessionAfter&&
@@ -59,7 +59,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
     for(const [state,key] of [[before,'ballStatusBefore'],[after,'ballStatusAfter']]){
       ok(state===null?e[key]==='DEAD':rosters.has(state)&&e[key]==='LIVE','POSSESSION');
     }
-    if(input.phaseModel===DUELS&&(type==='SUBSTITUTION'||type==='PERIOD_END')){
+    if(duelsModel(input.phaseModel)&&(type==='SUBSTITUTION'||type==='PERIOD_END')){
       for(const r of rosters.values()){
         while(r.plan[r.index]&&due(r.plan[r.index],e)&&until(r.plan[r.index].outPlayerId)>(r.plan[r.index].period-1)*HALF_MS+r.plan[r.index].notBeforeClockMs)r.index++;
       }
@@ -93,7 +93,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'SET_PIECE_FEED':{
         const set=type==='SET_PIECE_FEED';
         unchanged();
-        const v11Pass=input.phaseModel===DUELS;
+        const v11Pass=duelsModel(input.phaseModel);
         ok(actor(p.actorId)&&actors[1]===p.targetId&&p.actorId!==p.targetId&&
           motionPoint(p.from)&&motionPoint(p.to)&&(isUnitModel(input.phaseModel)&&set&&prev?.type==='SCRUM'?
             integer(p.airMs,3600,7200):integer(p.airMs,400,1000))&&sameSpot(p.from,location)&&
@@ -110,7 +110,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       }
       case 'SKILL':{
         unchanged();
-        const profile=players.get(carrier),book=input.phaseModel===DUELS?repertoire:moves;
+        const profile=players.get(carrier),book=duelsModel(input.phaseModel)?repertoire:moves;
         const stars=profile&&(profile.rugby??rugbyProfile({...profile,position:roster?.active.get(carrier)})).stars;
         ok(isTacticalModel(input.phaseModel)&&actors.length===1&&actor(carrier)&&t===before&&
           roster&&teamOf(p.defenderId)===nextTeam(t,home,away)&&Object.hasOwn(book,p.move)&&p.stars===stars&&
@@ -130,7 +130,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         break;
       case 'TACKLE':
         unchanged();
-        if(input.phaseModel===DUELS){
+        if(duelsModel(input.phaseModel)){
           const c=p.contact;
           ok(c&&['FRONT','DIAGONAL','SIDE','CHASE'].includes(c.angle)&&integer(c.ticks,4,14)&&
             (c.net===undefined||Number.isFinite(c.net)&&(c.net<-.45)===(p.outcome==='DOMINANT'))&&
@@ -138,7 +138,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
             actors.every((id,j)=>id===p.tacklerIds[j]&&roster?.active.has(id))&&
             (actors.length===1?!c.assist:actors.length===2&&['DOUBLE','JOIN'].includes(c.assist)&&integer(c.joinTick,1,c.ticks-1)),'WRAP');
         }
-        ok((actors.length===1||input.phaseModel===DUELS&&actors.length===2)&&t===nextTeam(before,home,away)&&teamOf(p.carrierId)===before&&p.carrierId===carrier&&
+        ok((actors.length===1||duelsModel(input.phaseModel)&&actors.length===2)&&t===nextTeam(before,home,away)&&teamOf(p.carrierId)===before&&p.carrierId===carrier&&
           actor(p.tacklerIds?.[0])&&['DOMINANT','HELD','GROUNDED'].includes(p.outcome),'TACKLE');break;
       case 'RUCK':
         unchanged();
@@ -280,14 +280,14 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
             p.feedTeamId===teamOf(p.defenderId)&&progress(location.x,direction(before,home,period))===100,'HELD_UP');
           feed=p.feedTeamId;carrier=null;pass=null;kick=null;break;
         }
-        ok(t===null&&after===null&&(['DEAD_BALL','KNOCK_ON','CARRIER_TOUCH','UNPLAYABLE'].includes(p.reason)||v7&&p.reason==='FORWARD_PASS'||input.phaseModel===DUELS&&p.reason==='NOT_STRAIGHT')&&
+        ok(t===null&&after===null&&(['DEAD_BALL','KNOCK_ON','CARRIER_TOUCH','UNPLAYABLE'].includes(p.reason)||v7&&p.reason==='FORWARD_PASS'||duelsModel(input.phaseModel)&&p.reason==='NOT_STRAIGHT')&&
           (p.reason==='DEAD_BALL'||p.reason==='UNPLAYABLE'?actors.length===0:actors.length===1&&actors[0]===p.offenderId),'STOPPAGE');
         if(p.reason==='KNOCK_ON'||p.reason==='CARRIER_TOUCH'||p.reason==='FORWARD_PASS'||p.reason==='NOT_STRAIGHT')feed=nextTeam(teamOf(p.offenderId),home,away);
         if(p.reason==='UNPLAYABLE'){ok(p.feedTeamId===before,'SCRUM_FEED');feed=before;}
         carrier=null;pass=null;kick=null;break;
       case 'SUBSTITUTION':{
         const position=roster?.active.get(p.outPlayerId);
-        if(input.phaseModel===DUELS&&p.reason==='RED_20_MIN'){
+        if(duelsModel(input.phaseModel)&&p.reason==='RED_20_MIN'){
           const key=t+'/'+position,pending=red20Ready.get(key);
           ok(before===null&&after===null&&pending&&pending.outId===p.outPlayerId&&now>=pending.readyAt&&
             position===p.position&&roster.bench.has(p.inPlayerId)&&actors.length===2&&

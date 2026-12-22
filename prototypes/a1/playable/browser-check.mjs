@@ -166,6 +166,10 @@ try {
   assert.equal(await a.evaluate("document.querySelectorAll('[data-team-row]').length"),4);
  });
  await check('mobile width and keyboard navigation',async()=>{
+  // The stale-save scenario left tab b in front. Background Chrome tabs can
+  // defer resize and media query events until their next rendering update.
+  await a.c.call('Page.bringToFront');
+  await a.wait("document.visibilityState==='visible'");
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
   await a.wait("document.querySelector('#app').inert && document.querySelector('#rotate-screen').offsetHeight>0");
   assert.match(await text(a,'#rotate-screen'),/Girá tu dispositivo para jugar/);

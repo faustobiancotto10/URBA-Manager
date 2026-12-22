@@ -133,7 +133,10 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')screenMode(false);
 });
 for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(type,()=>{if(cinema)reveal()});
-window.addEventListener('resize',resizePitch);
+// Reconcile the gate on return from another tab or the back-forward cache.
+window.addEventListener('pageshow',orient);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)orient()});
+window.addEventListener('resize',orient);
 window.visualViewport?.addEventListener('resize',resizePitch);
 
 function render(focus) {

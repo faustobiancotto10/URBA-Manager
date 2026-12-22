@@ -1,0 +1,42 @@
+# Primera XV · consolidación
+
+Base 03b220a. Primera superior 2027. Consulta del 21 de diciembre de 2026. Mantener el identificador V12 para historiales. Orden de trabajo: medir, comparar corredores y decisiones, disciplina y capitanía, reinicios, representación y pruebas integradas.
+
+## Auditoría de V12
+
+El enlace de cada fila lleva al texto de World Rugby. La última columna indica la suite o escenario que debe cubrirlo, no una certificación de cumplimiento.
+
+| Ley | Alcance y brecha | Prioridad y prueba |
+|---|---|---|
+|[1. Terreno](https://passport.world.rugby/laws-of-the-game/laws-by-number/1-the-ground)|100 × 70 m y postes. Ingoal sin profundidad longitudinal.|Alta · spatial-match|
+|[2. Pelota](https://passport.world.rugby/laws-of-the-game/laws-by-number/2-ball/)|Vuelo y giro. Masa y tamaño no certificados.|Media · duels|
+|[3. Equipo](https://passport.world.rugby/laws-of-the-game/laws-by-number/3-team/)|Planes y banco. Faltan bajas forzadas y primera línea especializada.|Alta · players|
+|[4. Vestimenta](https://passport.world.rugby/laws-of-the-game/laws-by-number/4-permitted-clothing/)|Kits y dorsales. Sin control de indumentaria.|Baja · visor|
+|[5. Tiempo](https://passport.world.rugby/laws-of-the-game/laws-by-number/5-time/)|Reloj y mitades. V12 corta la pelota viva al llegar a 40.|Crítica · tiempo cumplido|
+|[6. Oficiales](https://passport.world.rugby/laws-of-the-game/laws-by-number/6-match-officials/)|Árbitro y asistentes. Faltan sorteo y capitanes.|Alta · visor|
+|[7. Ventaja](https://passport.world.rugby/laws-of-the-game/laws-by-number/7-advantage/)|Scrum y penal diferenciados. Revisar infracciones sucesivas.|Alta · laws|
+|[8. Tantos](https://passport.world.rugby/laws-of-the-game/laws-by-number/8-scoring/)|Tres puntos por drop. Faltan try penal y restricción tras free kick.|Alta · laws|
+|[9. Juego sucio](https://passport.world.rugby/laws-of-the-game/laws-by-number/9-foul-play/)|Ventana rígida y gravedad deducida de velocidad. No consta contacto directo.|Crítica · disciplina|
+|[10. Offside](https://passport.world.rugby/laws-of-the-game/laws-by-number/10-offside-and-onside-in-open-play/)|Lista y repliegue en patada, tap y agrupamientos parciales. Falta interferencia en todas las fases.|Crítica · unit|
+|[11. Knock y forward](https://passport.world.rugby/laws-of-the-game/laws-by-number/11-knock-forward-or-throw-forward/)|Se usa salida de manos. Error de lineout sin vuelo y bloqueo pendiente.|Alta · duels|
+|[12. Salidas](https://passport.world.rugby/laws-of-the-game/laws-by-number/12-kick-off-and-restart-kicks/)|Tres marcas de reinicio. Falta casuística de salidas fallidas.|Alta · identity|
+|[13. Suelo](https://passport.world.rugby/laws-of-the-game/laws-by-number/13-players-on-the-ground-in-open-play/)|Estados de caída. No se controla toda intervención sin incorporación.|Media · duels|
+|[14. Tackle](https://passport.world.rugby/laws-of-the-game/laws-by-number/14-tackle/)|Contacto, presentaciones y descargas. Liberación parcial.|Alta · duels|
+|[15. Ruck](https://passport.world.rugby/laws-of-the-game/laws-by-number/15-ruck/)|Llegada, limpieza, pesca y contraruck. Sin orden de uso completa.|Alta · identity|
+|[16. Maul](https://passport.world.rugby/laws-of-the-game/laws-by-number/16-maul/)|Empuje desde lineout. Falta constitución en abierto y segunda detención.|Alta · unit|
+|[17. Mark](https://passport.world.rugby/laws-of-the-game/laws-by-number/17-mark/)|Ausente en V12. Verificar origen, plano de 22 y recepción directa.|Alta · recepción|
+|[18. Touch](https://passport.world.rugby/laws-of-the-game/laws-by-number/18-touch-quick-throw-and-lineout/)|Ganancia, penal y 50:22. Falta tiro rápido y auditar toda reintroducción.|Alta · unit|
+|[19. Scrum](https://passport.world.rugby/laws-of-the-game/laws-by-number/19-scrum/)|Disputa y salidas del 8 o 9. Faltan resets y disponibilidad especializada.|Alta · phase-play|
+|[20. Penal y free kick](https://passport.world.rugby/laws-of-the-game/laws-by-number/20-penalty-and-free-kick/)|Opciones de penal. El free kick necesita su propia resolución sin opción general de scrum.|Alta · laws|
+|[21. Ingoal](https://passport.world.rugby/laws-of-the-game/laws-by-number/21-in-goal/)|Apoyo y held up parciales. Origen de pelota muerta y touch-in-goal incompletos.|Alta · duels|
+
+### Aplicabilidad
+
+- [URBA, circulares](https://urba.org.ar/urba/circulares). La [11](https://urbaweb-659150f8efd973a5-endpoint.azureedge.net/wp-content/uploads/2026/02/Circ-11-26-Referato-Unificacion-de-Criterios-Plantel-Superior.pdf) convoca a unificación de criterios y la [15](https://urbaweb-659150f8efd973a5-endpoint.azureedge.net/wp-content/uploads/2026/03/Circular-No15-2026-Reglamento-del-Torneo-Superior-2026.pdf) trata la competencia superior 2026. El [reglamento de competencias](https://urbaweb-659150f8efd973a5-endpoint.azureedge.net/wp-content/uploads/2026/05/Reglamento-Competencias-2026.pdf) arts. 7 y 8 exige tres primeras líneas capacitados para comenzar y admite hasta ocho reemplazos. La [47](https://weburba48bc11f634.blob.core.windows.net/blobweburba48bc11f634/wp-content/uploads/reglamentos/2026/12/circular-n-47-2026-inicio-torneos-2027.pdf) anuncia el inicio de 2027. No prueba adopción de cambios para ese torneo.
+- [UAR, reglamento general 2025, art. 19](https://uar.com.ar/wp-content/uploads/REGLAMENTO_GENERAL_UAR-2025.pdf#page=39) distingue el informe de modalidades de roja. No habilita por sí solo un reemplazo para el Top 14. [Cambios WR julio 2026](https://passport.world.rugby/laws-of-the-game/whats-new/2026-07-law-updates) distinguen élite y base. Se conserva expulsión permanente por defecto. [Proceso de contacto con cabeza, noviembre 2026](https://passport.world.rugby/media/smiecbbo/2611en-head-contact-process-effective-1st-nov-2026.pdf#page=1) distingue contacto, peligro y mitigación. Los umbrales simulados son hipótesis.
+- [Salidas de 22](https://www.rugbycoachweekly.net/newsletters-dny/plan-execute-exits-22m-area) y [presión sobre la salida](https://trs.therugbysite.com/blog/set-piece/how-to-control-the-opposition-exit-strategy-and-play-the-game-in-the-right-areas-of-the-field) motivan distinguir la plataforma profunda de patada y la salida a mano si queda un corredor. No existe un número de metros universal.
+- [Estadísticas URBA de octubre](https://urba.org.ar/noticias/resumen-estadistico-de-la-nueva-plataforma-de-videos-de-la-urba) anuncia datos de tries en video. No se infieren cuotas de tarjetas ni porcentajes objetivo de ese anuncio. Referencia secundaria de ritmo en XV-V12.md.
+
+### Referencia
+
+Se reproduce la interpolación de la pelota muerta en SETUP y la finalización forzada en HALF_MS. El intento de drop ya existe después de la decisión de pase. cleanRun corta a 36 m y requiere 3 m/s. DRAW_AND_PASS y la salida del scrum pueden saltar la evaluación general. tackleRisk asume contacto directo por velocidad de cruce. Los ensayos se corren desde prototypes/a1 con Node 22.16.0, npm run check y node --experimental-strip-types diagnostics/season.mjs 12 12. Repetir con 13 y 100 para el candidato. Se imprime una fila por partido, sin renderizar.

@@ -3,7 +3,7 @@ import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {shell, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
-import {matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
+import {benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
@@ -393,7 +393,10 @@ function setReplaySegment(index,continuous=false){
     segment.checkpoint?null:prepareMotion(report,segment,previous);
   const first=report.motion?.samples[0].index??segment.frameIndex;
   if(!continuous)report.seen=segment.checkpoint?first:first-1;
-  if(segment.checkpoint)report.watched=Math.max(report.watched,first);
+  if(segment.checkpoint){
+    report.watched=Math.max(report.watched,first);
+    watchLive(report);
+  }
   displayedCue=null;
 }
 
@@ -401,7 +404,7 @@ function reviewAt(position,clip=null,play=false){
   const r=ctx.report;
   const resume=r.review?.resume??{index:r.selected,elapsed:r.elapsed,play:r.running};
   stopReplay();
-  r.review=clip?{...clip,resume}:null;
+  r.review=clip?{...liveClip(r,clip),resume}:null;
   setReplaySegment(position.index);
   r.elapsed=position.elapsed;
   if(r.motion)r.seen=motionAt(r.motion,r.elapsed).index;
@@ -413,19 +416,25 @@ function syncLiveBench(report,now){
   if(!report.live)return;
   const card=app.querySelector('.live-bench-card');
   if(!card)return;
+  const locked=benchLocked(report);
+  if(locked!==card.classList.contains('bench-locked')){
+    // Rebuild the confirmation controls as well as the bench on catch-up.
+    render();return;
+  }
+  if(locked)return;
   const currentMin=Math.min(79,Math.max(1,Math.ceil(now/60000)));
-  if(report._benchMin!==currentMin){
-    report._benchMin=currentMin;
+  if(report._benchFrame!==report.seen&&
+      report.frames.slice((report._benchFrame??-1)+1,report.seen+1).some(row=>
+        row.events[0].type==='SUBSTITUTION'&&row.events[0].teamId===ctx.club)){
+    card.outerHTML=liveBenchPanel(ctx,report,false);
+  }else if(report._benchMin!==currentMin){
     for(const btn of card.querySelectorAll('button[data-action="live-sub"]')){
       btn.dataset.minute=String(currentMin);
       if(btn.textContent.startsWith('Hacer cambio'))btn.textContent="Hacer cambio ("+currentMin+"')";
     }
   }
-  const doneEvents=report.frames.slice(0,report.seen+1).filter(row=>row.events[0].type==='SUBSTITUTION'&&row.events[0].teamId===ctx.club);
-  if(report._benchDone!==doneEvents.length){
-    report._benchDone=doneEvents.length;
-    card.outerHTML=liveBenchPanel(ctx,report,false);
-  }
+  report._benchMin=currentMin;
+  report._benchFrame=report.seen;
 }
 
 function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
@@ -461,6 +470,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     banner.textContent=own?'¡TRY!':'Try rival';
     banner.hidden=false;
   }
+  watchLive(report);
   syncLiveBench(report,now);
   if(scene){
     displayedCue=null;
@@ -642,7 +652,7 @@ async function playLive(f) {
     const report=await game.previewMatch(ctx.view.universeId,payload);
     ctx.report=buildReportState(f,report,true,{live:true,payload});
     setReplaySegment(0);
-    message('Partido en vivo iniciado. Podés hacer cambios desde el banco y confirmar el acta al finalizar.','ok');
+    message('');
   });
   if(ctx.report?.live&&!matchMedia('(prefers-reduced-motion: reduce)').matches)startReplay();
   window.scrollTo(0,0);
@@ -650,7 +660,7 @@ async function playLive(f) {
 
 async function applyLiveSub(benchIndex,minute) {
   const r=ctx.report;
-  if(!r?.live||!ctx.lineup||ctx.busy)return;
+  if(!r?.live||!ctx.lineup||ctx.busy||benchLocked(r)||r.selected===r.endIndex)return;
   const benchId=ctx.lineup.bench[benchIndex];
   if(!benchId)return;
   const wasRunning=r.running;
@@ -694,7 +704,7 @@ async function applyLiveSub(benchIndex,minute) {
 
 async function confirmLiveMatch() {
   const r=ctx.report;
-  if(!r?.live||!r.payload||ctx.pending||ctx.blocked)return;
+  if(!r?.live||!r.payload||ctx.pending||ctx.blocked||benchLocked(r))return;
   stopReplay();
   const fixtureId=r.f.fixtureId;
   const payload=r.payload;
@@ -914,7 +924,8 @@ app.addEventListener('click',async event=>{
     const r=ctx.report,period=r.segment.period;
     const prior=r.timeline.slice(0,r.selected).filter(s=>s.period===period).reduce((n,s)=>n+s.durationMs/1000,0);
     const pos=replayPosition(r.timeline,period,prior+r.elapsed-10);
-    reviewAt(pos,r.review?{...r.review,done:false}:null,r.running);return;
+    const clip=r.review?{...r.review,done:false}:r.live?{start:pos,end:{index:r.selected,elapsed:r.elapsed}}:null;
+    reviewAt(pos,clip,r.running);return;
   }
   if(action==='replay-half'||action==='replay-end'){
     ctx.report.review=null;

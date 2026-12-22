@@ -166,3 +166,21 @@ export function replayIndex(frames,timeline){
   }
   return moments;
 }
+
+// Match clocks can stop at 40:00 while a phase continues. Compare timeline
+// positions instead, including the half-time and full-time checkpoints.
+export function beforePosition(index,elapsed,other){
+  return !!other&&(index<other.index||index===other.index&&elapsed+.000001<other.elapsed);
+}
+export function benchLocked(report){
+  return !!report.review||beforePosition(report.selected,report.elapsed,report.liveEdge);
+}
+export function watchLive(report){
+  if(!report.live||benchLocked(report))return;
+  report.liveEdge={index:report.selected,elapsed:report.elapsed};
+}
+export function liveClip(report,clip){
+  const edge=report.liveEdge;
+  if(!edge||!beforePosition(edge.index,edge.elapsed,clip.end))return clip;
+  return {...clip,end:{...edge}};
+}

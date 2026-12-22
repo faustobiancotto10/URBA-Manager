@@ -40,3 +40,7 @@ El enlace de cada fila lleva al texto de World Rugby. La última columna indica 
 ### Referencia
 
 Se reproduce la interpolación de la pelota muerta en SETUP y la finalización forzada en HALF_MS. El intento de drop ya existe después de la decisión de pase. cleanRun corta a 36 m y requiere 3 m/s. DRAW_AND_PASS y la salida del scrum pueden saltar la evaluación general. tackleRisk asume contacto directo por velocidad de cruce. Los ensayos se corren desde prototypes/a1 con Node 22.16.0, npm run check y node --experimental-strip-types diagnostics/season.mjs 12 12. Repetir con 13 y 100 para el candidato. Se imprime una fila por partido, sin renderizar.
+
+## Juego lanzado
+
+8e5dd7a deja referencia reproducible. La V13 se habilita inicialmente por escenario, sin tocar el comando del visor. Desde diagnostics/why.mjs se pueden inspeccionar por tiempo y ticks las decisiones y el evento posterior. Compare la carrera proyectada del portador y la del compañero incluyendo tiempo aéreo, reacción y cruce de un adversario. La cobertura no gana velocidad. En salida se escalona el 10 detrás del scrum o del lineout y se prepara un pivote profundo. El drop se evalúa antes de la distribución general. Pasaron las dos pruebas de lectura y un partido 704 wide.

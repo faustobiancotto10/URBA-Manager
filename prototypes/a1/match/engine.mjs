@@ -33,7 +33,7 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   if(isSpatialModel(input.phaseModel)){
     const rnd=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),input.phaseModel);
     const simulated=nominalShortfalls.length?{events:[],track:null,reason:'NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(',')}:
-      simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,rand:()=>rnd()/4294967296,capture:options.capture===true});
+      simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,rand:()=>rnd()/4294967296,capture:options.capture===true,trace:options.trace});
     const {events,track,reason}=simulated;
     const checked=validateSportLog(input,pins,scope,events);
     const status=checked.status;

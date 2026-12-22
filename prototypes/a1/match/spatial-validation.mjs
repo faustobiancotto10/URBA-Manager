@@ -2,7 +2,7 @@ import {referee,policyFor} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
-import {IDENTITY,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {identityModel,CONSOLIDATED,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
@@ -101,14 +101,14 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (v11Pass?passReleaseLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing,p.carrierVx??0,p.airMs/1000,true):
             passIsLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing))),'PASS');
         ok(type!=='OFFLOAD'||prev?.type==='TACKLE'&&prev.payload.outcome==='HELD','OFFLOAD');
-        if(input.phaseModel===IDENTITY&&!set){
+        if(identityModel(input.phaseModel)&&!set){
           const dx=offense*(p.released.x-p.from.x);
           const drift=Math.max(0,Math.min(1.35,offense*p.carrierVx*p.airMs*.00058));
           ok(motionPoint(p.released)&&motionPoint(p.catchAt)&&Number.isFinite(drift)&&
             p.forward===(dx-drift>.06)&&Math.abs(p.released.x-p.to.x)<7&&p.released.y===p.to.y,'RELEASE');
           if(!p.weather)ok(same(p.catchAt,p.released),'CATCH');
         }
-        if(input.phaseModel===IDENTITY&&p.weather){
+        if(identityModel(input.phaseModel)&&p.weather){
           const drift=.046*(p.airMs/1000)**2;
           ok(p.weather&&motionPoint(p.catchAt)&&distance(p.catchAt,{
             x:Math.max(0,Math.min(100,p.released.x+p.weather.x*drift)),
@@ -117,8 +117,8 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         pass=e;carrier=null;break;
       }
       case 'RECEPTION':{
-        ok(pass&&!(input.phaseModel===IDENTITY&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&p.from===pass.payload.actorId&&after===t&&
-          p.tick-pass.payload.tick===pass.payload.airMs/TICK_MS&&distance(location,input.phaseModel===IDENTITY&&pass.payload.catchAt||pass.payload.to)<.04,'RECEPTION');
+        ok(pass&&!(identityModel(input.phaseModel)&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&p.from===pass.payload.actorId&&after===t&&
+          p.tick-pass.payload.tick===pass.payload.airMs/TICK_MS&&distance(location,identityModel(input.phaseModel)&&pass.payload.catchAt||pass.payload.to)<.04,'RECEPTION');
         carrier=p.receiverId;pass=null;feed=null;break;
       }
       case 'SKILL':{
@@ -214,7 +214,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (p.reason!=='INTERCEPTION'||pass&&p.tick-pass.payload.tick<=pass.payload.airMs/TICK_MS),'TURNOVER');
         carrier=actors[0];pass=null;break;
       case 'HANDLING_ERROR':
-        unchanged();ok(pass&&!(input.phaseModel===IDENTITY&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
+        unchanged();ok(pass&&!(identityModel(input.phaseModel)&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
       case 'ADVANTAGE':
         unchanged();
         ok(laws&&before===t&&actors.length===1&&teamOf(actors[0])===nextTeam(t,home,away)&&

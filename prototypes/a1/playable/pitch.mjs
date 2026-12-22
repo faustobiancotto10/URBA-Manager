@@ -111,7 +111,7 @@ function actionFor(event,prior,id,age,runner,skill){
   if(runner.hold==='scrum')return 'SCRUM';
   if(age<1){
     if(event.kind==='TRY'&&actor===id)return 'TRY';
-    if(event.type==='CHARGE_DOWN'&&actor===id&&age<.38)return 'CATCH';
+    if((event.type==='CHARGE_DOWN'&&actor===id||event.type==='DROP_ATTEMPT'&&event.impact==='BLOCK'&&recipient===id)&&age<.38)return 'CATCH';
     if(kicks.has(event.type)&&actor===id)return 'KICK';
     if(passes.has(event.type)){
       if(prior?.type==='LINEOUT'&&event.type==='SET_PIECE_FEED'){

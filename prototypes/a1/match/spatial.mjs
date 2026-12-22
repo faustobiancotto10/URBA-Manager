@@ -1759,6 +1759,21 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(f.kind==='POSTS'){
       if(laws){
         ball=flightPoint(f.shot,f.from,(tick-f.start)*dt);
+        if(v13&&f.attempt.kind==='DROP'&&tick===f.start+1){
+          const hit=chargeDown(f.from,ball,own(1-f.side),dir(f.side),tick);
+          if(hit){
+            const {d,x,y,z}=hit;
+            const v=f.shot.velocity;
+            ball={x,y,z};
+            emit('DROP_ATTEMPT',f.side,{...f.attempt,success:false,impact:'BLOCK',chargeId:d.id,
+              airMs:TICK_MS,to:spot(ball),height:axis(z)},[f.kicker,d],ball,f.side);
+            // Keep the actual charge point and deflected impulse. Ball still live.
+            flight={kind:'REBOUND',from:spot(ball),land:spot(ball),side:f.side,start:tick,expires:tick+22,
+              loose:true,orig:f.side,ball3d:createBall3D({x,y,z,vx:-v.x*.44+d.vx*.24,
+                vy:-v.y*.23+d.vy*.28,vz:1.6-z,spinType:'WOBBLE',state:'LOOSE',seed:tick})};
+            mode='LOOSE';return;
+          }
+        }
         if(ratio===1)resolvePosts(f);
         return;
       }
@@ -2168,6 +2183,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   }
   function startPosts(kind,kicker,where,tryEventId){
     attempt={kind,kicker,where,tryEventId,at:tick+(kind==='DROP'?4:unit?Math.ceil((33+distance(where,kicker)/3)/dt):intelligent?113:68),started:tick,initial:spot(ball)};
+    if(v13&&kind==='DROP')attempt.speed=Math.hypot(kicker.vx,kicker.vy);
     if(laws&&kind!=='DROP'){
       if(v11){
         attempt.foot=preferredFoot(snapshots.get(kicker.id),kicker.id);
@@ -2186,6 +2202,13 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const {kind,kicker,where,at,started,initial,tryEventId}=attempt,side=kicker.side,sign=dir(side);
     if(kind==='DROP'){
       attackTargets(side,where);defensiveTargets(1-side,where);
+      if(v13){
+        const line=own(1-side).filter(d=>!d.offside&&d.down<=tick&&d.checked<=tick&&sign*(d.x-where.x)>0);
+        const closing=nearest(line,where)[0];
+        const gap=closing?distance(closing,where):Infinity;
+        attempt.pressure=clamp(1-gap/5,0,1);
+        if(gap<8)send(closing,pitch(where.x+sign*1.2,where.y),1);
+      }
     }else{
       for(const p of own(side)){
         const behind=collective?6+(p.slot*7%11)*.86:4;
@@ -2231,7 +2254,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const metresToPosts=Math.hypot(depth,from.y-goalY);
     if(laws){
       const charger=attempt.chasers?.find(p=>attempt.ready?.has(p)&&distance(p,where)<1.6);
-      const shot=strike(from,sign,kicker,kind,rand,!!charger,weather());
+      const shot=strike(from,sign,kicker,kind,rand,!!charger,weather(),v13&&kind==='DROP'?attempt:null);
       const land=shot.land,end=tick+shot.ticks;
       const info={kind,kickerId:kicker.id,tryEventId,from,to:spot(land),height:land.z,impact:shot.impact,
         ...(attempt.foot?{foot:attempt.foot}:{}),chargeId:charger?.id??null,airMs:shot.ticks*TICK_MS};

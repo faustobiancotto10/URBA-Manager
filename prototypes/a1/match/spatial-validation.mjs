@@ -280,6 +280,15 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'DROP_ATTEMPT':{
         const conversion=type==='CONVERSION_ATTEMPT',penalty=type==='GOAL_ATTEMPT';
         const sign=direction(t,home,period),right=sign===1?100:0;
+        if(v13&&type==='DROP_ATTEMPT'&&p.impact==='BLOCK'){
+          ok(prev?.type==='POSTS_KICK'&&prev.payload.kind==='DROP'&&p.kind==='DROP'&&p.tryEventId===null&&
+            actor(p.kickerId)&&carrier===p.kickerId&&p.kickerId===prev.payload.kickerId&&
+            actors.length===2&&actors[1]===p.chargeId&&teamOf(p.chargeId)===nextTeam(t,home,away)&&
+            p.tick===prev.payload.tick+1&&p.airMs===TICK_MS&&t===before&&after===before&&p.success===false&&
+            same(p.from,prev.payload.from)&&motionPoint(p.to)&&sameSpot(location,p.to)&&
+            p.height>=.57&&p.height<=2.41&&sign*(p.to.x-p.from.x)>=0&&distance(p.to,p.from)<7,'DROP_BLOCK');
+          carrier=null;break;
+        }
         ok(actor(p.kickerId)&&motionPoint(p.from)&&motionPoint(p.to)&&p.to.x===right&&sameSpot(location,p.to)&&
           Number.isFinite(p.height)&&p.height>=0&&Number.isFinite(p.distance)&&
           Math.abs(p.distance-distance(p.from,{x:right,y:35}))<.03&&Number.isFinite(p.angle)&&

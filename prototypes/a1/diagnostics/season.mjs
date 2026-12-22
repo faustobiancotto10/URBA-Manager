@@ -64,6 +64,7 @@ for(let i=first;i<count;i+=step){
     if(t==='PERIOD_END')add('extraMs',p.tick*200-2400000);
     if(t==='RUCK'&&p.outcome==='RETAINED')add('recycles');
     if(t==='MARK')add('freeKick');
+    if(t==='DROP_ATTEMPT'&&p.impact==='BLOCK'){add('CHARGE_DOWN');add('dropBlocked');}
     if(t==='TACKLE')add('tackle_'+p.outcome);
     if(t==='KICK_TOUCH'&&p.fifty)add('fifty');
     if(t==='POSTS_KICK'&&p.impact)add('impact_'+p.impact);

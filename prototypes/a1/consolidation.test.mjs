@@ -141,3 +141,23 @@ test('V13 · después del 80 se ven try penal, tarjeta y fin de señal sin dupli
   assert.equal(b.officials[4].signal,'YELLOW');
   assert.equal(b.officials.at(-1).signal,null);
 });
+
+import {strike,flightPoint} from './match/place-kick.mjs';
+test('V13 · la preparación modifica el drop, conserva el tee y permite cortar la trayectoria en ambos sentidos',()=>{
+  for(const sign of [1,-1]){
+    const from={x:sign===1?75:25,y:35},p=player(from.x,35);
+    const hurried={speed:6,pressure:1};
+    const shoot=(kind,state)=>strike(from,sign,p,kind,()=>.76,false,null,state);
+    const set=shoot('DROP',{speed:0,pressure:0}),rush=shoot('DROP',hurried);
+    assert.ok(Math.abs(rush.land.y-35)>Math.abs(set.land.y-35));
+    assert.notEqual(rush.velocity.z,set.velocity.z);
+    assert.deepEqual(shoot('CONVERSION',hurried),shoot('CONVERSION'));
+    assert.deepEqual(shoot('PENALTY',hurried),shoot('PENALTY'));
+    const path=flightPoint(set,from,.2);
+    const d=Object.assign(player(from.x+sign*2,35,-3*sign),{skill:{defense:14}});
+    const hit=chargeDown(from,path,[d],sign,10);
+    assert.ok(hit&&hit.d===d&&hit.z<path.z&&hit.z>.58);
+    assert.ok(sign*(hit.x-from.x)>0&&sign*(path.x-hit.x)>0);
+    assert.equal(chargeDown(from,path,[{...d,offside:true}],sign,10),null);
+  }
+});

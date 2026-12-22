@@ -535,3 +535,64 @@ tr:hover{background-color:#1b3451}
 .standings td:nth-child(2){overflow:hidden;text-overflow:ellipsis}
 .standings td:last-child{color:var(--mint);font-weight:800}
 .real-crest:has(img[hidden]) b{display:grid;place-items:center;min-width:82%;height:85%;background:linear-gradient(135deg,#3c6899,#1d334f);color:white;border-radius:4px 4px 50% 50%}
+
+/* Gestión horizontal. Cada columna larga conserva su propio desplazamiento. */
+.panes,.tactics-board,.field-board,.roster,[data-page=Captación] .page-content>.panel{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column}
+.pane-switch{display:flex;flex-shrink:0;box-shadow:inset 0 -1px #304361;gap:2px;margin-bottom:6px}
+.pane-switch button{flex:1;min-width:0;padding:6px;background:transparent;border:none;border-bottom:3px solid transparent;color:#acbfdb;font:700 clamp(14px,1.2vw,19px)/1 var(--display);text-transform:uppercase;border-radius:0}
+.pane-switch button[aria-pressed=true]{border-bottom-color:var(--mint);background:#1c3855;color:#fff}
+.pane-body{flex:1;overflow:auto;min-height:0;overscroll-behavior:contain}
+.pane-body[hidden]{display:none}
+.roster .section-tools,.page-content>.panel:has(#scout-team) .section-tools{justify-content:flex-start;flex:none;margin-bottom:6px}
+.roster .section-tools h2{margin:0 auto 0 0}
+.roster .section-tools label,.page-content #scout-team{min-width:0}
+.roster .tablewrap,[data-page=Captación] .page-content>.panel .tablewrap{flex:1;min-height:0}
+.roster th{padding:0 4px}
+.roster th button{padding:0 2px;min-height:35px;background:transparent;border:0;color:inherit;font-size:inherit}
+.roster th:not([aria-sort=none]) button{color:var(--mint)}
+.roster meter{display:block;width:44px;height:7px}
+.grade{color:var(--mint);font:700 17px var(--display)}
+.roster .identity-note{display:block;margin:0;line-height:1}
+.roster .player-link{min-height:26px}
+.roster td:first-child{position:sticky;left:0;background:#11243d}
+.roster th:first-child{left:0;z-index:2}
+.page-content>.split.dossier{height:100%;grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-rows:minmax(0,1fr);align-items:stretch}
+.dossier>.panel{overflow:auto}
+.dossier .avatar{float:right;margin:0 0 4px 8px}
+.dossier .attribute{grid-template-columns:minmax(80px,1fr) 1fr 46px}
+.dossier h2{margin-top:5px}
+.tactics-board{display:grid;grid-template-columns:1.14fr 1fr;grid-template-rows:minmax(0,1fr);gap:var(--gap)}
+.tactics-board>.panel{min-height:0;min-width:0}
+.tactics-board .pitch{flex:1;min-height:0;align-self:center;width:100%;max-height:43vw;margin:auto;grid-template-columns:repeat(6,minmax(0,1fr));background:repeating-linear-gradient(90deg,#10554b 0 10%,#106051 10% 20%);gap:0;padding:10px 6px}
+.tactics-board .pitch:before{background:linear-gradient(90deg,transparent 49.8%,#def8edb0 49.8% 50.2%,transparent 50.2%),repeating-linear-gradient(90deg,transparent 0 21.75%,#ddf4e295 21.75% 22%,transparent 22% 56%)}
+.tactics-board .pitch-line{flex-direction:column;align-items:center;gap:0}
+.tactics-board .pitch-player{width:100%;min-height:0;max-height:27%;align-content:center;gap:2px}
+.tactics-board .pitch-player:is(:hover,:focus-visible){background:#071e3870}
+.tactics-board .pitch-player b{width:clamp(28px,4.7vh,46px);height:auto;aspect-ratio:1;background:linear-gradient(145deg,#1a4577,#0b213f);box-shadow:0 3px 7px #02101a69;color:#fff;font:700 clamp(16px,2.6vh,24px) var(--display)}
+.tactics-board .pitch-player small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(10px,.9vw,16px)}
+.tactics-board .match-launch{margin:var(--gap) 0 0;flex:none;padding:0;border:0;display:flex;gap:6px}
+.tactics-board .match-launch button{flex:1;white-space:nowrap}
+.tactics-board .lineup,.tactics-board .bench-head,.tactics-board .bench{margin:0;padding:0}
+.tactics-board .unit-title{margin:4px 0}
+.tactics-board .bench li{border-bottom:1px solid var(--line)}
+.tactics-board .bench li>span{flex:1 0 100%}
+.tactics-board .bench button{min-width:38px;min-height:36px}
+@media(max-height:560px){
+  .dossier .avatar{display:none}
+  .dossier .skill-stars{margin:0}
+  .dossier .metric,.dossier .metrics{padding:3px;margin:3px 0}
+  .dossier .metric strong{font-size:20px}
+  .roster td{padding:4px}
+  .roster .section-tools select,#scout-team,#scout-position{max-width:20vw}
+  [data-page=Captación] .page-content>.panel h2{display:none}
+  .tactics-board .match-launch button{padding:4px 7px;font-size:12px}
+  .tactics-board .match-launch svg{display:none}
+  .tactics-board .pitch-player{max-height:25%}
+}
+@media(max-width:745px){
+  .roster .section-tools label{font-size:0}
+  .roster .section-tools select{font-size:12px}
+  .roster .section-tools{gap:3px}
+  .tactics-board .match-launch{gap:3px}
+  .tactics-board .pitch-player small{font-size:9px}
+}

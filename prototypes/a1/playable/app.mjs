@@ -36,7 +36,7 @@ const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return 
 
 const ctx={
   view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:null,compact:matchMedia('(max-width: 1079px)').matches,
-  slots:[],teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
+  panels:{},slots:[],teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',penalty:'AUTO',redCardMode:'PERMANENT',academyFocus:'SKILLS',academyLevel:'M19',academySquad:'A',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   replayMode:'director',replaySpeed:1,replayCamera:'auto',shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,officialRound:1,officialClub:null
 };
@@ -841,6 +841,7 @@ app.addEventListener('change',event=>{
     }
     return;
   }
+  if(input.id==='columns'){ctx.columns=input.value;ctx.sortBy='position';ctx.reverse=false;render('#columns')}
   if(input.id==='position'){ctx.filter=input.value;render('#position')}
   if(input.id==='official-club'){ctx.officialClub=input.value===''?null:Number(input.value);render('#official-club')}
   if(input.id==='official-round'){ctx.officialRound=Number(input.value);render('#official-round')}
@@ -881,6 +882,17 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='pane'){
+    const {group,index}=button.dataset;
+    ctx.panels[group]=Number(index);
+    render('[data-group="'+group+'"][data-index="'+index+'"]');return;
+  }
+  if(action==='sort'){
+    const key=button.dataset.key;
+    ctx.reverse=key===(ctx.sortBy??'position')?!ctx.reverse:!['name','position','status'].includes(key);
+    ctx.sortBy=key;
+    render('[data-key="'+key+'"]');return;
+  }
   if(action==='entry'){ctx.entry=button.dataset.view;render();return}
   if(action==='fullscreen'){
     try{
@@ -942,6 +954,7 @@ app.addEventListener('click',async event=>{
   if(action==='position'){
     const slot=Number(button.dataset.position)-1;
     if(!ctx.lineup){const f=status(ctx).own;if(f)await selectFixture(f.fixtureId)}
+    if(ctx.panels.lineup){ctx.panels.lineup=0;render()}
     const select=app.querySelector('[data-slot="'+slot+'"]');
     select?.scrollIntoView({block:'nearest'});select?.focus();
     return;

@@ -17,3 +17,6 @@ Mayor intervalo sin eventos de una mitad, 1.390 s. Con la semilla 704 y territor
 
 ## Juego lanzado
 Primer corte remoto 7b49018. Hash de V11 y escenario sin bloqueo pasan en Node 22.16. Para V12 se agrega la elección de dorsal de lanzador al borrador y al comando de partido. El coste incluye tiempo de llegada, lectura y técnica. Si organiza el 15, el 10 puede barrer por detrás. La defensa cierra por tiempos de encuentro y conserva reemplazo del último hombre. Un pase en carrera tras quiebre requiere salida más limpia y trayectoria despejada. Primera tanda de cuatro partidos V12 sin intervalo mayor a 41,8 s. Repetir tras integrar las físicas.
+
+## Cuerpo y contacto
+c48f5f5 incorpora lanzadores y cobertura. Las muestras V12 guardan aceleración, velocidad, agilidad, fatiga y reacción en bits altos de la fila de cada jugador. No crece la cantidad de columnas. En V11 la cadencia quedaba anulada al usar pies plantados, la fatiga se estimaba por reloj y puesto y la reacción de un defensor en caída se frenaba inmediatamente. Se modifica el apoyo, el contragiro de cadera y hombros, el recorrido de brazos y la altura del pie según perfil. En un topetazo ya ganado se evita descontar dos veces el impulso del atacante. Se conserva el impulso del defensor durante cuatro ticks. Tee independiente de la pelota, sin giro residual. Pendiente de validación visual.

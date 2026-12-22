@@ -966,9 +966,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         q.checked=tick+(dive?11:crossed?6:partial?4:3);
         q.reaction=dive?'FALL':crossed?'WRONG':partial?'CLIP':'MISS';
         if(dive)q.down=tick+8;
-        if(partial){p.vx*=.64;p.vy*=.7;}
+        if(partial&&!(v12&&bump)){p.vx*=.64;p.vy*=.7;}
       }
       if(bump){
+        if(v12)q.recoil=tick+4;
         const fall=impulse>(v11?5.4:6.4)&&q.profile.balance-q.load*5<(v11?12.5:12);
         q.checked=tick+(fall?9:(v11?6:5));q.reaction=fall?'FALL':(v11?'CLIP':'MISS');
         if(fall)q.down=tick+(v11?7:6);
@@ -2040,6 +2041,13 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           if(v9&&contest.counter)flags|=16384;
         }
       }
+      // Upper bits are a compact snapshot of the actual athlete. Replays
+      // need neither the current squad nor the manager's training state.
+      if(v12){
+        const band=n=>clamp(Math.floor((n-4)/4),0,3);
+        flags|=(1+Math.round(p.load*20))<<20|band(p.profile.acceleration)<<24|
+          band(p.profile.speed)<<26|band(p.profile.agility)<<28|(p.recoil>tick?1<<30:0);
+      }
       return [axis(p.x),axis(p.y),flags];
     });
     const frame=[events.length-1,axis(ball.x),axis(ball.y),axis(ball.z),contest?.mark?.x??null,contest?.mark?.y??null,
@@ -2126,6 +2134,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       for(const [i,p] of players.entries()){
         if(p.absent)continue;
         const target=steps[i],grounded=p.down>tick;
+        if(v12&&p.recoil>tick){
+          // Absorb the impulse before trying to regain balance, even on a fall.
+          p.x=clamp(p.x+p.vx*dt,0,100);p.y=clamp(p.y+p.vy*dt,.35,69.65);
+          p.vx*=.59;p.vy*=.59;continue;
+        }
         if(waves&&p.checked>tick&&p.reaction==='WRONG'&&!grounded){
           moveAthlete(p,pitch(p.x+p.vx*.35,p.y+p.vy*.42),.47);continue;
         }

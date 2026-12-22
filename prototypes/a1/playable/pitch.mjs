@@ -225,7 +225,8 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
   const u=clamp(age/.22,0,1);
   const kStyle=event.kickStyle??(event.intent==='GRUBBER'?'GRUBBER':event.intent==='CHIP'?'CHIP':event.type==='POSTS_KICK'?'POSTS':event.kind==='BOX'?'HIGH':event.kind==='TERRITORY'?'TERRITORY':'LOOSE');
   const spinType=event.spinType??(['SPIRAL','TERRITORY'].includes(kStyle)?'SPIRAL':kStyle==='LOOSE'?'WOBBLE':'TUMBLE');
-  const spin=spinType==='SPIRAL'?age*(kStyle==='SPIRAL'?26:20):kStyle==='GRUBBER'?age*22:kStyle==='POSTS'?age*13:kStyle==='CHIP'?age*15:age*10;
+  const stopped=ball.height<.04&&!kicks.has(event.type);
+  const spin=stopped?0:spinType==='SPIRAL'?age*(kStyle==='SPIRAL'?26:20):kStyle==='GRUBBER'?age*22:kStyle==='POSTS'?age*13:kStyle==='CHIP'?age*15:age*10;
   const angle=spinType==='SPIRAL'?.12*Math.sin(age*3.5):ball.height>.15?age*(kStyle==='GRUBBER'?18:kStyle==='POSTS'?12:kStyle==='CHIP'?14:9):.35;
   return {x:launch?mix(launch.boot[0],x,u):x,y:launch?mix(launch.boot[1],y-height,u):y-height,
     spin,spinType,angle,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
@@ -335,7 +336,7 @@ export function bindPitch(root,report,playerName){
     const actors=sample.dots.concat(officials).map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
-      if(!models.has(id))models.set(id,buildAthlete(id,slot));
+      if(!models.has(id))models.set(id,buildAthlete(id,slot,runner.fatigue==null?null:runner.motionCode));
       const model=models.get(id),last=tracks.get(id),prev=Math.abs(last?.time-(clock-dt*1000))<.01?last:null;
       const skipped=(!prev||dt>=.19)&&Number.isFinite(runner.vx)&&Number.isFinite(runner.vy);
       const step=skipped?.2:dt;
@@ -374,7 +375,7 @@ export function bindPitch(root,report,playerName){
         x:runner.x-dx,y:runner.y-dy,angle:heading,moving:true,feet:[],
         phase:(seed+playing*.001*speed/(model.stride*(1.15+.36*speed)))%1
       }:prev?.steps;
-      const steps=plantFeet(priorSteps,runner.x,runner.y,heading,step,model,seed);
+      const steps=plantFeet(priorSteps,runner.x,runner.y,heading,step,model,seed,runner.fatigue??0);
       const stride=steps.phase*Math.PI*2;
       let action=team===2?'RUN':actionFor(event,prior,id,age,runner,skill);
       const reacting=runner.reaction&&runner.hold!=='drive';
@@ -430,7 +431,7 @@ export function bindPitch(root,report,playerName){
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
       const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
         atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,offloadHands:event.hands??2,skillDir,skillAge:skill?.age??null,
-        effort,chase,fatigue,recover,support,
+        effort,chase,fatigue,recover,support,recoil:runner.recoil?1-clamp((clock-reactionStart)/850,0,1):0,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);
@@ -439,14 +440,18 @@ export function bindPitch(root,report,playerName){
     }).sort((a,b)=>a.xy[1]-b.xy[1]);
     field(c,project,W,H);
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
-    if(onTee&&sample.ball.height<.2){
-      const [gx,gy]=project({x:goal,y:35});
-      const aim=Math.atan2(gy-ball.y,gx-ball.x);
-      c.save();c.translate(ball.x,ball.y);c.rotate(aim);
-      fill(c,'#ff963c',-4*scale,-2*scale,10*scale,4*scale);
-      fill(c,'#ffdb81',4*scale,-2*scale,2*scale,4*scale);
-      c.restore();
-      ball.angle=-Math.PI/2+.35*Math.cos(aim);ball.y-=6*scale;ball.state='tee';
+    if((onTee||airborne||after)&&shot?.from&&strike.kind!=='DROP'){
+      const [tx,ty]=project(shot.from),[gx,gy]=project({x:goal,y:35});
+      const aim=Math.atan2(gy-ty,gx-tx);
+      c.save();c.translate(tx,ty);c.scale(scale,scale);
+      if(after)c.globalAlpha=clamp((2.35-age)/.85,0,1);
+      c.fillStyle='#10251e80';c.beginPath();c.ellipse(1,1,7,2.4,0,0,Math.PI*2);c.fill();
+      fill(c,'#8d3219',-5,-2,10,2);fill(c,'#ff8a27',-4,-4,8,3);
+      fill(c,'#ffce63',-4,-5,2,2);fill(c,'#ffd678',2,-5,2,2);
+      fill(c,'#ce4311',-2,-3,4,1);c.restore();
+      if(onTee&&sample.ball.height<.2){
+        Object.assign(ball,{x:tx,y:ty-9*scale,angle:-Math.PI/2+.35*Math.cos(aim),state:'tee',spin:0,spinType:'FLAT'});
+      }
     }
     const point=project(sample.ball);
     c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();

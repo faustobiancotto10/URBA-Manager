@@ -8,7 +8,7 @@ const available=(p,tick)=>p.down<=tick&&!p.offside&&p.checked<=tick;
 const byChannel=(a,b)=>a.y-b.y||a.slot-b.slot;
 const metres=(x,y)=>({x,y:clamp(y,2,68)});
 const sideWidth=(y,way)=>way>0?70-y:y;
-export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=false,phasePlay=false){
+export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=false,phasePlay=false,launcher=null){
   const open=mark.y<35?1:-1;
   function assess(way){
     const width=sideWidth(mark.y,way);
@@ -50,10 +50,20 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
   channels.sort((a,b)=>a.y-b.y);
   pack.forEach((p,i)=>roles.set(p,channels[Math.round(i*7/Math.max(1,pack.length-1))]));
   const backs=attack.filter(p=>p.slot>8);
-  const link=backs.filter(p=>[10,12,13].includes(p.slot)).sort((a,b)=>{
+  let link=backs.filter(p=>[10,12,13].includes(p.slot)).sort((a,b)=>{
     const cost=p=>distance(p,metres(mark.x-sign*7,lane(first+3)))+(p.slot===10?0:5)+(available(p,tick)?0:20);
     return cost(a)-cost(b);
   })[0];
+  if(launcher){
+    // Resolve once per phase. A preferred shirt can be late, caught in a
+    // breakdown or too far away to get behind the first pod.
+    const candidates=backs.filter(p=>[10,12,13,15].includes(p.slot)&&available(p,tick));
+    const target=metres(mark.x-sign*8,lane(first+3));
+    const cost=p=>distance(p,target)/Math.max(3,p.speed*(1-p.load*.29))+
+      (p.slot===launcher?0:p.slot===10?1.4:p.slot===12?1.8:p.slot===15?2.1:2.45)-
+      (p.profile.vision+p.profile.decisions+p.skill.passing)*.043;
+    link=candidates.sort((a,b)=>cost(a)-cost(b))[0]??link;
+  }
   // Wider pods still need an option on the short side. If the touchline
   // blocks the nominal second pod, fold it across the breakdown instead.
   if(!wide&&room<second+5){
@@ -64,14 +74,15 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
     pack.forEach((p,i)=>roles.set(p,channels[Math.round(i*7/Math.max(1,pack.length-1))]));
   }
   const farWing=way===1?14:11;
-  const runners=backs.filter(p=>p!==link&&[10,12,13].includes(p.slot)).sort(byChannel);
+  const sweep=launcher?[15,10,12,13].map(n=>backs.find(p=>p!==link&&p.slot===n)).find(Boolean):null;
+  const runners=backs.filter(p=>p!==link&&p!==sweep&&[10,12,13].includes(p.slot)).sort(byChannel);
   if(way<0)runners.reverse();
   assign(link,'pivot',lane(first+2.5),8.3,2,way*1.6);
   assign(runners[0],'unders',lane(first+7.5),6,3,-way*3);
   assign(runners[1],'strike',lane(second+3.5),9,6,way*2);
   for(const p of backs){
     if(p.slot===9)assign(p,'half',lane(1.3),2.1);
-    if(p.slot===15)assign(p,'sweep',lane(Math.min(room-6,second-1)),13,7,way*4);
+    if(launcher?p===sweep:p.slot===15)assign(p,'sweep',lane(Math.min(room-6,second-1)),13,7,way*4);
     if(p.slot===farWing)assign(p,'width',way>0?67:3,7,8);
     if(p.slot===(farWing===14?11:14)){
       const wrap=room>29&&tactic.width>.45&&distance(p,mark)<26;
@@ -88,7 +99,7 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
       r.y=lane((way===open?1:-1)*(5+i*5));r.depth=5.5+i*.9;r.angle=open*2;
     });
   }
-  return {phasePlay,tempo,way,roles,mark:{x:mark.x,y:mark.y},shape:wide?'2-4-2':'1-3-3-1',sign,
+  return {launcher,phasePlay,tempo,way,roles,mark:{x:mark.x,y:mark.y},shape:wide?'2-4-2':'1-3-3-1',sign,
     front:mark.x,released:null,readAt:tick,press:null,cover:null,defence:new Map()};
 }
 
@@ -138,7 +149,8 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   };
   const left=plan.tempo?overload(-1):0,right=plan.tempo?overload(1):0;
   const fold=right>left&&right>0?1:left>0?-1:0;
-  const deep=ready.filter(p=>p.slot===15||p.slot===plan.deepWing||!fold&&plan.routes&&p.slot===9&&remaining>9);
+  const safety=plan.launcher?[15,14,11,13,9].map(n=>ready.find(p=>p.slot===n)).find(Boolean):null;
+  const deep=ready.filter(p=>p===safety||p.slot===15||p.slot===plan.deepWing||!fold&&plan.routes&&p.slot===9&&remaining>9);
   const line=ready.filter(p=>!deep.includes(p)).sort(byChannel);
   const threats=attack.filter(p=>available(p,tick)&&sign*(p.x-ref.x)<2&&Math.abs(p.x-ref.x)<15).sort(byChannel);
   const roles=new Map();
@@ -173,7 +185,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
     centres.sort((a,b)=>a-b);
   }
   line.forEach((p,i)=>add(p,guard&&Math.abs(centres[i]-ref.y)<3?'post':'line',centres[i]));
-  for(const p of deep)add(p,plan.routes&&p.slot===9?'sweeper':p.slot===15?'safety':'pendulum',p.slot===15?ref.y*.6+14:plan.deepWing===14?57:13);
+  for(const p of deep)add(p,plan.routes&&p.slot===9?'sweeper':p===safety||p.slot===15?'safety':'pendulum',p.slot===15?ref.y*.6+14:plan.deepWing===14?57:13);
   plan.defence=roles;
   plan.readAt=tick+(plan.wave?3:5);
   plan.guard=guard;
@@ -251,6 +263,16 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
         if(!guard&&gain>1)y=safety?lane:edge*.36+lane*.64;
         x=mark.x+sign*(guard?depth:Math.max(depth-1,gain+3));
         if(!guard&&behind>6&&Math.abs(y-p.y)>5)pace=1;
+      }
+      if(plan.launcher){
+        // Slide across with the near threat. The far wing guards the chip
+        // lane until the safety commits. Do not keep retreating with a break.
+        const reserve=(safety?18:13)-pressure*4;
+        const goal=100-progress(ref.x,sign);
+        const advance=guard?reserve:Math.max(1.1,reserve-gain);
+        x=ref.x+sign*Math.min(goal*.78,advance);
+        const edge=plan.deepWing===14?61:9;
+        y=safety?clamp(lane+(lane-mark.y)*.22,4,66):broken?lane*.8+edge*.2:lane*.38+edge*.62;
       }
       pace=.96;
     }else if(!guard){

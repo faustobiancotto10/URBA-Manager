@@ -12,3 +12,17 @@ test('V12 · La Plata vs Atlético, sin bloqueo del reinicio después de un pena
   for(const [i,e] of r.events.entries())if(i&&e.period===r.events[i-1].period)
     assert.ok(e.clockMs-r.events[i-1].clockMs<90000,'interrupción tras '+r.events[i-1].type);
 });
+
+import {planPhase} from './match/collective.mjs';
+import {TACTICS} from './career/career.mjs';
+test('V12 · el lanzador cambia sin perder segundo distribuidor, ancho ni forwards',()=>{
+  const group=Array.from({length:15},(_,i)=>({slot:i+1,x:45,y:36,speed:7,down:0,checked:0,load:0,
+    profile:{vision:12,decisions:12},skill:{passing:12}}));
+  for(const slot of [10,12,13,15]){
+    const {roles}=planPhase(group,[],{x:50,y:30},1,TACTICS.balanced,10,null,true,true,slot);
+    assert.equal(roles.size,15);
+    assert.equal(roles.get(group[slot-1]).job,'pivot');
+    const jobs=[...roles.values()].map(r=>r.job);
+    for(const job of ['sweep','width','unders','strike'])assert.ok(jobs.includes(job));
+  }
+});

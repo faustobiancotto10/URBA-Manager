@@ -181,6 +181,37 @@ export function touchMark(from,exit,sign,bounced,clear,penalty){
 // Find a reachable meeting point with a running start instead.
 export function coverBreak(plan,group,runner,tick,send){
   if(!runner||plan.released===null)return;
+  if(plan.launcher){
+    const sign=plan.sign,pace=sign*runner.vx;
+    if(pace<2.6)return;
+    const remaining=100-progress(runner.x,sign);
+    const horizon=Math.min(4.5,remaining/pace);
+    const paths=[];
+    for(const d of group){
+      if(!ready(d,tick)||plan.bound.has(d))continue;
+      const speed=d.speed*(1-.29*d.load);
+      const react=clamp(.66-(d.profile.decisions+d.skill.defense)*.013+d.load*.22,.14,.65);
+      let best=null;
+      for(let t=.2;t<=horizon+.19;t+=.2){
+        const x=runner.x+sign*Math.min(remaining,pace*t);
+        const y=clamp(runner.y+runner.vy*Math.min(t,.92),.5,69.5);
+        const coast=Math.min(react,t);
+        const need=Math.hypot(x-d.x-d.vx*coast,y-d.y-d.vy*coast);
+        const short=need-speed*(t-coast)-1.25;
+        if(!best||short<best.short)best={d,x,y,t,short};
+        if(short<=0)break;
+      }
+      if(best)paths.push(best);
+    }
+    const cost=a=>a.t+Math.max(0,a.short)*.45;
+    paths.sort((a,b)=>cost(a)-cost(b));
+    for(const [i,{d,x,y}] of paths.slice(0,3).entries()){
+      // The second closes the inside shoulder. The third tracks the offload.
+      const offset=i===0?0:i===1?(y<35?1.3:-1.3):clamp((d.y-y)*.55,-5,5);
+      send(d,pitch(x+sign*(i?1:0),y+offset),1);
+    }
+    return;
+  }
   const {sign}=plan,depth=d=>sign*(d.x-runner.x);
   const speed=clamp(sign*runner.vx,2,8);
   const candidates=group.filter(d=>ready(d,tick)&&depth(d)>-.4&&!plan.bound.has(d));

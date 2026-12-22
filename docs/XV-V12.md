@@ -14,3 +14,6 @@ Mayor intervalo sin eventos de una mitad, 1.390 s. Con la semilla 704 y territor
 3. Tee y giro, ambiente, rebote, salidas, disputa, chip. Controlar 22, 50:22 y penales.
 4. Pérdidas físicas, forward por gesto, ventaja, apoyos y defensa en ingoal.
 5. Repetir muestra, Chromium, suite, PR a corcho/playable-consolidation, verificar CI, despliegue y modelo de partido nuevo.
+
+## Juego lanzado
+Primer corte remoto 7b49018. Hash de V11 y escenario sin bloqueo pasan en Node 22.16. Para V12 se agrega la elección de dorsal de lanzador al borrador y al comando de partido. El coste incluye tiempo de llegada, lectura y técnica. Si organiza el 15, el 10 puede barrer por detrás. La defensa cierra por tiempos de encuentro y conserva reemplazo del último hombre. Un pase en carrera tras quiebre requiere salida más limpia y trayectoria despejada. Primera tanda de cuatro partidos V12 sin intervalo mayor a 41,8 s. Repetir tras integrar las físicas.

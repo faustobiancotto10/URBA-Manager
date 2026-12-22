@@ -4,7 +4,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {DUELS} from '../match/spatial-laws.mjs';
+import {IDENTITY} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -338,7 +338,7 @@ async function selectFixture(fixtureId) {
     if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===8){
       const ids=new Set([...draft.starters,...draft.bench]);
       if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
-        ctx.lineup={fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{}};
+        ctx.lineup={fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
         message('XV cargado.');
         return;
       }
@@ -558,9 +558,9 @@ function buildMatchPayload(f,manual){
   if(manual){
     const {starters,bench}=ctx.lineup;
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
-    payload.selection={starters,bench,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
+    payload.selection={starters,bench,launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=DUELS;
+    payload.phaseModel=IDENTITY;
     payload.penalty=ctx.penalty;
     if(ctx.redCardMode==='RED_20_MIN')payload.redCardMode='RED_20_MIN';
   }
@@ -757,6 +757,7 @@ app.addEventListener('change',event=>{
   if(input.id==='scout-shortlist'){ctx.onlyShortlist=input.checked;render('#scout-shortlist')}
   if(input.id==='training-focus'){ctx.focus=input.value;updateAttendance()}
   if(input.id==='training-day'){ctx.trainingDay=Number(input.value);updateAttendance()}
+  if(input.id==='launcher'&&ctx.lineup){ctx.lineup.launcher=Number(input.value);saveDraft()}
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
   if(input.id==='penalty-choice'){ctx.penalty=input.value;saveDraft()}
   if(input.id==='red-card-mode'){ctx.redCardMode=input.value;saveDraft()}

@@ -52,25 +52,32 @@ export function academyReadModel(state,edition,teamId,level='M19'){
   const group=academy(state,edition,teamId,level),round=currentRound(state,edition);
   const fixture=edition.fixtures.find(row=>row.round===round&&[row.homeTeamId,row.awayTeamId].includes(teamId));
   const opponent=fixture&&(fixture.homeTeamId===teamId?fixture.awayTeamId:fixture.homeTeamId);
+  const day=state.day;
   return {
     next:opponent&&!group.results.some(result=>result.round===round)?{round,opponent,home:fixture.homeTeamId===teamId}:null,
     results:group.results,
     lastIntake:group.lastIntake??null,
     players:group.players.map(player=>{
       const promoted=graduated(group,player.playerId);
-      return {...player,promoted,
-        replacements:level==='M19'&&eligible(player)&&round&&!promoted
+      const recovery=Math.max(0,day-(player.lastPlayedDay??0))*.055;
+      return {...player,promoted,minutes:player.minutes??player.appearances*70,
+        fatigue:Math.max(0,(player.fatigue??0)-recovery),injured:(player.readyDay??0)>day,
+        replacements:level==='M19'&&eligible(player)&&round&&!promoted&&(player.readyDay??0)<=day
           ? Object.values(state.players).filter(senior=>senior.teamId===teamId&&senior.position===player.position&&senior.origin==='SYNTHETIC_ADULT').map(senior=>senior.playerId)
           : []};
     }),
   };
 }
 
-export async function playAcademyMatch(state,edition,teamId,{round,focus,level='M19'}){
+export async function playAcademyMatch(state,edition,teamId,{round,focus,level='M19'},modern=false){
   requireThat(typeof focus==='string'&&Object.hasOwn(focuses,focus),'ACADEMY_FOCUS');
   requireThat(ACADEMY_LEVELS.includes(level),'ACADEMY_LEVEL');
   const view=academyReadModel(state,edition,teamId,level);
   requireThat(view.next?.round===round,'ACADEMY_FIXTURE');
+  if(modern&&level==='M19'){
+    const updated=await playM19(state,edition,teamId,view.next,focus,false);
+    return {...updated,revision:state.revision+1};
+  }
   const group=structuredClone(academy(state,edition,teamId,level));
   const squad=group.players.filter(player=>!graduated(group,player.playerId));
   const rng=await deriveStream(state.seed,'xoshiro128ss-v1',state.universeId,'academy',teamId,String(round),level.toLowerCase()+'-v1');
@@ -100,7 +107,7 @@ export function promoteAcademyPlayer(state,edition,teamId,{prospectId,replacesId
   const group=academy(state,edition,teamId);
   const prospect=group.players.find(player=>player.playerId===prospectId);
   const senior=state.players[replacesId];
-  requireThat(currentRound(state,edition)&&prospect&&eligible(prospect)&&!graduated(group,prospectId)&&
+  requireThat(currentRound(state,edition)&&prospect&&eligible(prospect)&&(prospect.readyDay??0)<=state.day&&!graduated(group,prospectId)&&
     senior?.teamId===teamId&&senior.position===prospect.position&&senior.origin==='SYNTHETIC_ADULT','ACADEMY_PROMOTION');
   const players={...state.players};
   delete players[replacesId];
@@ -124,4 +131,75 @@ export function recruitM15(state,edition,teamId,finance){
   const players=group.players.map(player=>player===weakest?recruit:player);
   const lastIntake={month:finance.month,playerId,replacedId:weakest.playerId};
   return {...state,revision:state.revision+1,youthGroups:{...state.youthGroups,M15:{...group,players,lastIntake}}};
+}
+
+// One fixture, one deterministic stream, whether played manually or at the
+// senior match day. The caller owns the revision and the atomic save.
+async function playM19(state,edition,teamId,fixture,focus,automatic){
+  const {round,opponent,home}=fixture;
+  const day=seasonDays(edition)[round-1];
+  const group=structuredClone(academy(state,edition,teamId));
+  const squad=group.players.filter(p=>!graduated(group,p.playerId)&&(p.readyDay??0)<=day);
+  const visitors=academyReservePlayers(state,edition,opponent,'M19');
+  const random=await deriveStream(state.seed,'xoshiro128ss-v1',state.universeId,'academy',teamId,String(round),'m19-v2');
+  const roll=()=>random()/4294967296;
+  const replacements=15-squad.length;
+  const load=p=>Math.max(0,(p.fatigue??0)-Math.max(0,day-(p.lastPlayedDay??0))*.055);
+  const average=(players,key)=>players.reduce((sum,p)=>sum+p.attributes[key]*(1-.2*load(p)),0)/Math.max(1,players.length);
+  const actions=[];
+  function attack(players,defenders,own){
+    const strength=(average(players,'carry')+average(players,'passing')+average(players,'ruck'))/3;
+    const chance=.38+.024*(strength-average(defenders,'defense'))+(own===home?.035:0)
+      +(own&&focus==='CONTACT'?.04:0)-(!own&&focus==='DEFENSE'?.05:0)+(own?-1:1)*replacements*.012;
+    const kicker=players.reduce((best,p)=>!best||p.attributes.goalKicking>best.attributes.goalKicking?p:best,null);
+    const accuracy=Math.min(.92,.23+(kicker?.attributes.goalKicking??7)*.037+(own&&focus==='SKILLS'?.06:0));
+    let score=0,tries=0;
+    for(let i=0;i<12;i++){
+      const penalty=i%4===3;
+      if(roll()>=(penalty?.4*accuracy:chance))continue;
+      const scorer=penalty?kicker:players[Math.floor(roll()*players.length)];
+      const points=penalty?3:roll()<accuracy?7:5;
+      if(!penalty)tries++;
+      score+=points;
+      actions.push({minute:1+Math.floor((i+roll())*70/12),own,points,scorer:scorer?.playerId??null,kicker:kicker?.playerId??null});
+    }
+    return {score,tries};
+  }
+  const us=attack(squad,visitors,true),them=attack(visitors,squad,false);
+  actions.sort((a,b)=>a.minute-b.minute);
+  for(const player of squad){
+    const fatigue=load(player);
+    player.minutes=(player.minutes??player.appearances*70)+70;
+    player.appearances++;
+    player.lastPlayedDay=day;
+    player.fatigue=Math.min(1,fatigue+.35+roll()*.12);
+    if(roll()<.003+fatigue*.02)player.readyDay=day+10;
+    const scored=actions.filter(a=>a.own&&a.scorer===player.playerId&&a.points>=5).length;
+    player.tries=(player.tries??0)+scored;
+    player.points=(player.points??0)+scored*5+actions.reduce((n,a)=>n+(a.own&&a.kicker===player.playerId?a.points%5:0),0);
+    for(const key of focuses[focus]){
+      const gain=(.16+roll()*.20)*(1-fatigue*.5);
+      player.attributes[key]=Math.min(18,Math.round((player.attributes[key]+gain)*100)/100);
+    }
+  }
+  group.results.push({...fixture,focus,automatic,replacements,score:us.score,against:them.score,
+    tries:us.tries,triesAgainst:them.tries,actions});
+  group.results.sort((a,b)=>a.round-b.round);
+  return {...state,academy:group};
+}
+
+export async function settleM19(state,edition,teamId){
+  if(!teamId)return state;
+  const days=seasonDays(edition);
+  const played=new Set(state.academy?.results.map(r=>r.round));
+  let next=state;
+  for(const f of edition.fixtures){
+    if(days[f.round-1]>state.day||played.has(f.round))continue;
+    const home=f.homeTeamId===teamId;
+    if(!home&&f.awayTeamId!==teamId)continue;
+    const fixture={round:f.round,home,opponent:home?f.awayTeamId:f.homeTeamId};
+    next=await playM19(next,edition,teamId,fixture,next.academy?.results.at(-1)?.focus??'SKILLS',true);
+    played.add(f.round);
+  }
+  return next;
 }

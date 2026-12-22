@@ -10,7 +10,7 @@ import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayer
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
 import {openPersistence} from '../persistence/indexeddb.mjs';
-import {ACADEMY_LEVELS,academyReadModel,playAcademyMatch,promoteAcademyPlayer,recruitM15} from '../players/academy.mjs';
+import {ACADEMY_LEVELS,academyReadModel,settleM19,playAcademyMatch,promoteAcademyPlayer,recruitM15} from '../players/academy.mjs';
 import {enhancedPhases} from '../sport-validation.mjs';
 import {financeAction,financeReadModel,settleFinances} from '../club/finances.mjs';
 function eq(a,b){
@@ -69,12 +69,13 @@ export async function createCareerInitial(options){
 export async function transition(base,input){
   return transitionSnapshot(snapshot(base),snapshot(input));
 }
-async function transitionSnapshot(b,c,capture){
-  const {edition:e,cycle:s,journal}=b.state;
+async function transitionSnapshot(b,c,capture,modern=true){
+  const {edition:e,cycle:original,journal}=b.state;
+  const teamId=managedTeam(b.state);
+  const s=modern?await settleM19(original,e,teamId):original;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null;
   let claimedTeam=b.state.managedTeamId;
-  const teamId=managedTeam(b.state);
   try{
     if(c.type==='MANAGE'&&exact(c.payload,['teamId'])){
       if(teamId||!clubExists(e,c.payload.teamId))return reject('MANAGER_SCOPE');
@@ -93,7 +94,7 @@ async function transitionSnapshot(b,c,capture){
       next=recruitM15(club,e,teamId,financeReadModel(club,date));
     }else if(c.type==='ACADEMY_PLAY'&&(exact(c.payload,['round','focus'])||exact(c.payload,['round','focus','level']))){
       if(!teamId)return reject('MANAGER_SCOPE');
-      next=await playAcademyMatch(s,e,teamId,c.payload);
+      next=await playAcademyMatch(s,e,teamId,c.payload,modern);
     }else if(c.type==='ACADEMY_PROMOTE'&&exact(c.payload,['prospectId','replacesId'])){
       if(!teamId)return reject('MANAGER_SCOPE');
       next=promoteAcademyPlayer(s,e,teamId,c.payload);
@@ -154,6 +155,12 @@ async function transitionSnapshot(b,c,capture){
   }catch(error){if(businessErrors.has(error.message))return reject(error.message);throw error;}
   if(next.revision===s.revision)return reject('NO_DOMAIN_CHANGE');
   ok(next.revision===s.revision+1,'CAREER_REVISION');
+  if(modern&&(claimedTeam||teamId)){
+    next=await settleM19(next,e,claimedTeam??teamId);
+    // Pin the first command under the new calendar. Older commands must
+    // reproduce their original results, including manual M19 selections.
+    if(!next.academyFrom)next={...next,academyFrom:next.revision};
+  }
   const state={...b.state,cycle:next,journal:[...journal,c]};
   if(claimedTeam)state.managedTeamId=claimedTeam;
   return {accepted:true,state,simDate:dateFor(e,next.day),appendEvents:events,cursors:{commands:next.revision,fixtureEvents:b.log.length+events.length},resultRef};
@@ -224,7 +231,8 @@ export function createVerifier(){
     for(const c of state.journal.slice(replay.revision)){
       // Replay and journal entries already belong to this verifier. Avoid
       // serializing the growing log again for each accepted command.
-      const d=await transitionSnapshot(replay,c);
+      const modern=state.cycle.academyFrom<=replay.revision+1;
+      const d=await transitionSnapshot(replay,c,undefined,modern);
       ok(d.accepted,'CAREER_REPLAY_REJECTED');
       replay={revision:replay.revision+1,state:d.state,log:d.appendEvents.length?[...replay.log,...d.appendEvents]:replay.log};
     }
@@ -236,9 +244,12 @@ export function createVerifier(){
     return {envelope:b,totals};
   };
 }
-function model({envelope:b,totals}){
-  const {edition:e,cycle:s}=b.state;
+async function model({envelope:b,totals}){
+  const {edition:e,cycle}=b.state;
   const teamId=managedTeam(b.state);
+  // Recover even a finished legacy season on read without rewriting any
+  // signed history. The next accepted command persists the exact projection.
+  const s=await settleM19(cycle,e,teamId);
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e))])):null;
   const finances=teamId?financeReadModel(s,b.simDate):null;
   return snapshot({universeId:b.universeId,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});

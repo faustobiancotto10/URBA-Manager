@@ -322,3 +322,17 @@ body.cinema{overflow:hidden;background:#061727;overscroll-behavior:none}
   .live-sub-row{align-items:flex-start}
   .match-launch button{flex:1 1 100%}
 }
+
+/* Keep the match date clear of the Continue button on narrow screens. */
+.top-actions,.sim-date{flex-shrink:0}
+@media(max-width:420px){
+ .club-identity span:not(.crest){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .club-identity>.crest,.club-identity>.real-crest{display:none}
+ .topbar .continue svg{display:none}
+}
+@media(max-width:360px){.topbar .club-identity span:not(.crest){display:none}}
+/* The bench and the match banner already show successful updates. Keep the
+   announcement for screen readers without obscuring the field or controls. */
+#app:has(.replay-view) + #feedback[data-tone="ok"]{
+ clip-path:inset(50%);width:1px;height:1px;padding:0;border:0;overflow:hidden
+}

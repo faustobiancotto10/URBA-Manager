@@ -1,4 +1,6 @@
 # Estado actual — 2026-12-22
+V13 · Sobre la publicación beb0d31, el visor protege los cambios al retroceder y al repetir una jugada. Pruebas y tiempos de seis partidos de San Cirano en [XV-V13](docs/XV-V13.md). Sin cambios en el cálculo del partido. Verificar Actions de la rama de repeticiones y el despliegue de Pages.
+
 V13 · PR #37 sobre corcho/playable-consolidation. Continuación de 1b078b5. La prueba del segundo penal ahora usa marcas fijas luego de que el caso aleatorio de Node 24 no se repitiera en CI con Node 22. Salidas cortas y al touch, tiro rápido, cobertura de primera línea y scrum sin disputa. [Alcance y reproducción](docs/XV-V13.md) y [100 partidos completos](docs/xv/v13/final.csv) con Node 24.24.0, cuatro procesos. Hubo 66 salidas cortas sancionadas, 12 directas al touch, 296 tiros rápidos, 0 coberturas temporales, 5 scrums sin disputa, 20 amarillas y 0 rojas. Las 766 ventajas cierran por partido. La muestra es simulada. Verificar el resultado del commit en Actions y el identificador urba-build en Pages.
 
 ## Historial

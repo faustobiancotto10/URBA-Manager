@@ -5,7 +5,7 @@ import {clubMedia,documentedPlayers} from './club-media.mjs';
 import {pitchMarkup} from './pitch.mjs';
 import {realClubs, directorySource, fixtureSource, officialRounds} from './reference.mjs';
 import {ACADEMY_LEVELS,academyName} from '../players/academy.mjs';
-import {matchClock,replayCue,replayScores} from './replay.mjs';
+import {matchClock,replayCue,replayScores,benchLocked} from './replay.mjs';
 import {youthPaths} from '../players/academy-league.mjs';
 import {ARS_PER_UNIT,financeOptions} from '../club/finances.mjs';
 
@@ -619,6 +619,8 @@ export function benchUse(frames,seen,teamId){
 
 export function liveBenchPanel(ctx,report,finished){
   if(!report.live||!ctx.lineup)return '';
+  if(benchLocked(report))return section('Repetición',
+    '<p>Los cambios se habilitan cuando volvés al momento actual del partido.</p>','live-bench-card bench-locked');
   const curPeriod=report.segment?.period??1;
   const curClockMs=report.motion?report.motion.samples[0].clockMs+report.elapsed*1000:
     (report.frames[report.seen]?.clockMs??0);
@@ -666,7 +668,8 @@ function reportView(ctx) {
   const cue=replayCue(report,motion?.samples[0].index??segment.frameIndex);
   const playLabel=report.running?'Pausar':finished?'Volver a ver':
     segment.checkpoint?'Seguir al segundo tiempo':'Reproducir';
-  const modeBanner=report.live
+  const modeBanner=report.live&&benchLocked(report)
+    ?'<div class="match-mode-bar confirmed"><span>Repetición · Solo lectura</span></div>':report.live
     ?`<div class="match-mode-bar live"><span>● EN VIVO · Partido interactivo (acta sin confirmar)</span>${btn(ctx,finished?'Confirmar resultado final '+icon('arrow'):'Confirmar acta ahora','confirm-live',ctx.blocked?'disabled':'','primary')}</div>`
     :`<div class="match-mode-bar confirmed"><span>✓ Acta confirmada · Repetición de solo lectura${report.replaySource==='indexeddb'?' · Recuperada del almacenamiento local':''}</span></div>`;
   const controls=`<div class="clip-controls">

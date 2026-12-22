@@ -1,6 +1,6 @@
 # Estado actual — 2026-12-22
-En curso en `corcho/horizontal-m19` desde bb13174be42a (Pages, PR 38). [Diagnóstico y verificación](docs/HORIZONTAL-M19.md).
-La interfaz horizontal y el alta automática de M19 A ya están en la rama. Se comprobó con partidas de SIC, San Cirano y Newman y con un guardado de bb13174be42a en Chromium. Validación de nuevas ediciones y publicación pendientes.
+Interfaz horizontal y calendario M19 A en `corcho/horizontal-m19`, sobre bb13174be42a de la rama jugable. [Capturas, compatibilidad, pruebas y continuidad](docs/HORIZONTAL-M19.md).
+Regresión local 242/242. SIC, San Cirano y Newman completaron 26 jornadas de 2027 y recargaron la fecha 1 de 2028 con sus ascensos. Migración comprobada en IndexedDB desde bb13174be42a. Para verificar la publicación tras integrar, comparar `urba-build` con el prefijo de 12 caracteres del merge de `corcho/playable-consolidation`. Falta probar Safari en un equipo físico.
 
 V13 · Sobre la publicación beb0d31, el visor protege los cambios al retroceder y al repetir una jugada. Pruebas y tiempos de seis partidos de San Cirano en [XV-V13](docs/XV-V13.md). Sin cambios en el cálculo del partido. Verificar Actions de la rama de repeticiones y el despliegue de Pages.
 

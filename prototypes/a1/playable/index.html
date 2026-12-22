@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><title>URBA Rugby Manager</title><link rel="stylesheet" href="./style.css"></head>
-<body><main id="app" aria-busy="false"></main><div id="feedback" role="status" aria-live="polite" tabindex="-1"></div><script>
+<body>
+<div id="rotate-screen" role="status">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span><div><strong>URBA</strong><small>RUGBY MANAGER</small></div></div>
+  <div class="phone-turn" aria-hidden="true"></div>
+  <h1>Girá tu dispositivo para jugar</h1>
+</div>
+<main id="app" aria-busy="false"></main><div id="feedback" role="status" aria-live="polite" tabindex="-1"></div><script>
 window.addEventListener('error', event => {
   const app = document.querySelector('#app');
   if (!app || app.childElementCount) return;

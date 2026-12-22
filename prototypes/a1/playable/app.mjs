@@ -35,11 +35,18 @@ const setPref=(key,value)=>{try{localStorage.setItem(key,value);return true}catc
 const clearPref=key=>{try{localStorage.removeItem(key);return true}catch{return false}};
 
 const ctx={
-  view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:false,
+  view:null,club:null,tab:'Inicio',busy:false,pending:null,blocked:false,menu:null,compact:matchMedia('(max-width: 1079px)').matches,
   slots:[],teamChoice:defaultTeam,filter:'',profile:null,lineup:null,
   tactic:'balanced',penalty:'AUTO',redCardMode:'PERMANENT',academyFocus:'SKILLS',academyLevel:'M19',academySquad:'A',focus:'DEFENSE',minutes:'60',trainingDay:0,report:null,allDates:false,
   replayMode:'director',replaySpeed:1,replayCamera:'auto',shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,officialRound:1,officialClub:null
 };
+const smallScreen=matchMedia('(max-width: 1079px)');
+const portrait=matchMedia('(orientation: portrait) and (max-width: 1024px)');
+ctx.reduced=getPref('urba-reduce')==='1';
+document.body.classList.toggle('reduced',ctx.reduced);
+const cameraPref=getPref('urba-camera'),speedPref=Number(getPref('urba-speed'));
+if(['auto','close','full'].includes(cameraPref))ctx.replayCamera=cameraPref;
+if([1,2,4,8].includes(speedPref))ctx.replaySpeed=speedPref;
 let game;
 let replayFrame;
 let drawPitch;
@@ -83,13 +90,34 @@ function updateScreen(){
   b.setAttribute('aria-pressed',String(cinema));
   reveal();
 }
+async function enterFullscreen(){
+  await document.documentElement.requestFullscreen();
+  try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
+}
+function orient(){
+  app.inert=portrait.matches;
+  if(portrait.matches&&ctx.report?.running){
+    stopReplay();
+    render();
+  }
+  resizePitch();
+}
+portrait.addEventListener('change',orient);
+smallScreen.addEventListener('change',()=>{
+  ctx.compact=smallScreen.matches;
+  ctx.menu=null;
+  const shell=app.querySelector('.shell');
+  shell?.classList.toggle('rail',ctx.compact);
+  shell?.classList.toggle('menu-open',!ctx.compact);
+  app.querySelector('.menu-button')?.setAttribute('aria-expanded',String(!ctx.compact));
+});
 async function screenMode(on){
   cinema=on;
   document.body.classList.toggle('cinema',on);
   updateScreen();
   resizePitch();
   try{
-    if(on&&document.fullscreenEnabled)await document.documentElement.requestFullscreen();
+    if(on&&document.fullscreenEnabled&&!document.fullscreenElement)await enterFullscreen();
     else if(!on&&document.fullscreenElement)await document.exitFullscreen();
   }catch{/* iOS and embedded views retain the CSS viewport. */}
   resizePitch();
@@ -321,7 +349,7 @@ function toTab(tab,focus=true) {
   ctx.profile=null;
   ctx.report=null;
   ctx.tab=tab;
-  ctx.menu=false;
+  if(ctx.compact)ctx.menu=false;
   render(focus?'[aria-current="page"]':undefined);
   window.scrollTo(0,0);
 }
@@ -779,6 +807,12 @@ app.addEventListener('input',event=>{
 app.addEventListener('change',event=>{
   const input=event.target;
 
+  if(input.id==='default-speed'){ctx.replaySpeed=Number(input.value);setPref('urba-speed',input.value)}
+  if(input.id==='default-camera'){ctx.replayCamera=input.value;setPref('urba-camera',input.value)}
+  if(input.id==='reduce-motion'){
+    ctx.reduced=input.checked;setPref('urba-reduce',ctx.reduced?'1':'0');
+    document.body.classList.toggle('reduced',ctx.reduced);
+  }
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
   if(input.name==='career-team')ctx.teamChoice=input.value;
   if(input.id==='club-detail'){ctx.clubDetail=input.value;render('#club-detail')}
@@ -847,6 +881,14 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='entry'){ctx.entry=button.dataset.view;render();return}
+  if(action==='fullscreen'){
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await enterFullscreen();
+    }catch{message('Este navegador gestiona la pantalla completa.','warn')}
+    render();return;
+  }
   if(action==='cinema'){await screenMode(!cinema);return;}
   if(action==='slot'||action==='remove-slot'){
     const slot=ctx.slots[Number(button.dataset.index)];
@@ -879,15 +921,19 @@ app.addEventListener('click',async event=>{
     if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de cambiar de partida.','warn');return}
     stopReplay();
     if(ctx.view?.mode==='CLASSIC')ctx.teamChoice=defaultTeam;
-    Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,menu:false,filter:'',allDates:false,trainingDay:0});
+    Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,entry:'main',menu:null,filter:'',allDates:false,trainingDay:0});
     message('');
     await task('Buscando partidas',async()=>{await listSlots();message('');});
     return;
   }
   if(action==='claim'){await execute(command('MANAGE',{teamId:ctx.teamChoice}));return}
   if(action==='refresh'){await task('Verificando guardado',async()=>{const saved=await refresh();message(saved.kind==='NONE'?'Vista actualizada.':'Hay una operación pendiente o dañada.',saved.kind==='NONE'?'ok':'warn')});return}
-  if(action==='menu'){ctx.menu=!ctx.menu;render('[data-action="menu"]');return}
-  if(action==='tab'){toTab(button.dataset.tab);return}
+  if(action==='menu'){ctx.menu=!(ctx.menu??!ctx.compact);render('[data-action="menu"]');return}
+  if(action==='tab'){
+    if(button.dataset.tab==='Táctica'&&status(ctx).own&&!ctx.lineup)await selectFixture(status(ctx).own.fixtureId);
+    else toTab(button.dataset.tab);
+    return;
+  }
   if(action==='advance'){await advance();return}
   if(action==='profile'){ctx.profile=button.dataset.player;render();window.scrollTo(0,0);return}
   if(action==='profile-back'){ctx.profile=null;render();return}
@@ -983,5 +1029,6 @@ app.addEventListener('error',event=>{
 window.addEventListener('beforeunload',event=>{
   if(ctx.pending||ctx.busy){event.preventDefault();event.returnValue=''}
 });
+orient();
 render();
 listSlots().then(()=>{if(!ctx.busy&&!ctx.view)render();}).catch(()=>message('No se pudieron leer las partidas de este navegador.'));

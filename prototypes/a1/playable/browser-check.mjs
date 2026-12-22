@@ -167,6 +167,10 @@ try {
  });
  await check('mobile width and keyboard navigation',async()=>{
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
+  await a.wait("document.querySelector('#app').inert && document.querySelector('#rotate-screen').offsetHeight>0");
+  assert.match(await text(a,'#rotate-screen'),/Girá tu dispositivo para jugar/);
+  await a.c.call('Emulation.setDeviceMetricsOverride',{width:800,height:360,deviceScaleFactor:1,mobile:true});
+  await a.wait("!document.querySelector('#app').inert && !document.querySelector('#rotate-screen').offsetHeight");
   await a.click('[data-action=menu]');await a.go('Plantel');
   assert.ok(await a.evaluate('document.documentElement.scrollWidth<=innerWidth'));
   await a.c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});

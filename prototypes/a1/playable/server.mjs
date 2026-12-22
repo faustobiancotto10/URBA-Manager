@@ -10,7 +10,7 @@ export function makeServer({appTransform}={}){return createServer(async(req,res)
  if(p==='/'){res.writeHead(302,{Location:'/playable/index.html'}).end();return}
  if(p==='/favicon.ico'){res.writeHead(204).end();return}
  if(!served.has(p)){res.writeHead(404).end();return}
- let source=await readFile(new URL(p.slice(1),root),'utf8');
+ let source=await readFile(new URL(p.slice(1),root),p.endsWith('.webp')||p.endsWith('.woff2')?null:'utf8');
  if(p==='/playable/app.mjs'&&appTransform)source=appTransform(source);
  const ext=p.split('.').at(-1);if(ext==='ts')source=stripTypeScriptTypes(source);
  res.writeHead(200,{'Content-Type':types[ext],'Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; img-src 'self' https://urba.org.ar; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}).end(source);

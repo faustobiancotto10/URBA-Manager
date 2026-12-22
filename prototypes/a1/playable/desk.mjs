@@ -43,11 +43,21 @@ export const attributeLabels = {carry:'Acarreo',defense:'Defensa',passing:'Pase'
 export const focusLabels = {DEFENSE:'Defensa colectiva',SCRUM:'Scrum · forwards',SKILLS:'Destrezas · backs',RECOVERY:'Recuperación'};
 const availabilityLabels = {AVAILABLE:'Disponible',PARTIAL:'Disponibilidad parcial',UNAVAILABLE:'No disponible'};
 export const sections = [
-  ['Inicio','home'],['Plantel','people'],['Táctica','target'],['Entrenamiento','pulse'],['Calendario','calendar'],
-  ['Competencias','trophy'],['Captación','search'],['Juveniles','flag'],['Staff','people'],
-  ['Club','shield'],['Instalaciones','stadium'],['Finanzas','wallet'],['Centro de datos','chart']
+  ['Inicio','home'],['Bandeja','mail'],['Plantel','people'],['Táctica','target'],['Entrenamiento','pulse'],['Calendario','calendar'],
+  ['Competencias','trophy'],['Captación','search'],['Juveniles','flag'],['Staff','staff'],
+  ['Club','shield'],['Instalaciones','stadium'],['Finanzas','wallet'],['Centro de datos','chart'],['Configuración','settings']
 ];
 const paths = {
+ mail:'M2 5h20v14H2z M2 6l10 8L22 6',
+ bell:'M3 17h18l-2-3V9a7 7 0 0 0-14 0v5z M9 20q3 4 6 0',
+ settings:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10 M7 4h4v4H7z M13 10h4v4h-4z M7 16h4v4H7z',
+ staff:'M6 4h12v17H6z M9 3h6v3H9z M9 11h6 M9 15h4',
+ plus:'M4 12h16M12 4v16',
+ play:'M7 4l12 8L7 20z',
+ folder:'M2 5h8l3 3h9l-3 12H3z M3 11h18',
+ save:'M3 3h14l4 4v14H3z M7 3v6h9V3M7 21v-8h10v8',
+ screen:'M3 9V4h6M15 4h6v5M3 15v5h6M15 20h6v-5',
+
  home:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',
  people:'M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M21 21v-2a4 4 0 0 0-3-4 M17 3a4 4 0 0 1 0 8',
  target:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z M12 12l8-8',
@@ -112,27 +122,32 @@ export function shell(ctx) {
   if(!ctx.view)return welcome(ctx);
   if(!ctx.club)return claim(ctx);
   const {view,club}=ctx, info=status(ctx);
+  const expanded=ctx.menu??!ctx.compact;
   const sidebar=sections.map(([text,key,planned])=>planned
     ? `<span class="nav-link planned" title="En desarrollo">${icon(key)}<span>${text}</span><span class="planned-dot" aria-label="En desarrollo">·</span></span>`
-    : btn(ctx,icon(key)+'<span>'+text+'</span>','tab',`data-tab="${text}" ${ctx.tab===text?'aria-current="page"':''}`,'nav-link')).join('');
+    : btn(ctx,icon(key)+'<span>'+text+'</span>','tab',`data-tab="${text}" aria-label="${text}" title="${text}" ${ctx.tab===text?'aria-current="page"':''}`,'nav-link')).join('');
   let body;
   if(ctx.profile)body=profileView(ctx,ctx.profile);
   else if(ctx.report)body=reportView(ctx);
   else body={
-    Inicio:dashboard,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Juveniles:academyPage,Staff:staffPage,Instalaciones:facilitiesPage,Finanzas:financePage,Club:clubPage,'Centro de datos':dataCentre
+    Inicio:dashboard,Bandeja:inbox,Configuración:settings,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Juveniles:academyPage,Staff:staffPage,Instalaciones:facilitiesPage,Finanzas:financePage,Club:clubPage,'Centro de datos':dataCentre
   }[ctx.tab](ctx);
   const stepText=info.finished?'Temporada finalizada':info.training.length?(ctx.tab==='Entrenamiento'?'Continuar confirma la sesión':'Próximo paso · entrenamiento'):info.own?'Próximo paso · previa del partido':info.pending.length?'Próximo paso · jornada rival':'Próximo paso · cerrar fecha';
-  return `<div class="shell ${ctx.menu?'menu-open':''}"><aside id="sidebar" class="sidebar"><div class="side-brand">${brand()}</div><nav aria-label="Secciones principales">${sidebar}</nav>
-    <div class="side-foot">${btn(ctx,'Guardar partida','save-local',ctx.pending||ctx.blocked?'disabled':'','nav-link')}<span>${view.mode==='TOP14'?'TOP 14 · DEMO':'DEMO CLÁSICA'}</span>${btn(ctx,icon('exit')+' Cambiar partida','leave','','nav-link')}</div></aside>
+  return `<div class="shell ${expanded?'menu-open':'rail'} ${ctx.report?'watching':''}" data-page="${ctx.profile?'Ficha':ctx.tab}"><aside id="sidebar" class="sidebar"><div class="side-brand">${btn(ctx,icon('menu'),'menu',`aria-label="Menú" aria-expanded="${expanded}" aria-controls="sidebar"`,'menu-button')}${brand()}</div><nav aria-label="Secciones principales">${sidebar}</nav>
+    <div class="side-foot">${btn(ctx,icon('save')+'<span>Guardar partida</span>','save-local','aria-label="Guardar partida" title="Guardar partida" '+(ctx.pending||ctx.blocked?'disabled':''),'nav-link')}
+      ${btn(ctx,icon('exit')+'<span>Cambiar partida</span>','leave','aria-label="Cambiar partida" title="Cambiar partida"','nav-link')}</div></aside>
     <div class="workspace"><header class="topbar">
-      ${btn(ctx,icon('menu'),'menu',`aria-label="Menú" aria-expanded="${ctx.menu}" aria-controls="sidebar"`,'menu-button')}
-      <div class="club-identity">${crest(club)}<div><b>${esc(teamName(ctx,club))}</b><span>Primera · Rugby amateur</span></div></div>
-      <div class="top-actions"><div class="sim-date">${icon('calendar')}<div><b>${esc(date(view.simDate))}</b><span>${info.finished?'Cierre de temporada':'Fecha '+info.round+' de '+view.roundCount}</span></div></div>
+      <div class="club-identity">${crest(club)}<div><b>${esc(teamName(ctx,club))}</b><span>${ctx.tab==='Juveniles'?ctx.academyLevel+' '+ctx.academySquad:'Primera'} · ${view.mode==='TOP14'?'Top 14':'Liga clásica'}</span></div></div>
+      <h1 class="current-section">${esc(ctx.profile?'Ficha':ctx.tab)}</h1>
+      <div class="top-actions">
+      ${btn(ctx,icon('bell'),'tab','data-tab="Bandeja" aria-label="Notificaciones"','utility')}
+      ${btn(ctx,icon('settings'),'tab','data-tab="Configuración" aria-label="Configuración"','utility')}
+      <div class="sim-date">${icon('calendar')}<div><b>${esc(date(view.simDate))}</b><span>${info.finished?'Cierre de temporada':'Fecha '+info.round+' de '+view.roundCount}</span></div></div>
       ${btn(ctx,'Continuar '+icon('chev'),'advance',info.finished?'disabled':'','primary continue')}</div>
     </header><div class="workspace-body">
       <div class="page-heading"><div><span class="eyebrow">TEMPORADA ${esc(view.season)} · AUTOGUARDADO</span><h1>${esc(ctx.profile?'Perfil del jugador':ctx.report?'Centro de partido':ctx.tab==='Inicio'?'Vista general':ctx.tab)}</h1></div><span class="step-label">${esc(stepText)}</span></div>
       ${ctx.busy?'<div class="save-progress" role="progressbar" aria-label="Actualizando"></div>':ctx.pending?`<div class="recovery"><span>El último guardado quedó pendiente.</span>${btn(ctx,'Reintentar operación','retry','','primary')}${btn(ctx,'Actualizar','refresh','','subtle')}</div>`:''}
-      ${body}</div></div></div>`;
+      <div class="page-content">${body}</div></div></div></div>`;
 }
 
 function brand() {
@@ -160,16 +175,47 @@ function savedGames(ctx){
   }).join('')+'</div>';
 }
 
+function settings(ctx){
+  return section('Preferencias',`<div class="settings-list">
+    <label>Ritmo de partido<select id="default-speed">${[1,2,4,8].map(v=>`<option value="${v}" ${ctx.replaySpeed===v?'selected':''}>${v}×</option>`).join('')}</select></label>
+    <label>Cámara<select id="default-camera">${[['auto','Jugada'],['close','Cercana'],['full','Cancha entera']].map(([k,v])=>`<option value="${k}" ${ctx.replayCamera===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
+    ${document.fullscreenEnabled?btn(ctx,icon('screen')+(document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'),'fullscreen','','subtle'):''}
+    ${ctx.view?btn(ctx,icon('save')+' Verificar guardado','save-local',ctx.blocked?'disabled':'','subtle')+btn(ctx,icon('exit')+' Cambiar partida','leave','','subtle'):''}
+    <small>URBA Manager · XV13 · ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Local')}</small>
+    </div>`,'preferences');
+}
+
 function welcome(ctx) {
-  return `<div class="entry"><div class="entry-copy">${brand()}<span class="eyebrow">RUGBY AMATEUR · DEMO</span>
-    <h1>Dirigí tu Primera<br>en el Top 14.</h1>
-    <p>Elegí uno de los 14 clubes y jugá la fase regular del fixture URBA 2027.</p>
-    <div class="entry-facts">${label('Clubes',realClubs.length)}${label('Fechas',officialRounds.length)}${label('Jugadores por club',23)}</div></div>
-    <section class="panel entry-form" id="universe">${savedGames(ctx)}<h2>Empezar una carrera</h2>
-    <fieldset ${ctx.busy?'disabled':''}><legend>Club para una nueva partida</legend><div class="club-options">${clubChoices(ctx)}</div></fieldset>
-    <div class="actions">${btn(ctx,'Nueva partida '+icon('arrow'),'create','','primary')}</div>
-    <p class="muted">Autoguardado en este navegador. Quienes usen el mismo perfil pueden abrir las partidas. Si borrás los datos del sitio, perdés el progreso.</p>
-    <details><summary>Clubes reales y fuentes</summary>${directory()}</details></section></div>`;
+  const active=ctx.entry??'main';
+  const last=ctx.slots.findIndex(s=>s.current&&!s.unreadable);
+  const resume=last<0?ctx.slots.findIndex(s=>!s.unreadable):last;
+  const page=(name,k,text,disabled=false)=>btn(ctx,icon(k)+text+icon('chev'),'entry','data-view="'+name+'" '+(disabled?'disabled':''),'entry-link');
+  return `<div class="start-screen" id="universe" data-view="${active}">
+    <div class="splash-menu" ${active==='main'?'':'hidden'}>
+      <div class="title-lockup">${brand()}<span>BUENOS AIRES · RUGBY XV</span></div>
+      <div class="main-choices">
+        ${resume>=0?btn(ctx,icon('play')+'Continuar partida'+icon('chev'),'slot','data-index="'+resume+'"','entry-link') : ''}
+        ${page('new','plus','Nueva partida')}
+        ${page('load','folder','Cargar partida',!ctx.slots.length)}
+        ${page('settings','settings','Configuración')}
+      </div>
+      <span class="version">XV13 &nbsp; / &nbsp; ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Desarrollo local')}</span>
+    </div>
+    <div class="start-dialog" ${active==='main'?'hidden':''}>
+      ${btn(ctx,'‹ Volver','entry','data-view="main"','back-entry')}
+      <section class="choose-club" ${active==='new'?'':'hidden'}>
+        <h1>Elegí tu club</h1>
+        <fieldset ${ctx.busy?'disabled':''}><legend>Top 14 · Temporada 2027</legend>
+        <div class="club-options">${clubChoices(ctx)}</div></fieldset>
+        <footer><details><summary>Clubes y fuentes</summary>${directory()}</details>
+          ${btn(ctx,'Crear partida '+icon('arrow'),'create','','primary')}</footer>
+      </section>
+      <section class="load-career" ${active==='load'?'':'hidden'}>${savedGames(ctx)}
+        <p class="muted">Las partidas se guardan en este navegador.</p></section>
+      <div ${active==='settings'?'':'hidden'}>${settings(ctx)}</div>
+    </div>
+  </div>`;
 }
 
 function claim(ctx) {
@@ -184,7 +230,7 @@ function table(ctx,compact=false) {
   return `<div class="tablewrap" tabindex="0"><table><thead><tr><th>#</th><th>Club</th><th>PJ</th>${compact?'':'<th>G</th><th>E</th><th>P</th><th>PF</th><th>PC</th>'}<th>Dif.</th><th>Pts</th></tr></thead><tbody>${ctx.view.table.map((c,i)=>{
     const games=ctx.view.results.filter(r=>Object.hasOwn(r.score,c.teamId));
     const outcomes=games.map(r=>r.score[c.teamId]-Object.entries(r.score).find(([id])=>id!==c.teamId)[1]);
-    return `<tr class="${c.teamId===ctx.club?'own-row':''}" data-team-row="${esc(c.teamId)}"><td>${i+1}</td><td>${crest(c.teamId,'tiny')} ${esc(c.name)}</td><td>${c.played}</td>${compact?'':`<td>${outcomes.filter(x=>x>0).length}</td><td>${outcomes.filter(x=>x===0).length}</td><td>${outcomes.filter(x=>x<0).length}</td><td>${c.pointsFor}</td><td>${c.pointsAgainst}</td>`}<td>${c.pointsFor-c.pointsAgainst}</td><td><b>${c.points}</b></td></tr>`;
+    return `<tr class="${c.teamId===ctx.club?'own-row':''}" data-team-row="${esc(c.teamId)}"><td>${i+1}</td><td>${crest(c.teamId,'tiny')} ${esc(compact?c.name.replace(/^(Club Atlético |Club |Asociación )/,''):c.name)}</td><td>${c.played}</td>${compact?'':`<td>${outcomes.filter(x=>x>0).length}</td><td>${outcomes.filter(x=>x===0).length}</td><td>${outcomes.filter(x=>x<0).length}</td><td>${c.pointsFor}</td><td>${c.pointsAgainst}</td>`}<td>${c.pointsFor-c.pointsAgainst}</td><td><b>${c.points}</b></td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 
@@ -194,29 +240,54 @@ function matchup(ctx,f) {
     <div class="versus">${score?score[f.homeTeamId]+' : '+score[f.awayTeamId]:'VS'}</div><div>${crest(f.awayTeamId,'large')}<strong>${esc(teamName(ctx,f.awayTeamId))}</strong></div></div>`;
 }
 
+function news(ctx){
+  const {view,club}=ctx, info=status(ctx),youth=view.academy;
+  const last=youth.results.at(-1);
+  const finances=view.finances;
+  const notes=[];
+  if(info.training.length)notes.push(['pulse','Entrenamiento',info.training.length+' sesiones pendientes','Entrenamiento']);
+  if(info.own)notes.push(['target','Próximo rival',teamName(ctx,opp(info.own,club))+' · '+date(info.own.localDate),'Táctica']);
+  if(last)notes.push(['flag','M19 A · Fecha '+last.round,teamName(ctx,last.opponent)+' · '+last.score+' – '+last.against,'Juveniles']);
+  const eligible=youth.players.filter(p=>p.replacements.length).length;
+  if(eligible)notes.push(['flag','Promociones',eligible+' juveniles listos para Primera','Juveniles']);
+  if(youth.next)notes.push(['flag','Próximo M19 A',teamName(ctx,youth.next.opponent)+' · Fecha '+youth.next.round,'Juveniles']);
+  notes.push(['wallet','Balance mensual',signedMoney(finances.monthly.net),'Finanzas']);
+  return notes;
+}
+
+function inbox(ctx){
+  return section('Novedades del club',news(ctx).map(([glyph,title,value,target])=>
+    nav(ctx,icon(glyph)+'<span><b>'+esc(title)+'</b><small>'+esc(value)+'</small></span>'+icon('arrow'),target,'notice')).join(''),'inbox');
+}
+
 function dashboard(ctx) {
   const {view,club}=ctx, info=status(ctx);
   const players=view.players.filter(p=>p.teamId===club);
-  const ready=players.filter(available).length;
   const record=view.table.find(row=>row.teamId===club);
-  const recent=view.fixtures.filter(f=>mine(f,club)&&f.status==='COMPLETED').at(-1);
+  const recent=view.fixtures.filter(f=>mine(f,club)&&f.status==='COMPLETED').slice(-3).reverse();
   const f=info.future;
-  const upcoming=f?`<div class="card-meta">Fecha ${f.round} · ${esc(date(f.localDate))} · ${esc(f.localTime)}</div>${matchup(ctx,f)}<div class="card-footer">${f.homeTeamId===club?'Local':'Visitante'} ${f===info.own?jump(ctx,f,'Preparar previa '+icon('arrow'),'selection'):nav(ctx,'Ver calendario '+icon('arrow'),'Calendario')}</div>`:'<p class="muted">Tu club ya no tiene encuentros pendientes.</p>';
+  const upcoming=f?`<div class="card-meta">Fecha ${f.round} · ${esc(date(f.localDate))} · ${esc(f.localTime)}</div>
+    ${matchup(ctx,f)}<div class="card-footer">${f.homeTeamId===club?'Local':'Visitante'}
+    ${f===info.own?jump(ctx,f,'Preparar XV '+icon('arrow'),'selection'):nav(ctx,'Calendario '+icon('arrow'),'Calendario')}</div>`:
+    '<p>'+ (info.finished?'Temporada finalizada':'Última fecha en curso')+'</p>'+nav(ctx,'Ver resultados','Calendario');
+  const feed=recent.map(match=>{
+    const score=result(ctx,match).score,rival=opp(match,club);
+    return jump(ctx,match,crest(rival,'tiny')+esc(teamName(ctx,rival))+' <b>'+score[club]+' – '+score[rival]+'</b>');
+  }).join('');
+  const notes=news(ctx);
+  const metric=(heading,value,link,k)=>nav(ctx,icon(k)+'<span>'+esc(heading)+'</span><b>'+esc(value)+'</b>',link,'quick-stat');
   return `<div class="dashboard">
-    <section class="panel club-hero ${tag(club)}"><div class="hero-field" aria-hidden="true"><i></i></div><div class="hero-content">${crest(club,'large')}<span class="eyebrow">TU CLUB · PRIMERA DIVISIÓN</span><h2>${esc(teamName(ctx,club))}</h2><span>Temporada ${view.season}</span></div></section>
     ${section('Próximo partido',upcoming,'next-match')}
-    ${section(view.mode==='TOP14'?'Top 14 · Tabla':'Liga de la demo',table(ctx,true)+nav(ctx,'Tabla completa '+icon('arrow'),'Competencias'),'standings')}
-    ${section('Estado del plantel',`<div class="metrics">${label('Jugadores',players.length)}${label('Disponibles',ready)}${label('Fatiga media',pct(players.reduce((sum,p)=>sum+mean(p.fatigue),0)/players.length))}</div>
-    <div class="card-footer">${nav(ctx,'Ver plantel '+icon('arrow'),'Plantel')}</div>`,'squad-card')}
-    ${section('XV inicial',pitch(ctx,true)+nav(ctx,'Editar equipo '+icon('arrow'),'Táctica'),'tactic-card')}
-    ${section('Agenda de la fecha',`<ul class="agenda">
-       ${info.training.map(d=>`<li>${icon('pulse')}<span>Entrenamiento</span><small>${d%7===1?'Martes':'Jueves'}</small></li>`).join('')}
-       ${info.own?`<li>${icon('calendar')}<span>vs. ${esc(teamName(ctx,opp(info.own,club)))}</span><small>Sábado · ${esc(info.own.localTime)}</small></li>`:''}
-       ${info.pending.some(f=>!mine(f,club))?`<li>${icon('trophy')}<span>Partido de los rivales</span><small>Sábado</small></li>`:''}
-       <li>${icon('trophy')}<span>${info.finished?'Temporada finalizada':'Cierre de la fecha'}</span><small>${info.finished?'':'Domingo'}</small></li>
-    </ul>${nav(ctx,'Ver calendario '+icon('arrow'),'Calendario')}`,'agenda-card')}
-    ${section('Balance de temporada',`<div class="metrics">${label('Jugados',record.played)}${label('Puntos',record.points)}${label('Diferencia',record.pointsFor-record.pointsAgainst)}</div>
-    ${recent?`<div class="card-footer">Último partido ${jump(ctx,recent,'Ver informe')}</div>`:'<p class="muted">El balance se actualiza después del primer partido.</p>'}`,'season-card')}
+    ${section('Agenda',notes.slice(0,4).map(([k,title,v,tab])=>nav(ctx,icon(k)+'<span><b>'+esc(title)+'</b><small>'+esc(v)+'</small></span>',tab,'notice')).join(''),'schedule')}
+    ${section(view.mode==='TOP14'?'Top 14 · Posiciones':'Posiciones',table(ctx,true)+nav(ctx,'Tabla completa '+icon('arrow'),'Competencias'),'standings')}
+    <div class="quick-stats">
+      ${metric('Disponibles',players.filter(available).length+' / '+players.length,'Plantel','people')}
+      ${metric('Posición',(view.table.indexOf(record)+1)+'º · '+record.points+' pts','Competencias','trophy')}
+      ${metric('Caja',Math.abs(view.finances.cash)>=1000000?'$ '+(view.finances.cash/1000000).toLocaleString('es-AR',{maximumFractionDigits:1})+' M':money(view.finances.cash),'Finanzas','wallet')}
+      ${metric('M19 A',view.academy.results.length+' PJ','Juveniles','flag')}
+    </div>
+    ${section('Resultados',feed||nav(ctx,'Ver el fixture del club '+icon('arrow'),'Calendario'),'last-games')}
+    ${section('Estado del plantel',`<div class="metrics">${label('Fatiga media',pct(mean(players.map(p=>mean(p.fatigue)))))}${label('En condiciones',players.filter(available).length)}</div>${nav(ctx,'Ver plantel','Plantel')}`,'readiness')}
   </div>`;
 }
 

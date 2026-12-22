@@ -182,6 +182,12 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         if(award===t)award=null;
         kick=e;carrier=null;break;
       }
+      case 'CHARGE_DOWN':
+        unchanged();
+        ok(v13&&kick&&prev===kick&&p.tick===kick.payload.tick+1&&['TERRITORY','BOX'].includes(kick.payload.kind)&&
+          actor(p.actorId)&&kick.teamId!==t&&p.kickerId===kick.payload.actorId&&p.height>=.57&&p.height<=2.41&&
+          distance(location,kick.payload.from)<11,'CHARGE');
+        break;
       case 'HIGH_BALL':{
         ok(kick&&actor(p.winnerId)&&after===t&&kick.teamId===p.kickingTeamId&&
           ['REGAINED','RECEIVED'].includes(p.outcome)&&p.outcome===(t===kick.teamId?'REGAINED':'RECEIVED')&&p.tick>kick.payload.tick,'HIGH_BALL');
@@ -189,7 +195,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           if(!id)return;
           ok(rosters.get(teamOf(id))?.active.has(id),'KICK_ACTIVE');
           const start=kick.payload.line.find(q=>q.id===id);
-          if(!start)return;
+          if(!start||v13&&prev.type==='CHARGE_DOWN'&&!start.retreating)return;
           const sign=direction(kick.teamId,home,period);
           ok(cleared&&cleared.tick>=kick.payload.tick&&cleared.tick<=p.tick&&cleared.x>=0&&cleared.x<=100&&
             sign*(cleared.by?.x-cleared.x)>=.04&&
@@ -293,6 +299,13 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         carrier=null;break;
       }
       case 'SCORE':
+        if(v13&&p.kind==='PENALTY_TRY'){
+          ok(t===award&&prev.type==='INFRINGEMENT'&&prev.payload.reason==='HIGH_TACKLE'&&
+            prev.payload.ruling.card&&teamOf(prev.payload.evidence.prevented)===t&&
+            progress(metres(prev.fieldAfter).x,offense)>=95&&actors.length===0&&p.scorerId===null&&
+            before===null&&after===null&&p.points===7&&progress(location.x,offense)===100&&location.y===35,'PENALTY_TRY');
+          scores[t]+=7;award=null;carrier=null;break;
+        }
         ok(actor(p.scorerId)&&Object.hasOwn(scoreKinds,p.kind)&&p.points===scoreKinds[p.kind]&&after===null&&
           (p.kind==='TRY'?t===before&&p.scorerId===carrier&&p.tryEventId===null&&progress(location.x,offense)===100:
             before===null&&expectedScore?.kind===p.kind&&expectedScore.team===t&&expectedScore.actor===p.scorerId&&

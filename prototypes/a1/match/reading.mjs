@@ -18,7 +18,8 @@ export function corridor(p,defence,sign,tick,start=p,flight=0){
     if(d.absent||d.offside||d.down>tick+9||d.checked>tick+9)continue;
     const delay=Math.max(0,(Math.max(d.down,d.checked)-tick)*.2);
     if(Math.abs(start.y-d.y)>36)continue;
-    for(let dx=0;dx<=free;dx+=1.5){
+    for(let i=0;i<=Math.ceil(free/1.5);i++){
+      const dx=Math.min(free,i*1.5);
       const x=start.x+sign*dx;
       const time=(dx<run?(Math.sqrt(v*v+2*acc*dx)-v)/acc:build+(dx-run)/peak)+flight-delay;
       if(time<0)continue;
@@ -55,4 +56,25 @@ export function considerDrop(p,{range,gap,left,margin,crosswind,blocked,phase,ad
   const close=need&&left<150;
   return reserve>0&&skill>=(close?10:13)&&
     (close||left<450&&need&&reserve>7||reserve>13&&gap>6&&p.profile.flair>15&&phase>5&&margin>=-3&&margin<4);
+}
+
+// A deliberate attempt to close down the kick is limited to its first flight
+// segment. Search in the moving defender's frame, not at the end of the tick.
+export function chargeDown(from,to,group,sign,tick){
+  let hit=null;
+  for(const d of group){
+    if(d.offside||d.absent||d.checked>tick||d.down>tick||sign*d.vx>-.35)continue;
+    const x=d.x-d.vx*.2,y=d.y-d.vy*.2;
+    const dx=to.x-from.x-.2*d.vx,dy=to.y-from.y-.2*d.vy;
+    const u=clamp(((x-from.x)*dx+(y-from.y)*dy)/(dx*dx+dy*dy||1),0,1);
+    const z=.13+(to.z-.13)*u;
+    if(u<.08||hit&&u>=hit.u||z<.58||z>1.76+d.skill.defense*.032-d.load*.3)continue;
+    if(Math.hypot(x-from.x-u*dx,y-from.y-u*dy)>.5+d.profile.decisions*.012)continue;
+    hit={d,u,x:from.x+u*(to.x-from.x),y:from.y+u*(to.y-from.y),z};
+  }
+  return hit;
+}
+export function probableTry(p,offender,defenders,sign,tick){
+  if(100-progress(p.x,sign)>5||sign*p.vx<3||p.load>.61||Math.min(p.y,70-p.y)<.9)return false;
+  return corridor(p,defenders.filter(d=>d!==offender),sign,tick).goal;
 }

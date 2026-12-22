@@ -50,6 +50,8 @@ export function significantSequences(events,home){
         clip.tickEnd=events[j].payload.tick+5;
       }
       opportunity=null;
+    }else if(event.type==='SCORE'&&p.kind==='PENALTY_TRY'){
+      add(i,'Try penal',14);opportunity=null;
     }else if(event.type==='GOAL_ATTEMPT'||event.type==='DROP_ATTEMPT'){
       const title=event.type==='DROP_ATTEMPT'?'Drop a los palos':'Penal a los palos';
       add(i,title+(p.success?' · adentro':' · afuera'),12);

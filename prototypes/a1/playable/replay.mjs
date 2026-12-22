@@ -76,7 +76,7 @@ export function replayScores(report,index){
 }
 
 const labels={
-  MARK:'Mark · free kick', RESTART:'Salida', CARRY:'Acarreo', PASS:'Pase', OFFLOAD:'Descarga', LINE_BREAK:'Quiebre',
+  CHARGE_DOWN:'Patada tapada',PENALTY_TRY:'Try penal · 7 puntos',MARK:'Mark · free kick', RESTART:'Salida', CARRY:'Acarreo', PASS:'Pase', OFFLOAD:'Descarga', LINE_BREAK:'Quiebre',
   EVASION:'Evasión', TACKLE:'Tackle', MAUL:'Maul', RUCK:'Ruck', SCRUM:'Scrum', LINEOUT:'Lineout',
   KICK:'Patada', BOX_KICK:'Cajón', HIGH_BALL:'Disputa aérea', KICK_TOUCH:'Touch',
   INFRINGEMENT:'Penal', PENALTY_TOUCH:'Penal al touch', GOAL_ATTEMPT:'Patada a los palos',
@@ -124,7 +124,7 @@ export function replayTimeline(report){
 export function scoringTry(frames,after,through){
   for(let index=Math.max(0,after+1);index<=through;index++){
     const event=frames[index].events[0];
-    if(event.type==='SCORE'&&event.kind==='TRY')return event.teamId;
+    if(event.type==='SCORE'&&['TRY','PENALTY_TRY'].includes(event.kind))return event.teamId;
   }
   return null;
 }
@@ -146,7 +146,7 @@ export function replayIndex(frames,timeline){
   for(const [index,frame] of frames.entries()){
     const {events:[e],period,tick}=frame;
     if(!Number.isInteger(tick))continue;
-    const title=e.type==='SCORE'&&e.kind==='TRY'?'Try':e.card?'Tarjeta':
+    const title=e.kind==='PENALTY_TRY'?'Try penal':e.type==='SCORE'&&e.kind==='TRY'?'Try':e.card?'Tarjeta':
       e.type==='GOAL_ATTEMPT'?'Penal a los palos':e.type==='DROP_ATTEMPT'?'Drop':
       e.type==='LINE_BREAK'?'Quiebre':e.reason==='INTERCEPTION'?'Intercepción':
       e.fifty?'50:22':e.reason==='HELD_UP'?'Try evitado':'';

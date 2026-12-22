@@ -68,3 +68,9 @@ b32c08d incorporó sorteo, capitanía y tiempo extra. Para Primera con XV elegid
 |![Salida](xv/v13-SCORE_RESTART.webp)|![Try](xv/v13-RUN_IN.webp)|![Drop](xv/v13-DROP_GOAL.webp)|
 
 Se revisaron además REACH, WARNING y SHOT. La cámara lejana dificulta distinguir indicaciones. Pruebas de continuidad del corte y pose sin desplazar pies. Los gestos dependen de destinatario, estado, espera, aviso colectivo o try confirmado. No hay escena de charla ni reunión a mitad de cancha. Las reacciones sociales siguen siendo parciales.
+
+## Segunda pasada
+
+En fc75a37, 100/100 partidos terminaron con 978 tries, 1961 infracciones, 31 avisos, 17 amarillas, ninguna roja, 26 marks y 9 drops de 11 intentos. Es una medición, no un objetivo. Los primeros 12 cruces pasaron de 71 a 112 tries. En la prueba intermedia de los mismos 12, omitir la separación con el portador únicamente para defensores en condiciones de intervenir dio 97 tries. Ver xv/v13/v12.csv, v13a.csv y separacion.csv. La versión altera la secuencia aleatoria. Una diferencia entre lotes no demuestra causalidad.
+
+CI 50968182189 falló en dos pruebas previas con plan nulo. Se evaluaba plan.exit incluso sin diagnóstico en modelos sin estructuras colectivas. La consulta ahora requiere tanto V13 como trazado. Se amplió el horizonte del corredor hasta el último tramo fraccional y la comprobación de pelota arriba al radio efectivo del contacto. Se agregó intersección con el defensor en el primer segmento de patada en juego y rechazo a pelota libre, sin knock automático (leyes 10 y 11). El try penal exige tackle alto y carrera probable al retirar al infractor, tarjeta y siete puntos sin conversión (ley 8). Sólo cubre ese supuesto y no hay señal completa. El scrum se declara sin disputa cuando falta un especialista activo y tampoco existe en el banco. El reemplazo temporal por tarjeta y la regla de cantidad de participantes quedan pendientes. Se inició la repetición de 100 encuentros con el mismo motor.

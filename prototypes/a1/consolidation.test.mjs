@@ -96,3 +96,16 @@ test('V13 · la indicación del capitán cambia el brazo sin mover apoyos ni int
   assert.deepEqual(a.limbs.map(l=>l.toe),b.limbs.map(l=>l.toe));
   assert.deepEqual(poseAt({...args,carrier:true}),poseAt({...args,carrier:true,gesture}));
 });
+import {chargeDown,probableTry} from './match/reading.mjs';
+test('V13 · barrida del bloqueo sólo para un defensor habilitado y al alcance',()=>{
+  const d=Object.assign(player(51,20,-3),{skill:{defense:14}});
+  const check=q=>chargeDown({x:50,y:20},{x:53,y:20,z:2.8},[q],1,5);
+  assert.equal(check(d).d,d);
+  for(const data of [{offside:true},{absent:true},{down:7},{y:23},{vx:1},{x:52.9}])assert.equal(check({...d,...data}),null);
+});
+test('V13 · sin el infractor la cobertura efectiva impide inferir try probable',()=>{
+  const p=player(97,30),q=player(98,30,-2);
+  assert.ok(probableTry(p,q,[q],1,5));
+  assert.ok(!probableTry(p,q,[q,player(99.6,30,-.5)],1,5));
+  assert.ok(!probableTry({...p,y:.45},q,[q],1,5));
+});

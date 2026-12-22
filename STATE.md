@@ -1,5 +1,6 @@
 # Estado actual — 2026-12-21
 **V13** · [Auditoría y seguimiento](docs/XV-V13.md). Base remota 03b220a del PR 36, publicado. No modificar la reproducción V12.
+PR 37 · fc75a37 completó 100 partidos. CI inicial detectó regresión en diagnóstico de modelos anteriores. Se corrigió y se inició otra muestra. Ver docs/XV-V13.md.
 V13 · La selección manual de Primera ya usa CONSOLIDATED. Prueba local de San Cirano en Chromium, guía en docs/XV-V13.md.
 V13 · 5f96a43 registra disciplina y mark. Pruebas de reloj, capitanes y salida en consolidation.test.mjs, lote de 100 iniciado.
 V13 en corcho/xv-v13. 8b354e0 habilitó lectura, diagnóstico y escenarios. Continúan reglamento, interfaces y validación.

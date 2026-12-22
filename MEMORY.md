@@ -1,4 +1,6 @@
 # Memoria continua de Corcho
+- V13 · Contar los inicios de tiempo por evento RESTART y clase KICKOFF. RESTART_FAULT conserva la clase de la patada original. La semilla 707 balanced produjo un segundo penal durante ventaja en Node 24 y ninguno en Node 22. Probar esa decisión con ambos sentidos de ataque y marcas fijas. FRONT_COVER y FRONT_RETURN son movimientos temporales y no deben descontar dos suplentes.
+- V13 · Seguir cada ventaja hasta perder posesión. Contar los eventos por partido no detecta cierres cruzados. En 704 balanced, evento 713, una segunda infracción borraba la primera. El visor debe recorrer los eventos entre muestras, porque la decisión del penal puede ocupar el mismo tick que la tarjeta.
 - V12 · Comparar siempre con Node 22.16, misma edición, semilla y táctica. El estado de un contraruck que todavía no empezó está ausente. No convertirlo directamente a número. Validar que el progreso de limpieza sea finito. Ver docs/XV-V12.md.
 - V11 · Que un movimiento se pueda seleccionar en laboratorio no prueba que aparezca a velocidad real. Medir la ventana de cierre y la cobertura antes del contacto.
 

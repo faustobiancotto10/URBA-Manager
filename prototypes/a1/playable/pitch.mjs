@@ -66,10 +66,10 @@ function posts(c,project,x,scale){
   c.moveTo(left[0],left[1]-bar);c.lineTo(right[0],right[1]-bar);c.stroke();
 }
 
-const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED']);
+const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED','QUICK_THROW']);
 const kicks=new Set(['KICK','BOX_KICK','POSTS_KICK']);
 
-const skillBreaks=new Set(['TACKLE','PASS','OFFLOAD','SET_PIECE_FEED','KICK','BOX_KICK','POSTS_KICK','RUCK','TURNOVER','STOPPAGE','RESTART','SCORE','INFRINGEMENT','SCRUM','LINEOUT']);
+const skillBreaks=new Set(['TACKLE','PASS','OFFLOAD','SET_PIECE_FEED','QUICK_THROW','KICK','BOX_KICK','POSTS_KICK','RUCK','TURNOVER','STOPPAGE','RESTART','SCORE','INFRINGEMENT','SCRUM','LINEOUT']);
 function activeSkillFor(frames,index,id,playing,runner,allowFailed=false){
   if(!allowFailed&&(!runner.active||['down','ruck','scrum','maul','drive','lift'].includes(runner.hold)))return null;
   const period=frames[index].period;
@@ -111,8 +111,10 @@ function actionFor(event,prior,id,age,runner,skill){
   if(runner.hold==='scrum')return 'SCRUM';
   if(age<1){
     if(event.kind==='TRY'&&actor===id)return 'TRY';
+    if((event.type==='CHARGE_DOWN'&&actor===id||event.type==='DROP_ATTEMPT'&&event.impact==='BLOCK'&&recipient===id)&&age<.38)return 'CATCH';
     if(kicks.has(event.type)&&actor===id)return 'KICK';
     if(passes.has(event.type)){
+      if(event.type==='QUICK_THROW'&&id===actor)return 'THROW';
       if(prior?.type==='LINEOUT'&&event.type==='SET_PIECE_FEED'){
         if(id===actor)return 'THROW';
         if(id===recipient)return 'LINEOUT';
@@ -183,7 +185,7 @@ function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
 function projectBall(sample,event,age,actors,project,scale,heightScale){
   const {ball}=sample;
   const [x,y]=project(ball);
-  const owner=actors.find(p=>p.runner.active&&!p.runner.id);
+  const owner=actors.find(p=>(p.runner.active||p.drop)&&!p.runner.id);
   const [from,to]=event.actorIds;
   const player=id=>actors.find(p=>p.id===id);
   const held=actor=>({x:actor.grip[0],y:actor.grip[1],angle:-.46*actor.pose.forward,spin:0,spinType:'FLAT',state:'held'});
@@ -193,6 +195,10 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
   }
   if(owner){
     const grip=held(owner);
+    if(owner.drop){
+      const low=clamp(1-ball.height/1.05,0,1);
+      return {...grip,x:mix(grip.x,owner.boot[0],low),y:mix(grip.y,y-2*scale,low),angle:-1.35,state:'drop'};
+    }
     if(owner.release>0){
       const drop=owner.release*owner.release;
       return {...grip,x:mix(grip.x,owner.boot[0],drop),y:mix(grip.y,owner.boot[1],drop),state:'drop'};
@@ -264,8 +270,43 @@ export function bindPitch(root,report,playerName){
     ...team.bench.map((p,i)=>[i+16,p.playerId])
   ]));
   let lastTime=null,priorView=null;
-  return (sample,view='auto')=>{
+  const portraits=new Map();
+  function meetingShot(scene,sample){
+    const scale=Math.min(W/178,H/72,6.2);
+    const unit=scale*18;
+    const centre=scene.choice?{x:50,y:35}:sample.ball;
+    const project=p=>[W*.5+unit*(p.x-centre.x),H*.56+unit*.72*(p.y-centre.y)];
+    field(c,project,W,H);
+    let hand;
+    for(const a of scene.actors){
+      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number));
+      const model=portraits.get(a.id);
+      const pose=poseAt({...a,model,carrier:false,action:'RUN',age:scene.elapsed});
+      if(a.side===2)hand=pose.limbs.find(l=>l.side===1).hand;
+      c.save();
+      c.translate(W*.5+a.x*unit,H*.56+a.y*unit*.72);
+      c.scale(scale,scale);
+      c.fillStyle='#052d2677';
+      c.beginPath();c.ellipse(0,0,9,3,0,0,Math.PI*2);c.fill();
+      drawBody(c,pose,model,kits[a.side],a.number,a.captain);
+      c.restore();
+    }
+    if(scene.choice&&scene.elapsed>.58&&scene.elapsed<1.52){
+      const t=(scene.elapsed-.58)/.94;
+      c.fillStyle='#ffe4a0';c.strokeStyle='#6b4922';c.lineWidth=1.5;
+      c.beginPath();c.ellipse(W*.5+scale*hand[0],H*.56+scale*(hand[1]-23*4*t*(1-t)),scale*1.3,
+        scale*(.24+Math.abs(Math.cos(t*16))),0,0,Math.PI*2);c.fill();c.stroke();
+    }
+  }
+  return (sample,view='auto',scene=null)=>{
     fit();
+    if(scene){
+      meetingShot(scene,sample);
+      canvas.dataset.official=scene.actors[0].signal??'MEETING';
+      canvas.dataset.action=scene.choice?'TOSS':'MEETING';
+      lastTime=null;
+      return;
+    }
     if(sample.dots.some(p=>p.absent))sample={...sample,dots:sample.dots.filter(p=>!p.absent)};
     const frame=report.frames[sample.index],event=frame.events[0];
     const prior=report.frames[sample.index-1]?.events[0];
@@ -278,7 +319,9 @@ export function bindPitch(root,report,playerName){
     const side=report.teams.findIndex(team=>team.teamId===(frame.teamId??event.teamId));
     const next=report.frames[sample.index+1];
     const release=next?.events[0].type==='CARRY'?report.frames[sample.index+2]:next;
-    const until=release?.period===frame.period?(release.clockMs-sample.clockMs)/1000:Infinity;
+    const v13=report.phaseModel==='rugby-spatial-v13';
+    const until=release?.period!==frame.period?Infinity:v13&&release.tick!=null?
+      (release.tick*200-(sample.playMs??sample.clockMs))/1000:(release.clockMs-sample.clockMs)/1000;
     const forward=team=>(team===0)===(frame.period===1)?1:-1;
     const playing=sample.playMs??sample.clockMs;
     const before=next?.events[0];
@@ -292,7 +335,7 @@ export function bindPitch(root,report,playerName){
     const shotDir=forward(report.teams.findIndex(t=>t.teamId===kicking?.events[0]?.teamId));
     const goal=shotDir>0?100:0;
     const strike=kicking?.events[0],shot=strike?.shot;
-    let project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view,W,H);
+    let project=updateCamera(camera,sample,view,side<0?0:forward(side),kicks.has(event.type),dt,cut||priorView!==view||sample.exchange,W,H);
     // Behind the kicker, the posts separate horizontally and the crossbar
     // and ball use exactly the same metres-to-height conversion.
     if(inGoal){
@@ -443,14 +486,42 @@ export function bindPitch(root,report,playerName){
       const tap=deflect!=null&&high.aerial==='TAP_BACK'?clamp(1-Math.abs(deflect)/.34,0,1):0;
       const air=deflect!=null&&high.handHeight>1.85?Math.max(0,1-(deflect/.36)**2):aerial?Math.max(0,1-((high===before?-until:age)/.38)**2):0;
       if(air>.12||tap>0)action='CATCH';
-      const pose=poseAt({air,tap,finish:event.finish,heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:air>0?2.1:sample.ball.height,catchSide,offloadReady,offloadHands:event.hands??2,skillDir,skillAge:skill?.age??null,
+      const drop=v13&&until<=.61&&until>0&&target.actorIds[0]===id&&
+        (target.type==='RESTART'&&['SCORE_RESTART','DROP_22','GOAL_DROP'].includes(target.kind)||
+          runner.active&&(target.kind==='RESTART'||target.kind==='DROP'));
+      let gesture=null;
+      if(v13&&team<2&&!set&&!runner.active&&!reacting&&!grounded&&action==='RUN'&&!skill){
+        const wave=(start,length)=>Math.sin(Math.PI*clamp((age-start)/length,0,1));
+        const distance=Math.hypot(runner.x-sample.ball.x,runner.y-sample.ball.y);
+        const ownTry=event.celebration&&event.teamId===report.teams[team].teamId;
+        const organiser=runner.captain||slot===10||slot===12;
+        const regroup=['RESTART','PENALTY_DECISION','STOPPAGE','SCORE'].includes(event.type);
+        if(ownTry&&age>1&&(event.actorIds[0]===id||distance<8)){
+          const scorer=event.actorIds[0]===id;
+          gesture={kind:scorer&&event.celebration>1?'BOTH':'RAISE',amount:wave(1.18+(scorer?0:seed*.65),.85+event.celebration*.42)};
+        }else if(regroup&&organiser&&speed<2.2&&distance>4&&until>1&&age<4.5){
+          const start=runner.captain?.28:slot===10?1.45:2.62;
+          gesture={kind:'CALL',amount:wave(start,1.35)};
+        }else if(offering&&target?.actorIds[1]===id&&until>.18){
+          gesture={kind:'CALL',amount:Math.sin(Math.PI*clamp((.65-until)/.47,0,1))};
+        }else if(event.reason==='KNOCK_ON'&&event.actorIds[0]===id){
+          gesture={kind:'HEAD',amount:wave(.35,1.15)};
+        }else if(regroup&&speed<.24&&distance>6&&!offering&&until>2&&age>2){
+          // Short, infrequent gestures anchored to the same player's clock on rewind.
+          const offset=model.idle;
+          const local=(playing/1000+offset%23)%(13+offset%9);
+          if(local<1.85)gesture={kind:['HIPS','SHIRT','HEAD','LOOK'][(offset+Math.floor(playing/23000))%4],
+            amount:Math.sin(Math.PI*local/1.85)**2};
+        }
+      }
+      const pose=poseAt({gesture,air,tap,finish:event.finish,heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active||drop,
+        atBoot:drop?-until:atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:air>0?2.1:sample.ball.height,catchSide,offloadReady,offloadHands:event.hands??2,skillDir,skillAge:skill?.age??null,
         effort,chase,fatigue,recover,support,recoil:runner.recoil?1-clamp((clock-reactionStart)/850,0,1):0,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
       const xy=project(runner);
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
-      return {id,model,team,runner,xy,pose,action,tap,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
+      return {id,model,team,runner,xy,pose,action,tap,drop,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).sort((a,b)=>a.xy[1]-b.xy[1]);
     field(c,project,W,H);
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
@@ -583,7 +654,7 @@ export function bindPitch(root,report,playerName){
       if(action==='TRY')continue;
       if(x< -60||x>W+60||y< -40||y>H+90)continue;
       c.save();c.translate(x,y);c.scale(scale,scale);
-      drawBody(c,pose,model,kits[team],runner.number);
+      drawBody(c,pose,model,kits[team],runner.number,runner.captain);
       c.restore();
     }
     const past=inGoal&&shotDir*(sample.ball.x-goal)>.02;

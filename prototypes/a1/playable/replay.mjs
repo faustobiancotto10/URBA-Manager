@@ -76,7 +76,7 @@ export function replayScores(report,index){
 }
 
 const labels={
-  RESTART:'Salida', CARRY:'Acarreo', PASS:'Pase', OFFLOAD:'Descarga', LINE_BREAK:'Quiebre',
+  QUICK_THROW:'Tiro rápido al line', CHARGE_DOWN:'Patada tapada',PENALTY_TRY:'Try penal · 7 puntos',MARK:'Mark · free kick', RESTART:'Salida', CARRY:'Acarreo', PASS:'Pase', OFFLOAD:'Descarga', LINE_BREAK:'Quiebre',
   EVASION:'Evasión', TACKLE:'Tackle', MAUL:'Maul', RUCK:'Ruck', SCRUM:'Scrum', LINEOUT:'Lineout',
   KICK:'Patada', BOX_KICK:'Cajón', HIGH_BALL:'Disputa aérea', KICK_TOUCH:'Touch',
   INFRINGEMENT:'Penal', PENALTY_TOUCH:'Penal al touch', GOAL_ATTEMPT:'Patada a los palos',
@@ -89,11 +89,14 @@ export function replayCue(report,index){
   const contact={BAR:'Travesaño',POST:'Poste',SHORT:'Quedó corta',BLOCK:'Patada tapada'};
   const foul=event.type==='PENALTY_DECISION'?report.frames[index-1]?.events[0]:event;
   const calls={LINEOUT_CONTACT:'Interferencia en el lineout',DELIBERATE_KNOCK:'Knock-on deliberado',HOLDING_ON:'Retención',HIGH_TACKLE:'Tackle alto',LATE_HANDS:'Manos en el ruck',RUCK_OFFSIDE:'Offside',OFF_FEET:'Fuera de pie',SIDE_ENTRY:'Entrada lateral',NOT_ROLLING:'No liberar',SCRUM_PENALTY:'Penal de scrum'};
-  const title=event.type==='ADVANTAGE'?(event.outcome==='OVER'?'Terminó la ventaja':event.kind==='SCRUM'?'Ventaja de scrum':'Ventaja de penal'):
+  const restartChoices={RETAKE:'Se repite',SCRUM:'Scrum',LINEOUT:'Lineout',QUICK_THROW:'Tiro rápido'};
+  const title=event.type==='RESTART_FAULT'?(event.reason==='RESTART_SHORT'?'Salida corta':'Salida directa al touch')+' · '+restartChoices[event.choice]:
+    event.type==='SCRUM'&&event.uncontested?'Scrum sin disputa':
+    event.toss?'Sorteo · '+(event.toss.choice==='KICK'?'eligió patear':'eligió campo'):event.type==='ADVANTAGE'?(event.outcome==='OVER'?'Terminó la ventaja':event.kind==='SCRUM'?'Ventaja de scrum':'Ventaja de penal'):
     event.intent==='CHIP'?'Sombrerito':event.combination==='BACK_DOOR'?'Pase por detrás':
     event.combination==='TRAIL_IN'?'Entrada por dentro':event.combination==='CUT'?'Corte en ángulo':
     event.reason==='COUNTER_RUCK'?'Contraruck · recuperación':event.counter?'Contraruck resistido':
-    event.outcome==='BUMP'?'Topetazo':event.outcome==='DOMINANT'?'Tackle dominante':event.reason==='INTERCEPTION'?'Intercepción':event.reason==='FORWARD_PASS'?'Pase forward':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Advertencia':''):
+    event.outcome==='BUMP'?'Topetazo':event.outcome==='DOMINANT'?'Tackle dominante':event.reason==='INTERCEPTION'?'Intercepción':event.reason==='FORWARD_PASS'?'Pase forward':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Aviso al capitán':''):
     event.type.endsWith('_ATTEMPT')&&!event.success?(contact[event.impact]??'Desviada'):
     event.kind==='DROP_22'?'Salida de 22':event.intent==='FIELD'?'Penal al campo':event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):
@@ -124,7 +127,7 @@ export function replayTimeline(report){
 export function scoringTry(frames,after,through){
   for(let index=Math.max(0,after+1);index<=through;index++){
     const event=frames[index].events[0];
-    if(event.type==='SCORE'&&event.kind==='TRY')return event.teamId;
+    if(event.type==='SCORE'&&['TRY','PENALTY_TRY'].includes(event.kind))return event.teamId;
   }
   return null;
 }
@@ -146,7 +149,7 @@ export function replayIndex(frames,timeline){
   for(const [index,frame] of frames.entries()){
     const {events:[e],period,tick}=frame;
     if(!Number.isInteger(tick))continue;
-    const title=e.type==='SCORE'&&e.kind==='TRY'?'Try':e.card?'Tarjeta':
+    const title=e.kind==='PENALTY_TRY'?'Try penal':e.type==='SCORE'&&e.kind==='TRY'?'Try':e.card?'Tarjeta':
       e.type==='GOAL_ATTEMPT'?'Penal a los palos':e.type==='DROP_ATTEMPT'?'Drop':
       e.type==='LINE_BREAK'?'Quiebre':e.reason==='INTERCEPTION'?'Intercepción':
       e.fifty?'50:22':e.reason==='HELD_UP'?'Try evitado':'';

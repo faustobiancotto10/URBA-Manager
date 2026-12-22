@@ -4,7 +4,7 @@ const round=n=>Math.round(n*100)/100;
 
 // Choose the strike, not the score. Quantise time to a simulation tick, then
 // solve for the horizontal component that crosses the line on that tick.
-export function strike(from,sign,kicker,kind,random,blocked=false,wind=null){
+export function strike(from,sign,kicker,kind,random,blocked=false,wind=null,approach=null){
   const dx=100-progress(from.x,sign),dy=35-from.y;
   const distance=Math.hypot(dx,dy);
   const noise=()=>random()+random()+random()-1.5;
@@ -12,13 +12,18 @@ export function strike(from,sign,kicker,kind,random,blocked=false,wind=null){
   // Dispersion is angular. The three centred samples have SD 0.5.
   // At 32 m, a strong kicker has about 1.9 m lateral SD front on.
   // An oblique approach narrows the available angle between the uprights.
+  // A moving drop is struck off a short rebound. The release and the
+  // support foot can be out of line, especially while braking under pressure.
+  const timing=drop&&approach?clamp(.12+approach.speed*.05+approach.pressure*.35+
+    (15-kicker.skill.kicking)*.025+kicker.load*.28,.08,.95):0;
+  const offset=timing?noise()*timing:0;
   const scatter=.168-.0032*kicker.skill.goalKicking+kicker.load*.045+(drop?.032:0);
-  const heading=clamp(Math.atan2(dy,dx)+noise()*scatter,-1.548,1.548);
+  const heading=clamp(Math.atan2(dy,dx)+noise()*scatter+offset*.19,-1.548,1.548);
   const drift=wind?wind.y*(distance/19)**2*.091:0;
   const targetY=round(clamp(from.y+dx*Math.tan(heading)+drift,1,69));
   const range=Math.hypot(dx,targetY-from.y);
-  const power=16.2+(wind?sign*wind.x*.17:0)+kicker.skill.kicking*.5+noise()*2.1-kicker.load*3+(drop?-1.4:0);
-  const elevation=clamp(.52+.004*(distance-25)+noise()*.10,.34,.85);
+  const power=16.2+(wind?sign*wind.x*.17:0)+kicker.skill.kicking*.5+noise()*2.1-kicker.load*3+(drop?-1.4:0)-Math.abs(offset)*3.2;
+  const elevation=clamp(.52+.004*(distance-25)+noise()*.10+offset*.21,.34,.85);
   const ticks=Math.max(2,Math.round(range/(power*Math.cos(elevation))/.2));
   const seconds=ticks*.2,vz=power*Math.sin(elevation);
   const z0=drop?.18:.12;

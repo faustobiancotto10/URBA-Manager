@@ -56,3 +56,63 @@ export function linePlace(call,p,mark,sign,until=0){
   if(p.slot===2||p===call.hook)return pitch(mark.x-sign*1.5,mark.y+way*1.7);
   return pitch(mark.x-sign*10.8,mark.y+way*(18+4*(p.slot-6)));
 }
+
+// Distance for a restart from halfway belongs to the line, not the kicker.
+// An opponent playing a short ball or a ball blown back keeps play alive.
+export function restartFault(kind,depth,{touch=false,reached=false,played=false}={}){
+  if(played)return null;
+  if(touch)return 'RESTART_TOUCH';
+  const line=kind==='DROP_22'?22:kind==='GOAL_DROP'?5:60;
+  return !reached&&(line===60?depth<line:depth<=line)?'RESTART_SHORT':null;
+}
+
+export function restartOption(fault,packEdge,pace,wide,quick){
+  if(fault==='RESTART_TOUCH'){
+    if(quick&&pace>.5)return 'QUICK_THROW';
+    if(wide>.55||packEdge<0)return 'LINEOUT';
+  }
+  return packEdge< -1&&pace>.45?'RETAKE':'SCRUM';
+}
+
+export function legalThrow(mark,from,to,sign,{formed=false,otherTouch=false,sameBall=true}={}){
+  const inward=from.y===0?to.y:from.y===70?70-to.y:-1;
+  return sameBall&&!formed&&!otherTouch&&inward>=5&&inward<=70&&
+    progress(from.x,sign)>0&&sign*(from.x-mark)<=0&&sign*(to.x-from.x)<=0;
+}
+
+// The arriving player must be able to use the original ball before a
+// lineout forms. Ignore the option if the passing lane is already covered.
+export function quickPair(mark,exit,sign,team,rivals,tick){
+  if(!legalThrow(mark,exit,{x:exit.x,y:35},sign))return null;
+  const ready=p=>!p.absent&&p.checked<=tick&&p.down<=tick;
+  const dist=p=>Math.hypot(p.x-exit.x,p.y-exit.y);
+  const nearby=team.filter(ready).sort((a,b)=>dist(a)-dist(b));
+  const thrower=nearby[0];
+  if(!thrower||dist(thrower)>6.5)return null;
+  const receiver=nearby.find(p=>p!==thrower&&dist(p)<=18&&legalThrow(mark,exit,p,sign)&&
+    !rivals.some(d=>ready(d)&&(Math.hypot(d.x-p.x,d.y-p.y)<5||
+      Math.hypot(d.x-(p.x+exit.x)/2,d.y-(p.y+exit.y)/2)<3)));
+  return receiver?{thrower,receiver}:null;
+}
+
+// A bench place alone is not a front-row qualification.
+export function specialistFor(slot,bench,snapshots){
+  for(const [id,positions] of bench){
+    if(positions.has(slot)&&snapshots.get(id)?.frontRowEligibility.includes(slot))return id;
+  }
+  return null;
+}
+
+export function scrumPack(group,cover,fill=false){
+  const bySlot=new Map();
+  for(const p of group){
+    const n=cover.get(p.id)?.front??p.slot;
+    if(n<=8)bySlot.set(n,p);
+  }
+  const uncontested=[1,2,3].some(n=>!bySlot.has(n));
+  if(uncontested||fill){
+    const spare=group.filter(p=>p.slot>9).sort((a,b)=>b.skill.ruck-a.skill.ruck);
+    for(let n=1;n<=8&&spare.length;n++)if(!bySlot.has(n))bySlot.set(n,spare.shift());
+  }
+  return {bySlot,uncontested};
+}

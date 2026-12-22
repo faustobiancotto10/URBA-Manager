@@ -50,6 +50,8 @@ export function significantSequences(events,home){
         clip.tickEnd=events[j].payload.tick+5;
       }
       opportunity=null;
+    }else if(event.type==='SCORE'&&p.kind==='PENALTY_TRY'){
+      add(i,'Try penal',14);opportunity=null;
     }else if(event.type==='GOAL_ATTEMPT'||event.type==='DROP_ATTEMPT'){
       const title=event.type==='DROP_ATTEMPT'?'Drop a los palos':'Penal a los palos';
       add(i,title+(p.success?' · adentro':' · afuera'),12);
@@ -186,7 +188,7 @@ export function continuousTrack(track,clips){
           samples.push(core);
         }
       }
-      return {period:half+1,fast,samples,shirtNumbers:samples[0].slice(97),
+      return {period:half+1,fast,samples,...(first*TICK_MS>rows[first][6]?{startMs:first*TICK_MS}:{}),shirtNumbers:samples[0].slice(97),
         sampleMs:step*TICK_MS,durationMs:(end-first)*TICK_MS};
     });
   });

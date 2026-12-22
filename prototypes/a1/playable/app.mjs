@@ -1,10 +1,10 @@
 import {openCareer} from '../career/career.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
-import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
-import {shell, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
+import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
+import {shell, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {IDENTITY} from '../match/spatial-laws.mjs';
+import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -156,6 +156,11 @@ function syncAttempt() {
   return saved;
 }
 
+function leadership(starters,draft){
+  const captain=[draft?.captain,draft?.vice,starters[7]].find(id=>starters.includes(id));
+  const vice=[draft?.vice,starters[9],starters[7]].find(id=>id!==captain&&starters.includes(id));
+  return {captain,vice};
+}
 function draftKey() {
   return 'urba-manager-draft:'+ctx.view.universeId;
 }
@@ -234,6 +239,7 @@ async function init(create,selected) {
     const saved=syncAttempt();
     setPref(last,id);
     const draft=readDraft();
+    ctx.designation=draft;
     ctx.shortlist=readShortlist();
     ctx.scoutTeam='';
     ctx.scoutPosition='';
@@ -338,12 +344,12 @@ async function selectFixture(fixtureId) {
     if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===8){
       const ids=new Set([...draft.starters,...draft.bench]);
       if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
-        ctx.lineup={fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
+        ctx.lineup={...leadership(draft.starters,draft),fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
         message('XV cargado.');
         return;
       }
     }
-    ctx.lineup={fixtureId,starters,bench,minutes:{}};
+    ctx.lineup={...leadership(starters,draft),fixtureId,starters,bench,minutes:{}};
     saveDraft();
     message('XV sugerido listo para editar.');
   });
@@ -377,6 +383,8 @@ function setReplaySegment(index,continuous=false){
   const report=ctx.report,segment=report.timeline[index];
   if(!segment)return;
   const previous=continuous&&report.segment?.period===segment.period?report.motion?.state:null;
+  report.meeting=null;
+  if(!continuous)report.cardShownUntil=null;
   report.segment=segment;
   report.selected=index;
   report.elapsed=0;
@@ -416,26 +424,23 @@ function syncLiveBench(report,now){
   const doneEvents=report.frames.slice(0,report.seen+1).filter(row=>row.events[0].type==='SUBSTITUTION'&&row.events[0].teamId===ctx.club);
   if(report._benchDone!==doneEvents.length){
     report._benchDone=doneEvents.length;
-    const h2=card.querySelector('h2');
-    if(h2)h2.textContent='Banco en vivo · '+doneEvents.length+'/8 realizados';
-    const entered=new Set(doneEvents.map(row=>row.events[0].actorIds[1]));
-    const rows=card.querySelectorAll('.live-sub-row');
-    ctx.lineup?.bench.forEach((id,i)=>{
-      if(!entered.has(id)||!rows[i])return;
-      const actions=rows[i].querySelector('.live-sub-actions');
-      if(actions&&!actions.querySelector('.sub-tag.done'))actions.innerHTML='<span class="sub-tag done">✓ En cancha</span>';
-    });
+    card.outerHTML=liveBenchPanel(ctx,report,false);
   }
 }
 
 function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const report=ctx.report;
-  drawPitch(sample,ctx.replayCamera);
+  const scene=report.meeting?{...meetingPose(report.meeting),elapsed:report.meeting.elapsed,choice:report.meeting.choice}:null;
+  if(!scene&&report.cardShownUntil?.period===report.segment.period&&sample.playMs<report.cardShownUntil.ms&&
+     ['YELLOW','RED'].includes(sample.official?.signal)){
+    sample={...sample,official:{...sample.official,signal:null}};
+  }
+  drawPitch(sample,ctx.replayCamera,scene);
   const clock=app.querySelector('#replay-clock');
   const matchTime=matchClock({period:report.segment.period,clockMs:sample.clockMs});
   if(clock.textContent!==matchTime)clock.textContent=matchTime;
   const now=(report.segment.period-1)*2400000+sample.clockMs;
-  const cards=report.cards.filter(c=>c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
+  const cards=report.cards.filter(c=>(!scene||scene.shown||c.start!==now)&&c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
   const cardText=cards.map(c=>{
     const remaining=c.ruling.until==null?0:Math.max(0,Math.ceil((c.ruling.until-now)/1000));
     const timer=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
@@ -445,7 +450,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const sanctions=app.querySelector('#sanctions');
   if(sanctions.textContent!==cardText)sanctions.textContent=cardText;
   const pace=app.querySelector('#replay-pace');
-  const paceLabel=!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
+  const paceLabel=!scene&&!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
@@ -457,6 +462,11 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     banner.hidden=false;
   }
   syncLiveBench(report,now);
+  if(scene){
+    displayedCue=null;
+    app.querySelector('#phase-title').textContent=scene.label;
+    return;
+  }
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
   const select=app.querySelector('#replay-jump');
@@ -522,6 +532,17 @@ function startReplay(){
     if(ctx.report!==report||ctx.busy||!report.running){stopReplay();return;}
     const elapsed=document.hidden?0:Math.max(0,Math.min(.16,(now-last)/1000));
     last=now;
+    if(report.meeting){
+      const scene=report.meeting;
+      scene.elapsed+=elapsed*ctx.replaySpeed;
+      if(scene.elapsed<scene.duration){
+        paintReplay();
+        replayFrame=requestAnimationFrame(tick);
+        return;
+      }
+      if(scene.card)report.cardShownUntil={period:report.segment.period,ms:scene.tick*200+3500};
+      report.meeting=null;
+    }
     if(report.celebration){
       report.celebration.remaining-=elapsed;
       if(report.celebration.remaining<=0)report.celebration=null;
@@ -544,7 +565,22 @@ function startReplay(){
     const done=end&&(end.index===report.selected&&report.elapsed>=end.elapsed||
       report.timeline[end.index].checkpoint&&end.index===report.selected+1&&report.elapsed>=report.motion.duration);
     if(done&&end.index===report.selected)report.elapsed=end.elapsed;
-    const sample=motionAt(report.motion,report.elapsed);
+    let sample=motionAt(report.motion,report.elapsed);
+    if(report.phaseModel===CONSOLIDATED&&report.motion.step){
+      const scene=refereeMeeting(report.frames,report.teams,report.seen,sample.index);
+      if(scene){
+        // At x8 or in director mode a single frame can cross the whistle.
+        // Stop on its precise tick, including when the clock reads 40:00.
+        const start=report.motion.samples[0].playMs;
+        report.elapsed=Math.max(0,(scene.tick*200-start)/1000);
+        sample=motionAt(report.motion,report.elapsed);
+        report.meeting=scene;
+        report.seen=scene.index;
+        paintReplay(sample);
+        replayFrame=requestAnimationFrame(tick);
+        return;
+      }
+    }
     const tryTeam=scoringTry(report.frames,report.seen,sample.index);
     report.seen=Math.max(report.seen,sample.index);
     if(tryTeam)report.celebration={teamId:tryTeam,remaining:1.1};
@@ -570,9 +606,9 @@ function buildMatchPayload(f,manual){
   if(manual){
     const {starters,bench}=ctx.lineup;
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
-    payload.selection={starters,bench,launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
+    payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=IDENTITY;
+    payload.phaseModel=CONSOLIDATED;
     payload.penalty=ctx.penalty;
     if(ctx.redCardMode==='RED_20_MIN')payload.redCardMode='RED_20_MIN';
   }
@@ -769,6 +805,11 @@ app.addEventListener('change',event=>{
   if(input.id==='scout-shortlist'){ctx.onlyShortlist=input.checked;render('#scout-shortlist')}
   if(input.id==='training-focus'){ctx.focus=input.value;updateAttendance()}
   if(input.id==='training-day'){ctx.trainingDay=Number(input.value);updateAttendance()}
+  if(['captain','vice'].includes(input.id)&&ctx.lineup){
+    const alt=input.id==='captain'?'vice':'captain';
+    if(input.value===ctx.lineup[alt])ctx.lineup[alt]=ctx.lineup[input.id];
+    ctx.lineup[input.id]=input.value;saveDraft();render('#'+input.id);return;
+  }
   if(input.id==='launcher'&&ctx.lineup){ctx.lineup.launcher=Number(input.value);saveDraft()}
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
   if(input.id==='penalty-choice'){ctx.penalty=input.value;saveDraft()}
@@ -786,6 +827,7 @@ app.addEventListener('change',event=>{
     if(benchIndex<0)return;
     delete ctx.lineup.minutes[input.value];
     [ctx.lineup.starters[index],ctx.lineup.bench[benchIndex]]=[input.value,ctx.lineup.starters[index]];
+    Object.assign(ctx.lineup,leadership(ctx.lineup.starters,ctx.lineup));
     saveDraft();
     render('[data-slot="'+index+'"]');
   }

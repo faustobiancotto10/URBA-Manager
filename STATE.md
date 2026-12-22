@@ -1,4 +1,16 @@
-# Estado actual — 2026-12-21
+# Estado actual — 2026-12-22
+V13 · PR #37 sobre corcho/playable-consolidation. Continuación de 1b078b5. La prueba del segundo penal ahora usa marcas fijas luego de que el caso aleatorio de Node 24 no se repitiera en CI con Node 22. Salidas cortas y al touch, tiro rápido, cobertura de primera línea y scrum sin disputa. [Alcance y reproducción](docs/XV-V13.md) y [100 partidos completos](docs/xv/v13/final.csv) con Node 24.24.0, cuatro procesos. Hubo 66 salidas cortas sancionadas, 12 directas al touch, 296 tiros rápidos, 0 coberturas temporales, 5 scrums sin disputa, 20 amarillas y 0 rojas. Las 766 ventajas cierran por partido. La muestra es simulada. Verificar el resultado del commit en Actions y el identificador urba-build en Pages.
+
+## Historial
+V13 · a44c62e guarda estadísticas y capturas. El cambio posterior del drop requiere comparar otro lote con v13.csv. El informe de cobertura está en elaboración.
+V13 · c9aee6c. Dos lotes de cien reproducidos, ver docs/xv/v13/RESULTADOS.md. Revisar ejecución de drop y cierre de ventajas.
+V13 · 3fea546 integra ecec9e5 y 906837b. Ensayo de calibración y pruebas en docs/XV-V13.md. Revisar las dos muestras de 100 y la cámara en Chromium.
+V13 · 22/12. Integrada la prueba de cobertura de ecec9e5. 906837b pasó CI. Repetir el lote final y auditar las diferencias entre planteles antes de publicar.
+**V13** · [Auditoría y seguimiento](docs/XV-V13.md). Base remota 03b220a del PR 36, publicado. No modificar la reproducción V12.
+PR 37 · fc75a37 completó 100 partidos. CI inicial detectó regresión en diagnóstico de modelos anteriores. Se corrigió y se inició otra muestra. Ver docs/XV-V13.md.
+V13 · La selección manual de Primera ya usa CONSOLIDATED. Prueba local de San Cirano en Chromium, guía en docs/XV-V13.md.
+V13 · 5f96a43 registra disciplina y mark. Pruebas de reloj, capitanes y salida en consolidation.test.mjs, lote de 100 iniciado.
+V13 en corcho/xv-v13. 8b354e0 habilitó lectura, diagnóstico y escenarios. Continúan reglamento, interfaces y validación.
 **[PR 36](https://github.com/faustobiancotto10/URBA-Manager/pull/36)** · Candidato con pruebas de partidos completos y secuencias de Chromium. Verificar la compilación urba-build contra el merge de Pages antes de darlo por publicado.
 **V12** · [Avances y diagnóstico](docs/XV-V12.md). Base publicada comprobada 5bba18e del PR 35. Los estados anteriores son históricos.
 **V11 continuación integral en `corcho/xv-v11` ([PR #35](https://github.com/faustobiancotto10/URBA-Manager/pull/35))** · [Mandato V11](docs/MANDATO-V11.md) · [Matriz de aceptación](docs/XV-V11-MATRIZ.md) · [Bitácora V11](docs/XV-V11.md).

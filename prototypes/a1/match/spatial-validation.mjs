@@ -1,8 +1,9 @@
-import {referee,policyFor} from './discipline.mjs';
+import {legalThrow,restartFault} from './set-play.mjs';
+import {referee,matchPolicy} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
-import {IDENTITY,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {identityModel,CONSOLIDATED,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
@@ -19,16 +20,19 @@ const nextTeam=(t,home,away)=>t===home?away:home;
 // The tracking samples are derived from the seed at report time, not stored.
 export function validateSpatialLog(input,pins,scope,events,{rosters,players,nominalShortfalls}){
   const {homeTeamId:home,awayTeamId:away}=pins;
+  const v13=input.phaseModel===CONSOLIDATED;
   const plan=input.penaltyPlan,v7=isFlowLawsModel(input.phaseModel),laws=isLawsModel(input.phaseModel),waves=laws||input.phaseModel===CONTINUITY_MODEL;
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&penaltyPlanAllowed(input.phaseModel,plan.choice),'PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&integer(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events),'SCOPE');
-  const rulingFor=referee(policyFor(input.redCardMode)),excluded=new Map(),red20Ready=new Map();
+  const rulingFor=referee(matchPolicy(input)),excluded=new Map(),red20Ready=new Map();
   const played=new Map([...players.keys()].map(id=>[id,0]));
   const scores={[home]:0,[away]:0},seen=new Set();
   const minutes=()=>Object.fromEntries([...played].map(([id,ms])=>[id,ms/60000]));
   const interrupted=code=>({status:'INTERRUPTED',score:null,minutesPlayed:minutes(),diagnostics:[code],acceptedEvents:seen.size});
   if(nominalShortfalls.length)return interrupted('NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(','));
+  const covers=new Map();
+  let pending=null,originRestart=null;
   let prev=null,carrier=null,pass=null,kick=null,tryEvent=null,expectedScore=null,award=null,feed=null,periodEnd=0;
   const teamOf=id=>players.get(id)?.teamId;
   const due=(s,e)=>s.period<e.period||s.period===e.period&&s.notBeforeClockMs<=e.clockMs||
@@ -42,7 +46,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       typeof e.phaseId==='string'&&e.phaseId.startsWith('phase-'+period+'-')&&
       e.causeEventIds?.length===(prev?1:0)&&(!prev||e.causeEventIds[0]===prev.eventId)&&
       (t===null||roster)&&Array.isArray(actors)&&actors.length<=(type==='MAUL'&&duelsModel(input.phaseModel)?6:5)&&new Set(actors).size===actors.length,'EVENT_SCOPE');
-    ok(integer(period,1,2)&&integer(p?.tick,0,isUnitModel(input.phaseModel)?12420:12175)&&clockMs===Math.min(HALF_MS,p.tick*TICK_MS)&&
+    ok(integer(period,1,2)&&integer(p?.tick,0,v13?16500:isUnitModel(input.phaseModel)?12420:12175)&&clockMs===Math.min(HALF_MS,p.tick*TICK_MS)&&
       pitchPoint(e.fieldBefore)&&pitchPoint(e.fieldAfter),'CLOCK_FIELD');
     if(prev?.period===period)ok(p.tick>=prev.payload.tick&&same(e.fieldBefore,prev.fieldAfter)&&before===prev.possessionAfter&&
       (periodEnd!==period||type==='MATCH_END')&&prev.type!=='MATCH_END','CHAIN');
@@ -61,7 +65,9 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
     }
     if(duelsModel(input.phaseModel)&&(type==='SUBSTITUTION'||type==='PERIOD_END')){
       for(const r of rosters.values()){
-        while(r.plan[r.index]&&due(r.plan[r.index],e)&&until(r.plan[r.index].outPlayerId)>(r.plan[r.index].period-1)*HALF_MS+r.plan[r.index].notBeforeClockMs)r.index++;
+        while(r.plan[r.index]&&due(r.plan[r.index],e)&&
+          (until(r.plan[r.index].outPlayerId)>(r.plan[r.index].period-1)*HALF_MS+r.plan[r.index].notBeforeClockMs||
+            v13&&(!r.active.has(r.plan[r.index].outPlayerId)||!r.bench.has(r.plan[r.index].inPlayerId))))r.index++;
       }
     }
     if(type!=='SUBSTITUTION')ok(actors.every(id=>rosters.get(teamOf(id))?.active.has(id)&&(!laws||now>=until(id))),'ACTOR');
@@ -72,11 +78,17 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
     const location=metres(e.fieldAfter);
     switch(type){
       case 'RESTART':{
+        originRestart=p.kind;
         const drop22=phasePlayModel(input.phaseModel)&&p.kind==='DROP_22'&&progress(location.x,offense)===22;
         ok(before===null&&after===t&&actor(p.carrierId)&&p.teamId===t&&
           (drop22||['KICKOFF','SCORE_RESTART','DEAD_BALL_RESTART'].includes(p.kind)||
             isUnitModel(input.phaseModel)&&p.kind==='GOAL_DROP'&&t===feed&&progress(location.x,offense)===0),'RESTART');
-        if(p.kind==='KICKOFF')ok(t===(period===1?home:away),'KICKOFF_TEAM');
+        if(v13&&p.kind==='KICKOFF'){
+          const toss=events[0].payload.toss;
+          ok(toss&&[home,away].includes(toss.winner)&&['KICK','END'].includes(toss.choice)&&
+            toss.first===(toss.choice==='KICK'?toss.winner:nextTeam(toss.winner,home,away))&&
+            t===(period===1?toss.first:nextTeam(toss.first,home,away)),'TOSS');
+        }else if(p.kind==='KICKOFF')ok(t===(period===1?home:away),'KICKOFF_TEAM');
         if(feed)ok(t===feed&&['DEAD_BALL_RESTART','GOAL_DROP'].includes(p.kind),'RESTART_FEED');
         carrier=p.carrierId;feed=null;kick=null;pass=null;award=null;
         break;
@@ -101,14 +113,14 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (v11Pass?passReleaseLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing,p.carrierVx??0,p.airMs/1000,true):
             passIsLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing))),'PASS');
         ok(type!=='OFFLOAD'||prev?.type==='TACKLE'&&prev.payload.outcome==='HELD','OFFLOAD');
-        if(input.phaseModel===IDENTITY&&!set){
+        if(identityModel(input.phaseModel)&&!set){
           const dx=offense*(p.released.x-p.from.x);
           const drift=Math.max(0,Math.min(1.35,offense*p.carrierVx*p.airMs*.00058));
           ok(motionPoint(p.released)&&motionPoint(p.catchAt)&&Number.isFinite(drift)&&
             p.forward===(dx-drift>.06)&&Math.abs(p.released.x-p.to.x)<7&&p.released.y===p.to.y,'RELEASE');
           if(!p.weather)ok(same(p.catchAt,p.released),'CATCH');
         }
-        if(input.phaseModel===IDENTITY&&p.weather){
+        if(identityModel(input.phaseModel)&&p.weather){
           const drift=.046*(p.airMs/1000)**2;
           ok(p.weather&&motionPoint(p.catchAt)&&distance(p.catchAt,{
             x:Math.max(0,Math.min(100,p.released.x+p.weather.x*drift)),
@@ -117,8 +129,8 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         pass=e;carrier=null;break;
       }
       case 'RECEPTION':{
-        ok(pass&&!(input.phaseModel===IDENTITY&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&p.from===pass.payload.actorId&&after===t&&
-          p.tick-pass.payload.tick===pass.payload.airMs/TICK_MS&&distance(location,input.phaseModel===IDENTITY&&pass.payload.catchAt||pass.payload.to)<.04,'RECEPTION');
+        ok(pass&&!(identityModel(input.phaseModel)&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&p.from===pass.payload.actorId&&after===t&&
+          p.tick-pass.payload.tick===pass.payload.airMs/TICK_MS&&distance(location,identityModel(input.phaseModel)&&pass.payload.catchAt||pass.payload.to)<.04,'RECEPTION');
         carrier=p.receiverId;pass=null;feed=null;break;
       }
       case 'SKILL':{
@@ -176,6 +188,12 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         if(award===t)award=null;
         kick=e;carrier=null;break;
       }
+      case 'CHARGE_DOWN':
+        unchanged();
+        ok(v13&&kick&&prev===kick&&p.tick===kick.payload.tick+1&&['TERRITORY','BOX'].includes(kick.payload.kind)&&
+          actor(p.actorId)&&kick.teamId!==t&&p.kickerId===kick.payload.actorId&&p.height>=.57&&p.height<=2.41&&
+          distance(location,kick.payload.from)<11,'CHARGE');
+        break;
       case 'HIGH_BALL':{
         ok(kick&&actor(p.winnerId)&&after===t&&kick.teamId===p.kickingTeamId&&
           ['REGAINED','RECEIVED'].includes(p.outcome)&&p.outcome===(t===kick.teamId?'REGAINED':'RECEIVED')&&p.tick>kick.payload.tick,'HIGH_BALL');
@@ -183,7 +201,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           if(!id)return;
           ok(rosters.get(teamOf(id))?.active.has(id),'KICK_ACTIVE');
           const start=kick.payload.line.find(q=>q.id===id);
-          if(!start)return;
+          if(!start||v13&&prev.type==='CHARGE_DOWN'&&!start.retreating)return;
           const sign=direction(kick.teamId,home,period);
           ok(cleared&&cleared.tick>=kick.payload.tick&&cleared.tick<=p.tick&&cleared.x>=0&&cleared.x<=100&&
             sign*(cleared.by?.x-cleared.x)>=.04&&
@@ -192,6 +210,33 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         check(p.winnerId,p.cleared);check(p.contenderId,p.contenderClearance);
         carrier=p.winnerId;kick=null;pass=null;break;
       }
+      case 'MARK':
+        ok(input.phaseModel===CONSOLIDATED&&prev.type==='HIGH_BALL'&&prev.payload.aerial&&
+          prev.payload.outcome==='RECEIVED'&&events[i-2]?.payload.kind!=='RESTART'&&
+          p.kind==='FREE_KICK'&&p.claimant===carrier&&actors[0]===carrier&&before===t&&after===null&&
+          progress(location.x,offense)<=22&&p.depth<=22,'MARK');
+        carrier=null;feed=t;break;
+      case 'RESTART_FAULT':{
+        const atTouch=location.y===0||location.y===70;
+        const line=p.kind==='DROP_22'?22:p.kind==='GOAL_DROP'?5:50;
+        const depth=progress(location.x,-offense);
+        ok(v13&&kick?.payload.kind==='RESTART'&&p.kind===originRestart&&t===nextTeam(kick.teamId,home,away)&&
+          before===kick.teamId&&after===null&&actors.length===1&&actors[0]===kick.payload.actorId&&
+          p.kickerId===actors[0]&&p.tick-kick.payload.tick===kick.payload.airMs/TICK_MS&&
+          sameSpot(location,kick.payload.to)&&restartFault(p.kind,depth,{touch:atTouch})===p.reason&&
+          Math.abs(progress(p.lineX,-offense)-Math.max(5,Math.min(line,depth)))<.02&&
+          (['SCRUM','RETAKE'].includes(p.choice)||atTouch&&['LINEOUT','QUICK_THROW'].includes(p.choice)),'RESTART_FAULT');
+        feed=p.choice==='RETAKE'?null:t;carrier=null;kick=null;break;
+      }
+      case 'QUICK_THROW':
+        ok(v13&&before===null&&after===null&&t===feed&&actor(p.actorId)&&actors.length===2&&
+          actors[1]===p.targetId&&roster.active.has(p.targetId)&&p.lineX===prev.payload.lineX&&
+          (prev.type==='KICK_TOUCH'||prev.type==='RESTART_FAULT'&&prev.payload.choice==='QUICK_THROW')&&
+          motionPoint(p.from)&&motionPoint(p.to)&&sameSpot(p.from,metres(prev.fieldAfter))&&
+          sameSpot(p.from,location)&&legalThrow(p.lineX,p.from,p.to,offense)&&
+          Number.isFinite(p.feetY)&&(p.from.y===0?p.feetY<0:p.feetY>70)&&
+          integer(p.tick-prev.payload.tick,1,20)&&integer(p.airMs,200,1200),'QUICK_THROW');
+        pass=e;carrier=null;feed=null;break;
       case 'KICK_TOUCH':{
         ok(kick&&t===kick.teamId&&actor(p.kickerId)&&p.kickerId===kick.payload.actorId&&after===null&&
           sameSpot(location,kick.payload.to)&&(location.y===0||location.y===70)&&
@@ -205,6 +250,20 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       }
       case 'LINEOUT':
       case 'SCRUM':
+        if(v13&&type==='SCRUM'){
+          ok(Array.isArray(p.packs)&&p.packs.length===2&&(!p.uncontested||p.feedTeamId===t),'PACKS');
+          for(const [index,pack] of p.packs.entries()){
+            const active=rosters.get(index?away:home).active;
+            ok(Array.isArray(pack)&&pack.length<=8&&(!p.uncontested||pack.length===8)&&
+              new Set(pack.map(a=>a.id)).size===pack.length&&new Set(pack.map(a=>a.slot)).size===pack.length&&
+              pack.every(a=>active.has(a.id)&&now>=until(a.id)&&integer(a.slot,1,8)),'PACK');
+            if(!p.uncontested)for(const n of [1,2,3]){
+              const id=pack.find(a=>a.slot===n)?.id;
+              ok(players.get(id)?.frontRowEligibility.includes(n)&&
+                (active.get(id)===n||covers.get(id)?.front===n),'FRONT_ROW');
+            }
+          }
+        }
         unchanged();
         ok(before===null&&roster.active.has(p.receiverId)&&actors[0]===p.receiverId&&actors.length===2&&
           p.feedTeamId===feed&&p.winnerTeamId===t&&p.outcome===(t===feed?'RETAINED':'STOLEN'),'SET_PIECE');break;
@@ -214,13 +273,31 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (p.reason!=='INTERCEPTION'||pass&&p.tick-pass.payload.tick<=pass.payload.airMs/TICK_MS),'TURNOVER');
         carrier=actors[0];pass=null;break;
       case 'HANDLING_ERROR':
-        unchanged();ok(pass&&!(input.phaseModel===IDENTITY&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
+        unchanged();ok(pass&&!(identityModel(input.phaseModel)&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
       case 'ADVANTAGE':
         unchanged();
         ok(laws&&before===t&&actors.length===1&&teamOf(actors[0])===nextTeam(t,home,away)&&
           ['PLAY','OVER','RETURN'].includes(p.outcome)&&motionPoint(p.origin)&&
           (p.kind==='SCRUM'&&(p.reason==='KNOCK_ON'||v7&&p.reason==='FORWARD_PASS')||
             p.kind==='PENALTY'&&(p.reason==='LATE_HANDS'||v7&&['SIDE_ENTRY','NOT_ROLLING'].includes(p.reason))),'ADVANTAGE');
+        if(v13){
+          if(p.outcome==='PLAY'){
+            ok(!pending,'ADVANTAGE_DUPLICATE');
+            pending=e;
+          }else{
+            ok(pending?.teamId===t&&pending.actorIds[0]===actors[0]&&pending.payload.kind===p.kind&&
+              pending.payload.reason===p.reason&&same(pending.payload.origin,p.origin),'ADVANTAGE_PAIR');
+            if(p.resolution==='TRY')ok(p.outcome==='OVER'&&events[i+1]?.payload.kind==='TRY','ADVANTAGE_TRY');
+            if(p.resolution==='SECOND_PENALTY'){
+              const next=events[i+1],first=p.selected==='FIRST';
+              ok(next?.type==='INFRINGEMENT'&&next.teamId!==t&&next.payload.tick===p.tick&&
+                (first?p.kind==='PENALTY'&&p.outcome==='RETURN'&&sameSpot(metres(next.fieldAfter),p.origin)&&
+                 motionPoint(next.payload.evidence.incident)&&sameSpot(next.payload.evidence.incident,location):
+                 p.selected==='SECOND'&&p.outcome==='OVER'&&same(e.fieldAfter,next.fieldAfter)),'ADVANTAGE_MARK');
+            }
+            pending=null;
+          }
+        }
         break;
       case 'INFRINGEMENT':
         ok((before||(v7&&p.reason==='SCRUM_PENALTY'||phasePlayModel(input.phaseModel)&&p.reason==='LINEOUT_CONTACT')&&feed)&&after===null&&actor(actors[0])&&p.offendingTeamId===t&&
@@ -230,7 +307,8 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         if(laws){
           const id=actors[0],danger=p.evidence?.danger;
           ok(integer(danger,0,p.reason==='HIGH_TACKLE'?2:0)&&integer(p.number,1,23),'EVIDENCE');
-          const expected=rulingFor({team:t,id,reason:p.reason,time:now,danger});
+          const incident=v13&&prev?.payload.selected==='FIRST'?p.evidence.incident:location;
+          const expected=rulingFor({team:t,id,reason:p.reason,time:now,redZone:progress(incident.x,-offense)>=78,danger});
           ok(Object.entries(expected).every(([key,value])=>p.ruling?.[key]===value),'SANCTION');
           if(expected.card){
             const key=t+'/'+roster.active.get(id);
@@ -262,6 +340,15 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'DROP_ATTEMPT':{
         const conversion=type==='CONVERSION_ATTEMPT',penalty=type==='GOAL_ATTEMPT';
         const sign=direction(t,home,period),right=sign===1?100:0;
+        if(v13&&type==='DROP_ATTEMPT'&&p.impact==='BLOCK'){
+          ok(prev?.type==='POSTS_KICK'&&prev.payload.kind==='DROP'&&p.kind==='DROP'&&p.tryEventId===null&&
+            actor(p.kickerId)&&carrier===p.kickerId&&p.kickerId===prev.payload.kickerId&&
+            actors.length===2&&actors[1]===p.chargeId&&teamOf(p.chargeId)===nextTeam(t,home,away)&&
+            p.tick===prev.payload.tick+1&&p.airMs===TICK_MS&&t===before&&after===before&&p.success===false&&
+            same(p.from,prev.payload.from)&&motionPoint(p.to)&&sameSpot(location,p.to)&&
+            p.height>=.57&&p.height<=2.41&&sign*(p.to.x-p.from.x)>=0&&distance(p.to,p.from)<7,'DROP_BLOCK');
+          carrier=null;break;
+        }
         ok(actor(p.kickerId)&&motionPoint(p.from)&&motionPoint(p.to)&&p.to.x===right&&sameSpot(location,p.to)&&
           Number.isFinite(p.height)&&p.height>=0&&Number.isFinite(p.distance)&&
           Math.abs(p.distance-distance(p.from,{x:right,y:35}))<.03&&Number.isFinite(p.angle)&&
@@ -281,6 +368,13 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         carrier=null;break;
       }
       case 'SCORE':
+        if(v13&&p.kind==='PENALTY_TRY'){
+          ok(t===award&&prev.type==='INFRINGEMENT'&&prev.payload.reason==='HIGH_TACKLE'&&
+            prev.payload.ruling.card&&teamOf(prev.payload.evidence.prevented)===t&&
+            progress(metres(prev.fieldAfter).x,offense)>=95&&actors.length===0&&p.scorerId===null&&
+            before===null&&after===null&&p.points===7&&progress(location.x,offense)===100&&location.y===35,'PENALTY_TRY');
+          scores[t]+=7;award=null;carrier=null;break;
+        }
         ok(actor(p.scorerId)&&Object.hasOwn(scoreKinds,p.kind)&&p.points===scoreKinds[p.kind]&&after===null&&
           (p.kind==='TRY'?t===before&&p.scorerId===carrier&&p.tryEventId===null&&progress(location.x,offense)===100:
             before===null&&expectedScore?.kind===p.kind&&expectedScore.team===t&&expectedScore.actor===p.scorerId&&
@@ -300,6 +394,24 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         carrier=null;pass=null;kick=null;break;
       case 'SUBSTITUTION':{
         const position=roster?.active.get(p.outPlayerId);
+        if(v13&&['FRONT_COVER','FRONT_RETURN'].includes(p.reason)){
+          const key=t+'/'+p.front;
+          const deadline=red20Ready.get(key)?.readyAt??excluded.get(key);
+          const [out,id]=actors;
+          ok(before===null&&after===null&&actors.length===2&&out===p.outPlayerId&&id===p.inPlayerId&&
+            position===p.position&&integer(position,4,7)&&integer(p.front,1,3)&&until(out)<=now,'FRONT_CHANGE');
+          if(p.reason==='FRONT_COVER'){
+            ok(deadline>now&&roster.bench.get(id)?.has(p.front)&&players.get(id).frontRowEligibility.includes(p.front)&&
+              ![...covers.values()].some(c=>c.key===key),'FRONT_COVER');
+            covers.set(id,{front:p.front,key,nominated:out,positions:roster.bench.get(id)});
+            roster.bench.delete(id);
+          }else{
+            const entry=covers.get(out);
+            ok(entry?.key===key&&deadline<=now&&entry.nominated===id,'FRONT_RETURN');
+            roster.bench.set(out,entry.positions);covers.delete(out);
+          }
+          roster.active.delete(out);roster.active.set(id,position);break;
+        }
         if(duelsModel(input.phaseModel)&&p.reason==='RED_20_MIN'){
           const key=t+'/'+position,pending=red20Ready.get(key);
           ok(before===null&&after===null&&pending&&pending.outId===p.outPlayerId&&now>=pending.readyAt&&
@@ -324,6 +436,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         ok(period===2&&periodEnd===2&&t===null&&after===null&&actors.length===0&&prev?.type==='PERIOD_END'&&p.status==='COMPLETED','MATCH_END');break;
       default: throw Error('SPATIAL_EVENT_TYPE');
     }
+    if(pending)ok(after===pending.teamId,'ADVANTAGE_UNRESOLVED');
     prev=e;seen.add(e.eventId);
   }
   if(prev?.type!=='MATCH_END')return interrupted('INCOMPLETE_LOG');

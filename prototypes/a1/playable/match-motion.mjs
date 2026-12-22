@@ -53,7 +53,7 @@ function avatars(report,start){
     if(player){
       player.id=event.actorIds[1];
       const bench=report.teams[side].bench.findIndex(p=>p.playerId===player.id);
-      if(bench>=0)player.number=16+bench;
+      player.number=bench>=0?16+bench:player.slot;
     }
   }
   return players;
@@ -325,33 +325,49 @@ export function prepareMotion(report,clip,previous){
 // A single path per half, sampled on the same clock as the teams. Reading it
 // does not consume the match RNG. Rewinding or skipping a clip preserves it.
 export function officiate(segments,frames,teams){
-  let half,prev,ref,flank,advantage,signal,penaltySign,expires,seen,assist,prevA;
+  let half,prev,ref,flank,advantage,signal,penaltySign,expires,seen,assist,prevA,card;
   for(const clip of segments){
     if(!clip.samples)continue;
     if(clip.period!==half){
       half=clip.period;prev=null;prevA=null;ref={x:49,y:29,vx:0,vy:0};
       assist=[{x:50,y:-1.2,signal:null},{x:50,y:71.2,signal:null}];
-      flank=-1;signal=null;advantage=null;seen=-1;
+      flank=-1;signal=null;advantage=null;seen=-1;card=null;
     }
     clip.assistants=[];
-    clip.officials=clip.samples.map(row=>{
-      const [i,x,y,,rx,ry,ms]=row;
-      if(prev&&ms===prev.ms&&ms<2400000){clip.assistants.push(prevA);return prev;}
+    clip.officials=clip.samples.map((row,index)=>{
+      const [i,x,y,,rx,ry,nominal]=row;
+      // Added time freezes the scoreboard, never the referee's movement.
+      const ms=clip.sampleMs?(clip.startMs??clip.samples[0][6])+index*clip.sampleMs:nominal;
+      if(prev&&ms===prev.ms){clip.assistants.push(prevA);return prev;}
       const frame=frames[i],e=frame.events[0];
       const sign=(teams[0].teamId===(frame.teamId??e.teamId))===(half===1)?1:-1;
       if(i!==seen){
         seen=i;
-        const call=e.type==='PENALTY_DECISION'?frames[i-1]?.events[0]:e;
-        if(e.type==='ADVANTAGE'){
+        const penaltyTry=e.kind==='PENALTY_TRY';
+        const call=e.type==='PENALTY_DECISION'||penaltyTry?frames[i-1]?.events[0]:e;
+        const colour=call?.card??call?.ruling?.card;
+        if(e.type==='RESTART_FAULT'){
+          card=null;advantage=null;expires=ms+1700;
+          signal=e.choice==='SCRUM'?'SCRUM':e.choice==='RETAKE'?null:'TOUCH';
+        }else if(e.type==='MARK'){
+          card=null;
+          signal='FREE_KICK';expires=ms+1700;advantage=null;
+        }else if(e.type==='ADVANTAGE'){
           advantage=e.outcome==='PLAY'?e.kind:null;
           signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
         }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||['KNOCK_ON','FORWARD_PASS'].includes(e.reason)||e.type==='SCORE'){
+          advantage=null;
           if(call?.type==='INFRINGEMENT')penaltySign=e.type==='PENALTY_DECISION'?-sign:sign;
-          signal=call?.card??(call?.type==='INFRINGEMENT'?'PENALTY':e.kind==='TRY'?'TRY':e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM');
-          expires=ms+(call?.card?3500:2100);
+          // The sanction and the decision can occur on the same simulation tick.
+          // Signal the award first, then show the actual disciplinary decision.
+          card=colour?{colour,at:ms+1000}:null;
+          signal=penaltyTry||e.kind==='TRY'?'TRY':call?.type==='INFRINGEMENT'?'PENALTY':
+            e.type==='KICK_TOUCH'?'TOUCH':e.type==='SCORE'?'GOAL':'SCRUM';
+          expires=ms+(colour?3500:2100);
         }
       }
-      if(ms>=expires)signal=null;
+      if(ms>=expires){signal=null;card=null;}
+      else if(card&&ms>=card.at)signal=card.colour;
       const set=rx!=null||['SCRUM','MAUL','LINEOUT','RUCK','TACKLE'].includes(e.type);
       const bx=rx??x,by=ry??y;
       if(by<19)flank=1;
@@ -372,7 +388,7 @@ export function officiate(segments,frames,teams){
       const step=Math.min(1,1.42/(Math.hypot(ax,ay)||1));
       ref.vx+=ax*step;ref.vy+=ay*step;
       ref.x=clamp(ref.x+ref.vx*.2,0,100);ref.y=clamp(ref.y+ref.vy*.2,0,70);
-      const goalFlag=signal==='GOAL'||signal==='TRY';
+      const goalFlag=signal==='GOAL';
       const touchFlag=signal==='TOUCH'||e.reason==='CARRIER_TOUCH';
       assist=assist.map((a,idx)=>{
         const targetX=clamp(x+(idx?2:-2),0,100);
@@ -404,7 +420,7 @@ export function motionAt(motion,seconds){
   };
   return {...a,official:a.official?between(a.official,b.official):null,
     assistants:a.assistants&&b.assistants?a.assistants.map((item,idx)=>between(item,b.assistants[idx])):null,
-    playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
+    playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:b.exchange&&t<1?a.ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
     dots:a.dots.map((dot,index)=>{
       if(!motion.step)return between(dot,b.dots[index]);
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
@@ -425,9 +441,12 @@ export function trackedMotion(clip){
   const samples=clip.samples.map((row,i)=>{
     if(row.length>97)shirts=row.slice(97);
     const [index,x,y,height,ruckX,ruckY,clockMs]=row;
-    return {index,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+    const prev=clip.samples[i-1];
+    // Dead-ball replacement is a camera cut, never a 50 m interpolation.
+    const exchange=!!prev&&Math.hypot(x-prev[1],y-prev[2])>10&&row.some((v,j)=>j>=9&&j<97&&j%3===0&&v<0);
+    return {index,exchange,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:(clip.startMs??clip.samples[0][6])+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
-      return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
+      return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,captain:flags<0,active:!!(flags&4),
         fatigue:(flags>>20&15)?(flags>>20&15)/15-1/15:undefined,
         motionCode:flags>>24&63,recoil:!!(flags&1073741824),
         fend:flags&65536?1:flags&131072?-1:0,bump:!!(flags&262144),power:!!(flags&32768),counter:!!(flags&16384),absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,
@@ -435,4 +454,60 @@ export function trackedMotion(clip){
     })};
   });
   return {samples,duration:(clip.durationMs??(samples.length-1)*clip.sampleMs)/1000,step:clip.sampleMs/1000};
+}
+
+// A broadcast cutaway uses its own seconds. Never insert samples in the
+// match track, where the indices also drive substitutions and rewind.
+export function refereeMeeting(frames,teams,after,through){
+  for(let i=Math.max(0,after+1);i<=through;i++){
+    const {events:[e],tick}=frames[i];
+    if(!e.leaders||!e.toss&&!e.ruling?.warning&&!e.ruling?.card)continue;
+    const members=[];
+    const add=(side,id,captain)=>{
+      if(!id||members.some(a=>a.id===id))return;
+      const team=teams[side];
+      const starter=team.starters.find(a=>a.playerId===id);
+      const sub=team.bench.findIndex(a=>a.playerId===id);
+      if(!starter&&sub<0)return;
+      members.push({id,side,number:starter?.position??16+sub,captain});
+    };
+    if(e.toss){
+      e.leaders.forEach((id,side)=>add(side,id,true));
+    }else{
+      const side=teams.findIndex(t=>t.teamId===e.teamId);
+      if(side<0)continue;
+      add(side,e.leaders[side],true);
+      if(e.ruling.card)add(side,e.actorIds[0],false);
+    }
+    if(!members.length)continue;
+    const card=e.ruling?.card??null;
+    return {index:i,tick,members,card,elapsed:0,duration:card?3.6:2.8,
+      choice:e.toss?.choice,winner:e.toss?teams.findIndex(t=>t.teamId===e.toss.winner):null};
+  }
+  return null;
+}
+
+export function meetingPose(scene){
+  const {elapsed:t,card,choice,winner,members}=scene;
+  const wave=(start,length)=>Math.sin(Math.PI*clamp((t-start)/length,0,1));
+  const shown=card&&t>=1.85;
+  const actors=members.map((member,i)=>{
+    const sign=i===0?-1:1;
+    const arrival=clamp((t-i*.12)/.95,0,1);
+    const leaving=!member.captain&&shown?clamp((t-2.8)/.8,0,1):0;
+    const walk=wave(i*.12,.95)+wave(2.8,.8)*Number(!member.captain);
+    const answer=member.side===winner||!choice&&member.captain;
+    const turn=member.side===winner&&choice==='END'?ease(clamp((t-1.65)/.65,0,1)):ease(leaving);
+    return {...member,x:sign*(1.85+1.85*(1-ease(arrival))+2*ease(leaving)),y:.95+.66*(1-arrival),
+      heading:mix(sign<0?-.42:Math.PI+.42,sign<0?-Math.PI:2*Math.PI,turn),
+      speed:walk*3.3,stride:arrival*8+leaving*8,
+      gesture:{kind:answer?'CALL':member.captain?'HIPS':'HEAD',amount:wave(answer?1.45:1.1,1.32)}};
+  });
+  const target=choice?winner:card?1:0;
+  actors.unshift({id:'official',side:2,number:'R',x:0,y:0,heading:target===1?.58:Math.PI-.58,
+    speed:0,stride:0,signal:shown?card:null,gesture:{kind:'CALL',amount:wave(.38,1.34)}});
+  const label=choice?(t<1.55?'Sorteo · Capitanes':(winner===0?'Local':'Visitante')+(choice==='KICK'?' elige patear':' elige campo')):
+    shown?(card==='RED'?'Roja':'Amarilla')+' · '+members.at(-1).number:
+    card?'El árbitro llama al capitán y al jugador':'Advertencia al capitán';
+  return {actors,label,shown};
 }

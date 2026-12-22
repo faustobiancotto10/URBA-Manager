@@ -33,7 +33,7 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   if(isSpatialModel(input.phaseModel)){
     const rnd=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),input.phaseModel);
     const simulated=nominalShortfalls.length?{events:[],track:null,reason:'NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(',')}:
-      simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,rand:()=>rnd()/4294967296,capture:options.capture===true});
+      simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,rand:()=>rnd()/4294967296,capture:options.capture===true,trace:options.trace});
     const {events,track,reason}=simulated;
     const checked=validateSportLog(input,pins,scope,events);
     const status=checked.status;
@@ -257,7 +257,7 @@ export function summarize(events,pins){
       if(e.type==='KICK_TOUCH'&&e.payload.fifty)row.fiftyTwentyTwos=(row.fiftyTwentyTwos??0)+1;
       if(e.type==='SCORE'&&e.payload.kind==='DROP_GOAL')row.drops=(row.drops??0)+1;
     }
-    if(row){if(spatial?e.type==='RUCK'&&e.payload.outcome!=='FORMED':d>0)row.phases++;if(e.type==='KICK')row.kicks++;else if(e.type==='SCRUM')row.scrumsWon++;else if(e.type==='LINEOUT')row.lineoutsWon++;else if(e.type==='TACKLE')row.tackles++;else if(e.type==='RUCK'&&(!spatial||e.payload.outcome!=='FORMED'))row.rucks++;else if(e.type==='PENALTY_DECISION')row.penalties++;else if(e.type==='SCORE'&&e.payload.kind==='PENALTY_GOAL')row.penaltyGoals++;else if(e.type==='CARRY'){row.carries++;row.meters+=Math.round(e.payload.metersDelta*100)*direction(e.teamId,pins,e.period)}else if(e.type==='PASS')row.passes++;else if(e.type==='TURNOVER')row.turnoversWon++;else if(e.type==='SCORE'&&e.payload.kind==='TRY')row.tries++}
+    if(row){if(spatial?e.type==='RUCK'&&e.payload.outcome!=='FORMED':d>0)row.phases++;if(e.type==='KICK')row.kicks++;else if(e.type==='SCRUM')row.scrumsWon++;else if(e.type==='LINEOUT')row.lineoutsWon++;else if(e.type==='TACKLE')row.tackles++;else if(e.type==='RUCK'&&(!spatial||e.payload.outcome!=='FORMED'))row.rucks++;else if(e.type==='PENALTY_DECISION')row.penalties++;else if(e.type==='SCORE'&&e.payload.kind==='PENALTY_GOAL')row.penaltyGoals++;else if(e.type==='CARRY'){row.carries++;row.meters+=Math.round(e.payload.metersDelta*100)*direction(e.teamId,pins,e.period)}else if(e.type==='PASS')row.passes++;else if(e.type==='TURNOVER')row.turnoversWon++;else if(e.type==='SCORE'&&['TRY','PENALTY_TRY'].includes(e.payload.kind))row.tries++}
     prev=e;
   }
   for(const row of Object.values(data))row.meters/=100;

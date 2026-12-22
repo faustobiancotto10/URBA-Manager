@@ -263,7 +263,12 @@ try {
   await t.go('Plantel');assert.match(await text(t,'#app'),/Patricio Crovella/);
   await plan(t);await plan(t,true);
   await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);
-  await t.action('selection');await t.fill('#launcher','12');await t.fill('#tactic-preset','wide');await t.fill('#penalty-choice','GOAL');
+  await t.action('selection');
+  const vice=await t.evaluate("document.querySelector('#vice').value");
+  await t.fill('#captain',vice);
+  assert.equal(await t.evaluate("document.querySelector('#captain').value"),vice);
+  assert.notEqual(await t.evaluate("document.querySelector('#vice').value"),vice);
+  await t.fill('#launcher','12');await t.fill('#tactic-preset','wide');await t.fill('#penalty-choice','GOAL');
   await t.fill('[data-replace="0"]','40');
   await t.action('bench-auto');
   await t.fill('[data-replace="0"]','40');
@@ -286,7 +291,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v12');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v13');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){

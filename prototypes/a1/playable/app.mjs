@@ -4,7 +4,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
-import {IDENTITY} from '../match/spatial-laws.mjs';
+import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
@@ -156,6 +156,11 @@ function syncAttempt() {
   return saved;
 }
 
+function leadership(starters,draft){
+  const captain=[draft?.captain,draft?.vice,starters[7]].find(id=>starters.includes(id));
+  const vice=[draft?.vice,starters[9],starters[7]].find(id=>id!==captain&&starters.includes(id));
+  return {captain,vice};
+}
 function draftKey() {
   return 'urba-manager-draft:'+ctx.view.universeId;
 }
@@ -234,6 +239,7 @@ async function init(create,selected) {
     const saved=syncAttempt();
     setPref(last,id);
     const draft=readDraft();
+    ctx.designation=draft;
     ctx.shortlist=readShortlist();
     ctx.scoutTeam='';
     ctx.scoutPosition='';
@@ -338,12 +344,12 @@ async function selectFixture(fixtureId) {
     if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===8){
       const ids=new Set([...draft.starters,...draft.bench]);
       if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
-        ctx.lineup={fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
+        ctx.lineup={...leadership(draft.starters,draft),fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
         message('XV cargado.');
         return;
       }
     }
-    ctx.lineup={fixtureId,starters,bench,minutes:{}};
+    ctx.lineup={...leadership(starters,draft),fixtureId,starters,bench,minutes:{}};
     saveDraft();
     message('XV sugerido listo para editar.');
   });
@@ -570,9 +576,9 @@ function buildMatchPayload(f,manual){
   if(manual){
     const {starters,bench}=ctx.lineup;
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
-    payload.selection={starters,bench,launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
+    payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=IDENTITY;
+    payload.phaseModel=CONSOLIDATED;
     payload.penalty=ctx.penalty;
     if(ctx.redCardMode==='RED_20_MIN')payload.redCardMode='RED_20_MIN';
   }
@@ -769,6 +775,11 @@ app.addEventListener('change',event=>{
   if(input.id==='scout-shortlist'){ctx.onlyShortlist=input.checked;render('#scout-shortlist')}
   if(input.id==='training-focus'){ctx.focus=input.value;updateAttendance()}
   if(input.id==='training-day'){ctx.trainingDay=Number(input.value);updateAttendance()}
+  if(['captain','vice'].includes(input.id)&&ctx.lineup){
+    const alt=input.id==='captain'?'vice':'captain';
+    if(input.value===ctx.lineup[alt])ctx.lineup[alt]=ctx.lineup[input.id];
+    ctx.lineup[input.id]=input.value;saveDraft();render('#'+input.id);return;
+  }
   if(input.id==='launcher'&&ctx.lineup){ctx.lineup.launcher=Number(input.value);saveDraft()}
   if(input.id==='tactic-preset'){ctx.tactic=input.value;saveDraft();render('#tactic-preset')}
   if(input.id==='penalty-choice'){ctx.penalty=input.value;saveDraft()}
@@ -786,6 +797,7 @@ app.addEventListener('change',event=>{
     if(benchIndex<0)return;
     delete ctx.lineup.minutes[input.value];
     [ctx.lineup.starters[index],ctx.lineup.bench[benchIndex]]=[input.value,ctx.lineup.starters[index]];
+    Object.assign(ctx.lineup,leadership(ctx.lineup.starters,ctx.lineup));
     saveDraft();
     render('[data-slot="'+index+'"]');
   }

@@ -20,7 +20,7 @@ for(let i=0;i<+(process.argv[2]??1);i++)for(const tactic of ['wide','territory',
       if(delta<-.45)inc('backward');
     }
     if(e.type==='SCORE'&&p.kind==='TRY')inc('tries');
-    for(const key of [p.aerial,p.finish,p.forward?'FORWARD':null,e.type==='HANDLING_ERROR'?'DROP':null,
+    for(const key of [e.type==='RESTART'?p.kind:null,e.type==='POSTS_KICK'&&p.kind==='DROP'?'DROP_GOAL':null,e.type==='MARK'?'MARK':null,p.ruling?.warning?'WARNING':null,p.aerial,p.finish,p.forward?'FORWARD':null,e.type==='HANDLING_ERROR'?'DROP':null,
       e.type==='LINE_BREAK'?'BREAK':null,c?.angle,c?.duel,c?.assist,p.fend,p.move,c?.release,p.delivery,p.outcome==='BUMP'?'BUMP':null,e.type==='POSTS_KICK'?'SHOT':null]){
       if(!key)continue;
       inc(key);

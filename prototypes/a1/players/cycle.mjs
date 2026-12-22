@@ -1,5 +1,5 @@
 import {rugbyProfile} from './rugby-profile.mjs';
-import {IDENTITY,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
+import {CONSOLIDATED,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
@@ -218,8 +218,14 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
  if(manager?.phaseModel){
   m.input.phaseModel=manager.phaseModel;m.pins.phaseModel=manager.phaseModel;
   m.input.penaltyPlan={teamId:manager.teamId,choice:manager.penalty};
-  if(manager.phaseModel===IDENTITY&&manager.selection&&own(manager.selection,'launcher')){
+  if(identityModel(manager.phaseModel)&&manager.selection&&own(manager.selection,'launcher')){
    const {launcher,...selection}=manager.selection;
+   if(manager.phaseModel===CONSOLIDATED&&(own(selection,'captain')||own(selection,'vice'))){
+    const {captain,vice,starters}=selection;
+    ok(Array.isArray(starters)&&captain!==vice&&starters.includes(captain)&&starters.includes(vice),'MANAGER_LINEUP');
+    m.input.leaders={teamId:manager.teamId,captain,vice};
+    delete selection.captain;delete selection.vice;
+   }
    ok([10,12,13,15].includes(launcher),'MANAGER_LINEUP');
    m.input.launcher={teamId:manager.teamId,slot:launcher};
    manager={...manager,selection};

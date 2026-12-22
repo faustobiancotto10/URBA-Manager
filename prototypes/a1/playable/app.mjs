@@ -471,6 +471,17 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     select.disabled=select.options.length===1;
   }
   const {score,title}=replayCue(report,sample.index);
+  if(report.windIndex!==sample.index){
+    report.windIndex=sample.index;
+    let i=sample.index;
+    while(i>0&&!report.frames[i].events[0].weather)i--;
+    const w=report.frames[i].events[0].weather;
+    const label=app.querySelector('#match-wind');
+    if(label&&w){
+      const arrow='→↘↓↙←↖↑↗'[(Math.round(Math.atan2(w.y,w.x)*4/Math.PI)+8)%8];
+      label.textContent='Viento '+arrow+' '+Math.round(3.6*Math.hypot(w.x,w.y))+' km/h';
+    }
+  }
   app.querySelector('#phase-title').textContent=sample.official?.signal==='ADVANTAGE'?'Ventaja':
     !report.review&&report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];

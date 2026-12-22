@@ -672,7 +672,7 @@ function reportView(ctx) {
     <span>${crest(f.homeTeamId)} ${esc(teamName(ctx,f.homeTeamId))}</span>
     <strong id="replay-score">${cue.score[f.homeTeamId]} : ${cue.score[f.awayTeamId]}</strong>
     <span>${crest(f.awayTeamId)} ${esc(teamName(ctx,f.awayTeamId))}</span></header>
-    <div class="replay-caption"><b id="replay-clock">${cue.clock}</b><b id="sanctions"></b><span id="replay-pace">${segment.fast?'Cámara rápida':''}</span></div>
+    <div class="replay-caption"><b id="replay-clock">${cue.clock}</b><b id="sanctions"></b><span id="match-wind"></span><span id="replay-pace">${segment.fast?'Cámara rápida':''}</span></div>
     ${motion?`<div class="replay-pitch" aria-label="Cancha táctica">${pitchMarkup(report)}
       <div id="replay-try" class="replay-try" role="status" hidden></div></div>
       <b id="phase-title" class="replay-action">${segment.fast||cue.title==='Try'?'':esc(cue.title)}</b>`

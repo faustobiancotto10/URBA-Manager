@@ -2,7 +2,7 @@ import {referee,policyFor} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
-import {duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {IDENTITY,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
@@ -101,11 +101,17 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (v11Pass?passReleaseLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing,p.carrierVx??0,p.airMs/1000,true):
             passIsLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing))),'PASS');
         ok(type!=='OFFLOAD'||prev?.type==='TACKLE'&&prev.payload.outcome==='HELD','OFFLOAD');
+        if(input.phaseModel===IDENTITY&&p.catchAt){
+          const drift=.046*(p.airMs/1000)**2;
+          ok(p.weather&&motionPoint(p.catchAt)&&distance(p.catchAt,{
+            x:Math.max(0,Math.min(100,p.to.x+p.weather.x*drift)),
+            y:Math.max(0,Math.min(70,p.to.y+p.weather.y*drift))})<.01,'WIND_CATCH');
+        }
         pass=e;carrier=null;break;
       }
       case 'RECEPTION':{
         ok(pass&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&p.from===pass.payload.actorId&&after===t&&
-          p.tick-pass.payload.tick===pass.payload.airMs/TICK_MS&&distance(location,pass.payload.to)<.04,'RECEPTION');
+          p.tick-pass.payload.tick===pass.payload.airMs/TICK_MS&&distance(location,input.phaseModel===IDENTITY&&pass.payload.catchAt||pass.payload.to)<.04,'RECEPTION');
         carrier=p.receiverId;pass=null;feed=null;break;
       }
       case 'SKILL':{

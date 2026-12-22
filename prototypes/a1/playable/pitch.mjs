@@ -295,7 +295,8 @@ export function bindPitch(root,report,playerName){
       const depth=Math.abs(goal-at.x);
       const start=Math.min(30,W/(Math.abs(at.y-35)+20),H*.45/((depth+4.9)*.58));
       const t=onTee?0:after?1:clamp((playing-kicking.tick*200)/(strike.airMs||1800),0,1);
-      const travel=t*t*(3-2*t);
+      const flightZoom=clamp((t-.24)/.76,0,1);
+      const travel=flightZoom**2*(3-2*flightZoom);
       const zoom=Math.min(W/22,H/21,start*1.85);
       const middle=mix((35+at.y)*.5,35,travel);
       const unit=mix(start,Math.max(start,zoom),travel);
@@ -429,8 +430,12 @@ export function bindPitch(root,report,playerName){
       }):null;
       const sidePass=skill?.move==='DUMMY_PASS'?-skillDir:partner?Math.sign((partner.y-runner.y)*Math.cos(heading)-(partner.x-runner.x)*Math.sin(heading)):0;
       const kick=until<=.34&&until>=0&&release?.events[0].actorIds[0]===id&&kicks.has(release.events[0].type);
-      const pose=poseAt({heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
-        atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:sample.ball.height,catchSide,offloadReady,offloadHands:event.hands??2,skillDir,skillAge:skill?.age??null,
+      const high=before?.type==='HIGH_BALL'?before:event.type==='HIGH_BALL'?event:null;
+      const aerial=high?.aerial==='JUMP'&&(high.actorIds[0]===id||high.contenderId===id);
+      const air=aerial?Math.max(0,1-((high===before?-until:age)/.38)**2):0;
+      if(air>.12)action='CATCH';
+      const pose=poseAt({air,heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active,
+        atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:air>0?2.1:sample.ball.height,catchSide,offloadReady,offloadHands:event.hands??2,skillDir,skillAge:skill?.age??null,
         effort,chase,fatigue,recover,support,recoil:runner.recoil?1-clamp((clock-reactionStart)/850,0,1):0,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});

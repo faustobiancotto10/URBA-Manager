@@ -5,13 +5,13 @@ export const penaltyPlanAllowed=(model,choice)=>['AUTO','GOAL','TOUCH','TAP'].in
 
 // Compare possession values in the same units as a goal. These are coaching
 // estimates, never a roll for the actual kick (see strike).
-export function captain({point,sign,kicker,score,left,tactic,attack,defence,history,lineout}){
+export function captain({point,sign,kicker,score,left,tactic,attack,defence,history,lineout,wind}){
   const depth=100-progress(point.x,sign),wide=Math.abs(point.y-35);
   const distanceToGoal=Math.hypot(depth,wide);
   const angle=Math.atan2(wide,depth);
-  const range=clamp(18+kicker.skill.kicking*2.25-8*kicker.load,27,54);
+  const range=clamp(18+kicker.skill.kicking*2.25-8*kicker.load+(wind?sign*wind.x*.65:0),27,54);
   const margin=range-distanceToGoal;
-  const accuracy=clamp(.78+kicker.skill.goalKicking*.018-.009*distanceToGoal-.29*angle**2-
+  const accuracy=clamp(.78-(wind?Math.abs(wind.y)*.009:0)+kicker.skill.goalKicking*.018-.009*distanceToGoal-.29*angle**2-
     Math.max(0,9-margin)*.042-kicker.load*.21,.025,.96);
   const urgent=left<600&&score < -3 || score<=-10&&left<1800;
   const decisive=left<430&&score>=-3&&score<=0;

@@ -4,7 +4,7 @@ const round=n=>Math.round(n*100)/100;
 
 // Choose the strike, not the score. Quantise time to a simulation tick, then
 // solve for the horizontal component that crosses the line on that tick.
-export function strike(from,sign,kicker,kind,random,blocked=false){
+export function strike(from,sign,kicker,kind,random,blocked=false,wind=null){
   const dx=100-progress(from.x,sign),dy=35-from.y;
   const distance=Math.hypot(dx,dy);
   const noise=()=>random()+random()+random()-1.5;
@@ -14,9 +14,10 @@ export function strike(from,sign,kicker,kind,random,blocked=false){
   // An oblique approach narrows the available angle between the uprights.
   const scatter=.168-.0032*kicker.skill.goalKicking+kicker.load*.045+(drop?.032:0);
   const heading=clamp(Math.atan2(dy,dx)+noise()*scatter,-1.548,1.548);
-  const targetY=round(clamp(from.y+dx*Math.tan(heading),1,69));
+  const drift=wind?wind.y*(distance/19)**2*.091:0;
+  const targetY=round(clamp(from.y+dx*Math.tan(heading)+drift,1,69));
   const range=Math.hypot(dx,targetY-from.y);
-  const power=16.2+kicker.skill.kicking*.5+noise()*2.1-kicker.load*3+(drop?-1.4:0);
+  const power=16.2+(wind?sign*wind.x*.17:0)+kicker.skill.kicking*.5+noise()*2.1-kicker.load*3+(drop?-1.4:0);
   const elevation=clamp(.52+.004*(distance-25)+noise()*.10,.34,.85);
   const ticks=Math.max(2,Math.round(range/(power*Math.cos(elevation))/.2));
   const seconds=ticks*.2,vz=power*Math.sin(elevation);

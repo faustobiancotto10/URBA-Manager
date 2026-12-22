@@ -254,11 +254,13 @@ export function kickShape(kick,kicking,receiving,sign,tick,send){
   const {from,land}=kick;
   const legal=kicking.filter(p=>ready(p,tick)&&!kick.offside.has(p));
   const rank=players=>players.slice().sort((a,b)=>distance(a,land)/a.speed-distance(b,land)/b.speed);
-  const race=rank(legal).slice(0,kick.style==='BOX'?2:1);
+  const race=kick.organised?rank(legal.filter(p=>p!==kick.kicker&&p.slot!==15)).slice(0,2):
+    rank(legal).slice(0,kick.style==='BOX'?2:1);
   const line=legal.filter(p=>!race.includes(p)&&p.slot!==15&&p!==kick.kicker).sort((a,b)=>a.y-b.y);
   const length=sign*(land.x-from.x);
   for(const p of legal)send(p,pitch(from.x+sign*Math.max(0,length-21),p.slot===15?35:land.y),.9);
   for(const p of race)send(p,pitch(land.x,land.y),1);
+  if(kick.organised)send(kick.kicker,pitch(from.x+sign*Math.max(1,length-14),35),.74);
   line.forEach((p,i)=>{
     const across=((i+.5)/line.length-.5)*56;
     const y=clamp(land.y*.54+35*.46+across,2,68);

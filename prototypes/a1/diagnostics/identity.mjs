@@ -16,7 +16,7 @@ for(let i=0;i<Number(process.argv[2]??1);i++)for(const tactic of ['wide','territ
     if(last?.period===e.period)counts.longestGapMs=Math.max(counts.longestGapMs??0,e.clockMs-last.clockMs);
     last=e;
     if(e.type==='KICK'||e.type==='BOX_KICK'){
-      race={kind:p.intent??p.kind,id:p.actorId,side:e.teamId};
+      race={kind:p.kind==='RESTART'?p.kind:p.intent??p.kind,id:p.actorId,side:e.teamId};
       add('kick_'+race.kind);
     }
     if(e.type==='HIGH_BALL'&&race){
@@ -25,6 +25,8 @@ for(let i=0;i<Number(process.argv[2]??1);i++)for(const tactic of ['wide','territ
       add(race.kind+(p.winnerId===race.id?'_self':race.side===e.teamId?'_mate':'_defence'));
       race=null;
     }
+    if(e.type==='PENALTY_DECISION')add('decision_'+p.choice);
+    if(e.type==='CARRY'&&Math.abs(p.metersDelta)>40)add('longCarry');
     if(e.type==='PASS'){
       add('pass');
       if(slots.get(p.actorId)===9)add('nineTo'+(slots.get(p.targetId)<=8?'Pack':slots.get(p.targetId)));

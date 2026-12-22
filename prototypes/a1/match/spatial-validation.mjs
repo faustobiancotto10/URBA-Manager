@@ -1,4 +1,4 @@
-import {referee,policyFor} from './discipline.mjs';
+import {referee,matchPolicy} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
@@ -23,7 +23,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&penaltyPlanAllowed(input.phaseModel,plan.choice),'PROFILE');
   ok(scope.universeId===input.universeId&&scope.fixtureId===input.fixtureId&&integer(scope.resultRevision,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(events),'SCOPE');
-  const rulingFor=referee(policyFor(input.redCardMode)),excluded=new Map(),red20Ready=new Map();
+  const rulingFor=referee(matchPolicy(input)),excluded=new Map(),red20Ready=new Map();
   const played=new Map([...players.keys()].map(id=>[id,0]));
   const scores={[home]:0,[away]:0},seen=new Set();
   const minutes=()=>Object.fromEntries([...played].map(([id,ms])=>[id,ms/60000]));
@@ -192,6 +192,12 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         check(p.winnerId,p.cleared);check(p.contenderId,p.contenderClearance);
         carrier=p.winnerId;kick=null;pass=null;break;
       }
+      case 'MARK':
+        ok(input.phaseModel===CONSOLIDATED&&prev.type==='HIGH_BALL'&&prev.payload.aerial&&
+          prev.payload.outcome==='RECEIVED'&&events[i-2]?.payload.kind!=='RESTART'&&
+          p.kind==='FREE_KICK'&&p.claimant===carrier&&actors[0]===carrier&&before===t&&after===null&&
+          progress(location.x,offense)<=22&&p.depth<=22,'MARK');
+        carrier=null;feed=t;break;
       case 'KICK_TOUCH':{
         ok(kick&&t===kick.teamId&&actor(p.kickerId)&&p.kickerId===kick.payload.actorId&&after===null&&
           sameSpot(location,kick.payload.to)&&(location.y===0||location.y===70)&&
@@ -230,7 +236,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         if(laws){
           const id=actors[0],danger=p.evidence?.danger;
           ok(integer(danger,0,p.reason==='HIGH_TACKLE'?2:0)&&integer(p.number,1,23),'EVIDENCE');
-          const expected=rulingFor({team:t,id,reason:p.reason,time:now,danger});
+          const expected=rulingFor({team:t,id,reason:p.reason,time:now,redZone:progress(location.x,-offense)>=78,danger});
           ok(Object.entries(expected).every(([key,value])=>p.ruling?.[key]===value),'SANCTION');
           if(expected.card){
             const key=t+'/'+roster.active.get(id);

@@ -21,3 +21,20 @@ test('V13 · drop a distancia viable, presión, free kick, tanteador y sector',(
   for(const x of [{restricted:true},{gap:2},{margin:-5},{range:50},{blocked:true}])assert.ok(!considerDrop(p,{...c,...x}));
   assert.deepEqual([12,33,50,60,86,96].map(zone),['EXIT','BUILD','HALFWAY','PRESS','FINISH','LINE']);
 });
+import {referee,seniorXV,tackleRisk} from './match/discipline.mjs';
+test('V13 · advertir por reiteración del equipo, aislar antecedentes y expulsar por segunda amarilla',()=>{
+  const rule=referee(seniorXV);
+  const foul=(id,time,reason='OFF_FEET',danger=0)=>rule({id,time,team:'a',reason,danger,redZone:true});
+  assert.equal(foul('a',0).warning,false);
+  assert.equal(foul('b',30000).warning,false);
+  assert.ok(foul('c',60000).warning);
+  assert.equal(foul('a',61000,'SIDE_ENTRY').card,null);
+  assert.equal(foul('d',62000).cause,'AFTER_WARNING');
+  assert.equal(foul('d',63000,'HIGH_TACKLE',1).second,true);
+  assert.equal(foul('f',64000,'HIGH_TACKLE',2).card,'RED');
+  assert.equal(foul('a',850000).card,null);
+});
+test('V13 · velocidad de cruce por sí sola no demuestra contacto frontal directo',()=>{
+  const danger=(square,cut)=>tackleRisk({vx:8,vy:5,y:1},{vx:-6,vy:0,y:0,load:.2,profile:{decisions:8},skill:{defense:8}},1,cut,()=>0,true,{square}).danger;
+  assert.deepEqual([danger(true,false),danger(false,false),danger(true,true)],[2,1,1]);
+});

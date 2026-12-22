@@ -4,7 +4,7 @@ import {clearGate,readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,co
 import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,chooseLane,contactDrive,formationTarget,touchMark} from './unit.mjs';
 import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
-import {referee,policyFor,tackleRisk,advantageDecision} from './discipline.mjs';
+import {referee,matchPolicy,tackleRisk,advantageDecision} from './discipline.mjs';
 import {playerVariation,moves,repertoire,buildTraits,playerStyle,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
 import {strideAt} from './stride.mjs';
 import {rebuildPod,distribution} from './pods.mjs';
@@ -107,7 +107,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   let allowed5022=false,openAt=0,elapsedLive=0,phaseStart=mark,attackOrigin=mark,previousDodge=null,abort=null,recycled=false,breakCandidate=null;
   const dir=side=>direction(teams[side],teams[0],period);
   let advantage=null;
-  const rulingFor=referee(policyFor(input.redCardMode)),excluded=new Map(),banned=new Set(),redPending=new Map();
+  const rulingFor=referee(matchPolicy(input)),excluded=new Map(),banned=new Set(),redPending=new Map();
   const time=()=>(period-1)*HALF_MS+clock;
   const weatherSeed=playerVariation(scope.fixtureId+'#'+scope.universeId);
   const weather=()=>v12?conditions(weatherSeed,time()/1000):null;
@@ -127,6 +127,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   const send=(p,target,pace=1,boost=1)=>{if(p)targets.set(p,{target,pace,boost});};
   const live=()=>possession!==null;
   function emit(type,side,payload={},actors=[],where=ball,next=possession){
+    if(v13&&(next===null||type==='TACKLE'))restricted=null;
     const after=coordinates(where),number=events.length+1,previous=events.at(-1);
     const eventId='m-'+prefix+'-'+number;
     events.push({...scope,eventId,sequence:number,phaseId:'phase-'+period+'-'+phase,payloadVersion:2,
@@ -302,8 +303,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function setup(){
     substitutions();
     const {kind,side,where}=restart;
-    const taker=restart.tap?nearest(own(side).filter(a=>a.checked<=tick),where)[0]??bySlot(side,9):bySlot(side,['KICKOFF','SCORE_RESTART','DROP_22','GOAL_DROP'].includes(kind)?10:9);
+    const taker=restart.claimant?own(side).find(a=>a.id===restart.claimant)??bySlot(side,9):restart.tap?nearest(own(side).filter(a=>a.checked<=tick),where)[0]??bySlot(side,9):bySlot(side,['KICKOFF','SCORE_RESTART','DROP_22','GOAL_DROP'].includes(kind)?10:9);
     if(restart.tap){
+      if(restart.claimant)for(const d of own(1-side)){
+        const line=clamp(where.x+dir(side)*10,0,100);
+        if(dir(side)*(line-d.x)>0){send(d,point(line,d.y));d.retreat={x:where.x,tap:true};d.offside=true;}
+      }
       // The quick tap preserves the attacking shape at the infringement.
       for(const a of own(side))send(a,pitch(where.x-dir(side)*2.4,a.y),.54);
     }else setupTargets(side,where,kind);
@@ -1033,7 +1038,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const planted=waves&&squareHit&&Math.abs(q.vy)<2.4;
     const split=waves&&activeMove&&tick-activeMove.started>=2&&
       (Math.abs(p.vy-q.vy)>2||Math.abs(q.y-p.y)>.9);
-    const foul=laws&&tackleRisk(p,q,sign,split,rand,v7);
+    const foul=laws&&tackleRisk(p,q,sign,split,rand,v7,v13?{square:squareHit,behind}:null);
     if(foul){
       advantage=null;
       carry();mark=spot(p);ball={...mark,z:0};carrier=null;
@@ -1934,6 +1939,15 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
 
   function completeKick(won,f){
     const newPossession=won.side!==f.side;
+    // Only an uninterrupted, clean catch of an opponent's kick can be claimed.
+    const depth=progress(won.x,dir(won.side));
+    if(v13&&newPossession&&f.style!=='RESTART'&&!f.loose&&!f.deflect&&!f.ball3d&&!f.bounce&&
+      depth<=22&&progress(ball.x,dir(won.side))<=22&&events.at(-1).payload.aerial&&
+      own(f.side).some(d=>!d.offside&&d.down<=tick&&distance(d,won)<5.5+won.load*4)){
+      emit('MARK',won.side,{kind:'FREE_KICK',claimant:won.id,depth:axis(depth)},[won],ball,null);
+      beginSetup('DEAD_BALL_RESTART',won.side,point(into(won.side,Math.max(5,depth)),won.y),8);
+      restart.tap=true;restart.claimant=won.id;restricted=won.side;return;
+    }
     const retreating=[...f.offside];
     open(won,{newPossession,source:'HIGH_BALL'});
     for(const p of retreating){
@@ -2001,7 +2015,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function awardPenalty(offender,side,reason,evidence={danger:0}){
     advantage=null;
     const team=teams[offender.side],id=offender.id;
-    const ruling=laws?rulingFor({team,id,time:time(),reason,danger:evidence.danger}):null;
+    const ruling=laws?rulingFor({team,id,time:time(),reason,redZone:progress(metres(coordinates(mark)).x,dir(side))>=78,danger:evidence.danger}):null;
     if(ruling?.card){
       const key=offender.side*16+offender.slot;
       if(ruling.banned)banned.add(offender.id);

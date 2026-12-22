@@ -1,5 +1,6 @@
 # Estado actual — 2026-12-21
 **V13** · [Auditoría y seguimiento](docs/XV-V13.md). Base remota 03b220a del PR 36, publicado. No modificar la reproducción V12.
+V13 en corcho/xv-v13. 8b354e0 habilitó lectura, diagnóstico y escenarios. Continúan reglamento, interfaces y validación.
 **[PR 36](https://github.com/faustobiancotto10/URBA-Manager/pull/36)** · Candidato con pruebas de partidos completos y secuencias de Chromium. Verificar la compilación urba-build contra el merge de Pages antes de darlo por publicado.
 **V12** · [Avances y diagnóstico](docs/XV-V12.md). Base publicada comprobada 5bba18e del PR 35. Los estados anteriores son históricos.
 **V11 continuación integral en `corcho/xv-v11` ([PR #35](https://github.com/faustobiancotto10/URBA-Manager/pull/35))** · [Mandato V11](docs/MANDATO-V11.md) · [Matriz de aceptación](docs/XV-V11-MATRIZ.md) · [Bitácora V11](docs/XV-V11.md).

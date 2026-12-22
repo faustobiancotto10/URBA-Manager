@@ -44,3 +44,7 @@ Se reproduce la interpolación de la pelota muerta en SETUP y la finalización f
 ## Juego lanzado
 
 8e5dd7a deja referencia reproducible. La V13 se habilita inicialmente por escenario, sin tocar el comando del visor. Desde diagnostics/why.mjs se pueden inspeccionar por tiempo y ticks las decisiones y el evento posterior. Compare la carrera proyectada del portador y la del compañero incluyendo tiempo aéreo, reacción y cruce de un adversario. La cobertura no gana velocidad. En salida se escalona el 10 detrás del scrum o del lineout y se prepara un pivote profundo. El drop se evalúa antes de la distribución general. Pasaron las dos pruebas de lectura y un partido 704 wide.
+
+## Disciplina y recepción
+
+V12 base 03b220a superó npm run check (218/218). En los doce partidos de referencia hubo 232 infracciones, 46 tackles altos, 7 advertencias, 3 amarillas y 0 rojas. No se reprodujeron las tres rojas. En V13 discipline.mjs separa fuerza, alineación, mitigación, reincidencia, ventana del equipo, zona y amonestación anterior. La geometría estima la incidencia, no existe una colisión anatómica de cabeza. El validador reproduce la decisión con la misma marca. Nuevo MARK en recepción directa limpia bajo presión en 22 con free kick del receptor y restricción del drop. Parcial, sólo tap y sin reinicios. Cuatro pruebas de consolidation.test y dos encuentros completos, con MARK en balanced 704. No se adjudica aplicabilidad local a la opción de reemplazo.

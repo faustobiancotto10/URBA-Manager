@@ -50,7 +50,7 @@ test('V13 · partido entero con sorteo, capitán sustituido, pelota de reposici�
   const idx=Number(team.teamId!==m.pins.homeTeamId);
   const r=await simulateMatch(m,{capture:true,continuous:true});
   assert.equal(r.status,'COMPLETED',r.diagnostics.join());
-  const starts=r.events.filter(e=>e.payload.kind==='KICKOFF');
+  const starts=r.events.filter(e=>e.type==='RESTART'&&e.payload.kind==='KICKOFF');
   assert.equal(starts.length,2);
   assert.equal(starts[0].payload.toss.first,starts[0].teamId);
   assert.notEqual(starts[0].teamId,starts[1].teamId);
@@ -164,6 +164,8 @@ test('V13 · la preparación modifica el drop, conserva el tee y permite cortar 
 
 test('V13 · toda ventaja termina una vez antes de otra falta, cambio de posesión o pelota muerta',async()=>{
   const m=scenario(0,'balanced',13);
+  // This fixture contains a second penalty while the first advantage is live.
+  m.seed=(707).toString(16).padStart(32,'0');
   const r=await simulateMatch(m,{capture:false,continuous:true});
   assert.equal(r.status,'COMPLETED',r.diagnostics.join());
   let pending=null,calls=0;

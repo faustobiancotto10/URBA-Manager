@@ -10,7 +10,7 @@ El enlace de cada fila lleva al texto de World Rugby. La última columna indica 
 |---|---|---|
 |[1. Terreno](https://passport.world.rugby/laws-of-the-game/laws-by-number/1-the-ground)|100 × 70 m y postes. Ingoal sin profundidad longitudinal.|Alta · spatial-match|
 |[2. Pelota](https://passport.world.rugby/laws-of-the-game/laws-by-number/2-ball/)|Vuelo y giro. Masa y tamaño no certificados.|Media · duels|
-|[3. Equipo](https://passport.world.rugby/laws-of-the-game/laws-by-number/3-team/)|Planes y banco. Faltan bajas forzadas y primera línea especializada.|Alta · players|
+|[3. Equipo](https://passport.world.rugby/laws-of-the-game/laws-by-number/3-team/)|Planes y banco. Faltan bajas forzadas y primera línea especializada en V12. Ver el cierre de V13.|Alta · players|
 |[4. Vestimenta](https://passport.world.rugby/laws-of-the-game/laws-by-number/4-permitted-clothing/)|Kits y dorsales. Sin control de indumentaria.|Baja · visor|
 |[5. Tiempo](https://passport.world.rugby/laws-of-the-game/laws-by-number/5-time/)|Reloj y mitades. V12 corta la pelota viva al llegar a 40.|Crítica · tiempo cumplido|
 |[6. Oficiales](https://passport.world.rugby/laws-of-the-game/laws-by-number/6-match-officials/)|Árbitro y asistentes. Faltan sorteo y capitanes.|Alta · visor|
@@ -110,9 +110,17 @@ En el caso 1 de season.mjs (704 balanced), el evento 713 sancionaba otro penal s
 
 El visor intercala el sorteo con ambos capitanes, el aviso al capitán y la tarjeta con el infractor y su capitán. Usa sus dorsales y camisetas, incluso si entraron del banco. El plano corto se anima aparte de las muestras del campo. El cronómetro y las ventanas de cambios quedan intactos. Son escenas breves de transmisión, sin caminata continua de todos los jugadores hasta el punto de reunión. El capitán y los lanzadores pueden dar indicaciones en las interrupciones.
 
-### Verificación del 22 de diciembre
+### Verificación intermedia del 22 de diciembre
 
 - [Cien partidos](xv/v13/continuidad.csv) con Node 24.24.0, seis procesos de diagnostics/season.mjs, misma serie de 100 índices que v13.csv. Se verificaron los tanteadores y ambas mitades mediante diagnostics/distribution.py. Las 784 ventajas tienen cierre en su partido (155 OVER y 629 RETURN). Hubo 31 amarillas en 24 partidos, 39 avisos y ninguna roja. Diferencia absoluta media de 23,72 puntos.
 - Se convirtieron 6 de 13 drops y se tapó uno. Antes se habían convertido 21 de 23. Cambiaron tanto los desenlaces como las secuencias posteriores. El lote sirve para detectar fallos, todavía hay pocos intentos para estimar la eficacia real.
 - En Chromium 143 se revisaron capturas del sorteo de Belgrano Athletic y San Cirano y escenas dirigidas de advertencia y amarilla. Batería corta de 16 pruebas con node --test consolidation.test.mjs corridor-goal.test.mjs.
 - Para repetir la muestra desde prototypes/a1, ejecutar node --experimental-strip-types diagnostics/season.mjs 13 100 > /tmp/continuidad.jsonl. Leer con load de diagnostics/distribution.py y exportar con export. La comparación anterior y sus CSV quedan intactos.
+
+
+### Cierre de V13 · reposiciones y primera línea
+
+- Ley 3. En el scrum siguiente a una tarjeta a un primera línea, se busca un suplente habilitado para ese puesto y se retira a otro forward. El banco diferencia la cobertura transitoria de los cambios definitivos. Si no hay especialista, el scrum se juega sin disputa con ocho de cada lado y mantiene la introducción. El cálculo parte de los puestos declarados en la nómina. No se modelan todas las bajas por lesión.
+- Ley 12. Una salida desde mitad de cancha puede quedar corta o ir directamente al touch. El equipo receptor deja pasar las claramente cortas y puede jugar las dudosas. La elección entre repetir y pedir scrum depende del pack y del ritmo. Al touch se agregan las opciones de lineout y tiro rápido. La dispersión y la lectura de la trayectoria son parámetros del simulador.
+- Ley 18. El tiro rápido usa la pelota recién salida, antes del armado del lineout, con el lanzador afuera y un apoyo habilitado. Se revisan la marca, la dirección, los cinco metros y la presión. Si se cierra el espacio, se arma el lineout. No se simula el contacto de terceros fuera del campo.
+- Reproducción desde `prototypes/a1` con `node --test restarts.test.mjs consolidation.test.mjs corridor-goal.test.mjs` y `node diagnostics/season.mjs 13 100`. La muestra sintética sirve para detectar regresiones. Las frecuencias no se calibraron con estadísticas oficiales de la URBA.

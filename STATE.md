@@ -1,5 +1,5 @@
 # Estado actual — 2026-12-22
-V13 · PR #37, continuación de 50964b6. Resueltas las ventajas que se perdían ante try o segunda infracción. Sorteo, avisos y tarjetas tienen plano propio. [Muestra actual](docs/xv/v13/continuidad.csv) y [alcance y reproducción](docs/XV-V13.md). 100 partidos terminados, 784 ventajas cerradas, 6/13 drops, uno tapado. Pendientes de la auditoría incluyen primera línea especializada, salidas fallidas y touch rápido. Comprobar Actions del último commit y revisar antes de integrar.
+V13 · PR #37 sobre corcho/playable-consolidation. Cierre de a35292b. Salidas cortas y al touch, tiro rápido, cobertura de primera línea y scrum sin disputa. [Alcance y reproducción](docs/XV-V13.md) y [100 partidos completos](docs/xv/v13/final.csv) con Node 24.24.0, cuatro procesos. Hubo 66 salidas cortas sancionadas, 12 directas al touch, 296 tiros rápidos, 0 coberturas temporales, 5 scrums sin disputa, 20 amarillas y 0 rojas. Las 766 ventajas cierran por partido. La muestra es simulada. Verificar el resultado del commit en Actions y el identificador urba-build en Pages.
 
 ## Historial
 V13 · a44c62e guarda estadísticas y capturas. El cambio posterior del drop requiere comparar otro lote con v13.csv. El informe de cobertura está en elaboración.

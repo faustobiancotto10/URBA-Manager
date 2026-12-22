@@ -1,4 +1,4 @@
-import {preferredFoot,approach as kickApproach,lineCall,linePlace} from './set-play.mjs';
+import {preferredFoot,approach as kickApproach,lineCall,linePlace,quickPair,restartOption,restartFault,specialistFor,scrumPack} from './set-play.mjs';
 import {strike,flightPoint} from './place-kick.mjs';
 import {clearGate,readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,connection} from './continuity.mjs';
 import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,chooseLane,contactDrive,formationTarget,touchMark} from './unit.mjs';
@@ -26,7 +26,7 @@ const mix=(x,y,t)=>x+(y-x)*t;
 
 // Position policy is evaluated every tick. Acceleration, carrier and contest
 // state survive every decision, pass, ruck and change of possession.
-export function moveAthlete(p,target,pace,boost=1){
+export function moveAthlete(p,target,pace,boost=1,outside=false){
   const x=target.x-p.x,y=target.y-p.y,d=Math.hypot(x,y);
   const moving=Math.hypot(p.vx,p.vy);
   // Stop at the mark instead of overshooting and reversing at 5 Hz.
@@ -45,9 +45,9 @@ export function moveAthlete(p,target,pace,boost=1){
   p.vx+=dx*change;
   p.vy+=dy*change;
   p.x=clamp(p.x+p.vx*dt,0,100);
-  p.y=clamp(p.y+p.vy*dt,.35,69.65);
+  p.y=clamp(p.y+p.vy*dt,outside?-.6:.35,outside?70.6:69.65);
   if(p.x===0&&p.vx<0||p.x===100&&p.vx>0)p.vx=0;
-  if(p.y===.35&&p.vy<0||p.y===69.65&&p.vy>0)p.vy=0;
+  if(!outside&&(p.y===.35&&p.vy<0||p.y===69.65&&p.vy>0))p.vy=0;
 }
 
 export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,tactics,capture,trace}){
@@ -173,8 +173,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const urgent=period===2&&clock>1950000&&scores[side]<scores[1-side];
     const width=tacticsOf(side).width;
     const calls=[];
-    for(const [intent,depth,y] of [['HANG',13,17],['HANG',13,53],['ANGLE',20,8],
-      ['ANGLE',20,62],['DEEP',35,23],['DEEP',35,47],['MID',24,35]]){
+    for(const [intent,depth,y] of [['HANG',13,17],['HANG',13,53],['ANGLE',20,v13?4.5:8],
+      ['ANGLE',20,v13?65.5:62],['DEEP',35,23],['DEEP',35,47],['MID',24,35]]){
       const target=point(50+sign*depth,y);
       const nearby=nearest(opponents,target).slice(0,2);
       const gap=distance(nearby[0],target);
@@ -276,15 +276,64 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     mark=where;
     for(const player of players){if(v10)player.falseRead=null;player.offside=false;player.retreat=null;player.down=0;}
   }
+  // A specialist takes the nominated player's place on the roster and
+  // binds at the missing front-row position. The card clock keeps running.
+  const covers=new Map();
+  function coverChange(side,r,out,id,front,returning){
+    const slot=out.slot;
+    const number=input.teams.find(t=>t.teamId===teams[side]).bench.findIndex(p=>p.playerId===id);
+    const next=player(id,side,slot,number<0?slot:16+number,out);
+    if(returning){
+      const entry=covers.get(out.id);
+      r.bench.set(out.id,entry.positions);
+      covers.delete(out.id);
+    }else{
+      covers.set(id,{front,side,nominated:out.id,positions:r.bench.get(id)});
+      r.bench.delete(id);
+    }
+    players[players.indexOf(out)]=next;
+    r.active.delete(out.id);r.active.set(next.id,slot);
+    emit('SUBSTITUTION',side,{reason:returning?'FRONT_RETURN':'FRONT_COVER',front,position:slot,
+      outPlayerId:out.id,inPlayerId:id},[out,next],ball,null);
+    if(restart?.call){
+      const call=restart.call;
+      if(call.hook===out)call.hook=next;
+      for(const g of [...call.groups,...call.lifters,call.jumpers]){
+        const j=g.indexOf(out);if(j>=0)g[j]=next;
+      }
+    }
+  }
+  function serviceFrontRow(side,r){
+    for(const [id,c] of covers){
+      if(c.side!==side)continue;
+      const key=side*16+c.front;
+      if(time()<(redPending.get(key)?.readyAt??excluded.get(key)??0))continue;
+      const out=players.find(p=>p.id===id);
+      if(!out.absent)coverChange(side,r,out,c.nominated,c.front,true);
+    }
+    if(mode!=='SETUP'||restart.kind!=='SCRUM')return;
+    for(const front of [1,2,3]){
+      const key=side*16+front;
+      if(!(excluded.get(key)>time())||redPending.get(key)?.readyAt<=time()||
+        own(side).some(p=>covers.get(p.id)?.front===front))continue;
+      const id=specialistFor(front,r.bench,snapshots);
+      const out=own(side).filter(p=>[6,7,4,5].includes(p.slot)&&!covers.has(p.id))
+        .sort((a,b)=>Number(a===leaders[side])-Number(b===leaders[side])||b.slot-a.slot)[0];
+      if(id&&out)coverChange(side,r,out,id,front,false);
+    }
+  }
   function substitutions(){
     for(let side=0;side<2;side++){
       const r=rosters.get(teams[side]);
+      if(v13)serviceFrontRow(side,r);
       while(r.plan[r.index]){
         const s=r.plan[r.index];
         const due=s.period<period||s.period===period&&s.notBeforeClockMs<=clock||
           period===1&&clock===HALF_MS&&s.period===2&&s.notBeforeClockMs===0;
         if(!due)break;
-        const out=players.find(p=>p.id===s.outPlayerId),slot=out.slot;
+        const out=players.find(p=>p.id===s.outPlayerId);
+        if(v13&&(!out||!r.bench.has(s.inPlayerId))){r.index++;continue;}
+        const slot=out.slot;
         const number=input.teams.find(t=>t.teamId===teams[side]).bench.findIndex(p=>p.playerId===s.inPlayerId)+16;
         // Cancel a change due while the outgoing player was excluded.
         if(v11&&(excluded.get(side*16+slot)??0)>(s.period-1)*HALF_MS+s.notBeforeClockMs){r.index++;continue;}
@@ -344,18 +393,26 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     // Use the mark and local space to bring forwards or lineout receivers to the restart.
     if(kind==='LINEOUT'||kind==='SCRUM'){
       const call=restart.call;
-      const receiver=call?.jumpers[0]??bySlot(side,kind==='LINEOUT'?4:8),sign=dir(side);
+      let packs=v13&&kind==='SCRUM'?[0,1].map(s=>scrumPack(own(s),covers)):null;
+      const bindings=new Map();
+      if(packs){
+        if(packs.some(g=>g.uncontested))packs=[0,1].map(s=>scrumPack(own(s),covers,true));
+        for(const pack of packs)for(const [n,p] of pack.bySlot)bindings.set(p,n);
+        restart.bindings=bindings;
+      }
+      const receiver=call?.jumpers[0]??packs?.[side].bySlot.get(8)??bySlot(side,kind==='LINEOUT'?4:8),sign=dir(side);
       const thrower=call?.hook??bySlot(side,kind==='LINEOUT'?2:9);
       if(unit){
         const until=restart.at-tick;
         for(const p of players){
-          const anchor=call&&p.slot<=8?linePlace(call,p,where,dir(p.side),until):formationTarget(kind,p,where,dir(p.side),v9);
-          if(v13&&p.side===side&&p.slot===10&&progress(where.x,sign)<=27){
+          const slot=bindings.get(p)??p.slot;
+          const anchor=call&&p.slot<=8?linePlace(call,p,where,dir(p.side),until):formationTarget(kind,slot===p.slot?p:{...p,slot},where,dir(p.side),v9);
+          if(v13&&p.side===side&&slot===10&&progress(where.x,sign)<=27){
             const depth=Math.min(progress(where.x,sign)-.8,10+4*tacticsOf(side).kickBias);
             const lane=kind==='SCRUM'?where.y+(where.y<35?8:-8):where.y<35?20:50;
             send(p,pitch(where.x-sign*depth,lane),.62);continue;
           }
-          if(v10&&p.slot<=8){
+          if(v10&&slot<=8){
             // Walk into the gap once on the call. Keep shirt order and one
             // fixed mark during the wait instead of chasing adjacent bodies.
             const stand=kind==='SCRUM'?clamp((until-12)/10,0,1)*1.38:0;
@@ -379,14 +436,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       }
       if(tick<restart.at||distance(thrower,unit?targets.get(thrower).target:where)>1||distance(receiver,targets.get(receiver).target)>1)return;
       const rival=1-side;
-      const uncontested=v13&&kind==='SCRUM'&&[0,1].some(s=>[1,2,3].some(n=>
-        !own(s).some(a=>a.slot===n)&&![...rosters.get(teams[s]).bench.values()].some(positions=>positions.has(n))));
+      const uncontested=packs?.some(g=>g.uncontested);
+      const front=s=>own(s).filter(p=>(bindings.get(p)??p.slot)<=3);
       if(v7&&kind==='SCRUM'&&!uncontested){
-        const frontPower=s=>own(s).filter(p=>p.slot<=3).reduce((n,p)=>n+(p.skill.ruck+p.skill.carry)*(1-p.load*.45),0);
+        const frontPower=s=>front(s).reduce((n,p)=>n+(p.skill.ruck+p.skill.carry)*(1-p.load*.45),0);
         const diff=frontPower(side)-frontPower(rival);
         if(Math.abs(diff)>2.5&&rand()<clamp((Math.abs(diff)-2.5)*.022,0,.12)){
           const winnerSide=diff>0?side:rival,loserSide=1-winnerSide;
-          const offender=own(loserSide).filter(p=>p.slot<=3).sort((a,b)=>a.skill.ruck*(1-a.load)-b.skill.ruck*(1-b.load))[0]??own(loserSide)[0];
+          const offender=front(loserSide).sort((a,b)=>a.skill.ruck*(1-a.load)-b.skill.ruck*(1-b.load))[0]??own(loserSide)[0];
           mark=where;ball={...mark,z:0};
           awardPenalty(offender,winnerSide,'SCRUM_PENALTY');return;
         }
@@ -409,7 +466,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const steal=uncontested?false:call?call.contest&&distance(receiver,jumper)<2.35&&rand()<call.steal:(unit&&kind==='SCRUM'||distance(receiver,jumper)<5)&&rand()<clamp(.14+(jumper.skill.ruck-receiver.skill.ruck)*.02,.045,.26);
       const winner=steal?jumper:receiver;
       if(waves&&kind==='LINEOUT'){form[side].throws++;if(!steal)form[side].lines++;}
-      emit(kind,winner.side,{...(uncontested?{uncontested:true}:{}),...(call?{line:{count:call.count,target:call.target,contest:call.contest,move:call.move}}:{}),feedTeamId:teams[side],winnerTeamId:teams[winner.side],receiverId:winner.id,
+      emit(kind,winner.side,{...(packs?{packs:packs.map(g=>[...g.bySlot].map(([slot,a])=>({slot,id:a.id})))}:{}),...(uncontested?{uncontested:true}:{}),...(call?{line:{count:call.count,target:call.target,contest:call.contest,move:call.move}}:{}),feedTeamId:teams[side],winnerTeamId:teams[winner.side],receiverId:winner.id,
         outcome:steal?'STOLEN':'RETAINED'},[winner,thrower],where,null);
       launchPass(thrower,winner,'SET_PIECE',false,true);
       if(unit){
@@ -1580,11 +1637,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(v12){
       const duration=kind==='BOX'?4:kind==='RESTART'?3.65:intent==='CHIP'?2:intent==='GRUBBER'?.5:3;
       const factor=.066*duration**2;
-      const scatter=(1.1-p.skill.kicking/24+p.load)* (intent==='CHIP'?5:kind==='PENALTY'?6:1.4);
+      const scatter=(1.1-p.skill.kicking/24+p.load)* (intent==='CHIP'?5:kind==='PENALTY'?6:v13&&kind==='RESTART'?4.6:1.4);
       const dx=wind.x*factor+(rand()+rand()-1)*scatter;
       const dy=wind.y*factor+(rand()+rand()-1)*scatter;
       const depth=progress(p.x,dir(p.side));
-      const min=kind==='RESTART'&&Math.abs(depth-50)<1?60.2:depth;
+      const min=!v13&&kind==='RESTART'&&Math.abs(depth-50)<1?60.2:depth;
       to=point(into(p.side,clamp(progress(to.x+dx,dir(p.side)),min,Math.max(depth,99.7))),to.y+dy);
     }
     const from=spot(p),side=p.side,sign=dir(side),edge=to.y<=0?0:to.y>=70?70:null;
@@ -1620,6 +1677,13 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     flight={kind:'KICK',wind,organised:v12&&kind==='RESTART',from,land,exit,bounce,side,kicker:p,start:tick,end:tick+ticks,peak:kickInfo?kickInfo.peak:kind==='BOX'?12:kind==='RESTART'?10:13,
       offside:new Set(offside),tenMetres:new Set(offside.filter(q=>sign*(land.x-q.x)<10)),releasedAt:new Map(),touch:edge!==null,eligible,style:kind,
       ...(kickInfo?{kickStyle:kickInfo.kickStyle,spinType:kickInfo.spinType,intent,ball3d:grubber3d}:{})};
+    if(v13&&kind==='RESTART'){
+      flight.restartKind=restart.kind;
+      // Let an obviously short kick drop. A marginal one can still be taken.
+      const depth=progress(land.x,sign);
+      flight.leaveShort=!flight.touch&&restartFault(restart.kind,depth)&&
+        depth<59.4&&['KICKOFF','SCORE_RESTART'].includes(restart.kind);
+    }
     if(v12&&!flight.touch&&!grubber3d){
       // Aim at the descending ball, not its shadow at the end of flight.
       const T=ticks*dt;
@@ -1663,12 +1727,65 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       if(retreat){f.offside.delete(p);f.releasedAt.set(p.id,{tick,x:axis(p.x),by:legal.filter(q=>sign*(q.x-p.x)>.07).map(q=>({id:q.id,x:axis(q.x)}))[0]});p.offside=false;}
       else send(p,pitch(kickRetreat(f,sign),p.y),.90);
     }
+    if(f.leaveShort&&!f.reached)for(const p of own(1-side)){
+      if(distance(p,chasePoint)<9)send(p,pitch(into(1-side,38),p.y),.64);
+    }
     if(unit)return;
     const receivers=nearest(own(1-side).filter(p=>p.down<=tick),chasePoint);
     for(const [i,p] of receivers.slice(0,3).entries()){
       const offset=i===0?0:i===1?-2.5:3.5;
       send(p,pitch(chasePoint.x+sign*offset,chasePoint.y+(p.y<chasePoint.y?-1:1)*Math.abs(offset)),i===0?1:.86);
     }
+  }
+  function tryQuick(side,lineX,pair){
+    if(!pair||clock===HALF_MS)return false;
+    const {thrower,receiver}=pair;
+    const edge=spot(ball);
+    restart={kind:'QUICK_THROW',side,where:edge,lineX,thrower,receiver,at:tick+20};
+    mode='QUICK';flight=null;contest=null;carrier=null;
+    mark=edge;
+    for(const p of players){p.retreat=null;p.offside=false;}
+    return true;
+  }
+  function quickThrow(){
+    const {thrower,receiver,side,where,lineX,at}=restart;
+    const inward=where.y===0?1:-1;
+    const destination=point(where.x,where.y-inward*.55);
+    send(thrower,destination,.95);
+    send(receiver,receiver,0);
+    for(const d of own(1-side))send(d,pitch(receiver.x+dir(side)*5,d.y),.57);
+    const pair=quickPair(lineX,where,dir(side),[thrower,receiver],own(1-side),tick);
+    if(tick>=at||!pair||pair.thrower!==thrower){
+      beginSetup('LINEOUT',side,point(lineX,where.y+inward));return;
+    }
+    if(distance(thrower,destination)>.28)return;
+    thrower.vx=thrower.vy=0;
+    restart.ready??=tick+3;
+    ball={...where,z:1.7};
+    if(tick<restart.ready)return;
+    const to=spot(receiver),frames=Math.ceil((.15+distance(where,to)/23)/dt);
+    emit('QUICK_THROW',side,{actorId:thrower.id,targetId:receiver.id,from:where,to,lineX,
+      feetY:axis(thrower.y),airMs:frames*TICK_MS,delivery:'HANDS'},[thrower,receiver],where,null);
+    flight={kind:'PASS',source:'QUICK_THROW',quick:true,setPiece:true,from:where,land:to,
+      kicker:thrower,receiver,side,orig:null,start:tick,end:tick+frames,peak:1.05};
+    mode='FLIGHT';
+  }
+  function failedRestart(f,reason){
+    const side=1-f.side,sign=dir(f.side),kind=f.restartKind;
+    const line=kind==='GOAL_DROP'?5:kind==='DROP_22'?22:50;
+    const x=into(f.side,line);
+    const lineX=clamp(into(f.side,Math.min(line,progress(ball.x,sign))),5,95);
+    const pair=reason==='RESTART_TOUCH'?quickPair(lineX,ball,-sign,own(side),own(f.side),tick):null;
+    const power=s=>own(s).filter(p=>p.slot<=3).reduce((n,p)=>n+p.skill.ruck*(1-p.load*.4),0);
+    const tactic=tacticsOf(side);
+    const choice=restartOption(reason,power(side)-power(f.side),tactic.pace,tactic.width,pair&&clock<HALF_MS);
+    emit('RESTART_FAULT',side,{reason,choice,kind,lineX,kickerId:f.kicker.id},[f.kicker],ball,null);
+    if(choice==='QUICK_THROW'&&tryQuick(side,lineX,pair))return;
+    if(choice==='LINEOUT')beginSetup('LINEOUT',side,point(lineX,ball.y===0?1:69));
+    else if(choice==='RETAKE')beginSetup(line===50?'SCORE_RESTART':kind,f.side,
+      point(into(f.side,kind==='GOAL_DROP'?0:line),f.from.y),30);
+    else beginSetup('SCRUM',side,point(x,line===50?35:clamp(f.from.y,15,55)));
+    restart.protected=true;
   }
   function advanceFlight(){
     const f=flight,ratio=clamp((tick-f.start)/(f.end-f.start),0,1);
@@ -1738,6 +1855,21 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       ball.x=clamp(ball.x+f.wind.x*bend,0,100);
       ball.y=clamp(ball.y+f.wind.y*bend,0,70);
     }
+    if(f.restartKind&&!f.ball3d){
+      const depth=progress(ball.x,dir(f.side));
+      const reason=restartFault(f.restartKind,depth,{touch:f.touch&&ratio===1,reached:f.reached});
+      if(!reason)f.reached=true;
+      if(reason==='RESTART_TOUCH'){
+        ball={...f.exit,z:0};failedRestart(f,reason);return;
+      }
+      if(reason==='RESTART_SHORT'&&!f.touch&&ratio===1){
+        const rival=nearest(own(1-f.side).filter(p=>p.down<=tick&&p.checked<=tick),ball)[0];
+        if(f.leaveShort||!rival||distance(rival,ball)>1.25){failedRestart(f,reason);return;}
+        emit('HIGH_BALL',rival.side,{winnerId:rival.id,kickingTeamId:teams[f.side],outcome:'RECEIVED',
+          cleared:null,contenderClearance:null},[rival],ball,rival.side);
+        completeKick(rival,f);return;
+      }
+    }
     if(v13&&f.kind==='KICK'&&!f.ball3d&&tick===f.start+1&&['TERRITORY','BOX'].includes(f.style)){
       const hit=chargeDown(f.from,ball,own(1-f.side),dir(f.side),tick);
       if(hit){
@@ -1756,6 +1888,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const drift=.046*(ratio*seconds)**2,w=f.wind;
       ball.x=clamp(ball.x+w.x*drift,0,100);ball.y=clamp(ball.y+w.y*drift,0,70);
     }
+    if(f.quick)ball.z=mix(1.8,1.1,travel)+4*f.peak*travel*(1-travel);
     if(f.call)ball.z=2+travel*.94+4*f.peak*travel*(1-travel);
     if(unit&&f.source==='SCRUM'&&f.setPiece){
       const out=clamp((ratio-.24)/.76,0,1);
@@ -1875,6 +2008,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       }
       emit('RECEPTION',receiver.side,{receiverId:receiver.id,from:f.kicker.id,...(v11&&f.call?.scrappyBall?{scrappy:true}:{})},[receiver],ball,receiver.side);
       open(receiver,{newPossession:f.orig!==receiver.side,source:f.source});
+      if(f.quick){
+        canClear=progress(restart.lineX,dir(receiver.side))<=22;
+        allowed5022=progress(restart.lineX,dir(receiver.side))<50;
+      }
       if(unit&&f.source==='LINEOUT')lineDecision(receiver,f.call);
 
       return;
@@ -1900,6 +2037,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const side=f.penalty||fifty?f.side:1-f.side;
       const touch=unit?touchMark(f.from,f.exit,dir(f.side),!!f.bounce,canClear,f.penalty):null;
       emit('KICK_TOUCH',f.side,{...(unit?{lineX:touch.x,noGain:touch.noGain,clear:canClear}:{}),fifty,feedTeamId:teams[side],kickerId:f.kicker.id},[f.kicker],ball,null);
+      if(v13&&!f.penalty&&!fifty&&tryQuick(side,touch.x,quickPair(touch.x,ball,dir(side),own(side),own(1-side),tick)))return;
       beginSetup('LINEOUT',side,point(touch?.x??clamp(ball.x,5,95),ball.y===0?1:69),115);
       restart.protected=!!f.penalty&&!f.bounce;return;
     }
@@ -1910,7 +2048,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       }
       if(ball.z>3)return;
       const eligible=players.filter(p=>!f.offside.has(p)&&(!v13||!p.absent&&!p.offside&&p.down<=tick&&p.checked<=tick));
-      const options=(ratio===1?[]:eligible).map(p=>aerialRead(p,ball,tick)).filter(Boolean)
+      const options=(ratio===1?[]:eligible).filter(p=>!f.restartKind||f.reached||!f.leaveShort&&p.side!==f.side).map(p=>aerialRead(p,ball,tick)).filter(Boolean)
         .sort((a,b)=>b.quality-a.quality);
       const best=options[0],other=options.find(o=>o.p.side!==best.p.side);
       if(best){
@@ -2359,7 +2497,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(unit&&(mode==='MAUL'&&contest.members.includes(p)||mode==='DRIVE'&&p===contest.q||flight?.setPiece))return target;
     if(!target||p===carrier||mode==='POSTS'||mode==='PENALTY_KICK'||p===flight?.receiver||
       mode==='CONTACT'&&distance(p,mark)<(v7?1.8:4)||mode==='PICKUP'&&contest.p===p||mode==='SETUP'||
-      mode==='LOOSE'||mode==='FLIGHT'&&flight.kind==='KICK')return target;
+      mode==='LOOSE'||mode==='QUICK'||mode==='FLIGHT'&&flight.kind==='KICK')return target;
     let y=target.target.y;
     const mateGap=v11?3.0:2.7;
     for(const q of own(p.side)){
@@ -2385,12 +2523,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const positions=players.flatMap(p=>{
       let flags=(p.absent?8192:0)|(p.down>tick?1:0)|(p.offside?2:0)|(p===carrier?4:0);
       if(v13&&leaders[p.side]===p)flags|=1<<31;
-      if(v13&&mode==='SETUP'&&restart.holder===p&&ball.z>.9)flags|=4;
+      if(v13&&(mode==='SETUP'&&restart.holder===p||mode==='QUICK'&&restart.thrower===p)&&ball.z>.9)flags|=4;
       if(waves&&p.reaction&&(p.checked>tick||p.falseRead?.until>tick)){
         flags|=({FALL:512,WRONG:1024,CLIP:2048,MISS:4096})[p.reaction];
       }
       if(collective){
-        if((mode==='SETUP'||unit&&flight?.setPiece)&&p.slot<=8&&distance(p,mark)<17&&
+        if((mode==='SETUP'||unit&&flight?.setPiece)&&(p.slot<=8||restart?.bindings?.has(p))&&distance(p,mark)<17&&
           (!unit||tick>=restart.at-34)){
           if(restart.kind==='LINEOUT')flags|=8;
           if(restart.kind==='SCRUM'&&(!v10||tick>=restart.at-19))flags|=16;
@@ -2499,7 +2637,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           const f=restart.tail;
           ball=flightPoint(f.shot,f.from,(tick-f.start)*dt);
         }else if(tick>=restart.placeAt)setup();
-      }else if(mode==='FIRST_DROP'){
+      }else if(mode==='QUICK')quickThrow();
+      else if(mode==='FIRST_DROP'){
         setupTargets(carrier.side,restart.where,'KICKOFF');
         send(carrier,restart.where);
         ball=dropBall(carrier,restart.dropAt-tick);
@@ -2521,6 +2660,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       for(const [i,p] of players.entries()){
         if(p.absent)continue;
         const target=steps[i],grounded=p.down>tick;
+        if(mode==='QUICK'&&p===restart.thrower&&target){
+          moveAthlete(p,target.target,.95,1,true);
+          continue;
+        }
         if(v12&&p.recoil>tick){
           // Absorb the impulse before trying to regain balance, even on a fall.
           p.x=clamp(p.x+p.vx*dt,0,100);p.y=clamp(p.y+p.vy*dt,.35,69.65);

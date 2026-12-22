@@ -2,7 +2,7 @@ import {openCareer} from '../career/career.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
-import {shell, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
+import {shell, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
@@ -424,15 +424,7 @@ function syncLiveBench(report,now){
   const doneEvents=report.frames.slice(0,report.seen+1).filter(row=>row.events[0].type==='SUBSTITUTION'&&row.events[0].teamId===ctx.club);
   if(report._benchDone!==doneEvents.length){
     report._benchDone=doneEvents.length;
-    const h2=card.querySelector('h2');
-    if(h2)h2.textContent='Banco en vivo · '+doneEvents.length+'/8 realizados';
-    const entered=new Set(doneEvents.map(row=>row.events[0].actorIds[1]));
-    const rows=card.querySelectorAll('.live-sub-row');
-    ctx.lineup?.bench.forEach((id,i)=>{
-      if(!entered.has(id)||!rows[i])return;
-      const actions=rows[i].querySelector('.live-sub-actions');
-      if(actions&&!actions.querySelector('.sub-tag.done'))actions.innerHTML='<span class="sub-tag done">✓ En cancha</span>';
-    });
+    card.outerHTML=liveBenchPanel(ctx,report,false);
   }
 }
 

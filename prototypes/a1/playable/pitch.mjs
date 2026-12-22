@@ -66,10 +66,10 @@ function posts(c,project,x,scale){
   c.moveTo(left[0],left[1]-bar);c.lineTo(right[0],right[1]-bar);c.stroke();
 }
 
-const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED']);
+const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED','QUICK_THROW']);
 const kicks=new Set(['KICK','BOX_KICK','POSTS_KICK']);
 
-const skillBreaks=new Set(['TACKLE','PASS','OFFLOAD','SET_PIECE_FEED','KICK','BOX_KICK','POSTS_KICK','RUCK','TURNOVER','STOPPAGE','RESTART','SCORE','INFRINGEMENT','SCRUM','LINEOUT']);
+const skillBreaks=new Set(['TACKLE','PASS','OFFLOAD','SET_PIECE_FEED','QUICK_THROW','KICK','BOX_KICK','POSTS_KICK','RUCK','TURNOVER','STOPPAGE','RESTART','SCORE','INFRINGEMENT','SCRUM','LINEOUT']);
 function activeSkillFor(frames,index,id,playing,runner,allowFailed=false){
   if(!allowFailed&&(!runner.active||['down','ruck','scrum','maul','drive','lift'].includes(runner.hold)))return null;
   const period=frames[index].period;
@@ -114,6 +114,7 @@ function actionFor(event,prior,id,age,runner,skill){
     if((event.type==='CHARGE_DOWN'&&actor===id||event.type==='DROP_ATTEMPT'&&event.impact==='BLOCK'&&recipient===id)&&age<.38)return 'CATCH';
     if(kicks.has(event.type)&&actor===id)return 'KICK';
     if(passes.has(event.type)){
+      if(event.type==='QUICK_THROW'&&id===actor)return 'THROW';
       if(prior?.type==='LINEOUT'&&event.type==='SET_PIECE_FEED'){
         if(id===actor)return 'THROW';
         if(id===recipient)return 'LINEOUT';

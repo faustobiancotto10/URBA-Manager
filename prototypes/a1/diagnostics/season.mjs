@@ -49,6 +49,9 @@ for(let i=first;i<count;i+=step){
       kick=null;
     }
     if(t==='STOPPAGE')add(p.reason);
+    if(t==='RESTART_FAULT'){add(p.reason);add('restart_'+p.choice);kick=null;}
+    if(t==='SUBSTITUTION'&&p.reason)add(p.reason);
+    if(t==='SCRUM'&&p.uncontested)add('uncontested');
     if(t==='ADVANTAGE')add('adv_'+p.outcome);
     if(t==='PENALTY_DECISION')add('pen_'+p.choice);
     if(t==='SCORE'){add(p.kind);if(p.finish)add('finish_'+p.finish);}

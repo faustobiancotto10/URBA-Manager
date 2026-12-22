@@ -604,7 +604,20 @@ function dataCentre(ctx) {
 
 export function trainingAttendance(ctx) {return attendance(ctx,status(ctx).training)}
 
-function liveBenchPanel(ctx,report,finished){
+export function benchUse(frames,seen,teamId){
+  const enteredIds=new Set(),temporary=new Set();
+  for(let i=0;i<=seen&&i<frames.length;i++){
+    const e=frames[i].events[0];
+    if(e.type!=='SUBSTITUTION'||e.teamId!==teamId)continue;
+    const [out,id]=e.actorIds;
+    if(e.reason==='FRONT_RETURN')temporary.delete(out);
+    else if(e.reason==='FRONT_COVER')temporary.add(id);
+    else enteredIds.add(id);
+  }
+  return {enteredIds,temporary};
+}
+
+export function liveBenchPanel(ctx,report,finished){
   if(!report.live||!ctx.lineup)return '';
   const curPeriod=report.segment?.period??1;
   const curClockMs=report.motion?report.motion.samples[0].clockMs+report.elapsed*1000:
@@ -612,8 +625,7 @@ function liveBenchPanel(ctx,report,finished){
   const currentMin=Math.min(79,Math.max(1,Math.ceil(((curPeriod-1)*2400000+curClockMs)/60000)));
   const ownTeam=report.teams.find(t=>t.teamId===ctx.club);
   const squad=new Map(ctx.view.players.filter(p=>p.teamId===ctx.club).map(p=>[p.playerId,p]));
-  const doneEvents=report.frames.slice(0,report.seen+1).filter(row=>row.events[0].type==='SUBSTITUTION'&&row.events[0].teamId===ctx.club);
-  const enteredIds=new Set(doneEvents.map(row=>row.events[0].actorIds[1]));
+  const {enteredIds,temporary}=benchUse(report.frames,report.seen,ctx.club);
   const planned=ownTeam?.plannedSubstitutions??[];
   const pendingByBench=new Map(planned.filter(s=>!enteredIds.has(s.inPlayerId)).map(s=>[s.inPlayerId,(s.period-1)*40+Math.round(s.notBeforeClockMs/60000)]));
   const rows=ctx.lineup.bench.map((benchId,i)=>{
@@ -623,7 +635,9 @@ function liveBenchPanel(ctx,report,finished){
     const pendingMin=pendingByBench.get(benchId);
     const estLoad=sp?Math.min(99,Math.round((mean(sp.fatigue)+currentMin/145)*100)):0;
     let actionHtml='';
-    if(done){
+    if(temporary.has(benchId)){
+      actionHtml='<span class="sub-tag done">Cobertura de primera línea</span>';
+    }else if(done){
       actionHtml='<span class="sub-tag done">✓ En cancha</span>';
     }else if(finished){
       actionHtml='<span class="sub-tag">Sin ingresar</span>';
@@ -640,7 +654,7 @@ function liveBenchPanel(ctx,report,finished){
       <div class="live-sub-actions">${actionHtml}</div>
     </div>`;
   }).join('');
-  return section('Banco en vivo · '+doneEvents.length+'/8 realizados',`
+  return section('Banco en vivo · '+enteredIds.size+'/8 realizados',`
     <p class="muted">Los cambios se ejecutan en la próxima interrupción válida del juego y recalculan el resto del partido sin alterar lo ya jugado.</p>
     <div class="live-bench-list">${rows}</div>
   `,'live-bench-card');
@@ -669,7 +683,7 @@ function reportView(ctx) {
   const changes=report.frames.slice(0,report.seen+1).filter(f=>f.events[0].type==='SUBSTITUTION');
   const replacements=segment.checkpoint&&changes.length?section('Cambios realizados',changes.map(row=>{
     const e=row.events[0];
-    return '<p><b>'+matchClock(row)+' · '+esc(teamName(ctx,e.teamId))+'</b><br>↑ '+esc(playerName(e.actorIds[1]))+' · ↓ '+esc(playerName(e.actorIds[0]))+(e.reason==='RED_20_MIN'?' <small>(reemplazo roja 20 min)</small>':'')+'</p>';
+    return '<p><b>'+matchClock(row)+' · '+esc(teamName(ctx,e.teamId))+'</b><br>↑ '+esc(playerName(e.actorIds[1]))+' · ↓ '+esc(playerName(e.actorIds[0]))+(e.reason==='FRONT_COVER'?' <small>(cobertura de primera línea)</small>':e.reason==='FRONT_RETURN'?' <small>(fin de cobertura)</small>':e.reason==='RED_20_MIN'?' <small>(reemplazo roja 20 min)</small>':'')+'</p>';
   }).join('')):'';
   const statsPanel=finished?section('Estadísticas finales',`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
     ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`):'';

@@ -274,6 +274,7 @@ export async function openCareer(name,{signal}={}){
       teamId:event.possessionAfter,priorTeamId:event.possessionBefore,
       events:[{type:event.type,teamId:event.teamId,actorIds:event.actorIds,points:event.type==='SCORE'?event.payload.points:0,
         ...(event.type==='POSTS_KICK'?{shot:{from:event.payload.from,to:event.payload.to,height:event.payload.height}}:{}),
+        ...(event.payload.uncontested?{uncontested:true}:{}),
         ...(event.payload.leaders?{leaders:event.payload.leaders}:{}),
         ...(event.payload.toss?{toss:event.payload.toss}:{}),
         ...(event.payload.celebration?{celebration:event.payload.celebration}:{}),

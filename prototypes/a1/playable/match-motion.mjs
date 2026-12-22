@@ -53,7 +53,7 @@ function avatars(report,start){
     if(player){
       player.id=event.actorIds[1];
       const bench=report.teams[side].bench.findIndex(p=>p.playerId===player.id);
-      if(bench>=0)player.number=16+bench;
+      player.number=bench>=0?16+bench:player.slot;
     }
   }
   return players;
@@ -346,7 +346,10 @@ export function officiate(segments,frames,teams){
         const penaltyTry=e.kind==='PENALTY_TRY';
         const call=e.type==='PENALTY_DECISION'||penaltyTry?frames[i-1]?.events[0]:e;
         const colour=call?.card??call?.ruling?.card;
-        if(e.type==='MARK'){
+        if(e.type==='RESTART_FAULT'){
+          card=null;advantage=null;expires=ms+1700;
+          signal=e.choice==='SCRUM'?'SCRUM':e.choice==='RETAKE'?null:'TOUCH';
+        }else if(e.type==='MARK'){
           card=null;
           signal='FREE_KICK';expires=ms+1700;advantage=null;
         }else if(e.type==='ADVANTAGE'){

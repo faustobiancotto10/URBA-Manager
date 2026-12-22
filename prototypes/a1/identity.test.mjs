@@ -52,3 +52,17 @@ test('V12 · alcance aéreo, posición, carga y habilitación',()=>{
   assert.ok(aerialRead(p,ball,10));
   for(const diff of [{load:.68},{offside:true},{x:37},{checked:14}])assert.equal(aerialRead({...p,...diff},ball,10),null);
 });
+
+import {clearGate} from './match/continuity.mjs';
+test('V12 · apoyo temprano, disputa y llegada de un segundo limpiador',()=>{
+  const a={x:45,y:18,vx:1,skill:{ruck:14},profile:{balance:14},load:.12};
+  const c=()=>({mark:{x:45,y:18},p:a,secured:1});
+  const open=c(),heavy=c(),late=c();
+  for(let tick=0;tick<9;tick++){
+    clearGate(open,[a],[],1,.64);
+    clearGate(heavy,[a],[a,a],1,.64);
+    clearGate(late,tick<4?[a]:[a,a],[a,a],1,.64);
+  }
+  assert.equal(open.cleared,1);
+  assert.ok(heavy.cleared<late.cleared&&late.cleared<1);
+});

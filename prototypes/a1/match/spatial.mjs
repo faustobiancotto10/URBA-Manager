@@ -1,6 +1,6 @@
 import {preferredFoot,approach as kickApproach,lineCall,linePlace} from './set-play.mjs';
 import {strike,flightPoint} from './place-kick.mjs';
-import {readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,connection} from './continuity.mjs';
+import {clearGate,readContest,penaltyRead,cornerRead,prepareWaves,noteRelease,connection} from './continuity.mjs';
 import {grounding,kickShape,wrapDistance,readPhase,bindWorkers,passingWindow,chooseLane,contactDrive,formationTarget,touchMark} from './unit.mjs';
 import {leadPass,planPhase,shapeAttack,shapeDefence} from './collective.mjs';
 import {chooseOpenPlay} from './decision.mjs';
@@ -652,7 +652,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       breakCandidate=null;
     }
     if(p.x===(axisDir===1?100:0)){
-      if(v12){mode='FINISH';p.finishY=p.y;p.finishSpeed=Math.hypot(p.vx,p.vy);finishRun(p);return;}
+      if(v12){mode='FINISH';p.finishY=p.y;p.finishSpeed=p.approachSpeed??Math.hypot(p.vx,p.vy);finishRun(p);return;}
       scoreTry(p);return;
     }
     let bestLane=clamp(p.y,2.5,67.5),best=-Infinity;
@@ -1353,6 +1353,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const pressure=contest.counter?8:contest.formed?3:0;
       const contestTime=contest.formed?(contest.engaged-started)+clamp(4+Math.ceil(resistance*.32),3,10):0;
       legalRelease=Math.min(29,Math.max(Math.ceil(6+(1-pace)*4)+pressure,secure+3,contestTime));
+      if(v12){
+        const settled=clearGate(contest,cleaners,guards,sign,pace);
+        if(settled<1&&past<29)legalRelease=Math.max(legalRelease,past+Math.ceil((1-settled)*6));
+        if(!cleaners.length&&guards.length&&past>=12&&contest.hands)legalRelease=past;
+      }
       // Present to the last foot. Keep the half out of the two cleaners.
       // A secured ball cannot roll forward again if cover arrives late.
       const present=contest.presentation=Math.max(contest.presentation??0,clamp((past-legalRelease+4)/4,0,1));
@@ -1776,7 +1781,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         const clean=winner.quality-(other?.18:0)-Math.abs(f.wind.y)*.012;
         const mate=nearest(own(winner.p.side).filter(q=>q!==winner.p&&!q.offside&&q.down<=tick&&
           dir(q.side)*(q.x-ball.x)<0&&distance(q,ball)<5),ball)[0];
-        const tap=mate&&other&&ball.z>1.15&&clean<.72&&winner.p.profile.decisions>10;
+        const passBack=mate&&Math.abs(mate.y-ball.y)<3.5&&
+          !eligible.some(d=>d.side!==winner.p.side&&distance(d,mate)<2.25);
+        const tap=passBack&&other&&ball.z>1.15&&clean<.72&&winner.p.profile.decisions>10;
         if(!tap&&clean>rand()*.49){
           const won=winner.p,rival=loser?.p;
           if(advantage?.kicked&&advantage.side===f.side){
@@ -2344,6 +2351,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         }
         if(v9){
           const running=mode==='OPEN'&&p===carrier;
+          if(v12&&running)p.approachSpeed=Math.hypot(p.vx,p.vy);
           const burst=running&&breakUntil>tick&&breakUntil-tick>7;
           const burden=running?(p.power?.885:.93):1;
           const drive=mode==='DRIVE'&&(p===carrier||p===contest.q||v11&&p===contest.help);

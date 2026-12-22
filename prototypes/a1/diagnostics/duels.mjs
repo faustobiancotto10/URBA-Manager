@@ -25,7 +25,7 @@ for(let i=0;i<+(process.argv[2]??1);i++)for(const tactic of ['wide','territory',
       if(!key)continue;
       inc(key);
       if(!process.argv[3]||examples[key]||!rows[t+14])continue;
-      const start=Math.max(0,t-(key==='SHOT'?17:6));
+      const start=Math.max(0,t-(key==='SHOT'?17:key==='TAP_BACK'?12:6));
       let j=start;while(j>0&&rows[j].length<=97)j--;
       const samples=rows.slice(start,t+15),offset=samples[0][0];
       examples[key]={period:e.period,teams:m.input.teams,frames:frames.slice(offset,samples.at(-1)[0]+6),

@@ -452,3 +452,59 @@ export function trackedMotion(clip){
   });
   return {samples,duration:(clip.durationMs??(samples.length-1)*clip.sampleMs)/1000,step:clip.sampleMs/1000};
 }
+
+// A broadcast cutaway uses its own seconds. Never insert samples in the
+// match track, where the indices also drive substitutions and rewind.
+export function refereeMeeting(frames,teams,after,through){
+  for(let i=Math.max(0,after+1);i<=through;i++){
+    const {events:[e],tick}=frames[i];
+    if(!e.leaders||!e.toss&&!e.ruling?.warning&&!e.ruling?.card)continue;
+    const members=[];
+    const add=(side,id,captain)=>{
+      if(!id||members.some(a=>a.id===id))return;
+      const team=teams[side];
+      const starter=team.starters.find(a=>a.playerId===id);
+      const sub=team.bench.findIndex(a=>a.playerId===id);
+      if(!starter&&sub<0)return;
+      members.push({id,side,number:starter?.position??16+sub,captain});
+    };
+    if(e.toss){
+      e.leaders.forEach((id,side)=>add(side,id,true));
+    }else{
+      const side=teams.findIndex(t=>t.teamId===e.teamId);
+      if(side<0)continue;
+      add(side,e.leaders[side],true);
+      if(e.ruling.card)add(side,e.actorIds[0],false);
+    }
+    if(!members.length)continue;
+    const card=e.ruling?.card??null;
+    return {index:i,tick,members,card,elapsed:0,duration:card?3.6:2.8,
+      choice:e.toss?.choice,winner:e.toss?teams.findIndex(t=>t.teamId===e.toss.winner):null};
+  }
+  return null;
+}
+
+export function meetingPose(scene){
+  const {elapsed:t,card,choice,winner,members}=scene;
+  const wave=(start,length)=>Math.sin(Math.PI*clamp((t-start)/length,0,1));
+  const shown=card&&t>=1.85;
+  const actors=members.map((member,i)=>{
+    const sign=i===0?-1:1;
+    const arrival=clamp((t-i*.12)/.95,0,1);
+    const leaving=!member.captain&&shown?clamp((t-2.8)/.8,0,1):0;
+    const walk=wave(i*.12,.95)+wave(2.8,.8)*Number(!member.captain);
+    const answer=member.side===winner||!choice&&member.captain;
+    const turn=member.side===winner&&choice==='END'?ease(clamp((t-1.65)/.65,0,1)):ease(leaving);
+    return {...member,x:sign*(1.85+1.85*(1-ease(arrival))+2*ease(leaving)),y:.95+.66*(1-arrival),
+      heading:mix(sign<0?-.42:Math.PI+.42,sign<0?-Math.PI:2*Math.PI,turn),
+      speed:walk*3.3,stride:arrival*8+leaving*8,
+      gesture:{kind:answer?'CALL':member.captain?'HIPS':'HEAD',amount:wave(answer?1.45:1.1,1.32)}};
+  });
+  const target=choice?winner:card?1:0;
+  actors.unshift({id:'official',side:2,number:'R',x:0,y:0,heading:target===1?.58:Math.PI-.58,
+    speed:0,stride:0,signal:shown?card:null,gesture:{kind:'CALL',amount:wave(.38,1.34)}});
+  const label=choice?(t<1.55?'Sorteo · Capitanes':(winner===0?'Local':'Visitante')+(choice==='KICK'?' elige patear':' elige campo')):
+    shown?(card==='RED'?'Roja':'Amarilla')+' · '+members.at(-1).number:
+    card?'El árbitro llama al capitán y al jugador':'Advertencia al capitán';
+  return {actors,label,shown};
+}

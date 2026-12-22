@@ -1,4 +1,7 @@
-# Estado actual — 2026-12-21
+# Estado actual — 2026-12-22
+V13 · PR #37, continuación de 50964b6. Resueltas las ventajas que se perdían ante try o segunda infracción. Sorteo, avisos y tarjetas tienen plano propio. [Muestra actual](docs/xv/v13/continuidad.csv) y [alcance y reproducción](docs/XV-V13.md). 100 partidos terminados, 784 ventajas cerradas, 6/13 drops, uno tapado. Pendientes de la auditoría incluyen primera línea especializada, salidas fallidas y touch rápido. Comprobar Actions del último commit y revisar antes de integrar.
+
+## Historial
 V13 · a44c62e guarda estadísticas y capturas. El cambio posterior del drop requiere comparar otro lote con v13.csv. El informe de cobertura está en elaboración.
 V13 · c9aee6c. Dos lotes de cien reproducidos, ver docs/xv/v13/RESULTADOS.md. Revisar ejecución de drop y cierre de ventajas.
 V13 · 3fea546 integra ecec9e5 y 906837b. Ensayo de calibración y pruebas en docs/XV-V13.md. Revisar las dos muestras de 100 y la cámara en Chromium.

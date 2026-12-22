@@ -30,6 +30,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
   const minutes=()=>Object.fromEntries([...played].map(([id,ms])=>[id,ms/60000]));
   const interrupted=code=>({status:'INTERRUPTED',score:null,minutesPlayed:minutes(),diagnostics:[code],acceptedEvents:seen.size});
   if(nominalShortfalls.length)return interrupted('NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(','));
+  let pending=null;
   let prev=null,carrier=null,pass=null,kick=null,tryEvent=null,expectedScore=null,award=null,feed=null,periodEnd=0;
   const teamOf=id=>players.get(id)?.teamId;
   const due=(s,e)=>s.period<e.period||s.period===e.period&&s.notBeforeClockMs<=e.clockMs||
@@ -239,6 +240,24 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           ['PLAY','OVER','RETURN'].includes(p.outcome)&&motionPoint(p.origin)&&
           (p.kind==='SCRUM'&&(p.reason==='KNOCK_ON'||v7&&p.reason==='FORWARD_PASS')||
             p.kind==='PENALTY'&&(p.reason==='LATE_HANDS'||v7&&['SIDE_ENTRY','NOT_ROLLING'].includes(p.reason))),'ADVANTAGE');
+        if(v13){
+          if(p.outcome==='PLAY'){
+            ok(!pending,'ADVANTAGE_DUPLICATE');
+            pending=e;
+          }else{
+            ok(pending?.teamId===t&&pending.actorIds[0]===actors[0]&&pending.payload.kind===p.kind&&
+              pending.payload.reason===p.reason&&same(pending.payload.origin,p.origin),'ADVANTAGE_PAIR');
+            if(p.resolution==='TRY')ok(p.outcome==='OVER'&&events[i+1]?.payload.kind==='TRY','ADVANTAGE_TRY');
+            if(p.resolution==='SECOND_PENALTY'){
+              const next=events[i+1],first=p.selected==='FIRST';
+              ok(next?.type==='INFRINGEMENT'&&next.teamId!==t&&next.payload.tick===p.tick&&
+                (first?p.kind==='PENALTY'&&p.outcome==='RETURN'&&sameSpot(metres(next.fieldAfter),p.origin)&&
+                 motionPoint(next.payload.evidence.incident)&&sameSpot(next.payload.evidence.incident,location):
+                 p.selected==='SECOND'&&p.outcome==='OVER'&&same(e.fieldAfter,next.fieldAfter)),'ADVANTAGE_MARK');
+            }
+            pending=null;
+          }
+        }
         break;
       case 'INFRINGEMENT':
         ok((before||(v7&&p.reason==='SCRUM_PENALTY'||phasePlayModel(input.phaseModel)&&p.reason==='LINEOUT_CONTACT')&&feed)&&after===null&&actor(actors[0])&&p.offendingTeamId===t&&
@@ -248,7 +267,8 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         if(laws){
           const id=actors[0],danger=p.evidence?.danger;
           ok(integer(danger,0,p.reason==='HIGH_TACKLE'?2:0)&&integer(p.number,1,23),'EVIDENCE');
-          const expected=rulingFor({team:t,id,reason:p.reason,time:now,redZone:progress(location.x,-offense)>=78,danger});
+          const incident=v13&&prev?.payload.selected==='FIRST'?p.evidence.incident:location;
+          const expected=rulingFor({team:t,id,reason:p.reason,time:now,redZone:progress(incident.x,-offense)>=78,danger});
           ok(Object.entries(expected).every(([key,value])=>p.ruling?.[key]===value),'SANCTION');
           if(expected.card){
             const key=t+'/'+roster.active.get(id);
@@ -358,6 +378,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         ok(period===2&&periodEnd===2&&t===null&&after===null&&actors.length===0&&prev?.type==='PERIOD_END'&&p.status==='COMPLETED','MATCH_END');break;
       default: throw Error('SPATIAL_EVENT_TYPE');
     }
+    if(pending)ok(after===pending.teamId,'ADVANTAGE_UNRESOLVED');
     prev=e;seen.add(e.eventId);
   }
   if(prev?.type!=='MATCH_END')return interrupted('INCOMPLETE_LOG');

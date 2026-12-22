@@ -1,7 +1,7 @@
 import {openCareer} from '../career/career.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
-import {motionAt,prepareMotion,trackedMotion} from './match-motion.mjs';
+import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {shell, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
@@ -383,6 +383,8 @@ function setReplaySegment(index,continuous=false){
   const report=ctx.report,segment=report.timeline[index];
   if(!segment)return;
   const previous=continuous&&report.segment?.period===segment.period?report.motion?.state:null;
+  report.meeting=null;
+  if(!continuous)report.cardShownUntil=null;
   report.segment=segment;
   report.selected=index;
   report.elapsed=0;
@@ -436,12 +438,17 @@ function syncLiveBench(report,now){
 
 function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const report=ctx.report;
-  drawPitch(sample,ctx.replayCamera);
+  const scene=report.meeting?{...meetingPose(report.meeting),elapsed:report.meeting.elapsed,choice:report.meeting.choice}:null;
+  if(!scene&&report.cardShownUntil?.period===report.segment.period&&sample.playMs<report.cardShownUntil.ms&&
+     ['YELLOW','RED'].includes(sample.official?.signal)){
+    sample={...sample,official:{...sample.official,signal:null}};
+  }
+  drawPitch(sample,ctx.replayCamera,scene);
   const clock=app.querySelector('#replay-clock');
   const matchTime=matchClock({period:report.segment.period,clockMs:sample.clockMs});
   if(clock.textContent!==matchTime)clock.textContent=matchTime;
   const now=(report.segment.period-1)*2400000+sample.clockMs;
-  const cards=report.cards.filter(c=>c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
+  const cards=report.cards.filter(c=>(!scene||scene.shown||c.start!==now)&&c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
   const cardText=cards.map(c=>{
     const remaining=c.ruling.until==null?0:Math.max(0,Math.ceil((c.ruling.until-now)/1000));
     const timer=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
@@ -451,7 +458,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const sanctions=app.querySelector('#sanctions');
   if(sanctions.textContent!==cardText)sanctions.textContent=cardText;
   const pace=app.querySelector('#replay-pace');
-  const paceLabel=!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
+  const paceLabel=!scene&&!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
@@ -463,6 +470,11 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     banner.hidden=false;
   }
   syncLiveBench(report,now);
+  if(scene){
+    displayedCue=null;
+    app.querySelector('#phase-title').textContent=scene.label;
+    return;
+  }
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
   const select=app.querySelector('#replay-jump');
@@ -528,6 +540,17 @@ function startReplay(){
     if(ctx.report!==report||ctx.busy||!report.running){stopReplay();return;}
     const elapsed=document.hidden?0:Math.max(0,Math.min(.16,(now-last)/1000));
     last=now;
+    if(report.meeting){
+      const scene=report.meeting;
+      scene.elapsed+=elapsed*ctx.replaySpeed;
+      if(scene.elapsed<scene.duration){
+        paintReplay();
+        replayFrame=requestAnimationFrame(tick);
+        return;
+      }
+      if(scene.card)report.cardShownUntil={period:report.segment.period,ms:scene.tick*200+3500};
+      report.meeting=null;
+    }
     if(report.celebration){
       report.celebration.remaining-=elapsed;
       if(report.celebration.remaining<=0)report.celebration=null;
@@ -550,7 +573,22 @@ function startReplay(){
     const done=end&&(end.index===report.selected&&report.elapsed>=end.elapsed||
       report.timeline[end.index].checkpoint&&end.index===report.selected+1&&report.elapsed>=report.motion.duration);
     if(done&&end.index===report.selected)report.elapsed=end.elapsed;
-    const sample=motionAt(report.motion,report.elapsed);
+    let sample=motionAt(report.motion,report.elapsed);
+    if(report.phaseModel===CONSOLIDATED&&report.motion.step){
+      const scene=refereeMeeting(report.frames,report.teams,report.seen,sample.index);
+      if(scene){
+        // At x8 or in director mode a single frame can cross the whistle.
+        // Stop on its precise tick, including when the clock reads 40:00.
+        const start=report.motion.samples[0].playMs;
+        report.elapsed=Math.max(0,(scene.tick*200-start)/1000);
+        sample=motionAt(report.motion,report.elapsed);
+        report.meeting=scene;
+        report.seen=scene.index;
+        paintReplay(sample);
+        replayFrame=requestAnimationFrame(tick);
+        return;
+      }
+    }
     const tryTeam=scoringTry(report.frames,report.seen,sample.index);
     report.seen=Math.max(report.seen,sample.index);
     if(tryTeam)report.celebration={teamId:tryTeam,remaining:1.1};

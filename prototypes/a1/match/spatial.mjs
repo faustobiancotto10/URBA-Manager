@@ -8,7 +8,7 @@ import {referee,matchPolicy,tackleRisk,advantageDecision} from './discipline.mjs
 import {playerVariation,moves,repertoire,buildTraits,playerStyle,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
 import {strideAt} from './stride.mjs';
 import {rebuildPod,distribution} from './pods.mjs';
-import {captain,fieldTarget} from './penalty.mjs';
+import {captain,fieldTarget,preferEarlierMark} from './penalty.mjs';
 import {cleanRun,breakRead,chooseDuel,fend,approach} from './duels.mjs';
 import {conditions,aerialRead,classifyPass,classifyKick,passReleaseLegal,createBall3D,stepBall3D} from './ball-physics.mjs';
 import {chargeDown,probableTry,zone,corridor,compareOutlet,considerDrop} from './reading.mjs';
@@ -1081,7 +1081,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       (Math.abs(p.vy-q.vy)>2||Math.abs(q.y-p.y)>.9);
     const foul=laws&&tackleRisk(p,q,sign,split,rand,v7,v13?{square:squareHit,behind}:null);
     if(foul){
-      advantage=null;
+      if(!v13)advantage=null;
       carry();mark=spot(p);ball={...mark,z:0};carrier=null;
       if(v13&&probableTry(p,q,defenders,sign,tick)){
         foul.prevented=p.id;
@@ -1403,7 +1403,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(!advantage&&cleaners.length&&distance(next,mark)<5.5){playOn(offender,side,outcome,mark);}
         else{awardPenalty(offender,side,outcome);return;}
       }else{
-        if(outcome&&advantage&&judgeAdvantage(mark,false,true))return;
+        if(outcome&&advantage&&(!v13||outcome!=='OFF_FEET')&&judgeAdvantage(mark,false,true))return;
         if(laws&&outcome==='LATE_HANDS'&&cleaners.length&&distance(next,mark)<5){
           playOn(guards[0],side,outcome,mark);
         }else if(outcome){awardPenalty(guards[0],side,outcome);return;}
@@ -1529,15 +1529,19 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     advantage={offender,side,kind,reason,origin,...(v7?{started:tick,phases:0,maxGain:0,kicked:false}:{})};
     emit('ADVANTAGE',side,{kind,reason,origin,outcome:'PLAY'},[offender],where);
   }
+  function closeAdvantage(where,outcome,detail={}){
+    const {offender,side,kind,reason,origin}=advantage;
+    advantage=null;
+    emit('ADVANTAGE',side,{kind,reason,origin,outcome,...detail},[offender],where);
+  }
   function judgeAdvantage(p,free=false,stopped=false){
     if(!advantage)return false;
     const {offender,side,reason,kind,origin}=advantage;
     const gain=dir(side)*(p.x-origin.x);
     const outcome=advantageDecision(kind,gain,free,plan?.passers?.size>0,stopped,v7);
     if(outcome==='PLAY')return false;
-    advantage=null;
     carry();
-    emit('ADVANTAGE',side,{kind,reason,origin,outcome},[offender],p);
+    closeAdvantage(p,outcome);
     if(outcome==='OVER')return false;
     carrier=null;flight=null;contest=null;mark=origin;
     if(v12&&reason==='FORWARD_PASS')forwardScrum(offender,origin);
@@ -1717,6 +1721,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       ball={x:clamp(f.ball3d.x,.1,99.9),y:clamp(f.ball3d.y,.1,69.9),z:f.ball3d.z};
       if(stepRes.playerHit&&ratio>=.25){
         const hitP=stepRes.playerHit.player;
+        if(v13&&advantage?.kicked&&judgeAdvantage(ball,hitP.side===f.side,hitP.side!==f.side))return;
         emit('HIGH_BALL',hitP.side,{kickingTeamId:teams[f.side],winnerId:hitP.id,contenderId:null,
           outcome:hitP.side===f.side?'REGAINED':'RECEIVED',cleared:f.releasedAt.get(hitP.id)??null,contenderClearance:null},
           [hitP],ball,hitP.side);
@@ -2088,9 +2093,21 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     return [...own(side)].sort((a,b)=>b.skill.goalKicking-a.skill.goalKicking||a.slot-b.slot)[0];
   }
   function awardPenalty(offender,side,reason,evidence={danger:0}){
-    advantage=null;
+    if(v13&&advantage){
+      // Preserve the second offence (especially foul play) independently
+      // of the captain's choice of restart location.
+      const first=advantage.origin;
+      const earlier=advantage.kind==='PENALTY'&&!evidence.prevented&&
+        preferEarlierMark(first,mark,dir(side),scores[side]-scores[1-side],(2-period)*2400+(HALF_MS-clock)/1000);
+      const selected=earlier?'FIRST':'SECOND';
+      closeAdvantage(mark,earlier?'RETURN':'OVER',{resolution:'SECOND_PENALTY',selected});
+      if(earlier){
+        evidence={...evidence,incident:spot(mark)};
+        mark=first;
+      }
+    }else advantage=null;
     const team=teams[offender.side],id=offender.id;
-    const ruling=laws?rulingFor({team,id,time:time(),reason,redZone:progress(metres(coordinates(mark)).x,dir(side))>=78,danger:evidence.danger}):null;
+    const ruling=laws?rulingFor({team,id,time:time(),reason,redZone:progress(metres(coordinates(evidence.incident??mark)).x,dir(side))>=78,danger:evidence.danger}):null;
     if(ruling?.card){
       const key=offender.side*16+offender.slot;
       if(ruling.banned)banned.add(offender.id);
@@ -2171,8 +2188,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     scoreTry(p,p,style);
   }
   function scoreTry(p,grounded=p,style=null){
-    advantage=null;
+    if(!v13)advantage=null;
     carry();
+    if(advantage)closeAdvantage(grounded,'OVER',{resolution:'TRY'});
     const touchdown=spot(grounded),side=p.side;
     const ref=emit('SCORE',side,{kind:'TRY',...(v13?{celebration:period===2&&clock>2100000&&Math.abs(scores[side]-scores[1-side])<=7?3:p.profile.flair>12?2:1}:{}),...(v12?{finish:style??(mode==='DRIVE'?'CONTACT':'POWER'),
       entryY:axis(style?p.finishY:p.y)}:{}),points:5,scorerId:p.id,tryEventId:null},[p],touchdown,null);

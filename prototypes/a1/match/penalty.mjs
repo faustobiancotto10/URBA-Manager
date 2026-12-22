@@ -47,3 +47,12 @@ export function fieldTarget(point,sign,kicker,defence){
       chase:distance(point,to)-kicker.speed*3};
   }).sort((a,b)=>b.room-a.room)[0];
 }
+
+// Law 7.2d. Estimate the captain's preference between marks, without
+// consulting the eventual kick, and never downgrade a penalty to a scrum.
+export function preferEarlierMark(first,second,sign,margin,left){
+  const goalMatters=left<430&&margin>=-3&&margin<=0;
+  const value=p=>progress(p.x,sign)+(withinPosts(p.x,p.y,sign)?
+    (goalMatters?24:5)-Math.abs(p.y-35)*(goalMatters?.52:.16):0);
+  return value(first)>value(second);
+}

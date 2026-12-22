@@ -161,3 +161,61 @@ test('V13 · la preparación modifica el drop, conserva el tee y permite cortar 
     assert.equal(chargeDown(from,path,[{...d,offside:true}],sign,10),null);
   }
 });
+
+test('V13 · toda ventaja termina una vez antes de otra falta, cambio de posesión o pelota muerta',async()=>{
+  const m=scenario(0,'balanced',13);
+  const r=await simulateMatch(m,{capture:false,continuous:true});
+  assert.equal(r.status,'COMPLETED',r.diagnostics.join());
+  let pending=null,calls=0;
+  for(const e of r.events){
+    const p=e.payload;
+    if(e.type==='ADVANTAGE'){
+      if(p.outcome==='PLAY'){
+        assert.equal(pending,null);
+        pending=e;
+      }else{
+        assert.equal(e.teamId,pending.teamId);
+        assert.deepEqual(e.actorIds,pending.actorIds);
+        assert.deepEqual(p.origin,pending.payload.origin);
+        if(p.resolution==='SECOND_PENALTY')calls++;
+        pending=null;
+      }
+    }
+    if(pending)assert.equal(e.possessionAfter,pending.teamId,e.sequence+' · '+e.type);
+  }
+  assert.ok(calls>0);
+  assert.equal(pending,null);
+});
+
+import {preferEarlierMark} from './match/penalty.mjs';
+test('V13 · el capitán compara las dos marcas según ángulo, tanteador y tiempo',()=>{
+  for(const sign of [1,-1]){
+    const at=(x,y)=>({x:sign>0?x:100-x,y});
+    assert.ok(preferEarlierMark(at(72,35),at(79,2),sign,-2,60));
+    assert.ok(!preferEarlierMark(at(72,35),at(79,2),sign,-10,60));
+    assert.ok(!preferEarlierMark(at(72,35),at(82,35),sign,-2,60));
+  }
+});
+
+import {refereeMeeting,meetingPose} from './playable/match-motion.mjs';
+test('V13 · sorteo, aviso y tarjeta incluyen a los protagonistas aun con dos eventos en el mismo tick',()=>{
+  const teams=['a','b'].map(teamId=>({teamId,starters:[{position:8,playerId:teamId}],
+    bench:[{playerId:teamId+'16'},{playerId:teamId+'17'}]}));
+  const frames=[
+    {toss:{winner:'a',choice:'END'},leaders:['a','b']},
+    {teamId:'a',ruling:{warning:true},leaders:['a','b']},
+    {teamId:'b',actorIds:['b16'],ruling:{card:'YELLOW'},leaders:['a','b17']},
+    {type:'PENALTY_DECISION'}
+  ].map((e,i)=>({tick:Math.min(i,2),events:[e]}));
+  const scene=after=>refereeMeeting(frames,teams,after,3);
+  assert.deepEqual(scene(-1).members.map(a=>a.id),['a','b']);
+  assert.deepEqual(scene(0).members.map(a=>a.id),['a']);
+  const card=scene(1);
+  assert.deepEqual(card.members.map(a=>a.number),[17,16]);
+  assert.equal(card.members[0].captain,true);
+  assert.equal(meetingPose(card).actors[0].signal,null);
+  assert.equal(meetingPose({...card,elapsed:2}).actors[0].signal,'YELLOW');
+  assert.deepEqual(meetingPose(card),meetingPose(scene(1)));
+  assert.equal(scene(2),null);
+  assert.equal(card.elapsed,0);
+});

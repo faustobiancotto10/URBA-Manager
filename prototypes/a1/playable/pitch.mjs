@@ -269,8 +269,43 @@ export function bindPitch(root,report,playerName){
     ...team.bench.map((p,i)=>[i+16,p.playerId])
   ]));
   let lastTime=null,priorView=null;
-  return (sample,view='auto')=>{
+  const portraits=new Map();
+  function meetingShot(scene,sample){
+    const scale=Math.min(W/178,H/72,6.2);
+    const unit=scale*18;
+    const centre=scene.choice?{x:50,y:35}:sample.ball;
+    const project=p=>[W*.5+unit*(p.x-centre.x),H*.56+unit*.72*(p.y-centre.y)];
+    field(c,project,W,H);
+    let hand;
+    for(const a of scene.actors){
+      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number));
+      const model=portraits.get(a.id);
+      const pose=poseAt({...a,model,carrier:false,action:'RUN',age:scene.elapsed});
+      if(a.side===2)hand=pose.limbs.find(l=>l.side===1).hand;
+      c.save();
+      c.translate(W*.5+a.x*unit,H*.56+a.y*unit*.72);
+      c.scale(scale,scale);
+      c.fillStyle='#052d2677';
+      c.beginPath();c.ellipse(0,0,9,3,0,0,Math.PI*2);c.fill();
+      drawBody(c,pose,model,kits[a.side],a.number,a.captain);
+      c.restore();
+    }
+    if(scene.choice&&scene.elapsed>.58&&scene.elapsed<1.52){
+      const t=(scene.elapsed-.58)/.94;
+      c.fillStyle='#ffe4a0';c.strokeStyle='#6b4922';c.lineWidth=1.5;
+      c.beginPath();c.ellipse(W*.5+scale*hand[0],H*.56+scale*(hand[1]-23*4*t*(1-t)),scale*1.3,
+        scale*(.24+Math.abs(Math.cos(t*16))),0,0,Math.PI*2);c.fill();c.stroke();
+    }
+  }
+  return (sample,view='auto',scene=null)=>{
     fit();
+    if(scene){
+      meetingShot(scene,sample);
+      canvas.dataset.official=scene.actors[0].signal??'MEETING';
+      canvas.dataset.action=scene.choice?'TOSS':'MEETING';
+      lastTime=null;
+      return;
+    }
     if(sample.dots.some(p=>p.absent))sample={...sample,dots:sample.dots.filter(p=>!p.absent)};
     const frame=report.frames[sample.index],event=frame.events[0];
     const prior=report.frames[sample.index-1]?.events[0];
@@ -458,17 +493,19 @@ export function bindPitch(root,report,playerName){
         const wave=(start,length)=>Math.sin(Math.PI*clamp((age-start)/length,0,1));
         const distance=Math.hypot(runner.x-sample.ball.x,runner.y-sample.ball.y);
         const ownTry=event.celebration&&event.teamId===report.teams[team].teamId;
-        const warned=event.type==='PENALTY_DECISION'&&prior?.ruling?.warning&&prior.teamId===report.teams[team].teamId;
+        const organiser=runner.captain||slot===10||slot===12;
+        const regroup=['RESTART','PENALTY_DECISION','STOPPAGE','SCORE'].includes(event.type);
         if(ownTry&&age>1&&(event.actorIds[0]===id||distance<8)){
           const scorer=event.actorIds[0]===id;
           gesture={kind:scorer&&event.celebration>1?'BOTH':'RAISE',amount:wave(1.18+(scorer?0:seed*.65),.85+event.celebration*.42)};
-        }else if(warned&&runner.captain){
-          gesture={kind:'CALL',amount:wave(.22,1.5)};
+        }else if(regroup&&organiser&&speed<2.2&&distance>4&&until>1&&age<4.5){
+          const start=runner.captain?.28:slot===10?1.45:2.62;
+          gesture={kind:'CALL',amount:wave(start,1.35)};
         }else if(offering&&target?.actorIds[1]===id&&until>.18){
           gesture={kind:'CALL',amount:Math.sin(Math.PI*clamp((.65-until)/.47,0,1))};
         }else if(event.reason==='KNOCK_ON'&&event.actorIds[0]===id){
           gesture={kind:'HEAD',amount:wave(.35,1.15)};
-        }else if(!frame.teamId&&speed<.24&&distance>6&&!offering&&until>2&&age>2){
+        }else if(regroup&&speed<.24&&distance>6&&!offering&&until>2&&age>2){
           // Short, infrequent gestures anchored to the same player's clock on rewind.
           const offset=model.idle;
           const local=(playing/1000+offset%23)%(13+offset%9);

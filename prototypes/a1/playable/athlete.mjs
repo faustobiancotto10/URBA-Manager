@@ -342,6 +342,11 @@ export function poseAt({gesture=null,heading,speed,stride,action,age,carrier,mod
       const up=['YELLOW','RED','TRY','FLAG_UP'].includes(signal);
       const a=point(lean+2,5,chest+(up?5:2));
       const b=point(lean+(up?2:signal==='PENALTY'?11:7),up?5:signal==='PENALTY'?4:9,chest+(up?11:signal==='PENALTY'?5:0));
+      // Keep the card outside the face, including a three-quarter view.
+      if(signal==='YELLOW'||signal==='RED'){
+        b[0]=Math.sign(forward||1)*8;
+        a[0]=b[0]*.78;
+      }
       elbow.splice(0,2,...a);hand.splice(0,2,...b);
     }
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});

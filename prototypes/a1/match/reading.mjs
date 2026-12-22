@@ -18,7 +18,8 @@ export function corridor(p,defence,sign,tick,start=p,flight=0){
     if(d.absent||d.offside||d.down>tick+9||d.checked>tick+9)continue;
     const delay=Math.max(0,(Math.max(d.down,d.checked)-tick)*.2);
     if(Math.abs(start.y-d.y)>36)continue;
-    for(let i=0;i<=Math.ceil(free/1.5);i++){
+    const strides=Math.ceil(free/1.5);
+    for(let i=0;i<=strides;i++){
       const dx=Math.min(free,i*1.5);
       const x=start.x+sign*dx;
       const time=(dx<run?(Math.sqrt(v*v+2*acc*dx)-v)/acc:build+(dx-run)/peak)+flight-delay;

@@ -29,7 +29,7 @@ for(let i=0;i<+(process.argv[2]??1);i++)for(const tactic of ['wide','territory',
       let j=start;while(j>0&&rows[j].length<=97)j--;
       const samples=rows.slice(start,t+15),offset=samples[0][0];
       examples[key]={period:e.period,teams:m.input.teams,frames:frames.slice(offset,samples.at(-1)[0]+6),
-        clip:{samples:samples.map(([n,...rest])=>[n-offset,...rest]),shirtNumbers:rows[j].slice(97),sampleMs:200},t:(t-start)*.2};
+        clip:{startMs:start*200,samples:samples.map(([n,...rest])=>[n-offset,...rest]),shirtNumbers:rows[j].slice(97),sampleMs:200},t:(t-start)*.2};
     }
   }
   console.log(i,tactic,r.score,totals);

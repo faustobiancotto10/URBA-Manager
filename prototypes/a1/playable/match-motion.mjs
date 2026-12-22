@@ -342,7 +342,9 @@ export function officiate(segments,frames,teams){
       if(i!==seen){
         seen=i;
         const call=e.type==='PENALTY_DECISION'?frames[i-1]?.events[0]:e;
-        if(e.type==='ADVANTAGE'){
+        if(e.type==='MARK'){
+          signal='FREE_KICK';expires=ms+1700;advantage=null;
+        }else if(e.type==='ADVANTAGE'){
           advantage=e.outcome==='PLAY'?e.kind:null;
           signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
         }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||['KNOCK_ON','FORWARD_PASS'].includes(e.reason)||e.type==='SCORE'){
@@ -404,7 +406,7 @@ export function motionAt(motion,seconds){
   };
   return {...a,official:a.official?between(a.official,b.official):null,
     assistants:a.assistants&&b.assistants?a.assistants.map((item,idx)=>between(item,b.assistants[idx])):null,
-    playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
+    playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:b.exchange&&t<1?a.ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
     dots:a.dots.map((dot,index)=>{
       if(!motion.step)return between(dot,b.dots[index]);
       const prior=previous.dots[index],end=b.dots[index],after=next.dots[index];
@@ -425,9 +427,12 @@ export function trackedMotion(clip){
   const samples=clip.samples.map((row,i)=>{
     if(row.length>97)shirts=row.slice(97);
     const [index,x,y,height,ruckX,ruckY,clockMs]=row;
-    return {index,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:clip.samples[0][6]+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+    const prev=clip.samples[i-1];
+    // Dead-ball replacement is a camera cut, never a 50 m interpolation.
+    const exchange=!!prev&&Math.hypot(x-prev[1],y-prev[2])>10&&row.some((v,j)=>j>=9&&j<97&&j%3===0&&v<0);
+    return {index,exchange,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:(clip.startMs??clip.samples[0][6])+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const [x,y,flags]=row.slice(7+3*i,10+3*i);
-      return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,active:!!(flags&4),
+      return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,captain:flags<0,active:!!(flags&4),
         fatigue:(flags>>20&15)?(flags>>20&15)/15-1/15:undefined,
         motionCode:flags>>24&63,recoil:!!(flags&1073741824),
         fend:flags&65536?1:flags&131072?-1:0,bump:!!(flags&262144),power:!!(flags&32768),counter:!!(flags&16384),absent:!!(flags&8192),reaction:flags&512?'FALL':flags&1024?'WRONG':flags&2048?'CLIP':flags&4096?'MISS':null,

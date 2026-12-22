@@ -58,3 +58,13 @@ En salidas se usa pelota de reposición en manos tras el vuelo muerto y se compa
 ## Gestión
 
 b32c08d incorporó sorteo, capitanía y tiempo extra. Para Primera con XV elegido, app y desk pasan los referentes seleccionados por ID con el lanzador, players/cycle los valida y career conserva el evento para la repetición. Los borradores viejos reciben 8 y 10 y se promociona al vice cuando sale el capitán. browser-check ahora prueba que elegir al vice intercambia los dos cargos. En Chromium 143 local se eligió San Cirano, se entrenó, se descansó, se designó al 10 capitán y al 12 lanzador, y se confirmó el partido con 30 activos, V13 y sin errores de página. No se implementó la reunión física del sorteo. La roja opcional no se anuncia como regla local verificada.
+
+## Visor y evidencia
+
+9222869 conectó la gestión. En la primera inspección descubrí que RESTART y KICK comparten tick y el visor buscaba sólo KICK para soltar la pelota. Se corrigió siguiendo el próximo RESTART. El corte por cambio de pelota elimina el barrido entre muestras. Las secuencias adjuntas son capturas locales de Chromium 143 con cámara automática, 6 imágenes/s y tamaño reducido. Usan diagnostics/duels.mjs 1 /tmp/clips.json 13 y el renderizador del juego. No prueban toda la variedad ni sustituyen ver partidos enteros.
+
+|[Salida tras penal convertido](xv/v13-SCORE_RESTART.webp)|[Apoyo en carrera](xv/v13-RUN_IN.webp)|[Intento de drop](xv/v13-DROP_GOAL.webp)|
+|---|---|---|
+|![Salida](xv/v13-SCORE_RESTART.webp)|![Try](xv/v13-RUN_IN.webp)|![Drop](xv/v13-DROP_GOAL.webp)|
+
+Se revisaron además REACH, WARNING y SHOT. La cámara lejana dificulta distinguir indicaciones. Pruebas de continuidad del corte y pose sin desplazar pies. Los gestos dependen de destinatario, estado, espera, aviso colectivo o try confirmado. No hay escena de charla ni reunión a mitad de cancha. Las reacciones sociales siguen siendo parciales.

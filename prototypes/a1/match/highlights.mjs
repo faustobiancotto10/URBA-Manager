@@ -186,7 +186,7 @@ export function continuousTrack(track,clips){
           samples.push(core);
         }
       }
-      return {period:half+1,fast,samples,shirtNumbers:samples[0].slice(97),
+      return {period:half+1,fast,samples,...(first*TICK_MS>rows[first][6]?{startMs:first*TICK_MS}:{}),shirtNumbers:samples[0].slice(97),
         sampleMs:step*TICK_MS,durationMs:(end-first)*TICK_MS};
     });
   });

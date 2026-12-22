@@ -78,3 +78,21 @@ test('V13 · partido entero con sorteo, capitán sustituido, pelota de reposici�
     }
   }
 });
+import {trackedMotion,motionAt} from './playable/match-motion.mjs';
+import {buildAthlete,poseAt} from './playable/athlete.mjs';
+test('V13 · el cambio de pelota corta y el vuelo se interpola fuera del reloj nominal',()=>{
+  const row=x=>[1,x,35,1,null,null,2400000,x,35,-2147483648];
+  const motion=trackedMotion({startMs:2405000,samples:[row(102),row(50),row(46)],shirtNumbers:[10],sampleMs:200});
+  assert.equal(motionAt(motion,.1).ball.x,102);
+  assert.equal(motionAt(motion,.3).ball.x,48);
+  assert.equal(motionAt(motion,.3).playMs,2405300);
+  assert.ok(motionAt(motion,.3).dots[0].captain);
+});
+test('V13 · la indicación del capitán cambia el brazo sin mover apoyos ni interferir con la posesión',()=>{
+  const args={model:buildAthlete('cap',10,2),heading:0,speed:0,stride:0,action:'RUN',age:.4,carrier:false};
+  const gesture={kind:'CALL',amount:1};
+  const a=poseAt(args),b=poseAt({...args,gesture});
+  assert.notDeepEqual(a.limbs[1].hand,b.limbs[1].hand);
+  assert.deepEqual(a.limbs.map(l=>l.toe),b.limbs.map(l=>l.toe));
+  assert.deepEqual(poseAt({...args,carrier:true}),poseAt({...args,carrier:true,gesture}));
+});

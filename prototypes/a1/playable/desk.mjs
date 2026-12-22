@@ -306,19 +306,20 @@ function academyPage(ctx) {
   const level=ctx.academyLevel;
   const {squads,lastIntake,program}=ctx.view.academyGroups[level];
   const letter=Object.hasOwn(squads,ctx.academySquad)?ctx.academySquad:'A';
-  const {players,next,results,table}=squads[letter];
+  const {players,next,results,table,fixtures}=squads[letter];
   const managed=level==='M19'&&letter==='A';
   const option=(id,name,selected)=>'<option value="'+esc(id)+'" '+(selected?'selected':'')+'>'+esc(name)+'</option>';
   const nextMatch=next?`<p>Fecha ${next.round} · ${next.home?'Local':'Visitante'} ante ${esc(teamName(ctx,next.opponent))}</p>
     <label for="academy-focus">Trabajo semanal</label><select id="academy-focus">${Object.entries(academyFocuses).map(([id,name])=>option(id,name,ctx.academyFocus===id)).join('')}</select>
-    <div class="actions">${btn(ctx,'Jugar fecha '+level,'academy-play',ctx.blocked?'disabled':'','primary')}</div>`
-    :'<p class="muted">'+(managed?'No hay un partido pendiente en esta fecha.':'El calendario de esta división avanza al cerrar cada fecha de Primera.')+'</p>';
+    <div class="actions">${btn(ctx,'Simular '+level+' A','academy-play',ctx.blocked?'disabled':'','primary')}</div>`
+    :'<p class="muted">'+(managed?'No hay un partido pendiente en esta fecha.':'Los partidos de esta división se simulan con la jornada.')+'</p>';
   const rows=players.map(p=>{
     let movement=!managed?'En formación':p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
     if(p.replacements.length)movement=`<form class="academy-promotion"><label>Lugar a liberar <select aria-label="Lugar para ${esc(playerName(p.playerId))}">${p.replacements.map((id,index)=>option(id,playerName(id),index===0)).join('')}</select></label>
       ${btn(ctx,'Subir a Primera','academy-promote',`data-player="${esc(p.playerId)}" ${ctx.blocked?'disabled':''}`,'subtle')}</form>`;
     const average=Math.round(mean(p.attributes)*10)/10;
-    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td><td>${average}/20</td><td>${movement}</td></tr>`;
+    if(p.injured)movement='Lesionado';
+    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${managed?`<td>${p.minutes}</td><td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/20</td><td>${movement}</td></tr>`;
   }).join('');
   const history=results.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Rival</th><th>Resultado</th><th>Foco</th></tr></thead><tbody>
     ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.score} – ${row.against}</td><td>${esc(academyFocuses[row.focus]??youthPaths[row.path]?.label??'Equilibrado')}</td></tr>`).join('')}</tbody></table></div>`
@@ -329,22 +330,34 @@ function academyPage(ctx) {
     :btn(ctx,'Incorporar jugador M15','academy-intake',ctx.blocked||status(ctx).finished?'disabled':'','subtle')}
     <span class="muted">El ingresante ocupa el puesto del jugador de menor nivel. La reputación y la escuela mejoran su nivel.</span></div>`:'';
   const groupName=level+' '+letter;
-  const leagueTable=`<div class="tablewrap"><table><thead><tr><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>Dif.</th><th>Pts</th></tr></thead><tbody>
-    ${table.map(row=>`<tr data-youth-team="${esc(row.teamId)}" class="${row.teamId===ctx.club?'my-row':''}"><td>${crest(row.teamId,'tiny')} ${esc(teamName(ctx,row.teamId))} ${letter}</td><td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td><td>${row.difference}</td><td><b>${row.points}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const leagueTable=`<div class="tablewrap"><table><thead><tr><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>PF</th><th>PC</th><th>Dif.</th><th>Bonus</th><th>Pts</th></tr></thead><tbody>
+    ${table.map(row=>`<tr data-youth-team="${esc(row.teamId)}" class="${row.teamId===ctx.club?'my-row':''}"><td>${crest(row.teamId,'tiny')} ${esc(teamName(ctx,row.teamId))} ${letter}</td><td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td><td>${row.pointsFor}</td><td>${row.pointsAgainst}</td><td>${row.difference}</td><td>${row.bonus}</td><td><b>${row.points}</b></td></tr>`).join('')}</tbody></table></div>`;
   const path=level==='M19'?'':section('Rumbo de '+level,`
     <div class="actions academy-tabs" aria-label="Rumbo formativo">${Object.entries(youthPaths).map(([id,item])=>
       btn(ctx,esc(item.label),'academy-path',`data-path="${id}" aria-pressed="${program===id}" ${ctx.blocked||program===id?'disabled':''}`,program===id?'primary':'subtle')).join('')}</div>
     <p id="academy-path-detail" class="muted">${esc(youthPaths[program].training)} Se aplica a todos los equipos de la categoría en las próximas fechas.</p>`);
-  return `<div class="section-tools academy-tabs" aria-label="Categorías juveniles">${ACADEMY_LEVELS.map(id=>
+  const tabs=`<div class="section-tools academy-tabs" aria-label="Categorías juveniles">${ACADEMY_LEVELS.map(id=>
     btn(ctx,id,'academy-level',`data-level="${id}" aria-pressed="${level===id}"`,level===id?'primary':'subtle')).join('')}</div>
     <div class="section-tools academy-tabs" aria-label="Equipos de ${level}">${Object.keys(squads).map(id=>
-      btn(ctx,'Equipo '+id,'academy-squad',`data-squad="${id}" aria-pressed="${letter===id}"`,letter===id?'primary':'subtle')).join('')}</div>
-    ${path}
-    ${ctx.view.mode==='TOP14'?formSummary(ctx.club,level,letter):''}
-    <div class="split">${section('Tabla · '+groupName,leagueTable+'<p class="muted">Competencia simulada de la demo. Cuatro puntos por triunfo y dos por empate.</p>')}
-      ${section('Fecha y resultados · '+groupName,nextMatch+history)}</div>
-    ${section('Plantel · '+groupName,`<p class="muted">Jugadores ficticios.${managed?' Desde M19 A se puede subir a Primera a partir de los 18 años y dos partidos.':''}</p>${intake}
-    <div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th><th>Nivel medio</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
+      btn(ctx,id,'academy-squad',`data-squad="${id}" aria-pressed="${letter===id}"`,letter===id?'primary':'subtle')).join('')}</div>`;
+  const upcoming=fixtures.find(f=>mine(f,ctx.club)&&f.homeScore===undefined);
+  const ownSchedule=fixtures.filter(f=>mine(f,ctx.club)).map(f=>`<tr><td>${f.round}</td><td>${date(f.localDate)}</td>
+    <td>${esc(teamName(ctx,opp(f,ctx.club)))}</td><td>${f.homeTeamId===ctx.club?'Local':'Visitante'}</td>
+    <td>${f.homeScore===undefined?'Pendiente':f.homeScore+' – '+f.awayScore}</td></tr>`).join('');
+  const last=results.at(-1);
+  const detail=last?.actions?`<details class="events"><summary>Ver tantos · Fecha ${last.round} · ${last.score} – ${last.against}</summary>
+    ${last.actions.map(a=>`<p><b>${a.minute}′</b> · ${a.own&&a.scorer?esc(playerName(a.scorer)):esc(teamName(ctx,a.own?ctx.club:last.opponent))} · ${a.points===3?'Penal':a.points===7?'Try convertido':'Try'}</p>`).join('')||'<p>Sin tantos</p>'}</details>`:'';
+  const playersTab=`<h2>Plantel · ${groupName}</h2>${intake}<div class="tablewrap" tabindex="0">
+    <table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th>${managed?'<th>Min</th><th>Tries</th><th>Pts</th><th>Fatiga</th>':''}<th>Nivel</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="muted">Juveniles ficticios. ${managed?'Para subir a Primera se necesitan 18 años y dos partidos en M19 A.':''}</p>`;
+  const schedule=`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Día</th><th>Rival</th><th>Sede</th><th>Local – Visita</th></tr></thead><tbody>${ownSchedule}</tbody></table></div>`;
+  const upcomingTitle=upcoming?'Próximo · F'+upcoming.round+' · '+date(upcoming.localDate):'Calendario completo';
+  const headline=next?nextMatch:(upcoming?`<p>vs. ${esc(teamName(ctx,opp(upcoming,ctx.club)))}</p>`:'')+nextMatch;
+  const summary=`<div class="two-up youth-summary"><div>${section('Tabla · '+groupName,leagueTable+'<small>4 por triunfo · 2 por empate'+(ctx.view.mode==='TOP14'?' · 1 por derrota hasta 7 puntos':'')+'</small>')}</div>
+    <div>${section(upcomingTitle,headline+detail+history)}</div></div>`;
+  return `<div class="academy-board"><div class="division-select">${tabs}${nav(ctx,'Primera','Competencias')}</div>
+    <section class="panel">${panes(ctx,'youth',[['Jornada',summary],['Plantel',playersTab],['Fixture',schedule],
+    ['Desarrollo',path+(ctx.view.mode==='TOP14'?formSummary(ctx.club,level,letter):'')+'<p>El nivel medio refleja los atributos de la camada.</p>']])}</section></div>`;
 }
 
 const ars=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',currencyDisplay:'code',maximumFractionDigits:0});
@@ -385,10 +398,16 @@ function financePage(ctx){
     ${[...f.ledger].reverse().map(row=>`<tr><td>${esc(row.month)}</td><td>${row.action==='MONTH'
       ?`Cierre mensual · cuotas ${money(row.dues)}, patrocinio ${money(row.sponsor)}, gastos ${money(row.costs)}`
       :esc(financeOptions[row.action].label)}</td><td>${money(row.amount)}</td><td>${money(row.balance)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hubo movimientos.</p>';
-  return `<div class="split">${section('Caja del club',`<div class="metrics">${label('Caja disponible',money(f.cash))}${label('Reputación',f.reputation+'/100')}${label('Flujo próximo mes',money(f.monthly.net))}</div>
-    <p class="muted">Presupuesto simulado del rugby amateur en pesos argentinos. Cuotas y patrocinio ${money(f.monthly.dues+f.monthly.sponsor)} · Gastos ${money(f.monthly.costs)}. Se contabilizan cuando cambia el mes de la carrera.</p>`)}
-    ${section('Formación',`<p>Escuela de rugby <b>${f.school?'Abierta':'Cerrada'}</b></p><p>Bonificación de nivel en los ingresos de M15 <b>+${f.intakeBonus}</b></p>${nav(ctx,'Ver Juveniles','Juveniles')}`)}</div>
-    ${section('Decisiones del club',choices||'<p class="muted">Sin decisiones disponibles este mes.</p>')}${section('Movimientos',ledger)}`;
+  const income=f.monthly.dues+f.monthly.sponsor,scale=Math.max(income,f.monthly.costs,1);
+  const bar=(name,value)=>`<div class="cash-line">${name} <b>${money(value)}</b><meter value="${value}" min="0" max="${scale}"></meter></div>`;
+  return `<div class="two-up treasury">${section('Caja del club',`<b class="balance">${money(f.cash)}</b>
+    <div class="metrics">${label('Reputación',f.reputation+'/100')}${label('Flujo próximo mes',signedMoney(f.monthly.net))}</div>
+    ${bar('Cuotas',f.monthly.dues)}${bar('Patrocinio',f.monthly.sponsor)}${bar('Gastos',f.monthly.costs)}
+    <small>Presupuesto mensual simulado en pesos argentinos</small>`)}
+    <section class="panel">${panes(ctx,'finance',[
+      ['Decisiones',choices||'<p class="muted">Sin decisiones disponibles este mes.</p>'],
+      ['Movimientos',ledger],['Formación',`<p>Escuela de rugby <b>${f.school?'Abierta':'Cerrada'}</b></p><p>Bonificación de nivel en los ingresos de M15 <b>+${f.intakeBonus}</b></p>${nav(ctx,'Ver Juveniles','Juveniles')}`]
+    ])}</section></div>`;
 }
 
 function badge(ctx,id){
@@ -581,7 +600,16 @@ function attendance(ctx,days) {
 function training(ctx) {
   const days=status(ctx).training;
   const squad=ctx.view.players.filter(p=>p.teamId===ctx.club);
-  return preparation(ctx)+`<div class="split">${section('Plan de entrenamiento',days.length?`<p class="muted">Planificá la sesión de ${esc(teamName(ctx,ctx.club))}. Los rivales organizan su propio entrenamiento y la asistencia respeta estudio y trabajo.</p>
+  const info=status(ctx),match=ctx.view.matchDays[info.round-1];
+  const week=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map((name,i)=>{
+    const day=match+i-5;
+    const session=days.includes(day);
+    const text=i===5?'Partido':session?'Práctica':i===1||i===3?'Cerrado':'Libre';
+    const body=`<b>${name}</b><span>${text}</span>`;
+    return session?btn(ctx,body,'session',`data-day="${day}" aria-pressed="${day===(days.includes(ctx.trainingDay)?ctx.trainingDay:days[0])}"`):
+      `<div class="${i===5?'match-day':''}">${body}</div>`;
+  }).join('');
+  return `<div class="planning"><div class="week">${week}</div><div class="two-up">${section('Plan de entrenamiento',days.length?`
    <div class="plan-grid">
      <div class="field"><label for="training-day">Próxima sesión</label><select id="training-day" ${ctx.busy?'disabled':''}>${days.map(d=>`<option value="${d}" ${d===ctx.trainingDay?'selected':''}>${d%7===1?'Martes':'Jueves'}</option>`).join('')}</select></div>
      <div class="field"><label for="training-focus">Enfoque</label><select id="training-focus" ${ctx.busy?'disabled':''}>${Object.entries(focusLabels).map(([id,name])=>`<option value="${id}" ${ctx.focus===id?'selected':''}>${name}</option>`).join('')}</select></div>
@@ -591,12 +619,12 @@ function training(ctx) {
        <div class="preset-chips">${[35,45,60,75].map(m=>btn(ctx,m+' min','train-preset',`data-minutes="${m}"`,Number(ctx.minutes)===m?'primary':'subtle')).join('')}</div>
      </div>
    </div>
-   <div class="actions">${btn(ctx,'Guardar entrenamiento','train',ctx.blocked?'disabled':'','primary')}${btn(ctx,'Dar descanso al club','skip-training',ctx.blocked?'disabled':'','subtle')}</div>
-   <p class="muted">Las cargas de cada práctica se reflejan en la fatiga y disponibilidad para el sábado.</p>`:'<p class="muted">Entrenamientos de esta fecha completados. Pasá a revisar el XV y el banco.</p>')}
+   <div class="actions">${btn(ctx,'Guardar sesión','train',ctx.blocked?'disabled':'','primary')}${btn(ctx,'Dar descanso','skip-training',ctx.blocked?'disabled':'','subtle')}</div>
+   <p class="muted">Las cargas de cada práctica se reflejan en la fatiga y disponibilidad para el sábado.</p>`:'<p class="muted">Entrenamientos de esta fecha completados. </p>'+nav(ctx,'Revisar XV y banco','Táctica'))}
    ${section('Asistencia prevista y carga',`<div id="training-attendance">${attendance(ctx,days)}</div><h3>Carga media del plantel</h3>`+Object.entries({CONTACT:'Contacto',RUNNING:'Carrera',MENTAL:'Mental'}).map(([id,name])=>{
      const average=squad.reduce((sum,p)=>sum+p.fatigue[id],0)/squad.length;
      return `<div class="attribute"><span>${name}</span><meter min="0" max="1" value="${average}"></meter><b>${pct(average)}</b></div>`;
-   }).join(''))}</div>`;
+   }).join(''))}</div></div>`;
 }
 
 function fixtureRow(ctx,f) {
@@ -610,10 +638,26 @@ function fixtureRow(ctx,f) {
 }
 
 function calendar(ctx) {
-  const info=status(ctx), fixtures=ctx.allDates?ctx.view.fixtures:info.current;
-  const toggle=btn(ctx,ctx.allDates?'Ver fecha actual':'Ver temporada completa','all-dates','','subtle');
-  return section(info.finished?'Temporada finalizada':'Fecha '+info.round,`<div class="section-tools">${toggle}<span class="muted">${ctx.allDates?'Calendario completo':'Fecha actual'}</span></div>${fixtures.map(f=>fixtureRow(ctx,f)).join('')}
-    ${!info.finished?`<div class="actions">${info.pending.some(f=>!mine(f,ctx.club))?btn(ctx,ctx.view.mode==='TOP14'?'Resolver los otros partidos':'Simular jornada rival','simulate-rival',ctx.blocked?'disabled':'','subtle'):''}${btn(ctx,'Cerrar fecha','close',ctx.blocked?'disabled':'','subtle')}</div>`:''}`);
+  const info=status(ctx),at=ctx.calendarRound??info.round;
+  const round=ctx.view.fixtures.filter(f=>f.round===at);
+  const fixtures=ctx.allDates?ctx.view.fixtures:round;
+  const toggle=btn(ctx,ctx.allDates?'Ver fecha':'Temporada','all-dates','','subtle');
+  const [year,month]=round[0].localDate.split('-').map(Number);
+  const first=new Date(Date.UTC(year,month-1,1));
+  const months=Array.from({length:new Date(Date.UTC(year,month,0)).getUTCDate()},(_,i)=>{
+    const date=new Date(Date.UTC(year,month-1,i+1)).toISOString().slice(0,10);
+    const f=ctx.view.fixtures.find(x=>x.localDate===date&&mine(x,ctx.club));
+    return f?btn(ctx,i+1,'round',`data-round="${f.round}" aria-pressed="${f.round===at}" title="Fecha ${f.round} · ${esc(teamName(ctx,opp(f,ctx.club)))}"`):`<span>${i+1}</span>`;
+  });
+  const steps=`<div class="month-head">${btn(ctx,'‹','round',`aria-label="Fecha anterior" data-round="${at-1}" ${at===1?'disabled':''}`)}
+    <h2>${first.toLocaleDateString('es-AR',{month:'long',year:'numeric',timeZone:'UTC'})}</h2>
+    ${btn(ctx,'›','round',`aria-label="Fecha siguiente" data-round="${at+1}" ${at===ctx.view.roundCount?'disabled':''}`)}</div>`;
+  const actions=!info.finished&&at===info.round?`<div class="actions">${info.pending.some(f=>!mine(f,ctx.club))?btn(ctx,'Simular rivales','simulate-rival',ctx.blocked?'disabled':'','subtle'):''}${btn(ctx,'Cerrar fecha','close',ctx.blocked?'disabled':'','subtle')}</div>`:info.finished?'':btn(ctx,'Fecha actual','round','data-round="'+info.round+'"');
+  return `<div class="two-up calendar-board"><section class="panel">${steps}
+    <div class="month">${[...'LMXJVSD'].map(d=>'<b>'+d+'</b>').join('')}${'<i></i>'.repeat((first.getUTCDay()+6)%7)}${months.join('')}</div>
+    ${nav(ctx,'Calendario juvenil '+icon('arrow'),'Juveniles')}</section>
+    <section class="panel agenda-detail"><div class="section-tools"><h2>${info.finished?'Temporada finalizada':'Fecha '+at}</h2>${toggle}</div>
+    <div class="fixture-list">${fixtures.map(f=>fixtureRow(ctx,f)).join('')}</div>${actions}</section></div>`;
 }
 
 function competition(ctx) {
@@ -621,9 +665,10 @@ function competition(ctx) {
   const format=top
     ?'Fase regular de 26 fechas. 4 puntos por ganar, 2 por empatar. La demo aplica los bonos de la referencia URBA 2026: victoria con tres tries de diferencia o derrota por hasta siete puntos. Desempate simplificado por diferencia de tantos.'
     :'Cuatro clubes ficticios, ida y vuelta. El ganador suma 4 puntos y el empate da 2 por equipo. Esta liga experimental no aplica bonus.';
-  return `<div class="split">${section('Tabla de posiciones',table(ctx))}
-    ${section('Formato de la liga',`<p>${format}</p>`+nav(ctx,'Ver calendario '+icon('arrow'),'Calendario'))}
-    ${section('Top 14 2027 · Fixture oficial',officialRound(ctx),'official-card')}</div>`;
+  return `<section class="panel competitions">${panes(ctx,'competition',[
+    ['Posiciones',table(ctx)],['Reglamento',`<p>${format}</p>`+nav(ctx,'Ver calendario '+icon('arrow'),'Calendario')+nav(ctx,'Tablas juveniles','Juveniles')],
+    ['Fixture oficial 2027',officialRound(ctx)]
+  ])}</section>`;
 }
 
 function officialRound(ctx) {

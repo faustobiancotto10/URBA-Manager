@@ -156,7 +156,7 @@ function message(text,tone='') {
   if(text&&tone==='ok'){
     feedbackTimer=setTimeout(()=>{
       if(!ctx.busy&&feedback.textContent===text){feedback.textContent='';delete feedback.dataset.tone;}
-    },6000);
+    },2200);
   }
 }
 
@@ -345,10 +345,12 @@ function stopReplay() {
 }
 
 function toTab(tab,focus=true) {
+  if(feedback.dataset.tone==='ok')message('');
   stopReplay();
   ctx.profile=null;
   ctx.report=null;
   ctx.tab=tab;
+  ctx.calendarRound=null;
   if(ctx.compact)ctx.menu=false;
   render(focus?'[aria-current="page"]':undefined);
   window.scrollTo(0,0);
@@ -849,7 +851,7 @@ app.addEventListener('change',event=>{
   if(input.id==='scout-position'){ctx.scoutPosition=input.value;render('#scout-position')}
   if(input.id==='scout-shortlist'){ctx.onlyShortlist=input.checked;render('#scout-shortlist')}
   if(input.id==='training-focus'){ctx.focus=input.value;updateAttendance()}
-  if(input.id==='training-day'){ctx.trainingDay=Number(input.value);updateAttendance()}
+  if(input.id==='training-day'){ctx.trainingDay=Number(input.value);render('#training-day')}
   if(['captain','vice'].includes(input.id)&&ctx.lineup){
     const alt=input.id==='captain'?'vice':'captain';
     if(input.value===ctx.lineup[alt])ctx.lineup[alt]=ctx.lineup[input.id];
@@ -972,6 +974,8 @@ app.addEventListener('click',async event=>{
     [ctx.lineup.bench[i],ctx.lineup.bench[j]]=[ctx.lineup.bench[j],ctx.lineup.bench[i]];
     saveDraft();render();return;
   }
+  if(action==='round'){ctx.calendarRound=Number(button.dataset.round);ctx.allDates=false;render();return}
+  if(action==='session'){ctx.trainingDay=Number(button.dataset.day);render('[data-day="'+ctx.trainingDay+'"]');return}
   if(action==='all-dates'){ctx.allDates=!ctx.allDates;render('[data-action="all-dates"]');return}
   if(action==='report'){await showReport(button.dataset.fixture);return}
   if(action==='report-back'){toTab(ctx.tab);return}

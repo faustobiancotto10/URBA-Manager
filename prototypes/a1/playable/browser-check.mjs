@@ -213,6 +213,10 @@ try {
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await a.go('Competencias');
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-team-row]')].every(r=>r.cells[2].textContent==='6')"));
+  await a.go('Juveniles');
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-squad]').length"),1);
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-academy-result]').length"),6);
+  assert.ok(await a.evaluate("[...document.querySelectorAll('[data-youth-team]')].every(r=>r.cells[1].textContent==='6')"));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });
  await check('Top 14 starts with real clubs, verifies a full match and simulates six rivals',async()=>{
@@ -282,6 +286,9 @@ try {
     ['rewind','replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
+  await t.click('[data-action="match-panel"][data-panel="stats"]');
+  assert.ok(await t.evaluate("document.querySelector('#live-stats').offsetHeight>0 && !document.querySelector('.sidebar').offsetHeight"));
+  await t.click('[data-action="match-panel"][data-panel="stats"]');
   await t.fill('#replay-speed','8');
   assert.equal(await t.evaluate("document.querySelector('#replay-speed').value"),'8');
   const position=await t.evaluate("document.querySelector('.match-canvas').dataset.ball");

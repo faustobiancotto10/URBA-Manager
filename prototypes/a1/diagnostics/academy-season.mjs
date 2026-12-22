@@ -59,6 +59,11 @@ for(const club of process.argv.length>2?process.argv.slice(2):['sic','san-cirano
   assert.equal(group.players.find(p=>p.playerId===promoted).appearances,2);
   assert.equal(group.players.reduce((n,p)=>n+p.points,0),group.results.reduce((n,r)=>n+r.score,0));
   assert.ok(group.players.every(p=>p.minutes===p.appearances*70));
+  assert.equal(group.players.reduce((sum,p)=>sum+p.minutes,0),26*15*70);
+  for(const result of group.results){
+    assert.equal(new Set(result.lineup).size,15);
+    if(result.round>2)assert.ok(!result.lineup.includes(promoted));
+  }
   console.log(JSON.stringify({club,checks,automatic:group.results.filter(r=>r.automatic).length,
     minutes:group.players.reduce((n,p)=>n+p.minutes,0),promoted,points:group.players.reduce((n,p)=>n+p.points,0),checksum:save.checksum}));
   await step('NEXT_SEASON',{});

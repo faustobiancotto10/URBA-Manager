@@ -312,14 +312,14 @@ function academyPage(ctx) {
   const nextMatch=next?`<p>Fecha ${next.round} · ${next.home?'Local':'Visitante'} ante ${esc(teamName(ctx,next.opponent))}</p>
     <label for="academy-focus">Trabajo semanal</label><select id="academy-focus">${Object.entries(academyFocuses).map(([id,name])=>option(id,name,ctx.academyFocus===id)).join('')}</select>
     <div class="actions">${btn(ctx,'Simular '+level+' A','academy-play',ctx.blocked?'disabled':'','primary')}</div>`
-    :'<p class="muted">'+(managed?'No hay un partido pendiente en esta fecha.':'Los partidos de esta división se simulan con la jornada.')+'</p>';
+    :'<p class="muted">'+(managed?'La M19 A se simula al jugar la fecha de Primera.':'Los partidos de esta división se simulan con la jornada.')+'</p>';
   const rows=players.map(p=>{
     let movement=!managed?'En formación':p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
     if(p.replacements.length)movement=`<form class="academy-promotion"><label>Lugar a liberar <select aria-label="Lugar para ${esc(playerName(p.playerId))}">${p.replacements.map((id,index)=>option(id,playerName(id),index===0)).join('')}</select></label>
       ${btn(ctx,'Subir a Primera','academy-promote',`data-player="${esc(p.playerId)}" ${ctx.blocked?'disabled':''}`,'subtle')}</form>`;
     const average=Math.round(mean(p.attributes)*10)/10;
-    if(p.injured)movement='Lesionado';
-    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${managed?`<td>${p.minutes}</td><td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/20</td><td>${movement}</td></tr>`;
+    if(p.injured&&!p.promoted)movement='Lesionado';
+    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${level==='M19'?`<td>${p.minutes}</td>`:''}${managed?`<td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/20</td><td>${movement}</td></tr>`;
   }).join('');
   const history=results.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Rival</th><th>Resultado</th><th>Foco</th></tr></thead><tbody>
     ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.score} – ${row.against}</td><td>${esc(academyFocuses[row.focus]??youthPaths[row.path]?.label??'Equilibrado')}</td></tr>`).join('')}</tbody></table></div>`
@@ -348,7 +348,7 @@ function academyPage(ctx) {
   const detail=last?.actions?`<details class="events"><summary>Ver tantos · Fecha ${last.round} · ${last.score} – ${last.against}</summary>
     ${last.actions.map(a=>`<p><b>${a.minute}′</b> · ${a.own&&a.scorer?esc(playerName(a.scorer)):esc(teamName(ctx,a.own?ctx.club:last.opponent))} · ${a.points===3?'Penal':a.points===7?'Try convertido':'Try'}</p>`).join('')||'<p>Sin tantos</p>'}</details>`:'';
   const playersTab=`<h2>Plantel · ${groupName}</h2>${intake}<div class="tablewrap" tabindex="0">
-    <table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th>${managed?'<th>Min</th><th>Tries</th><th>Pts</th><th>Fatiga</th>':''}<th>Nivel</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th>${level==='M19'?'<th>Min</th>':''}${managed?'<th>Tries</th><th>Pts</th><th>Fatiga</th>':''}<th>Nivel</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="muted">Juveniles ficticios. ${managed?'Para subir a Primera se necesitan 18 años y dos partidos en M19 A.':''}</p>`;
   const schedule=`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Día</th><th>Rival</th><th>Sede</th><th>Local – Visita</th></tr></thead><tbody>${ownSchedule}</tbody></table></div>`;
   const upcomingTitle=upcoming?'Próximo · F'+upcoming.round+' · '+date(upcoming.localDate):'Calendario completo';
@@ -461,6 +461,12 @@ function profileView(ctx,id) {
   const p=ctx.view.players.find(player=>player.playerId===id);
   if(!p)return roster(ctx);
   const person=documentedPlayers[id];
+  const games=ctx.view.appearances?.[id]??[];
+  const history=games.length?`<h3>Minutos por fecha</h3><div class="minutes-graph">${games.map(r=>
+    `<div title="${r.minutes} minutos"><meter min="0" max="80" value="${r.minutes}"></meter><small>F${r.round}</small></div>`).join('')}</div>
+    <div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Min.</th><th>Contactos</th><th>Acciones en carrera</th></tr></thead>
+    <tbody>${games.slice().reverse().map(r=>`<tr><td>${r.round}</td><td>${r.minutes}</td><td>${r.contacts}</td><td>${r.runs}</td></tr>`).join('')}</tbody></table></div>`:
+    '<p class="muted">Todavía no hay minutos en partidos con informe detallado.</p>';
   const mental={decisions:'Decisiones',vision:'Visión',flair:'Atrevimiento'};
   const physical={speed:'Velocidad',acceleration:'Aceleración',agility:'Agilidad',balance:'Equilibrio',stamina:'Resistencia'};
   const attributes=entries=>Object.entries(entries).map(([name,value])=>`<div class="attribute"><span>${esc(name)}</span><meter min="0" max="20" value="${value}">${value}</meter><b>${Math.round(value)}/20</b></div>`).join('');
@@ -477,6 +483,7 @@ function profileView(ctx,id) {
       ['Técnica',attributes(Object.fromEntries(Object.entries(p.attributes).map(([key,value])=>[attributeLabels[key],value])))],
       ['Físico',attributes(traits(physical))],
       ['Mental',attributes(traits(mental))],
+      ['Historial',history],
       ['Carga',Object.entries({CONTACT:'Contacto',RUNNING:'Carrera',MENTAL:'Mental'}).map(([key,name])=>`<p class="domain"><b>${name}</b><span>Condición ${pct(p.fitness[key])} · fatiga ${pct(p.fatigue[key])}</span></p>`).join('')]
     ])}</section></div>`;
 }

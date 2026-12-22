@@ -16,7 +16,7 @@ const requireThat=(condition,code)=>{if(!condition)throw Error(code)};
 export function academyName(id){
   const match=/^(.+-first)-m(15|16|17|19)-(\d{4})(?:-r(\d{2}))?(?:-([b-d]))?-p(\d{2})$/.exec(id);
   if(!match)return null;
-  const shift=Array.from(match[1]).reduce((count,letter)=>count+letter.charCodeAt(0),0)+Number(match[2])-19+(Number(match[4]??0)*3);
+  const shift=4*Math.max(0,Number(match[3])-2027)+Array.from(match[1]).reduce((count,letter)=>count+letter.charCodeAt(0),0)+Number(match[2])-19+(Number(match[4]??0)*3);
   const squad=(match[5]?.charCodeAt(0)??97)-97;
   const index=Number(match[6])-1;
   if(index<0||index>=firstNames.length)return null;
@@ -139,11 +139,25 @@ async function playM19(state,edition,teamId,fixture,focus,automatic){
   const {round,opponent,home}=fixture;
   const day=seasonDays(edition)[round-1];
   const group=structuredClone(academy(state,edition,teamId));
-  const squad=group.players.filter(p=>!graduated(group,p.playerId)&&(p.readyDay??0)<=day);
+  // Select exactly one fit player per position. An academy cover player
+  // keeps his identity and development after the original starter returns.
+  let replacements=0;
+  const squad=academyReservePlayers(state,edition,teamId,'M19').map(base=>{
+    const fit=group.players.find(p=>p.position===base.position&&!graduated(group,p.playerId)&&(p.readyDay??0)<=day);
+    if(fit){
+      if(fit.cover)replacements++;
+      return fit;
+    }
+    const code=String(round).padStart(2,'0');
+    const player={...base,playerId:base.playerId.replace(/-p([0-9]{2})$/,'-r'+code+'-p$1'),cover:true,
+      attributes:Object.fromEntries(Object.entries(base.attributes).map(([k,n])=>[k,Math.max(1,n-1)]))};
+    group.players.push(player);
+    replacements++;
+    return player;
+  });
   const visitors=academyReservePlayers(state,edition,opponent,'M19');
   const random=await deriveStream(state.seed,'xoshiro128ss-v1',state.universeId,'academy',teamId,edition.season===2027?String(round):edition.season+'-'+round,'m19-v2');
   const roll=()=>random()/4294967296;
-  const replacements=15-squad.length;
   const load=p=>Math.max(0,(p.fatigue??0)-Math.max(0,day-(p.lastPlayedDay??0))*.055);
   const average=(players,key)=>players.reduce((sum,p)=>sum+p.attributes[key]*(1-.2*load(p)),0)/Math.max(1,players.length);
   const actions=[];
@@ -182,7 +196,7 @@ async function playM19(state,edition,teamId,fixture,focus,automatic){
       player.attributes[key]=Math.min(18,Math.round((player.attributes[key]+gain)*100)/100);
     }
   }
-  group.results.push({...fixture,focus,automatic,replacements,score:us.score,against:them.score,
+  group.results.push({...fixture,focus,automatic,replacements,lineup:squad.map(p=>p.playerId),score:us.score,against:them.score,
     tries:us.tries,triesAgainst:them.tries,actions});
   group.results.sort((a,b)=>a.round-b.round);
   return {...state,academy:group};

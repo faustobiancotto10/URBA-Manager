@@ -377,13 +377,13 @@ async function selectFixture(fixtureId) {
       const ids=new Set([...draft.starters,...draft.bench]);
       if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
         ctx.lineup={...leadership(draft.starters,draft),fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
-        message('XV cargado.');
+        message('XV cargado.','ok');
         return;
       }
     }
     ctx.lineup={...leadership(starters,draft),fixtureId,starters,bench,minutes:{}};
     saveDraft();
-    message('XV sugerido listo para editar.');
+    message('XV sugerido listo para editar.','ok');
   });
 }
 

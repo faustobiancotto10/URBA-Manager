@@ -109,3 +109,17 @@ test('V13 · sin el infractor la cobertura efectiva impide inferir try probable'
   assert.ok(!probableTry(p,q,[q,player(99.6,30,-.5)],1,5));
   assert.ok(!probableTry({...p,y:.45},q,[q],1,5));
 });
+
+import {seniorProjection,seniorPriorWeight} from './players/rugby-profile.mjs';
+test('V13 · separar el antecedente del club de la mejora entrenada y de juveniles promovidos',()=>{
+  const p={origin:'SYNTHETIC_ADULT',attributes:{carry:14,defense:14,ruck:14,passing:13,kicking:15,goalKicking:18}};
+  const base=seniorProjection(p,2);
+  assert.equal(base.attributes.carry,12+2*seniorPriorWeight);
+  const trained=seniorProjection({...p,attributes:{...p.attributes,carry:15}},2);
+  assert.equal(trained.attributes.carry-base.attributes.carry,1);
+  assert.equal(p.attributes.carry,14);
+  assert.equal(seniorProjection(p,0),p);
+  const promoted={...p,origin:'ACADEMY_GRADUATE'};
+  assert.equal(seniorProjection(promoted,-2),promoted);
+  assert.equal(seniorProjection(p,-2).attributes.kicking,16-seniorPriorWeight);
+});

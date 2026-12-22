@@ -1,7 +1,7 @@
-import {rugbyProfile} from './rugby-profile.mjs';
+import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
 import {CONSOLIDATED,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
-import {validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
+import {TOP14_RATED,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
 import {confirmFixture,initialState} from '../integration/confirm.mjs';
 
@@ -284,8 +284,10 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const id=seniorId(x.playerId);
   if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
   const p=n.players[x.playerId],a=availability(n,p,n.day);
-  if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(p);
-  Object.assign(x,{snapshotRevision:rev,attributes:effective(p),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
+  const projected=manager?.phaseModel===CONSOLIDATED&&e.catalogVersion===TOP14_RATED?
+    seniorProjection(p,e.clubs.find(c=>c.teamId===p.teamId).strength):p;
+  if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected);
+  Object.assign(x,{snapshotRevision:rev,attributes:effective(projected),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }
  const v=validateSportSelection(m.input,m.pins);

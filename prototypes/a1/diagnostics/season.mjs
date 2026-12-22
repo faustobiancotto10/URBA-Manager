@@ -28,6 +28,11 @@ for(let i=first;i<count;i+=step){
       }
     }
     prior=e;add(t);
+    if(t==='TURNOVER')add('recovery_'+p.reason);
+    if(t==='TACKLE'&&p.tacklerIds.length>1)add('combined');
+    if(t==='RUCK'&&p.outcome==='FORMED')add('formed');
+    if(t==='PASS'||t==='LINE_BREAK'||t==='TACKLE'||t==='INFRINGEMENT'||t==='EVASION')
+      add((e.teamId===o.home?'home_':'away_')+t);
     if(t==='INFRINGEMENT'){
       add(p.reason);
       if(p.ruling?.warning)add('warning');
@@ -39,7 +44,7 @@ for(let i=first;i<count;i+=step){
     }
     if(t==='HIGH_BALL'&&kick){
       if(p.contenderId)add('contested');
-      if(p.aerial)add(p.aerial);
+      if(p.aerial)add(p.aerial==='CHARGE_DOWN'?'recoveredBlock':p.aerial);
       add(kick.kind+(kick.id===p.winnerId?'_self':kick.team===e.teamId?'_mate':'_rival'));
       kick=null;
     }

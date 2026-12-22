@@ -131,3 +131,19 @@ export const repertoire=Object.freeze({...moves,
   OUT_IN:{stars:3,label:'Afuera y adentro',turn:3.5,difficulty:1.6},
   STOP_GO:{stars:2,label:'Freno y arranque',turn:.2,difficulty:1.2}
 });
+
+// In the rated catalogue, ONE historical team estimate is copied to six
+// attributes, then used again for speed, balance, decision-making and stamina.
+// Shrink just this shared prior when projecting synthetic adults into V13.
+// Keep individual offsets, development, academy and saved ratings untouched.
+// Empirical modelling choice, not a URBA coefficient. See XV-V13-CIERRE.
+export const seniorPriorWeight=.28;
+export function seniorProjection(player,strength){
+  if(player.origin!=='SYNTHETIC_ADULT'||!strength)return player;
+  const attributes={...player.attributes};
+  for(const k of ['carry','defense','ruck','passing','goalKicking','kicking']){
+    const bias=k==='kicking'?Math.sign(strength):strength;
+    attributes[k]=limit(attributes[k]-bias*(1-seniorPriorWeight),1,20);
+  }
+  return {...player,attributes};
+}

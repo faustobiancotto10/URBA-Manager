@@ -1,4 +1,5 @@
 # Estado actual — 2026-12-21
+V13 · 3fea546 integra ecec9e5 y 906837b. Ensayo de calibración y pruebas en docs/XV-V13.md. Revisar las dos muestras de 100 y la cámara en Chromium.
 V13 · 22/12. Integrada la prueba de cobertura de ecec9e5. 906837b pasó CI. Repetir el lote final y auditar las diferencias entre planteles antes de publicar.
 **V13** · [Auditoría y seguimiento](docs/XV-V13.md). Base remota 03b220a del PR 36, publicado. No modificar la reproducción V12.
 PR 37 · fc75a37 completó 100 partidos. CI inicial detectó regresión en diagnóstico de modelos anteriores. Se corrigió y se inició otra muestra. Ver docs/XV-V13.md.

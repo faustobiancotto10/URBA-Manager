@@ -1,6 +1,7 @@
 // Run from prototypes/a1 with node --experimental-strip-types diagnostics/phase-audit.mjs 4 2
 import assert from 'node:assert/strict';
 import {makeEdition,matchInput,TOP14_RATED} from '../competition/catalog.mjs';
+import {seniorProjection} from '../players/rugby-profile.mjs';
 import {TACTICS} from '../career/career.mjs';
 import {simulateMatch} from '../match/engine.mjs';
 import {direction,progress} from '../match/spatial-laws.mjs';
@@ -9,6 +10,10 @@ const edition=makeEdition({mode:TOP14_RATED,universeId:'tactical-samples'});
 export function scenario(i,tactic,version){
   const fixture=edition.fixtures[i*2],m=matchInput(edition,fixture.fixtureId,(704+i).toString(16).padStart(32,'0'));
   m.input.phaseModel=m.pins.phaseModel='rugby-spatial-v'+version;
+  if(version===13)for(const snapshot of m.input.snapshots){
+    const club=edition.clubs.find(c=>c.teamId===snapshot.teamId);
+    snapshot.attributes=seniorProjection({...snapshot,origin:'SYNTHETIC_ADULT'},club.strength).attributes;
+  }
   m.input.penaltyPlan={teamId:fixture.homeTeamId,choice:'AUTO'};
   Object.assign(m.tactics[fixture.homeTeamId],TACTICS[tactic]);
   return m;

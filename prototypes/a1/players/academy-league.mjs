@@ -80,6 +80,7 @@ export function academyLeague(state,edition,teamId,level,group,top14){
   const division=top14?'TOP14':'CLASSIC';
   const teams=edition.clubs.map(club=>club.teamId);
   const days=seasonDays(edition);
+  const seed=edition.season===2027?state.seed:state.seed+'-'+edition.season;
   const program=pathOn(state,level,state.day);
   const squads=Object.fromEntries(academyLetters(teamId,level,division).map(letter=>{
     const enrolled=teams.filter(team=>academyLetters(team,level,division).includes(letter));
@@ -97,8 +98,8 @@ export function academyLeague(state,edition,teamId,level,group,top14){
         continue;
       }
       const path=level==='M19'?'BALANCED':pathOn(state,level,day);
-      const a=prior?(home===teamId?prior.score:prior.against):simulatedScore(state.seed,level,letter,round,home,true,home===teamId?path:'BALANCED');
-      const b=prior?(away===teamId?prior.score:prior.against):simulatedScore(state.seed,level,letter,round,away,false,away===teamId?path:'BALANCED');
+      const a=prior?(home===teamId?prior.score:prior.against):simulatedScore(seed,level,letter,round,home,true,home===teamId?path:'BALANCED');
+      const b=prior?(away===teamId?prior.score:prior.against):simulatedScore(seed,level,letter,round,away,false,away===teamId?path:'BALANCED');
       fixtures.push({...match,homeScore:a,awayScore:b});
       for(const [team,scored,conceded] of [[home,a,b],[away,b,a]]){
         const row=rows.get(team);

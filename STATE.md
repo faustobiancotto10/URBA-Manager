@@ -1,5 +1,6 @@
 # Estado actual — 2026-12-22
 En curso en `corcho/horizontal-m19` desde bb13174be42a (Pages, PR 38). [Diagnóstico y verificación](docs/HORIZONTAL-M19.md).
+La interfaz horizontal y el alta automática de M19 A ya están en la rama. Se comprobó con partidas de SIC, San Cirano y Newman y con un guardado de bb13174be42a en Chromium. Validación de nuevas ediciones y publicación pendientes.
 
 V13 · Sobre la publicación beb0d31, el visor protege los cambios al retroceder y al repetir una jugada. Pruebas y tiempos de seis partidos de San Cirano en [XV-V13](docs/XV-V13.md). Sin cambios en el cálculo del partido. Verificar Actions de la rama de repeticiones y el despliegue de Pages.
 

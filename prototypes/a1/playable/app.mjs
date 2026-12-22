@@ -60,7 +60,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -277,6 +277,7 @@ async function init(create,selected) {
     ctx.tactic=Object.hasOwn(tacticLabels,draft?.tactic)?draft.tactic:'balanced';
     ctx.penalty=Object.hasOwn(penaltyLabels,draft?.penalty)?draft.penalty:'AUTO';
     ctx.redCardMode=Object.hasOwn(redCardLabels,draft?.redCardMode)?draft.redCardMode:'PERMANENT';
+    ctx.panels={};
     ctx.academyFocus='SKILLS';
     ctx.academyLevel='M19';
     ctx.academySquad='A';
@@ -785,7 +786,14 @@ async function saveTraining(rest) {
 async function advance() {
   if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de continuar.');return}
   const info=status(ctx);
-  if(info.finished)return;
+  if(info.finished){
+    if(ctx.view.mode==='TOP14'&&ctx.view.season<2099&&window.confirm('¿Iniciar la temporada '+(ctx.view.season+1)+' con un calendario generado? La tabla y los resultados anteriores quedarán en el Centro de datos.')){
+      if(await execute(command('NEXT_SEASON',{}))){
+        ctx.lineup=null;ctx.trainingDay=0;ctx.allDates=false;ctx.panels={};toTab('Inicio');
+      }
+    }
+    return;
+  }
   if(info.training.length){
     if(ctx.tab==='Entrenamiento'&&!ctx.report)await saveTraining(false);
     else toTab('Entrenamiento');

@@ -27,7 +27,7 @@ function academy(state,edition,teamId,level='M19'){
   const existing=level==='M19'?state.academy:state.youthGroups?.[level];
   if(existing)return existing;
   const ceiling=Number(level.slice(1));
-  const seed=Number.parseInt(state.seed.slice(0,8),16)+(19-ceiling)*97;
+  const seed=Number.parseInt(state.seed.slice(0,8),16)+(19-ceiling)*97+Math.max(0,edition.season-2027)*17;
   const form=edition.catalogVersion===TOP14_RATED&&level==='M19'?Math.round(urbaRating(teamId,level)*.6):0;
   const players=Array.from({length:15},(_,index)=>{
     const position=index+1;
@@ -141,7 +141,7 @@ async function playM19(state,edition,teamId,fixture,focus,automatic){
   const group=structuredClone(academy(state,edition,teamId));
   const squad=group.players.filter(p=>!graduated(group,p.playerId)&&(p.readyDay??0)<=day);
   const visitors=academyReservePlayers(state,edition,opponent,'M19');
-  const random=await deriveStream(state.seed,'xoshiro128ss-v1',state.universeId,'academy',teamId,String(round),'m19-v2');
+  const random=await deriveStream(state.seed,'xoshiro128ss-v1',state.universeId,'academy',teamId,edition.season===2027?String(round):edition.season+'-'+round,'m19-v2');
   const roll=()=>random()/4294967296;
   const replacements=15-squad.length;
   const load=p=>Math.max(0,(p.fatigue??0)-Math.max(0,day-(p.lastPlayedDay??0))*.055);

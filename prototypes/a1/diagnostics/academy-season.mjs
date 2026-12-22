@@ -61,4 +61,21 @@ for(const club of process.argv.length>2?process.argv.slice(2):['sic','san-cirano
   assert.ok(group.players.every(p=>p.minutes===p.appearances*70));
   console.log(JSON.stringify({club,checks,automatic:group.results.filter(r=>r.automatic).length,
     minutes:group.players.reduce((n,p)=>n+p.minutes,0),promoted,points:group.players.reduce((n,p)=>n+p.points,0),checksum:save.checksum}));
+  await step('NEXT_SEASON',{});
+  const fresh=save.state.edition;
+  assert.equal(fresh.season,2028);
+  assert.equal(fresh.origin,'GENERATED');
+  assert.equal(save.state.cycle.academy.results.length,0);
+  assert.equal(save.state.cycle.history[0].m19.length,26);
+  assert.equal(save.state.cycle.history[0].results.length,182);
+  assert.ok(save.state.cycle.players[promoted]);
+  assert.equal(save.state.cycle.players[promoted].matchMs,0);
+  const first=fresh.fixtures.find(x=>x.round===1&&[x.homeTeamId,x.awayTeamId].includes(managedTeamId));
+  await step('PLAY',{fixtureId:first.fixtureId});
+  await step('RIVALS',{round:1});
+  await step('CLOSE_WEEK',{day:seasonDays(fresh)[0]+1,dispositions:[],clubManagement:true});
+  const loaded=await createVerifier()(JSON.parse(JSON.stringify(save)));
+  assert.equal(loaded.totals.results.length,7);
+  assert.equal(loaded.envelope.state.cycle.academy.results.length,1);
+  console.log(JSON.stringify({club,season:fresh.season,match:first.fixtureId,checksum:save.checksum}));
 }

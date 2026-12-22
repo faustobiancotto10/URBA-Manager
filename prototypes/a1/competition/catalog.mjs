@@ -23,9 +23,14 @@ function club(i,identity){
  return {clubId,teamId,name:identity?.name??'Club ficticio '+pad(i),origin:identity?'DOCUMENTED_CLUB':'SYNTHETIC',category:'ADULT_FIRST_XV',strength,players,tactics:{carryBias:.35+(i%5)*.075,width:.35+(i%4)*.1,defensivePressure:.35+(i%3)*.15,pace:.35+(i%5)*.075,kickBias:.35+(i%4)*.1}};
 }
 function makeTop14(options){
- const {universeId='urba-career',mode}=options;
- requireThat(id(universeId)&&Object.keys(options).every(k=>['mode','universeId'].includes(k)),'EDITION_INPUT');
- const editionId='top14-2027',stageId=editionId+'-regular';
+ const {universeId='urba-career',mode,season=2027}=options;
+ requireThat(id(universeId)&&Number.isInteger(season)&&season>=2027&&season<=2099&&Object.keys(options).every(k=>['mode','universeId','season'].includes(k)),'EDITION_INPUT');
+ // Reuse the spacing (including rest weekends) of the documented season.
+ const base=officialRounds[0].date;
+ const target=season+base.slice(4);
+ const shift=7*Math.round((Date.parse(target)-Date.parse(base))/604800000);
+ const origin=season===2027?'DOCUMENTED_FIXTURE':'GENERATED';
+ const editionId='top14-'+season,stageId=editionId+'-regular';
  const clubs=realClubs.map((source,index)=>{
   const teamId=realTeamId(index);
   const identity={clubId:teamId.slice(0,-6),name:source.name};
@@ -33,12 +38,12 @@ function makeTop14(options){
   return club(index+1,identity);
  });
  const fixtures=officialRounds.flatMap(date=>date.games.map(([home,away],index)=>({
-  universeId,editionId,stageId,round:date.round,localDate:date.date,timezone:'America/Argentina/Buenos_Aires',
+  universeId,editionId,stageId,round:date.round,localDate:days(date.date,shift),timezone:'America/Argentina/Buenos_Aires',
   fixtureId:stageId+'-r'+pad(date.round)+'-p'+pad(index+1),localTime:'15:30',scheduleRevision:1,resultRevision:1,
-  homeTeamId:clubs[home].teamId,awayTeamId:clubs[away].teamId,origin:'DOCUMENTED_FIXTURE'
+  homeTeamId:clubs[season%2?home:away].teamId,awayTeamId:clubs[season%2?away:home].teamId,origin
  })));
- return freeze({catalogVersion:mode,origin:'DOCUMENTED_FIXTURE',universeId,editionId,season:2027,clubCount:clubs.length,
-  startDate:officialRounds[0].date,stageId,roundCount:officialRounds.length,clubs,fixtures,byes:[]});
+ return freeze({catalogVersion:mode,origin,universeId,editionId,season,clubCount:clubs.length,
+  startDate:fixtures[0].localDate,stageId,roundCount:officialRounds.length,clubs,fixtures,byes:[]});
 }
 
 export function fixtureDay(edition,fixture){
@@ -46,7 +51,7 @@ export function fixtureDay(edition,fixture){
 }
 export function seasonDays(edition){
  if(!isTop14(edition))return Array.from({length:edition.roundCount},(_,index)=>index*7+5);
- return officialRounds.map(row=>fixtureDay(edition,{round:row.round,localDate:row.date}));
+ return officialRounds.map(row=>fixtureDay(edition,edition.fixtures[(row.round-1)*(edition.clubCount/2)]));
 }
 export function makeEdition(options={}){
  if(top14Mode(options.mode))return makeTop14(options);
@@ -74,7 +79,7 @@ export function makeEdition(options={}){
 }
 export function validateEdition(e){
  requireThat(e&&typeof e==='object','EDITION_INPUT');
- const expected=isTop14(e)?makeTop14({mode:e.catalogVersion,universeId:e.universeId}):makeEdition({universeId:e.universeId,editionId:e.editionId,season:e.season,clubCount:e.clubCount,startDate:e.startDate});
+ const expected=isTop14(e)?makeTop14({mode:e.catalogVersion,universeId:e.universeId,season:e.season}):makeEdition({universeId:e.universeId,editionId:e.editionId,season:e.season,clubCount:e.clubCount,startDate:e.startDate});
  requireThat(canonicalJSON(expected)===canonicalJSON(e),'CATALOG_MISMATCH');return expected;
 }
 export function matchInput(e,fixtureId,seed='00112233445566778899aabbccddeeff'){return buildMatch(validateEdition(e),fixtureId,seed)}

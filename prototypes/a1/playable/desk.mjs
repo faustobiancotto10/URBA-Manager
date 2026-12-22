@@ -143,7 +143,7 @@ export function shell(ctx) {
       ${btn(ctx,icon('bell'),'tab','data-tab="Bandeja" aria-label="Notificaciones"','utility')}
       ${btn(ctx,icon('settings'),'tab','data-tab="Configuración" aria-label="Configuración"','utility')}
       <div class="sim-date">${icon('calendar')}<div><b>${esc(date(view.simDate))}</b><span>${info.finished?'Cierre de temporada':'Fecha '+info.round+' de '+view.roundCount}</span></div></div>
-      ${btn(ctx,'Continuar '+icon('chev'),'advance',info.finished?'disabled':'','primary continue')}</div>
+      ${btn(ctx,(info.finished&&view.mode==='TOP14'?'Iniciar '+(view.season+1):'Continuar')+' '+icon('chev'),'advance',info.finished&&(view.mode!=='TOP14'||view.season>=2099)?'disabled':'','primary continue')}</div>
     </header><div class="workspace-body">
       <div class="page-heading"><div><span class="eyebrow">TEMPORADA ${esc(view.season)} · AUTOGUARDADO</span><h1>${esc(ctx.profile?'Perfil del jugador':ctx.report?'Centro de partido':ctx.tab==='Inicio'?'Vista general':ctx.tab)}</h1></div><span class="step-label">${esc(stepText)}</span></div>
       ${ctx.busy?'<div class="save-progress" role="progressbar" aria-label="Actualizando"></div>':ctx.pending?`<div class="recovery"><span>El último guardado quedó pendiente.</span>${btn(ctx,'Reintentar operación','retry','','primary')}${btn(ctx,'Actualizar','refresh','','subtle')}</div>`:''}
@@ -663,7 +663,7 @@ function calendar(ctx) {
 function competition(ctx) {
   const top=ctx.view.mode==='TOP14';
   const format=top
-    ?'Fase regular de 26 fechas. 4 puntos por ganar, 2 por empatar. La demo aplica los bonos de la referencia URBA 2026: victoria con tres tries de diferencia o derrota por hasta siete puntos. Desempate simplificado por diferencia de tantos.'
+    ?(ctx.view.season>2027?'Calendario generado a partir de 2027. ':'')+'Fase regular de 26 fechas. 4 puntos por ganar, 2 por empatar. La demo aplica los bonos de la referencia URBA 2026: victoria con tres tries de diferencia o derrota por hasta siete puntos. Desempate simplificado por diferencia de tantos.'
     :'Cuatro clubes ficticios, ida y vuelta. El ganador suma 4 puntos y el empate da 2 por equipo. Esta liga experimental no aplica bonus.';
   return `<section class="panel competitions">${panes(ctx,'competition',[
     ['Posiciones',table(ctx)],['Reglamento',`<p>${format}</p>`+nav(ctx,'Ver calendario '+icon('arrow'),'Calendario')+nav(ctx,'Tablas juveniles','Juveniles')],
@@ -751,9 +751,20 @@ function clubPage(ctx) {
 
 const statLabels={mauls:'Mauls',exits:'Salidas desde las 22',skills:'Amagues intentados',lineBreaks:'Quiebres de línea',fiftyTwentyTwos:'50:22',drops:'Drops convertidos',offloads:'Pases en el contacto',boxKicks:'Cajones',highBallsWon:'Pelotas aéreas ganadas',tacklesDominant:'Tackles dominantes',goalAttempts:'Patadas a los palos',defendersBeaten:'Defensores superados',tries:'Tries',penaltyGoals:'Penales a los palos',carries:'Acarreos',passes:'Pases',meters:'Metros de acarreo',kicks:'Patadas',tackles:'Tackles',turnoversWon:'Recuperaciones',scrumsWon:'Scrums ganados',lineoutsWon:'Lineouts ganados',possessionMs:'Posesión (min)'};
 function dataCentre(ctx) {
+  const archives=(ctx.view.history??[]).slice().reverse().map(year=>{
+    const fixtures=year.results.filter(r=>Object.hasOwn(r.score,ctx.club));
+    const games=fixtures.map(r=>{
+      const rival=Object.keys(r.score).find(t=>t!==ctx.club);
+      return `<p>${esc(teamName(ctx,rival))} · ${r.score[ctx.club]} – ${r.score[rival]}</p>`;
+    }).join('');
+    return `<details><summary>Temporada ${year.season}</summary>
+      <h3>Posiciones finales</h3>${year.table.map((t,i)=>`<p>${i+1} · ${esc(t.name)} · ${t.points} pts</p>`).join('')}
+      <h3>Primera · ${fixtures.length} PJ</h3>${games}
+      <h3>M19 A · ${year.m19.length} PJ</h3>${year.m19.map(r=>`<p>F${r.round} · ${esc(teamName(ctx,r.opponent))} · ${r.score} – ${r.against}</p>`).join('')}</details>`;
+  }).join('');
   const confirmed=ctx.view.fixtures.filter(f=>f.status==='COMPLETED');
   const allScores=ctx.view.results.flatMap(r=>Object.values(r.score));
-  return `<div class="split">${section('Temporada en números',`<div class="metrics">${label('Partidos jugados',confirmed.length)}${label('Puntos anotados',allScores.reduce((a,b)=>a+b,0))}${label('Puntos por partido',confirmed.length?(allScores.reduce((a,b)=>a+b,0)/confirmed.length).toFixed(1):'—')}</div>`)}
+  return `<div class="split">${section('Temporada en números',`<div class="metrics">${label('Partidos jugados',confirmed.length)}${label('Puntos anotados',allScores.reduce((a,b)=>a+b,0))}${label('Puntos por partido',confirmed.length?(allScores.reduce((a,b)=>a+b,0)/confirmed.length).toFixed(1):'—')}</div>${archives}`)}
     ${section('Informes de partido',confirmed.length?confirmed.slice().reverse().map(f=>fixtureRow(ctx,f)).join(''):'<p class="muted">Los informes aparecen al simular el primer encuentro.</p>')}</div>`;
 }
 

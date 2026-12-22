@@ -686,3 +686,72 @@ tr:hover{background-color:#1b3451}
 [data-page=Configuración] .settings-list{grid-template-columns:1fr 1fr;max-width:850px}
 [data-page=Configuración] .settings-list label{min-width:0;flex-wrap:wrap}
 [data-page=Configuración] .settings-list select{min-width:0;max-width:100%}
+
+/* Partido. El marcador y los mandos tienen sus propias bandas fuera de la cancha. */
+.shell.watching{display:block}
+.watching .sidebar,.watching .topbar{display:none}
+.watching .workspace{height:100%}
+.watching .workspace-body{padding:0}
+.watching .replay-layout{position:relative;display:block;height:100%;--scorebar:48px;--controls:52px}
+.match-menu{display:flex;align-items:center;gap:4px;padding-right:5px}
+.match-menu button,.more-replay summary{font-size:13px;min-height:35px;padding:6px 10px;white-space:nowrap}
+.match-menu [aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.match-menu .match-mode-bar{padding:0;margin:0;border:none;background:transparent;gap:5px;white-space:nowrap}
+.match-mode-bar.live span{color:#ff9d96}
+.replay-score small{display:none}
+.replay-score .on-ball{color:var(--mint)}
+.replay-score .on-ball:after{content:'';width:12px;height:7px;background:var(--mint);border-radius:50%;transform:rotate(-28deg);flex:none}
+.match-drawer{position:absolute;top:var(--scorebar);right:0;bottom:var(--controls);width:clamp(255px,31%,430px);overflow:auto;background:#08182b;z-index:2}
+.match-drawer>div,[data-panel=""] .match-drawer,.cinema .match-drawer,.cinema .match-menu{display:none}
+[data-panel=bench] [data-info=bench],[data-panel=stats] [data-info=stats],[data-panel=plan] [data-info=plan]{display:block}
+.match-drawer .panel{margin:0;border-radius:0}
+#live-stats p{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px}
+#live-stats b{color:var(--mint)}
+.more-replay{position:relative}
+.more-replay summary{list-style:none;display:grid;place-items:center;cursor:pointer;background:#18304b;border:1px solid #304665;border-radius:4px;font-weight:650}
+.more-replay>div{position:absolute;left:0;bottom:110%;padding:10px;width:min(270px,47vw);background:#0c1d36;border:1px solid #365677;box-shadow:0 12px 30px #03101baa;z-index:5}
+.more-replay select{margin-bottom:8px;width:100%;max-width:100%}
+body:not(.cinema) .replay-view{height:100%;margin:0;padding:0;border:0;border-radius:0;background:#0b1b30;display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:var(--scorebar) minmax(0,1fr) var(--controls);align-items:center;gap:0}
+body:not(.cinema) .replay-score{gap:7px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding:0 8px;min-width:0}
+body:not(.cinema) .replay-score>span{display:flex;align-items:center;min-width:0;justify-content:flex-start;white-space:nowrap}
+body:not(.cinema) .replay-score>span:first-child{flex-direction:row-reverse}
+body:not(.cinema) .replay-score>span>b{overflow:hidden;text-overflow:ellipsis}
+body:not(.cinema) .replay-score .real-crest{width:30px;height:32px}
+body:not(.cinema) .replay-score strong{font:700 26px/1 var(--display);white-space:nowrap;color:#fff}
+body:not(.cinema) .replay-caption{margin:0 8px;align-items:center;justify-content:flex-start;font-size:12px}
+#replay-clock{color:var(--mint);font:700 22px var(--display);font-variant-numeric:tabular-nums;min-width:46px}
+body:not(.cinema) .replay-pitch,body:not(.cinema) .replay-checkpoint{grid-column:1/-1;grid-row:2;height:100%;width:100%;aspect-ratio:auto;border:none;border-radius:0;margin:0}
+body:not(.cinema) .replay-layout:not([data-panel=""]) :is(.replay-pitch,.replay-checkpoint){width:calc(100% - clamp(255px,31%,430px))}
+body:not(.cinema) .replay-checkpoint{display:grid;place-items:center;text-align:center;background:linear-gradient(#092142aa,#04102cdb),url(./media/club.webp) center/cover;font:700 clamp(24px,4vw,66px) var(--display)}
+body:not(.cinema) .clip-controls{position:relative;grid-column:1/-1;grid-row:3;flex-wrap:nowrap;justify-content:center;gap:6px;z-index:3}
+body:not(.cinema) .clip-controls :is(button,select){font-size:13px;white-space:nowrap;min-height:37px;height:37px;padding:4px 10px}
+body:not(.cinema) .clip-controls .replay-speed{font-size:0;display:block}
+body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0;max-width:42%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#051733db;font-size:12px;line-height:1.2;min-height:0;margin:0;padding:3px 8px;pointer-events:none}
+.replay-action:empty{display:none}
+.cinema .replay-score>span>small{display:inline!important}
+.cinema .more-replay summary{min-height:38px}
+@media(max-width:1199px){
+  .watching .replay-layout{--scorebar:42px;--controls:46px}
+  .match-mode-bar>span,#replay-pace,#match-wind{display:none}
+  .match-menu button,.more-replay summary,body:not(.cinema) .clip-controls :is(button,select){padding:4px 7px;font-size:12px;min-height:34px;height:34px}
+  body:not(.cinema) .clip-controls{gap:4px}
+  body:not(.cinema) .replay-caption{margin:0 5px}
+  body:not(.cinema) .replay-score>span>b{display:none}
+  body:not(.cinema) .replay-score small{display:block;font:700 17px var(--display)}
+  #sanctions{font-size:11px;max-width:100px;overflow:auto;white-space:nowrap}
+  .replay-layout #replay-mode{width:108px}
+  .replay-layout #replay-speed{width:53px}
+}
+@media(max-width:770px){
+  .match-menu button,.more-replay summary,body:not(.cinema) .clip-controls :is(button,select){font-size:11px;padding:3px 5px}
+  .replay-layout #replay-mode{width:80px}
+  .replay-layout #replay-speed{width:43px}
+  body:not(.cinema) .clip-controls{gap:3px}
+  body:not(.cinema) .replay-score .real-crest{width:23px;height:26px}
+  body:not(.cinema) .replay-score small{font-size:14px}
+  body:not(.cinema) .replay-score strong{font-size:20px}
+  body:not(.cinema) .replay-score{padding:0 4px;gap:4px}
+  body:not(.cinema) .replay-caption{gap:3px}
+  #sanctions{max-width:62px}
+  .clip-controls:has([data-action=review-back]) #replay-mode{display:none}
+}

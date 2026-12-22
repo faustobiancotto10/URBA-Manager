@@ -2,7 +2,7 @@ import {openCareer} from '../career/career.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
-import {shell, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
+import {shell, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
@@ -86,7 +86,8 @@ function reveal(){
 function updateScreen(){
   const b=app.querySelector('[data-action=cinema]');
   if(!b)return;
-  b.textContent=cinema?'⛶ Salir':'⛶ Pantalla completa';
+  b.textContent=cinema?'⛶ Salir':'⛶';
+  b.setAttribute('aria-label',cinema?'Salir de pantalla completa':'Pantalla completa');
   b.setAttribute('aria-pressed',String(cinema));
   reveal();
 }
@@ -509,6 +510,15 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   }
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
+  const possession=report.frames[sample.index]?.teamId;
+  for(const side of app.querySelectorAll('[data-side]')){
+    side.classList.toggle('on-ball',side.dataset.side===possession);
+    side.setAttribute('aria-label',side.title+(side.dataset.side===possession?' en posesión':''));
+  }
+  if(report.sidePanel==='stats'){
+    const board=app.querySelector('#live-stats');
+    if(board)board.innerHTML=matchCounts(report,sample.index);
+  }
   const select=app.querySelector('#replay-jump');
   report.watched=Math.max(report.watched,sample.index);
   if(select){
@@ -543,7 +553,7 @@ function replayButton(){
   const report=ctx.report,button=app.querySelector('[data-action="replay-toggle"]');
   if(button)button.textContent=report.running?'Pausar':
     report.selected===report.endIndex?'Volver a ver':
-    report.selected===report.halfIndex?'Seguir al segundo tiempo':'Reproducir';
+    report.selected===report.halfIndex?'2º tiempo':'Reproducir';
 }
 
 function nextSegment(report,index){
@@ -716,7 +726,7 @@ async function applyLiveSub(benchIndex,minute) {
   const payload=buildMatchPayload(r.f,true);
   await task('Aplicando cambio en el banco',async()=>{
     const report=await game.previewMatch(ctx.view.universeId,payload);
-    const next=buildReportState(r.f,report,true,{live:true,payload});
+    const next=buildReportState(r.f,report,true,{live:true,payload,sidePanel:r.sidePanel});
     next.watched=Math.min(watched,next.frames.length-1);
     ctx.report=next;
     if(atHalf){
@@ -740,6 +750,7 @@ async function confirmLiveMatch() {
   const payload=r.payload;
   if(await execute(command('PLAY',payload))){
     await showReport(fixtureId,false);
+    if(ctx.report&&!ctx.report.live){setReplaySegment(ctx.report.endIndex);render()}
     message('Resultado oficial confirmado y guardado.','ok');
   }
 }
@@ -902,6 +913,14 @@ app.addEventListener('click',async event=>{
       else await enterFullscreen();
     }catch{message('Este navegador gestiona la pantalla completa.','warn')}
     render();return;
+  }
+  if(action==='match-panel'&&ctx.report){
+    const box=app.querySelector('.replay-layout');
+    const next=button.dataset.panel===box.dataset.panel?'':button.dataset.panel;
+    ctx.report.sidePanel=box.dataset.panel=next;
+    for(const item of box.querySelectorAll('[data-action="match-panel"]'))
+      item.setAttribute('aria-pressed',String(item.dataset.panel===next));
+    displayedCue=null;resizePitch();return;
   }
   if(action==='cinema'){await screenMode(!cinema);return;}
   if(action==='slot'||action==='remove-slot'){

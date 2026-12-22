@@ -817,25 +817,39 @@ export function liveBenchPanel(ctx,report,finished){
   `,'live-bench-card');
 }
 
+// Count only events already shown. The final report remains authoritative.
+export function matchCounts(report,index){
+  const sides=[report.f.homeTeamId,report.f.awayTeamId];
+  const values={CARRY:[0,0],PASS:[0,0],TACKLE:[0,0],KICK:[0,0],SUBSTITUTION:[0,0]};
+  for(let i=0;i<=index;i++){
+    const event=report.frames[i].events[0],side=sides.indexOf(event.teamId);
+    if(side!==-1&&Object.hasOwn(values,event.type))values[event.type][side]++;
+  }
+  return Object.entries({CARRY:'Acarreos',PASS:'Pases',TACKLE:'Tackles',KICK:'Patadas',SUBSTITUTION:'Cambios'}).map(([k,name])=>
+    `<p><b>${values[k][0]}</b>${name}<b>${values[k][1]}</b></p>`).join('');
+}
+
 function reportView(ctx) {
   const report=ctx.report,{f,stats,segment,motion,selected}=report;
   const finished=selected===report.endIndex;
   const cue=replayCue(report,motion?.samples[0].index??segment.frameIndex);
   const playLabel=report.running?'Pausar':finished?'Volver a ver':
-    segment.checkpoint?'Seguir al segundo tiempo':'Reproducir';
+    segment.checkpoint?'2º tiempo':'Reproducir';
   const modeBanner=report.live&&benchLocked(report)
     ?'<div class="match-mode-bar confirmed"><span>Repetición · Solo lectura</span></div>':report.live
-    ?`<div class="match-mode-bar live"><span>● EN VIVO · Partido interactivo (acta sin confirmar)</span>${btn(ctx,finished?'Confirmar resultado final '+icon('arrow'):'Confirmar acta ahora','confirm-live',ctx.blocked?'disabled':'','primary')}</div>`
-    :`<div class="match-mode-bar confirmed"><span>✓ Acta confirmada · Repetición de solo lectura${report.replaySource==='indexeddb'?' · Recuperada del almacenamiento local':''}</span></div>`;
+    ?`<div class="match-mode-bar live"><span>EN VIVO</span>${btn(ctx,finished?'Guardar resultado':'Confirmar acta','confirm-live',ctx.blocked?'disabled':'','primary')}</div>`
+    :`<div class="match-mode-bar confirmed"><span>Repetición · Acta confirmada${report.replaySource==='indexeddb'?' · Recuperada del almacenamiento local':''}</span></div>`;
   const controls=`<div class="clip-controls">
-    <label class="replay-speed">Vista <select id="replay-mode" ${report.review?"disabled":""}><option value="director" ${ctx.replayMode==='director'?'selected':''}>Automática</option><option value="full" ${ctx.replayMode==='full'?'selected':''}>Partido completo</option><option value="highlights" ${ctx.replayMode==='highlights'?'selected':''}>Destacados</option><option value="quick">Resultado directo</option></select></label>
-    <label class="replay-speed">Ritmo <select id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
+    <label class="replay-speed">Vista <select aria-label="Vista" id="replay-mode" ${report.review?"disabled":""}><option value="director" ${ctx.replayMode==='director'?'selected':''}>Automática</option><option value="full" ${ctx.replayMode==='full'?'selected':''}>Partido completo</option><option value="highlights" ${ctx.replayMode==='highlights'?'selected':''}>Destacados</option><option value="quick">Resultado directo</option></select></label>
+    <label class="replay-speed">Ritmo <select aria-label="Ritmo" id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
+    <details class="more-replay"><summary aria-label="Cámara y repeticiones">Cámara</summary><div>
     <label class="replay-speed">Cámara <select id="replay-camera"><option value="auto" ${ctx.replayCamera==='auto'?'selected':''}>Jugada</option><option value="close" ${ctx.replayCamera==='close'?'selected':''}>Cercana</option><option value="full" ${ctx.replayCamera==='full'?'selected':''}>Cancha entera</option></select></label>
-    ${report.segments?'<label class="replay-speed">Repetir <select id="replay-jump"><option value="">Elegí una jugada</option>'+report.moments.map((m,i)=>m.index<=report.watched?'<option value="'+i+'">'+esc(m.title+(m.team?' · '+teamName(ctx,m.team):''))+'</option>':'').join('')+'</select></label>'+btn(ctx,'↶ 10 s','rewind')+(report.review?btn(ctx,'Volver al partido','review-back','','primary'):''):''}
+    ${report.segments?'<label class="replay-speed">Repetir <select id="replay-jump"><option value="">Elegí una jugada</option>'+report.moments.map((m,i)=>m.index<=report.watched?'<option value="'+i+'">'+esc(m.title+(m.team?' · '+teamName(ctx,m.team):''))+'</option>':'').join('')+'</select></label>'+btn(ctx,'↶ 10 s','rewind'):''}</div></details>
+    ${report.review?btn(ctx,'Volver al partido','review-back','','primary'):''}
     ${btn(ctx,playLabel,'replay-toggle','','primary')}
     ${btn(ctx,'⛶ Pantalla completa','cinema','aria-pressed="false"','cinema-toggle')}
-    ${btn(ctx,'Ir al entretiempo','replay-half',segment.period>1||segment.checkpoint?'disabled':'','subtle')}
-    ${btn(ctx,'Ir al final','replay-end',finished?'disabled':'','subtle')}
+    ${btn(ctx,'Entretiempo','replay-half',segment.period>1||segment.checkpoint?'disabled':'','subtle')}
+    ${btn(ctx,'Final','replay-end',finished?'disabled':'','subtle')}
     ${btn(ctx,'Volver','report-back','','subtle')}
     </div>`;
   const changes=report.frames.slice(0,report.seen+1).filter(f=>f.events[0].type==='SUBSTITUTION');
@@ -845,16 +859,30 @@ function reportView(ctx) {
   }).join('')):'';
   const statsPanel=finished?section('Estadísticas finales',`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
     ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`):'';
-  return `<div class="replay-layout"><section class="panel replay-view">${modeBanner}<header class="replay-score">
-    <span>${crest(f.homeTeamId)} ${esc(teamName(ctx,f.homeTeamId))}</span>
+  const panel=report.sidePanel??(finished?'stats':'');
+  const command=(id,text)=>btn(ctx,text,'match-panel',`data-panel="${id}" aria-pressed="${panel===id}"`);
+  const side=id=>`<span data-side="${esc(id)}" title="${esc(teamName(ctx,id))}">${crest(id)} <b>${esc(teamName(ctx,id))}</b><small>${esc(clubMedia[id]?.short??teamName(ctx,id).slice(0,6))}</small></span>`;
+  const tactic=tacticLabels[report.tactic??report.payload?.tactic]??tacticLabels.balanced;
+  const team=report.teams?.find(t=>t.teamId===ctx.club);
+  const plan=section('Plan · '+esc(tactic[0]),`<p>${esc(tactic[1])}</p>
+    ${team?.starters?.map((p,i)=>`<p><b>${i+1}</b> · ${esc(playerName(p.playerId??p))}</p>`).join('')??''}`);
+  return `<div class="replay-layout" data-panel="${panel??''}"><section class="panel replay-view">
+    <header class="replay-score">
+    ${side(f.homeTeamId)}
     <strong id="replay-score">${cue.score[f.homeTeamId]} : ${cue.score[f.awayTeamId]}</strong>
-    <span>${crest(f.awayTeamId)} ${esc(teamName(ctx,f.awayTeamId))}</span></header>
-    <div class="replay-caption"><b id="replay-clock">${cue.clock}</b><b id="sanctions"></b><span id="match-wind"></span><span id="replay-pace">${segment.fast?'Cámara rápida':''}</span></div>
+    ${side(f.awayTeamId)}</header>
+    <div class="replay-caption"><b id="replay-clock">${cue.clock}</b><small>${segment.period}T</small><b id="sanctions"></b><span id="match-wind"></span><span id="replay-pace">${segment.fast?'Cámara rápida':''}</span></div>
+    <div class="match-menu">${command('stats','Datos')}${command('plan','Plan')}${report.live?command('bench','Cambios'):''}${modeBanner}</div>
     ${motion?`<div class="replay-pitch" aria-label="Cancha táctica">${pitchMarkup(report)}
       <div id="replay-try" class="replay-try" role="status" hidden></div></div>
       <b id="phase-title" class="replay-action">${segment.fast||cue.title==='Try'?'':esc(cue.title)}</b>`
       :`<p class="replay-checkpoint"${finished?' id="final-score"':''}>${finished?'Final '+cue.score[f.homeTeamId]+' : '+cue.score[f.awayTeamId]:segment.checkpoint}</p>`}
-    ${controls}</section>${liveBenchPanel(ctx,report,finished)}${statsPanel}${replacements}</div>`;
+    ${controls}</section>
+    <div class="match-drawer">
+      <div data-info="bench">${liveBenchPanel(ctx,report,finished)}</div>
+      <div data-info="stats">${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${replacements}</div>
+      <div data-info="plan">${plan}</div>
+    </div></div>`;
 }
 function statValue(n,key) {
   return key==='possessionMs'?((n??0)/60000).toFixed(1):Math.round((n??0)*10)/10;

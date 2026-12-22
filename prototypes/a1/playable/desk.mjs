@@ -302,6 +302,33 @@ function formSummary(teamId,level,letter='A'){
     <div class="tablewrap"><table><thead><tr><th>Fuente URBA</th><th>Pos. zona</th><th>PJ</th><th>PG</th><th>PE</th></tr></thead><tbody>${history}</tbody></table></div></details>`;
 }
 
+// Read-only playback of the scoring log. Never simulate a second match on review.
+function academyReview(ctx,results){
+  const games=results.filter(r=>r.actions);
+  if(!games.length)return '';
+  const game=games.find(r=>r.round===ctx.reviewRound)??games.at(-1);
+  let us=0,them=0;
+  const log=game.actions.map(a=>{
+    if(a.own)us+=a.points;else them+=a.points;
+    const scorer=a.scorer?playerName(a.scorer):teamName(ctx,a.own?ctx.club:game.opponent);
+    const event=a.points===3?'Penal':a.points===7?'Try convertido':'Try';
+    return `<li data-minute="${a.minute}" data-score="${us} – ${them}" class="${a.own?'ours':''}">
+      <b>${a.minute}′</b><span>${esc(scorer)}<small>${event}${a.points===7&&a.kicker?' · '+esc(playerName(a.kicker)):''}</small></span><strong>${us} – ${them}</strong></li>`;
+  }).join('');
+  const side=id=>`<div>${crest(id)}<b>${esc(clubMedia[id]?.short??teamName(ctx,id))}</b></div>`;
+  return `<div class="youth-review">
+    <div class="youth-console">
+      <select id="review-round" aria-label="Partido de M19 A">${[...games].reverse().map(r=>
+        `<option value="${r.round}" ${r===game?'selected':''}>F${r.round} · ${esc(teamName(ctx,r.opponent))} · ${r.home?'Local':'Visita'}</option>`).join('')}</select>
+      <div class="youth-score">${side(ctx.club)}<strong id="youth-score">${game.score} – ${game.against}</strong>${side(game.opponent)}</div>
+      <div class="youth-time"><output id="review-clock">70′</output><input id="review-minute" aria-label="Minuto" type="range" min="0" max="70" value="70">
+        ${btn(ctx,'Repetir','review-play','','primary')}</div>
+    </div>
+    <div class="youth-log"><ol>${log}</ol><p class="muted" ${log?'hidden':''}>Sin tantos hasta el momento</p>
+      <details><summary>XV · ${esc(teamName(ctx,ctx.club))}</summary>${game.lineup.map((id,i)=>`<div>${i+1} · ${esc(playerName(id))}</div>`).join('')}</details></div>
+  </div>`;
+}
+
 function academyPage(ctx) {
   const level=ctx.academyLevel;
   const {squads,lastIntake,program}=ctx.view.academyGroups[level];
@@ -312,7 +339,7 @@ function academyPage(ctx) {
   const nextMatch=next?`<p>Fecha ${next.round} · ${next.home?'Local':'Visitante'} ante ${esc(teamName(ctx,next.opponent))}</p>
     <label for="academy-focus">Trabajo semanal</label><select id="academy-focus">${Object.entries(academyFocuses).map(([id,name])=>option(id,name,ctx.academyFocus===id)).join('')}</select>
     <div class="actions">${btn(ctx,'Simular '+level+' A','academy-play',ctx.blocked?'disabled':'','primary')}</div>`
-    :'<p class="muted">'+(managed?'La M19 A se simula al jugar la fecha de Primera.':'Los partidos de esta división se simulan con la jornada.')+'</p>';
+    :'<p class="muted">'+(managed?(results.length?'Resultado guardado.':'La M19 A se simula al avanzar la fecha.'):'Los partidos de esta división se simulan con la jornada.')+'</p>';
   const rows=players.map(p=>{
     let movement=!managed?'En formación':p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
     if(p.replacements.length)movement=`<form class="academy-promotion"><label>Lugar a liberar <select aria-label="Lugar para ${esc(playerName(p.playerId))}">${p.replacements.map((id,index)=>option(id,playerName(id),index===0)).join('')}</select></label>
@@ -322,7 +349,7 @@ function academyPage(ctx) {
     return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${level==='M19'?`<td>${p.minutes}</td>`:''}${managed?`<td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/20</td><td>${movement}</td></tr>`;
   }).join('');
   const history=results.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Rival</th><th>Resultado</th><th>Foco</th></tr></thead><tbody>
-    ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.score} – ${row.against}</td><td>${esc(academyFocuses[row.focus]??youthPaths[row.path]?.label??'Equilibrado')}</td></tr>`).join('')}</tbody></table></div>`
+    ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.actions?btn(ctx,row.score+' – '+row.against,'review-game',`data-round="${row.round}" aria-label="Ver fecha ${row.round} · ${row.score} – ${row.against}"`,'text-button'):row.score+' – '+row.against}</td><td>${esc(academyFocuses[row.focus]??youthPaths[row.path]?.label??'Equilibrado')}</td></tr>`).join('')}</tbody></table></div>`
     :'<p class="muted">Todavía no se jugaron partidos en esta división.</p>';
   const finance=ctx.view.finances;
   const intake=level==='M15'&&letter==='A'?`<div class="actions">${lastIntake?.month===finance.month
@@ -345,8 +372,9 @@ function academyPage(ctx) {
     <td>${esc(teamName(ctx,opp(f,ctx.club)))}</td><td>${f.homeTeamId===ctx.club?'Local':'Visitante'}</td>
     <td>${f.homeScore===undefined?'Pendiente':f.homeScore+' – '+f.awayScore}</td></tr>`).join('');
   const last=results.at(-1);
-  const detail=last?.actions?`<details class="events"><summary>Ver tantos · Fecha ${last.round} · ${last.score} – ${last.against}</summary>
-    ${last.actions.map(a=>`<p><b>${a.minute}′</b> · ${a.own&&a.scorer?esc(playerName(a.scorer)):esc(teamName(ctx,a.own?ctx.club:last.opponent))} · ${a.points===3?'Penal':a.points===7?'Try convertido':'Try'}</p>`).join('')||'<p>Sin tantos</p>'}</details>`:'';
+  const review=managed?academyReview(ctx,results):'';
+  const detail=last?.actions?`<div class="youth-recent"><small>${last.automatic?'Automático':'Manual'} · F${last.round}</small>
+    ${btn(ctx,'Ver partido · '+last.score+' – '+last.against,'review-game',`data-round="${last.round}"`,'text-button')}</div>`:'';
   const playersTab=`<h2>Plantel · ${groupName}</h2>${intake}<div class="tablewrap" tabindex="0">
     <table><thead><tr><th>Jugador</th><th>Posición</th><th>Edad</th><th>PJ</th>${level==='M19'?'<th>Min</th>':''}${managed?'<th>Tries</th><th>Pts</th><th>Fatiga</th>':''}<th>Nivel</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="muted">Juveniles ficticios. ${managed?'Para subir a Primera se necesitan 18 años y dos partidos en M19 A.':''}</p>`;
@@ -354,10 +382,10 @@ function academyPage(ctx) {
   const upcomingTitle=upcoming?'Próximo · F'+upcoming.round+' · '+date(upcoming.localDate):'Calendario completo';
   const headline=next?nextMatch:(upcoming?`<p>vs. ${esc(teamName(ctx,opp(upcoming,ctx.club)))}</p>`:'')+nextMatch;
   const summary=`<div class="two-up youth-summary"><div>${section('Tabla · '+groupName,leagueTable+'<small>4 por triunfo · 2 por empate'+(ctx.view.mode==='TOP14'?' · 1 por derrota hasta 7 puntos':'')+'</small>')}</div>
-    <div>${section(upcomingTitle,headline+detail+history)}</div></div>`;
+    <div>${section(upcomingTitle,detail+headline+history)}</div></div>`;
   return `<div class="academy-board"><div class="division-select">${tabs}${nav(ctx,'Primera','Competencias')}</div>
     <section class="panel">${panes(ctx,'youth',[['Jornada',summary],['Plantel',playersTab],['Fixture',schedule],
-    ['Desarrollo',path+(ctx.view.mode==='TOP14'?formSummary(ctx.club,level,letter):'')+'<p>El nivel medio refleja los atributos de la camada.</p>']])}</section></div>`;
+    ['Desarrollo',path+(ctx.view.mode==='TOP14'?formSummary(ctx.club,level,letter):'')+'<p>El nivel medio refleja los atributos de la camada.</p>'],...(review?[['Partido',review]]:[])])}</section></div>`;
 }
 
 const ars=new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',currencyDisplay:'code',maximumFractionDigits:0});
@@ -416,7 +444,7 @@ function badge(ctx,id){
 }
 // Panels share their content with the keyboard and touch flows. Keep one form per action.
 function panes(ctx,key,entries){
-  const current=ctx.panels?.[key]??0;
+  const current=entries[ctx.panels?.[key]]?ctx.panels[key]:0;
   return `<div class="panes"><div class="pane-switch">${entries.map(([name],i)=>
     btn(ctx,name,'pane',`data-group="${key}" data-index="${i}" aria-pressed="${i===current}"`)).join('')}</div>
     ${entries.map(([,content],i)=>`<div class="pane-body" ${i===current?'':'hidden'}>${content}</div>`).join('')}</div>`;

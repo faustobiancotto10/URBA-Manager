@@ -764,3 +764,31 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
   .notice small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .dossier .pane-switch button{padding-inline:1px;font-size:13px}
 }
+
+/* M19 A · marcador y acta en paralelo */
+.youth-summary .tablewrap{overflow:auto}
+.youth-recent,.youth-time,.youth-score,.youth-log li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.youth-recent{border-block:1px solid #284563;margin-bottom:6px}
+.youth-recent small,.youth-time output,.youth-log .ours b{color:var(--mint)}
+.youth-review{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);height:100%;min-height:150px}
+.youth-console,.youth-log{background:#09182e;border:1px solid #263e5f;padding:8px;min-width:0;overflow:auto}
+.youth-console{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.youth-console select{width:100%;flex-shrink:0}
+.youth-score{flex:1;text-align:center;font:700 15px var(--display)}
+.youth-score>div{flex:1;display:grid;justify-items:center;line-height:1}
+.youth-score strong{font-size:clamp(28px,4vw,56px);white-space:nowrap}
+.youth-time input{min-width:0;flex:1;padding:0;accent-color:var(--mint);height:36px}
+.youth-time output,.youth-log strong{font:700 18px var(--display);white-space:nowrap}
+.youth-log{position:relative}
+.youth-log ol{margin:0;padding:0}
+.youth-log li{border-bottom:1px solid var(--line);padding:6px}
+.youth-log li b{color:var(--blue);min-width:28px}
+.youth-log li span{flex:1;font-weight:600}
+.youth-log small{display:block;color:var(--muted);font-weight:400}
+.youth-log details{margin-top:6px}
+@media(max-height:480px){
+  .youth-score .real-crest,.youth-score .crest{width:26px;height:26px}
+  .youth-review{min-height:148px}
+  .youth-console{padding:4px 7px}
+  .youth-log li{font-size:13px}
+}

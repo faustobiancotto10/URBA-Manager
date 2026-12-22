@@ -220,6 +220,19 @@ try {
   await a.go('Juveniles');
   assert.equal(await a.evaluate("document.querySelectorAll('[data-squad]').length"),1);
   assert.equal(await a.evaluate("document.querySelectorAll('[data-academy-result]').length"),6);
+  // The classic career used only senior commands. Its six youth games must
+  // survive a cold load, and watching an old score must leave the table intact.
+  const final=await text(a,'[data-academy-result] [data-round="1"]');
+  assert.match(final,/^\d+ – \d+$/);
+  await a.action('review-game');
+  await a.fill('#review-round','1');
+  assert.equal(await a.evaluate("document.querySelectorAll('.youth-log details div').length"),15);
+  for(const [minute,score] of [[0,'0 – 0'],[70,final]]){
+    await a.evaluate("(()=>{const m=document.querySelector('#review-minute');m.value="+minute+";m.dispatchEvent(new Event('input',{bubbles:true}))})()");
+    assert.equal(await text(a,'#youth-score'),score);
+  }
+  await a.click('[data-group="youth"][data-index="0"]');
+  assert.equal(await a.evaluate("document.querySelectorAll('[data-academy-result]').length"),6);
   assert.ok(await a.evaluate("[...document.querySelectorAll('[data-youth-team]')].every(r=>r.cells[1].textContent==='6')"));
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  });

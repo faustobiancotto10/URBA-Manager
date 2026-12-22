@@ -95,6 +95,20 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
   }
   const teams=[pins.homeTeamId,pins.awayTeamId];
+  const winner=v13?Number(rand()<.5):0;
+  const first=v13&&rand()<.5?1-winner:winner;
+  const toss={winner:teams[winner],choice:first===winner?'KICK':'END',first:teams[first]};
+  const leaders=[null,null];
+  function elect(){
+    if(!v13)return;
+    for(const side of [0,1]){
+      const choice=input.leaders?.teamId===teams[side]?input.leaders:null;
+      const list=own(side);
+      const weight=p=>p.profile.decisions*2+p.skill.passing+p.skill.defense-5*p.load;
+      leaders[side]=list.find(p=>p.id===choice?.captain)??list.find(p=>p.id===choice?.vice)??
+        list.sort((a,b)=>weight(b)-weight(a))[0];
+    }
+  }
   const teamTactics=intelligent?teams.map(team=>withClubStyle(tactics[team],team)):null;
   const events=[],track=[[],[]];
   const exertion=new Map();
@@ -127,6 +141,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   const send=(p,target,pace=1,boost=1)=>{if(p)targets.set(p,{target,pace,boost});};
   const live=()=>possession!==null;
   function emit(type,side,payload={},actors=[],where=ball,next=possession){
+    if(v13&&['INFRINGEMENT','SUBSTITUTION','PENALTY_DECISION','RESTART'].includes(type)){
+      elect();
+      payload.leaders=leaders.map(p=>p?.id??null);
+      if(type==='RESTART'&&payload.kind==='KICKOFF'&&period===1)payload.toss=toss;
+    }
     if(v13&&(next===null||type==='TACKLE'))restricted=null;
     const after=coordinates(where),number=events.length+1,previous=events.at(-1);
     const eventId='m-'+prefix+'-'+number;
@@ -189,7 +208,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(v9)p.power=null;
     if(v10)p.duelDraw=null;
     carrier=p;mode='OPEN';flight=null;contest=null;attempt=null;openAt=tick;ready=tick+3;
-    previousDodge=null;breakUntil=0;breakCandidate=null;p.footwork=null;p.attemptedSkill=false;carryStart=spot(p);carryClock=clock;recycled=fromRuck;
+    previousDodge=null;breakUntil=0;breakCandidate=null;p.footwork=null;p.attemptedSkill=false;carryStart=spot(p);carryClock=v13?tick*TICK_MS:clock;recycled=fromRuck;
     if(collective){
       // A playmaker who saw the pass coming can redistribute on the catch.
       if(fromRuck)ready=tick+2;
@@ -222,8 +241,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function carry(){
     if(!carrier||!carryStart||distance(carryStart,carrier)<.29)return;
     const to=spot(carrier),from=carryStart;
-    emit('CARRY',carrier.side,{actorId:carrier.id,metersDelta:axis(to.x-from.x),from,to,elapsedMs:Math.max(TICK_MS,clock-carryClock)},[carrier],to);
-    carryStart=to;carryClock=clock;
+    emit('CARRY',carrier.side,{actorId:carrier.id,metersDelta:axis(to.x-from.x),from,to,elapsedMs:Math.max(TICK_MS,(v13?tick*TICK_MS:clock)-carryClock)},[carrier],to);
+    carryStart=to;carryClock=v13?tick*TICK_MS:clock;
   }
   function beginSetup(kind,side,where,wait=22){
     if(collective)plan=null;
@@ -247,7 +266,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(kind==='SCRUM')where=point(clamp(where.x,5,95),clamp(where.y,15,55));
       }
     }
-    restart={kind,side,where,at:tick+wait,from,placeAt:tick};
+    restart={kind,side,where,awarded:tick,at:tick+wait,from,placeAt:tick};
     if(v11&&kind==='LINEOUT'){
       const call=restart.call=lineCall(own(side),own(1-side),where,dir(side),tacticsOf(side),rand);
       if(call)restart.at=Math.max(restart.at,tick+12+Math.ceil(Math.max(...call.groups.flat().map(p=>
@@ -278,8 +297,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
             if(i!==-1)g[i]=next;
           }
         }
+        if(v13)players[players.indexOf(out)]=next;
         emit('SUBSTITUTION',side,{outPlayerId:out.id,inPlayerId:next.id,position:slot},[out,next],ball,null);
-        players[players.indexOf(out)]=next;
+        if(!v13)players[players.indexOf(out)]=next;
         r.active.delete(out.id);r.active.set(next.id,slot);r.bench.delete(next.id);r.index++;
       }
       if(v11&&redPending.size){
@@ -293,12 +313,17 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           const number=input.teams.find(t=>t.teamId===teams[side]).bench.findIndex(p=>p.playerId===pick)+16;
           excluded.delete(slotKey);redPending.delete(slotKey);
           const next=player(pick,side,entry.slot,number,point(50,.15));
+          if(v13)players[players.indexOf(out)]=next;
           emit('SUBSTITUTION',side,{outPlayerId:out.id,inPlayerId:next.id,position:entry.slot,reason:'RED_20_MIN'},[out,next],ball,null);
-          players[players.indexOf(out)]=next;
+          if(!v13)players[players.indexOf(out)]=next;
           r.active.delete(out.id);r.active.set(next.id,entry.slot);r.bench.delete(next.id);
         }
       }
     }
+  }
+  function dropBall(p,left){
+    const z=left>2?1.05:left===2?.81:left===1?0:.12;
+    return {...spot(p),z};
   }
   function setup(){
     substitutions();
@@ -392,6 +417,16 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       }
       return;
     }
+    if(v13&&['SCORE_RESTART','DROP_22','GOAL_DROP'].includes(kind)){
+      // A replacement ball is handed to the taker after the goal camera cut.
+      const ready=tick>=restart.at&&distance(taker,where)<=.08&&
+        (kind!=='SCORE_RESTART'||!players.some(p=>!p.absent&&p!==taker&&
+          (p.side===side?dir(side)*(p.x-where.x)>-.15:dir(side)*(p.x-where.x)<10)));
+      if(ready)restart.dropAt??=tick+6+playerVariation(taker.id)%4;
+      restart.holder=taker;
+      ball=dropBall(taker,(restart.dropAt??Infinity)-tick);
+      if(!ready||tick<restart.dropAt)return;
+    }
     if(v12&&kind==='SCORE_RESTART'&&players.some(p=>!p.absent&&p!==taker&&
       (p.side===side?dir(side)*(p.x-where.x)>-.15:dir(side)*(p.x-where.x)<10)))return;
     if(tick<restart.at||distance(taker,where)>1||distance(ball,where)>.1)return;
@@ -403,6 +438,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }else if(kind==='KICKOFF'||kind==='SCORE_RESTART'){
       emit('RESTART',side,{kind,teamId:teams[side],carrierId:taker.id},[taker],where,side);
       lastTouch=side;open(taker,{newPossession:true});allowed5022=false;
+      if(v13&&kind==='KICKOFF'){
+        mode='FIRST_DROP';restart.dropAt=tick+7+playerVariation(taker.id)%4;
+        ball=dropBall(taker,7);return;
+      }
       if(v12){launchKick(taker,'RESTART',restart.kick.target,restart.kick.intent);return;}
       launchKick(taker,'RESTART',pitch(where.x+dir(side)*(15+rand()*10),14+rand()*42));
     }else{
@@ -1668,7 +1707,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const seconds=(f.end-f.start)*dt*(ratio>arc?1-arc:arc);
     const peak=laws&&f.kind==='KICK'?9.81*seconds*seconds/8:ratio>arc?(f.loose?.85:1.55):f.peak;
     if(v11&&f.ball3d){
-      const stepRes=stepBall3D(f.ball3d,dt,{weather:f.wind,players:players.filter(p=>p.down<=tick&&!f.offside?.has(p)),ignoreIds:tick-f.start<2?new Set([f.kicker.id]):null});
+      const stepRes=stepBall3D(f.ball3d,dt,{weather:f.wind,players:players.filter(p=>(!v13||!p.absent&&!p.offside)&&p.down<=tick&&!f.offside?.has(p)),ignoreIds:tick-f.start<2?new Set([f.kicker.id]):null});
       ball={x:clamp(f.ball3d.x,.1,99.9),y:clamp(f.ball3d.y,.1,69.9),z:f.ball3d.z};
       if(stepRes.playerHit&&ratio>=.25){
         const hitP=stepRes.playerHit.player;
@@ -1821,7 +1860,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const side=f.penalty||fifty?f.side:1-f.side;
       const touch=unit?touchMark(f.from,f.exit,dir(f.side),!!f.bounce,canClear,f.penalty):null;
       emit('KICK_TOUCH',f.side,{...(unit?{lineX:touch.x,noGain:touch.noGain,clear:canClear}:{}),fifty,feedTeamId:teams[side],kickerId:f.kicker.id},[f.kicker],ball,null);
-      beginSetup('LINEOUT',side,point(touch?.x??clamp(ball.x,5,95),ball.y===0?1:69),115);return;
+      beginSetup('LINEOUT',side,point(touch?.x??clamp(ball.x,5,95),ball.y===0?1:69),115);
+      restart.protected=!!f.penalty&&!f.bounce;return;
     }
     if(v12&&!f.ball3d){
       if(ratio<.72)return;
@@ -1829,7 +1869,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         ball={x:f.window.x,y:f.window.y,z:2.15};
       }
       if(ball.z>3)return;
-      const eligible=players.filter(p=>!f.offside.has(p));
+      const eligible=players.filter(p=>!f.offside.has(p)&&(!v13||!p.absent&&!p.offside&&p.down<=tick&&p.checked<=tick));
       const options=(ratio===1?[]:eligible).map(p=>aerialRead(p,ball,tick)).filter(Boolean)
         .sort((a,b)=>b.quality-a.quality);
       const best=options[0],other=options.find(o=>o.p.side!==best.p.side);
@@ -2036,11 +2076,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       attack:own(side),defence:own(1-side),history:{...form[side],tick},v7,v9}):pref==='AUTO'?distanceFromGoal<=41&&rand()<.71?'GOAL':distanceFromGoal>12?'TOUCH':'TAP':pref==='GOAL'&&outOfRange?'TOUCH':pref;
     emit('PENALTY_DECISION',side,{awardedTeamId:teams[side],choice},[],mark,null);
     if(choice==='GOAL')startPosts('PENALTY',specialist(side),mark,null);
-    else if(choice==='LINEOUT')beginSetup('LINEOUT',side,point(mark.x,mark.y<35?1:69));
+    else if(choice==='LINEOUT'){beginSetup('LINEOUT',side,point(mark.x,mark.y<35?1:69));restart.protected=true;}
     else if(choice==='TOUCH'||choice==='FIELD'){
       restart={kind:'PENALTY_KICK',choice,side,where:mark,at:tick+8};
       carrier=null;contest=null;mode='PENALTY_KICK';
-    }else if(choice==='SCRUM')beginSetup('SCRUM',side,mark,150);
+    }else if(choice==='SCRUM'){beginSetup('SCRUM',side,mark,150);restart.protected=true;}
     else if(waves){
       const spot=point(clamp(mark.x,5,95),mark.y);
       beginSetup('DEAD_BALL_RESTART',side,spot,1);
@@ -2084,14 +2124,15 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       beginSetup('GOAL_DROP',q.side,point(p.x,35),110);return;
     }
     const speed=Math.max(p.finishSpeed,Math.hypot(p.vx,p.vy));
-    const style=gap<2.8?Math.abs(offset)>30?'CORNER':'REACH':speed>5.3?'RUN_IN':'PLACE';
+    const style=v13&&gap>2.8&&gap<4.9&&speed>5.5&&p.profile.flair>10?'DIVE':
+      v13&&gap<2.2&&p.load>.31&&Math.abs(offset)<29?'FALL':gap<2.8?Math.abs(offset)>30?'CORNER':'REACH':speed>5.3?'RUN_IN':'PLACE';
     scoreTry(p,p,style);
   }
   function scoreTry(p,grounded=p,style=null){
     advantage=null;
     carry();
     const touchdown=spot(grounded),side=p.side;
-    const ref=emit('SCORE',side,{kind:'TRY',...(v12?{finish:style??(mode==='DRIVE'?'CONTACT':'POWER'),
+    const ref=emit('SCORE',side,{kind:'TRY',...(v13?{celebration:period===2&&clock>2100000&&Math.abs(scores[side]-scores[1-side])<=7?3:p.profile.flair>12?2:1}:{}),...(v12?{finish:style??(mode==='DRIVE'?'CONTACT':'POWER'),
       entryY:axis(style?p.finishY:p.y)}:{}),points:5,scorerId:p.id,tryEventId:null},[p],touchdown,null);
     scores[side]+=5;
     if(collective){ball={...touchdown,z:0};p.down=tick+(style==='PLACE'||style==='RUN_IN'?2:5);}
@@ -2152,8 +2193,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }else send(kicker,where,.78);
     if(kind==='CONVERSION'){
       const ratio=clamp((tick-started-(collective?5:0))/Math.max(1,Math.ceil(distance(where,initial)/1.35)),0,1);
-      ball={x:mix(initial.x,where.x,ratio),y:where.y,z:Math.sin(ratio*Math.PI)*1.5};
-    }else if(kind==='DROP')ball={...spot(kicker),z:Math.max(0,.7-(tick-started)*.245)};
+      ball=v13?{...spot(ratio<1?initial:where),z:0}:{x:mix(initial.x,where.x,ratio),y:where.y,z:Math.sin(ratio*Math.PI)*1.5};
+    }else if(kind==='DROP')ball=v13?dropBall(kicker,at-tick):{...spot(kicker),z:Math.max(0,.7-(tick-started)*.245)};
     if(v10&&kind!=='DROP'){
       const route=attempt.route;
       const before=route?(where.x-kicker.x)*(route.through.x-route.back.x)+(where.y-kicker.y)*(route.through.y-route.back.y):sign*(where.x-kicker.x);
@@ -2273,6 +2314,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const ids=players.map(p=>p.number);
     const positions=players.flatMap(p=>{
       let flags=(p.absent?8192:0)|(p.down>tick?1:0)|(p.offside?2:0)|(p===carrier?4:0);
+      if(v13&&leaders[p.side]===p)flags|=1<<31;
+      if(v13&&mode==='SETUP'&&restart.holder===p&&ball.z>.9)flags|=4;
       if(waves&&p.reaction&&(p.checked>tick||p.falseRead?.until>tick)){
         flags|=({FALL:512,WRONG:1024,CLIP:2048,MISS:4096})[p.reaction];
       }
@@ -2323,25 +2366,28 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     track[period-1].push(frame);
   }
   for(period=1;period<=2;period++){
+    restricted=null;
+    const startSide=period===1?first:1-first;
     advantage=null;tick=0;clock=0;phase=0;field=coordinates(point(50,35));possession=null;lastTouch=null;
     ball={x:50,y:35,z:0};
     players=teams.flatMap((team,side)=>[...rosters.get(team).active].sort((a,b)=>a[1]-b[1]).map(([id,slot])=>{
       const number=input.teams.find(t=>t.teamId===team).bench.findIndex(x=>x.playerId===id);
-      return player(id,side,slot,number<0?slot:16+number,point(50-dir(side)*(side===period-1?5:18),lanes[slot]));
+      return player(id,side,slot,number<0?slot:16+number,point(50-dir(side)*(side===startSide?5:18),lanes[slot]));
     }));
-    beginSetup('KICKOFF',period-1,point(50,35),0);
+    beginSetup('KICKOFF',startSide,point(50,35),0);
     if(period===1&&[...rosters.values()].some(r=>r.plan[r.index]?.period===1&&r.plan[r.index].notBeforeClockMs===0)){
       return {events,track,reason:'PRESTART_CHANGE_UNSUPPORTED'};
     }
-    const starter=bySlot(period-1,10);
+    const starter=bySlot(startSide,10);
     starter.x=50;starter.y=35;
-    for(;tick<HALF_MS/TICK_MS+(unit?420:175);tick++){
+    for(;tick<HALF_MS/TICK_MS+(v13?4500:unit?420:175);tick++){
       clock=Math.min(tick*TICK_MS,HALF_MS);
       if(tick>0&&tick<=HALF_MS/TICK_MS){
         for(const p of players){
           if(p.absent){
-            if(!banned.has(p.id)&&time()>=excluded.get(p.side*16+p.slot)){
+            if((!v13||mode==='SETUP'||mode==='POSTS'&&attempt.kind!=='DROP')&&!banned.has(p.id)&&time()>=excluded.get(p.side*16+p.slot)){
               Object.assign(p,{absent:false,x:50,y:.15,vx:0,vy:0,checked:0,down:0,offside:false,retreat:null});
+              elect();
               if(plan?.side===p.side&&!plan.roles.has(p))
                 plan.roles.set(p,{job:'edge',depth:6,delay:0,y:4,angle:0});
             }
@@ -2355,7 +2401,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const final=clock===HALF_MS;
       const finishing=mode==='POSTS'||mode==='FLIGHT'&&flight.kind==='POSTS'||
         v10&&(mode==='PENALTY_KICK'||mode==='FLIGHT'&&flight.penalty);
-      if(final&&!finishing){
+      const playOn=v13&&(live()||mode==='LOOSE'||mode==='FLIGHT'||mode==='SETUP'&&
+        (restart.tap||restart.protected||restart.awarded<HALF_MS/TICK_MS&&restart.kind!=='SCORE_RESTART'));
+      if(final&&!finishing&&!playOn){
         if(v7&&advantage&&possession===advantage.side){
           const outcome=(advantage.maxGain??0)>=(advantage.kind==='SCRUM'?5:14)?'OVER':'RETURN';
           emit('ADVANTAGE',advantage.side,{kind:advantage.kind,reason:advantage.reason,origin:advantage.origin,outcome},[advantage.offender],ball);
@@ -2381,6 +2429,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           const f=restart.tail;
           ball=flightPoint(f.shot,f.from,(tick-f.start)*dt);
         }else if(tick>=restart.placeAt)setup();
+      }else if(mode==='FIRST_DROP'){
+        setupTargets(carrier.side,restart.where,'KICKOFF');
+        send(carrier,restart.where);
+        ball=dropBall(carrier,restart.dropAt-tick);
+        if(tick>=restart.dropAt)launchKick(carrier,'RESTART',restart.kick.target,restart.kick.intent);
       }else if(mode==='PENALTY_KICK')penaltyKick();
       else if(mode==='OPEN')running();
       else if(mode==='FINISH')finishRun(carrier);
@@ -2407,7 +2460,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           moveAthlete(p,pitch(p.x+p.vx*.35,p.y+p.vy*.42),.47);continue;
         }
         // A drop-out requires the kicker inside 8 cm. Do not park at 11 cm.
-        if(v12)p.arrival=mode==='SETUP'&&['DROP_22','GOAL_DROP'].includes(restart.kind)?.04:.11;
+        if(v12)p.arrival=mode==='SETUP'&&(v13&&restart.kind==='SCORE_RESTART'||['DROP_22','GOAL_DROP'].includes(restart.kind))?.04:.11;
         if(v9)p.parking=v10&&p!==carrier&&p!==flight?.receiver&&
           (mode==='PENALTY_KICK'||mode==='PICKUP'||mode==='OPEN'&&target?.pace<.66)||mode==='SETUP'||mode==='POSTS'||!!flight?.setPiece||mode==='CONTACT';
         const pace=grounded?0:target?.pace??.48;
@@ -2438,6 +2491,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         }
       }
     }
+    if(v13&&!abort&&events.at(-1)?.type!==(period===1?'PERIOD_END':'MATCH_END'))return {events,track,reason:'EXTRA_TIME_GUARD'};
     if(abort)return {events,track,reason:'ACTUAL_MINUTES_LIMIT:'+abort};
   }
   return {events,track,reason:null};

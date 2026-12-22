@@ -19,6 +19,7 @@ const nextTeam=(t,home,away)=>t===home?away:home;
 // The tracking samples are derived from the seed at report time, not stored.
 export function validateSpatialLog(input,pins,scope,events,{rosters,players,nominalShortfalls}){
   const {homeTeamId:home,awayTeamId:away}=pins;
+  const v13=input.phaseModel===CONSOLIDATED;
   const plan=input.penaltyPlan,v7=isFlowLawsModel(input.phaseModel),laws=isLawsModel(input.phaseModel),waves=laws||input.phaseModel===CONTINUITY_MODEL;
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&penaltyPlanAllowed(input.phaseModel,plan.choice),'PROFILE');
@@ -42,7 +43,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       typeof e.phaseId==='string'&&e.phaseId.startsWith('phase-'+period+'-')&&
       e.causeEventIds?.length===(prev?1:0)&&(!prev||e.causeEventIds[0]===prev.eventId)&&
       (t===null||roster)&&Array.isArray(actors)&&actors.length<=(type==='MAUL'&&duelsModel(input.phaseModel)?6:5)&&new Set(actors).size===actors.length,'EVENT_SCOPE');
-    ok(integer(period,1,2)&&integer(p?.tick,0,isUnitModel(input.phaseModel)?12420:12175)&&clockMs===Math.min(HALF_MS,p.tick*TICK_MS)&&
+    ok(integer(period,1,2)&&integer(p?.tick,0,v13?16500:isUnitModel(input.phaseModel)?12420:12175)&&clockMs===Math.min(HALF_MS,p.tick*TICK_MS)&&
       pitchPoint(e.fieldBefore)&&pitchPoint(e.fieldAfter),'CLOCK_FIELD');
     if(prev?.period===period)ok(p.tick>=prev.payload.tick&&same(e.fieldBefore,prev.fieldAfter)&&before===prev.possessionAfter&&
       (periodEnd!==period||type==='MATCH_END')&&prev.type!=='MATCH_END','CHAIN');
@@ -76,7 +77,12 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         ok(before===null&&after===t&&actor(p.carrierId)&&p.teamId===t&&
           (drop22||['KICKOFF','SCORE_RESTART','DEAD_BALL_RESTART'].includes(p.kind)||
             isUnitModel(input.phaseModel)&&p.kind==='GOAL_DROP'&&t===feed&&progress(location.x,offense)===0),'RESTART');
-        if(p.kind==='KICKOFF')ok(t===(period===1?home:away),'KICKOFF_TEAM');
+        if(v13&&p.kind==='KICKOFF'){
+          const toss=events[0].payload.toss;
+          ok(toss&&[home,away].includes(toss.winner)&&['KICK','END'].includes(toss.choice)&&
+            toss.first===(toss.choice==='KICK'?toss.winner:nextTeam(toss.winner,home,away))&&
+            t===(period===1?toss.first:nextTeam(toss.first,home,away)),'TOSS');
+        }else if(p.kind==='KICKOFF')ok(t===(period===1?home:away),'KICKOFF_TEAM');
         if(feed)ok(t===feed&&['DEAD_BALL_RESTART','GOAL_DROP'].includes(p.kind),'RESTART_FEED');
         carrier=p.carrierId;feed=null;kick=null;pass=null;award=null;
         break;

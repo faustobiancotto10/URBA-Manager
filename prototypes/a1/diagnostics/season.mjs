@@ -6,7 +6,12 @@ for(let i=first;i<count;i+=step){
   const style=['wide','balanced','territory','carries'][i%4];
   const m=scenario(Math.floor(i/4)%6,style,version);
   m.seed=(704+Math.floor(i/4)).toString(16).padStart(32,'0');
-  const r=await simulateMatch(m,{capture:false,continuous:true});
+  let r;
+  try{r=await simulateMatch(m,{capture:false,continuous:true});}
+  catch(error){
+    console.log(JSON.stringify({i,version,style,status:'ERROR',reason:error.message}));
+    process.exitCode=1;continue;
+  }
   const o={i,version,style,home:m.pins.homeTeamId,score:r.score,hash:r.logHash,status:r.status};
   if(r.status!=='COMPLETED'){console.log(JSON.stringify({...o,errors:r.diagnostics}));continue;}
   const add=(key,n=1)=>o[key]=(o[key]??0)+n;
@@ -51,7 +56,17 @@ for(let i=first;i<count;i+=step){
       }
       broken=null;
     }
-    if(t==='PASS'&&p.decision?.free)add('freePass');
+    if(t==='PERIOD_END')add('extraMs',p.tick*200-2400000);
+    if(t==='RUCK'&&p.outcome==='RETAINED')add('recycles');
+    if(t==='MARK')add('freeKick');
+    if(t==='TACKLE')add('tackle_'+p.outcome);
+    if(t==='KICK_TOUCH'&&p.fifty)add('fifty');
+    if(t==='POSTS_KICK'&&p.impact)add('impact_'+p.impact);
+    if(t==='PASS'||t==='BOX_KICK'||t==='KICK'||t==='INFRINGEMENT'){
+      const x=e.fieldBefore.x/100;
+      const depth=(e.period===1)===(e.teamId===o.home)?x:100-x;
+      add(t+'_'+(depth<=22?'exit':depth<=50?'own':depth<78?'opp':'finish'));
+    }
   }
   o.possession=Math.round(100*o.homeMs/o.live);o.territory=Math.round(100*o.territoryMs/o.live);
   console.log(JSON.stringify(o));

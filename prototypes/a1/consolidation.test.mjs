@@ -38,3 +38,43 @@ test('V13 · velocidad de cruce por sí sola no demuestra contacto frontal direc
   const danger=(square,cut)=>tackleRisk({vx:8,vy:5,y:1},{vx:-6,vy:0,y:0,load:.2,profile:{decisions:8},skill:{defense:8}},1,cut,()=>0,true,{square}).danger;
   assert.deepEqual([danger(true,false),danger(false,false),danger(true,true)],[2,1,1]);
 });
+import {scenario} from './diagnostics/phase-audit.mjs';
+import {simulateMatch} from './match/engine.mjs';
+test('V13 · partido entero con sorteo, capitán sustituido, pelota de reposición y tiempo cumplido',async()=>{
+  const m=scenario(0,'wide',13);
+  m.seed=(704).toString(16).padStart(32,'0');
+  const team=m.input.teams.find(t=>t.plannedSubstitutions.length);
+  const captain=team.plannedSubstitutions[0].outPlayerId;
+  const vice=team.starters.find(s=>!team.plannedSubstitutions.some(sub=>sub.outPlayerId===s.playerId)).playerId;
+  m.input.leaders={teamId:team.teamId,captain,vice};
+  const idx=Number(team.teamId!==m.pins.homeTeamId);
+  const r=await simulateMatch(m,{capture:true,continuous:true});
+  assert.equal(r.status,'COMPLETED',r.diagnostics.join());
+  const starts=r.events.filter(e=>e.payload.kind==='KICKOFF');
+  assert.equal(starts.length,2);
+  assert.equal(starts[0].payload.toss.first,starts[0].teamId);
+  assert.notEqual(starts[0].teamId,starts[1].teamId);
+  assert.equal(starts[0].payload.leaders[idx],captain);
+  const change=r.events.find(e=>e.payload.outPlayerId===captain);
+  assert.equal(change.payload.leaders[idx],vice);
+  assert.ok(r.events.some(e=>e.type==='PERIOD_END'&&e.payload.tick>12000));
+  assert.equal(r.events.at(-1).type,'MATCH_END');
+  const kicks=r.events.filter(e=>e.type==='RESTART'&&e.payload.kind==='SCORE_RESTART');
+  assert.ok(kicks.length);
+  for(const period of [1,2]){
+    const rows=r.segments.filter(c=>c.period===period).flatMap((c,i)=>c.samples.slice(i?1:0));
+    for(const row of rows){
+      assert.ok(row.every(v=>v===null||Number.isFinite(v)));
+      for(const off of [9,54]){
+        let count=0;
+        for(let i=off;i<off+45;i+=3)if(row[i]<0)count++;
+        assert.equal(count,1);
+      }
+    }
+    for(const e of kicks.filter(k=>k.period===period)){
+      const t=e.payload.tick;
+      assert.ok(rows[t-4][3]>.9&&rows[t-2][3]<.9&&rows[t-1][3]===0);
+      assert.ok(Math.abs(rows[t-1][1]-50)<.1);
+    }
+  }
+});

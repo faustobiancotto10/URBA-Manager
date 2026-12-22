@@ -1,5 +1,6 @@
 # Estado actual — 2026-12-21
 **V13** · [Auditoría y seguimiento](docs/XV-V13.md). Base remota 03b220a del PR 36, publicado. No modificar la reproducción V12.
+V13 · 5f96a43 registra disciplina y mark. Pruebas de reloj, capitanes y salida en consolidation.test.mjs, lote de 100 iniciado.
 V13 en corcho/xv-v13. 8b354e0 habilitó lectura, diagnóstico y escenarios. Continúan reglamento, interfaces y validación.
 **[PR 36](https://github.com/faustobiancotto10/URBA-Manager/pull/36)** · Candidato con pruebas de partidos completos y secuencias de Chromium. Verificar la compilación urba-build contra el merge de Pages antes de darlo por publicado.
 **V12** · [Avances y diagnóstico](docs/XV-V12.md). Base publicada comprobada 5bba18e del PR 35. Los estados anteriores son históricos.

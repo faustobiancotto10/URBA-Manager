@@ -18,7 +18,11 @@ En players/academy-league.mjs la condición `own && !tableOnly` omitía explíci
 - En **Plantel**, cambiá las columnas entre Estado, Técnica y Actividad. Tocá el encabezado para invertir el orden o elegí un nombre para consultar los atributos, las cargas y el historial de minutos. El nivel es la media de los atributos técnicos sobre 20. Se respeta el potencial privado del modelo. El juego carece de datos de moral y no se le asignaron valores arbitrarios.
 - En **Táctica**, tocá un puesto en la cancha para elegir a su titular. Suplentes y Plan conservan los cambios programados, el lanzador, los capitanes, la gestión de penales y las opciones de roja. **Dirigir en vivo** permite cambiar jugadores en las interrupciones habilitadas. La pestaña Plan del visor permite consultar las instrucciones dadas. Para elegir otras, usá la previa.
 - La pelota junto a un escudo indica la posesión. **Datos** suma acciones ya vistas. **Cámara** permite ajustar el encuadre, retroceder y elegir repeticiones. El modo inmersivo es independiente de la capacidad del sistema de entrar en pantalla completa. El modo automático conserva la velocidad del director de destacados.
-- En **Juveniles**, elegí categoría y letra. En Jornada podés leer el resultado y desplegar los tantos del último partido de la M19 A. **Plantel** permite promover a Primera desde los 18 años y dos partidos, con lugar en el puesto. Las restantes categorías conservan su simulación resumida. El visor espacial XV13 sigue reservado a Primera.
+- En **Juveniles**, elegí categoría y letra. En Jornada podés leer el resultado y tocar el resultado de cualquier partido de M19 A con acta detallada. **Plantel** permite promover a Primera desde los 18 años y dos partidos, con lugar en el puesto. Las restantes categorías conservan su simulación resumida. El visor espacial XV13 sigue reservado a Primera.
+
+### Repasar M19 A
+
+En **Partido**, elegí la fecha y tocá **Repetir**. Podés pausar, mover el reloj entre 0 y 70 minutos y desplegar el XV. El marcador muestra primero a tu club, incluso si juega de visitante. Cada tanto identifica al equipo, al autor y, en los tries convertidos, al pateador. Los partidos anteriores sin registro de acciones conservan su resultado en Jornada. El repaso no modifica la carrera.
 
 ## Capturas de Chromium
 

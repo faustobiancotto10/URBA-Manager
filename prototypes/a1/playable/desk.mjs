@@ -310,10 +310,11 @@ function academyReview(ctx,results){
   let us=0,them=0;
   const log=game.actions.map(a=>{
     if(a.own)us+=a.points;else them+=a.points;
+    const sideId=a.own?ctx.club:game.opponent;
     const scorer=a.scorer?playerName(a.scorer):teamName(ctx,a.own?ctx.club:game.opponent);
     const event=a.points===3?'Penal':a.points===7?'Try convertido':'Try';
     return `<li data-minute="${a.minute}" data-score="${us} – ${them}" class="${a.own?'ours':''}">
-      <b>${a.minute}′</b><span>${esc(scorer)}<small>${event}${a.points===7&&a.kicker?' · '+esc(playerName(a.kicker)):''}</small></span><strong>${us} – ${them}</strong></li>`;
+      <b>${a.minute}′</b><span>${esc(scorer)}<small>${esc(clubMedia[sideId]?.short??teamName(ctx,sideId))} · ${event}${a.points===7&&a.kicker?' · '+esc(playerName(a.kicker)):''}</small></span><strong>${us} – ${them}</strong></li>`;
   }).join('');
   const side=id=>`<div>${crest(id)}<b>${esc(clubMedia[id]?.short??teamName(ctx,id))}</b></div>`;
   return `<div class="youth-review">
@@ -336,10 +337,10 @@ function academyPage(ctx) {
   const {players,next,results,table,fixtures}=squads[letter];
   const managed=level==='M19'&&letter==='A';
   const option=(id,name,selected)=>'<option value="'+esc(id)+'" '+(selected?'selected':'')+'>'+esc(name)+'</option>';
-  const nextMatch=next?`<p>Fecha ${next.round} · ${next.home?'Local':'Visitante'} ante ${esc(teamName(ctx,next.opponent))}</p>
+  const nextMatch=next?`<p>${next.home?'Local':'Visitante'} ante ${esc(teamName(ctx,next.opponent))}</p>
     <label for="academy-focus">Trabajo semanal</label><select id="academy-focus">${Object.entries(academyFocuses).map(([id,name])=>option(id,name,ctx.academyFocus===id)).join('')}</select>
     <div class="actions">${btn(ctx,'Simular '+level+' A','academy-play',ctx.blocked?'disabled':'','primary')}</div>`
-    :'<p class="muted">'+(managed?(results.length?'Resultado guardado.':'La M19 A se simula al avanzar la fecha.'):'Los partidos de esta división se simulan con la jornada.')+'</p>';
+    :managed?'':'<p class="muted">Esta división se simula al avanzar la fecha.</p>';
   const rows=players.map(p=>{
     let movement=!managed?'En formación':p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
     if(p.replacements.length)movement=`<form class="academy-promotion"><label>Lugar a liberar <select aria-label="Lugar para ${esc(playerName(p.playerId))}">${p.replacements.map((id,index)=>option(id,playerName(id),index===0)).join('')}</select></label>
@@ -382,7 +383,7 @@ function academyPage(ctx) {
   const upcomingTitle=upcoming?'Próximo · F'+upcoming.round+' · '+date(upcoming.localDate):'Calendario completo';
   const headline=next?nextMatch:(upcoming?`<p>vs. ${esc(teamName(ctx,opp(upcoming,ctx.club)))}</p>`:'')+nextMatch;
   const summary=`<div class="two-up youth-summary"><div>${section('Tabla · '+groupName,leagueTable+'<small>4 por triunfo · 2 por empate'+(ctx.view.mode==='TOP14'?' · 1 por derrota hasta 7 puntos':'')+'</small>')}</div>
-    <div>${section(upcomingTitle,detail+headline+history)}</div></div>`;
+    <div>${section(upcomingTitle,headline+detail+history)}</div></div>`;
   return `<div class="academy-board"><div class="division-select">${tabs}${nav(ctx,'Primera','Competencias')}</div>
     <section class="panel">${panes(ctx,'youth',[['Jornada',summary],['Plantel',playersTab],['Fixture',schedule],
     ['Desarrollo',path+(ctx.view.mode==='TOP14'?formSummary(ctx.club,level,letter):'')+'<p>El nivel medio refleja los atributos de la camada.</p>'],...(review?[['Partido',review]]:[])])}</section></div>`;

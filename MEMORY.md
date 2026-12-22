@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+2026-12-22 · Al probar el giro con CDP después de abrir otras pestañas, ejecutar Page.bringToFront y esperar visibilidad antes de cambiar las dimensiones. Las consultas de orientación de la pestaña de fondo pueden actualizarse más tarde. El repaso de M19 solo lee actions y lineup, nunca emite ACADEMY_PLAY. Las actas antiguas sin esos campos conservan el marcador.
+
 2026-12-22 · El estado guarda academyFrom para que el verificador reproduzca el prefijo antiguo sin alterar las actas. La lectura recupera faltantes y el siguiente comando aceptado los persiste. La transición NEXT_SEASON conserva el historial en la misma partida y cambia el identificador del fixture. Las temporadas posteriores a la de referencia son generadas. Ver diagnostics/academy-season.mjs y docs/HORIZONTAL-M19.md.
 - M19 A · Probar PLAY → RIVALS → CLOSE_WEEK sin ACADEMY_PLAY. La prueba manual existente ocultó un faltante del club propio durante el cierre de Primera. Los comandos viejos se reproducen desde el origen para verificar cada partida.
 

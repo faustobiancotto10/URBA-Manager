@@ -106,7 +106,7 @@ function solveLeg(point,steps,i,pelvis,model){
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,offloadHands=2,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,foot=1,impact=null,fend=0,bump=false,recoil=0,air=0,effort=0,chase=0,fatigue=0,recover=0,support=0}){
+export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,offloadHands=2,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,foot=1,impact=null,fend=0,bump=false,recoil=0,air=0,tap=0,finish=null,effort=0,chase=0,fatigue=0,recover=0,support=0}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const stStyle=model.style??{cadence:1,upright:0,armSwing:1};
@@ -178,9 +178,10 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
   const overhead=action==='THROW'||action==='LINEOUT'||highCatch;
   const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
   const offloadPop=isOffload?push*(ground>.5?5.2:2.4):0;
-  const gripZ=scoop?blend(chest-2.4,1.8,scoop):isOffload?Math.max(4.5,chest-1.6+offloadPop):fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
+  const touchDown=action==='TRY'&&finish?Math.sin(Math.PI*clamp(age/.82,0,1)):0;
+  const gripZ=touchDown?blend(chest-2,1.4,touchDown):scoop?blend(chest-2.4,1.8,scoop):isOffload?Math.max(4.5,chest-1.6+offloadPop):fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
     chest-2.4+goose*.25+fake*1.2+reach*.48-single*(1.25+gaitDrive*.65)+offloadReady*2.6;
-  const grip=point(lean+4.5+scoop*1.6+goose*1.4+burst*1.1+reach+push*1.3-single*(1.7+shield*1.1)+offloadReady*1.2+(isOffload?push*1.4:0),
+  const grip=point(lean-tap*6+touchDown*(finish==='REACH'||finish==='CORNER'?9:3)+4.5+scoop*1.6+goose*1.4+burst*1.1+reach+push*1.3-single*(1.7+shield*1.1)+offloadReady*1.2+(isOffload?push*1.4:0),
     1.7*(1-single)+tuck*4.8+sweep*2.1+push*(sidePass||-1)*(isOffload&&offloadHands===1?7.4:5.6)+(action==='CATCH'?catchSide*3.4:0),gripZ);
   const armScale=stStyle.armSwing*(rhythm?.drive??1)*(1+rise*.24)*(1+effort*.22+chase*.28-fatigue*.16);
   const limbs=[];
@@ -264,6 +265,10 @@ export function poseAt({heading,speed,stride,action,age,carrier,model,sidePass=0
       rested?point(lean+1.4,side*3.4,pelvis+1.2):
       point(lean+(wrap?8:brace?4.4:2.7-armSwing*5.8+chase*1.4),side*(wrap?2:3.8+chase*.6),
         chest-(wrap?6:maul?1:brace?3:4+armSwing*3.8));
+    if(tap&&side<0){
+      const balance=point(lean+1,-8,chest-4);
+      hand=hand.map((x,i)=>blend(x,balance[i],tap));
+    }
     if(recoil>0){
       const loose=point(lean+2,side*10,chest+.5);
       hand=hand.map((x,j)=>blend(x,loose[j],recoil));

@@ -7,7 +7,7 @@ import {writeFile} from 'node:fs/promises';
 // Optional last argument writes a *local* compact clip collection for Chromium QA.
 const totals={},inc=k=>totals[k]=(totals[k]||0)+1,examples={};
 for(let i=0;i<+(process.argv[2]??1);i++)for(const tactic of ['wide','territory','balanced','carries']){
-  const m=scenario(i,tactic,11),r=await simulateMatch(m,{capture:true,continuous:true});
+  const m=scenario(i,tactic,Number(process.argv[4]??11)),r=await simulateMatch(m,{capture:true,continuous:true});
   assert.equal(r.status,'COMPLETED',r.diagnostics.join());
   const periods=[1,2].map(period=>r.segments.filter(s=>s.period===period).flatMap((s,j)=>s.samples.slice(j?1:0)));
   const frames=r.events.map(e=>({period:e.period,clockMs:e.clockMs,tick:e.payload.tick,teamId:e.possessionAfter,
@@ -20,7 +20,8 @@ for(let i=0;i<+(process.argv[2]??1);i++)for(const tactic of ['wide','territory',
       if(delta<-.45)inc('backward');
     }
     if(e.type==='SCORE'&&p.kind==='TRY')inc('tries');
-    for(const key of [c?.angle,c?.duel,c?.assist,p.fend,p.move,c?.release,p.delivery,p.outcome==='BUMP'?'BUMP':null,e.type==='POSTS_KICK'?'SHOT':null]){
+    for(const key of [p.aerial,p.finish,p.forward?'FORWARD':null,e.type==='HANDLING_ERROR'?'DROP':null,
+      e.type==='LINE_BREAK'?'BREAK':null,c?.angle,c?.duel,c?.assist,p.fend,p.move,c?.release,p.delivery,p.outcome==='BUMP'?'BUMP':null,e.type==='POSTS_KICK'?'SHOT':null]){
       if(!key)continue;
       inc(key);
       if(!process.argv[3]||examples[key]||!rows[t+14])continue;

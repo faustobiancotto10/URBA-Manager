@@ -482,7 +482,8 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
       label.textContent='Viento '+arrow+' '+Math.round(3.6*Math.hypot(w.x,w.y))+' km/h';
     }
   }
-  app.querySelector('#phase-title').textContent=sample.official?.signal==='ADVANTAGE'?'Ventaja':
+  app.querySelector('#phase-title').textContent=sample.official?.signal==='ADVANTAGE'?
+    'Ventaja de '+(sample.official.advantage==='SCRUM'?'scrum':'penal'):
     !report.review&&report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
 }

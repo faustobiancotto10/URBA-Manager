@@ -101,16 +101,23 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (v11Pass?passReleaseLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing,p.carrierVx??0,p.airMs/1000,true):
             passIsLegal(p.from,p.to,offense,players.get(p.actorId).attributes.passing))),'PASS');
         ok(type!=='OFFLOAD'||prev?.type==='TACKLE'&&prev.payload.outcome==='HELD','OFFLOAD');
-        if(input.phaseModel===IDENTITY&&p.catchAt){
+        if(input.phaseModel===IDENTITY&&!set){
+          const dx=offense*(p.released.x-p.from.x);
+          const drift=Math.max(0,Math.min(1.35,offense*p.carrierVx*p.airMs*.00058));
+          ok(motionPoint(p.released)&&motionPoint(p.catchAt)&&Number.isFinite(drift)&&
+            p.forward===(dx-drift>.06)&&Math.abs(p.released.x-p.to.x)<7&&p.released.y===p.to.y,'RELEASE');
+          if(!p.weather)ok(same(p.catchAt,p.released),'CATCH');
+        }
+        if(input.phaseModel===IDENTITY&&p.weather){
           const drift=.046*(p.airMs/1000)**2;
           ok(p.weather&&motionPoint(p.catchAt)&&distance(p.catchAt,{
-            x:Math.max(0,Math.min(100,p.to.x+p.weather.x*drift)),
-            y:Math.max(0,Math.min(70,p.to.y+p.weather.y*drift))})<.01,'WIND_CATCH');
+            x:Math.max(0,Math.min(100,p.released.x+p.weather.x*drift)),
+            y:Math.max(0,Math.min(70,p.released.y+p.weather.y*drift))})<.01,'WIND_CATCH');
         }
         pass=e;carrier=null;break;
       }
       case 'RECEPTION':{
-        ok(pass&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&p.from===pass.payload.actorId&&after===t&&
+        ok(pass&&!(input.phaseModel===IDENTITY&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&p.from===pass.payload.actorId&&after===t&&
           p.tick-pass.payload.tick===pass.payload.airMs/TICK_MS&&distance(location,input.phaseModel===IDENTITY&&pass.payload.catchAt||pass.payload.to)<.04,'RECEPTION');
         carrier=p.receiverId;pass=null;feed=null;break;
       }
@@ -207,7 +214,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (p.reason!=='INTERCEPTION'||pass&&p.tick-pass.payload.tick<=pass.payload.airMs/TICK_MS),'TURNOVER');
         carrier=actors[0];pass=null;break;
       case 'HANDLING_ERROR':
-        unchanged();ok(pass&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
+        unchanged();ok(pass&&!(input.phaseModel===IDENTITY&&pass.payload.forward)&&actor(p.receiverId)&&p.receiverId===pass.payload.targetId&&typeof p.underPressure==='boolean','SPILL');break;
       case 'ADVANTAGE':
         unchanged();
         ok(laws&&before===t&&actors.length===1&&teamOf(actors[0])===nextTeam(t,home,away)&&

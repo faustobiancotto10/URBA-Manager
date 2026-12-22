@@ -44,7 +44,11 @@ for(let i=0;i<Number(process.argv[2]??1);i++)for(const tactic of ['wide','territ
     if(e.type==='ADVANTAGE')add('advantage_'+p.outcome);
     if(e.type==='STOPPAGE')add(p.reason);
     if(e.type==='EVASION')add(p.outcome??'evaded');
-    if(e.type==='SCORE'&&p.kind==='TRY')add('tries');
+    if(e.type==='SCORE'&&p.kind==='TRY'){
+      add('tries');
+      if(p.finish)add(p.finish);
+      if(Math.abs(p.entryY-35)>Math.abs(e.fieldAfter.y*.007-35)+1)add('centred');
+    }
     if(e.type==='OFFLOAD')add('offloads');
   }
   console.log(i,tactic,r.score,JSON.stringify(counts));

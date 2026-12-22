@@ -56,3 +56,12 @@ export function preferEarlierMark(first,second,sign,margin,left){
     (goalMatters?24:5)-Math.abs(p.y-35)*(goalMatters?.52:.16):0);
   return value(first)>value(second);
 }
+
+// Close the first advantage even when the team takes the second mark.
+// The second incident is still judged at its own location.
+export function secondPenalty(advantage,mark,sign,margin,left,prevented,close){
+  const earlier=advantage.kind==='PENALTY'&&!prevented&&
+    preferEarlierMark(advantage.origin,mark,sign,margin,left);
+  close(mark,earlier?'RETURN':'OVER',{resolution:'SECOND_PENALTY',selected:earlier?'FIRST':'SECOND'});
+  return earlier?advantage.origin:mark;
+}

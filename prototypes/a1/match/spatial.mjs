@@ -8,7 +8,7 @@ import {referee,matchPolicy,tackleRisk,advantageDecision} from './discipline.mjs
 import {playerVariation,moves,repertoire,buildTraits,playerStyle,rugbyProfile,selectFootwork,withClubStyle} from '../players/rugby-profile.mjs';
 import {strideAt} from './stride.mjs';
 import {rebuildPod,distribution} from './pods.mjs';
-import {captain,fieldTarget,preferEarlierMark} from './penalty.mjs';
+import {captain,fieldTarget,secondPenalty} from './penalty.mjs';
 import {cleanRun,breakRead,chooseDuel,fend,approach} from './duels.mjs';
 import {conditions,aerialRead,classifyPass,classifyKick,passReleaseLegal,createBall3D,stepBall3D} from './ball-physics.mjs';
 import {chargeDown,probableTry,zone,corridor,compareOutlet,considerDrop} from './reading.mjs';
@@ -2234,15 +2234,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(v13&&advantage){
       // Preserve the second offence (especially foul play) independently
       // of the captain's choice of restart location.
-      const first=advantage.origin;
-      const earlier=advantage.kind==='PENALTY'&&!evidence.prevented&&
-        preferEarlierMark(first,mark,dir(side),scores[side]-scores[1-side],(2-period)*2400+(HALF_MS-clock)/1000);
-      const selected=earlier?'FIRST':'SECOND';
-      closeAdvantage(mark,earlier?'RETURN':'OVER',{resolution:'SECOND_PENALTY',selected});
-      if(earlier){
-        evidence={...evidence,incident:spot(mark)};
-        mark=first;
-      }
+      const selected=secondPenalty(advantage,mark,dir(side),scores[side]-scores[1-side],
+        (2-period)*2400+(HALF_MS-clock)/1000,evidence.prevented,closeAdvantage);
+      if(selected!==mark)evidence={...evidence,incident:spot(mark)};
+      mark=selected;
     }else advantage=null;
     const team=teams[offender.side],id=offender.id;
     const ruling=laws?rulingFor({team,id,time:time(),reason,redZone:progress(metres(coordinates(evidence.incident??mark)).x,dir(side))>=78,danger:evidence.danger}):null;

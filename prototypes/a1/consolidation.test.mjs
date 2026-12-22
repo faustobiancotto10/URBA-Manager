@@ -164,7 +164,6 @@ test('V13 · la preparación modifica el drop, conserva el tee y permite cortar 
 
 test('V13 · toda ventaja termina una vez antes de otra falta, cambio de posesión o pelota muerta',async()=>{
   const m=scenario(0,'balanced',13);
-  // This fixture contains a second penalty while the first advantage is live.
   m.seed=(707).toString(16).padStart(32,'0');
   const r=await simulateMatch(m,{capture:false,continuous:true});
   assert.equal(r.status,'COMPLETED',r.diagnostics.join());
@@ -179,7 +178,11 @@ test('V13 · toda ventaja termina una vez antes de otra falta, cambio de posesi�
         assert.equal(e.teamId,pending.teamId);
         assert.deepEqual(e.actorIds,pending.actorIds);
         assert.deepEqual(p.origin,pending.payload.origin);
-        if(p.resolution==='SECOND_PENALTY')calls++;
+        if(p.resolution==='SECOND_PENALTY'){
+          assert.equal(r.events[r.events.indexOf(e)+1].type,'INFRINGEMENT');
+          assert.equal(p.outcome,p.selected==='FIRST'?'RETURN':'OVER');
+        }
+        calls++;
         pending=null;
       }
     }
@@ -189,7 +192,23 @@ test('V13 · toda ventaja termina una vez antes de otra falta, cambio de posesi�
   assert.equal(pending,null);
 });
 
-import {preferEarlierMark} from './match/penalty.mjs';
+import {preferEarlierMark,secondPenalty} from './match/penalty.mjs';
+test('V13 · un segundo penal cierra exactamente una ventaja en la marca de la nueva infracción',()=>{
+  for(const sign of [1,-1]){
+    const at=(x,y)=>({x:sign>0?x:100-x,y});
+    const origin=at(72,35),mark=at(79,2);
+    for(const [kind,margin,prevented,first] of [
+      ['PENALTY',-2,false,true],['PENALTY',-10,false,false],
+      ['PENALTY',-2,true,false],['SCRUM',-2,false,false]
+    ]){
+      const calls=[];
+      const selected=secondPenalty({kind,origin},mark,sign,margin,60,prevented,(...args)=>calls.push(args));
+      assert.equal(selected,first?origin:mark);
+      assert.deepEqual(calls,[[mark,first?'RETURN':'OVER',
+        {resolution:'SECOND_PENALTY',selected:first?'FIRST':'SECOND'}]]);
+    }
+  }
+});
 test('V13 · el capitán compara las dos marcas según ángulo, tanteador y tiempo',()=>{
   for(const sign of [1,-1]){
     const at=(x,y)=>({x:sign>0?x:100-x,y});

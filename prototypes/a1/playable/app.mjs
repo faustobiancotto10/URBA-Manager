@@ -1,5 +1,6 @@
 import {connectCareer} from './career-runner.mjs';
-import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
+import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
+import {realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {shell, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
@@ -351,7 +352,7 @@ async function init(create,selected) {
     if(!create&&!view){message('No existe esa partida. Podés crearla.','warn');return}
     if(create){
       const seed=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-      const edition={universeId:id,mode:TOP14_RATED};
+      const edition={universeId:id,mode:TOP14_SQUADS};
       view=await game.create({edition,seed,constraints:[],managedTeamId:ctx.teamChoice});
       setPref(stamp(id),String(Date.now()));
     }

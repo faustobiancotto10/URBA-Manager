@@ -1,7 +1,8 @@
 import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
 import {CONSOLIDATED,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
-import {TOP14_RATED,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
+import {TOP14_SQUADS,squadBias} from '../competition/top14-squads.mjs';
+import {isRatedTop14,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
 import {confirmFixture,initialState} from '../integration/confirm.mjs';
 
@@ -258,10 +259,12 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   // For the three front-row positions and other duplicate positions use the fitter
   // eligible player if fully available; schedule the partial player only when feasible.
   const starters=[],bench=[],changes=[];
+  const submitted=e.catalogVersion===TOP14_SQUADS&&e.season===2027&&f.round===1;
   for(let pos=1;pos<=15;pos++){
    const candidates=ps.filter(p=>p.position===pos&&(pos>3||p.frontRowEligibility.includes(pos)));
    ok(candidates.length>0,'POSITION_OR_FRONT_ROW_SHORTFALL');
    candidates.sort((a,b)=>availability(n,b,n.day).allowedMinutes-availability(n,a,n.day).allowedMinutes||
+    (submitted?ps.indexOf(a)-ps.indexOf(b):0)||
     (effective(b).carry+effective(b).defense)-(effective(a).carry+effective(a).defense)|| (a.playerId<b.playerId?-1:1));
    const a=manual?candidates.find(p=>p.playerId===manual.starters[pos-1]):candidates[0];
    const b=candidates.find(p=>p.playerId!==a.playerId);
@@ -286,6 +289,10 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   }
   ok(bench.length===8,'ROSTER_OR_FRONT_ROW_SHORTFALL');
   if(manual)bench.sort((a,b)=>manual.bench.indexOf(a.playerId)-manual.bench.indexOf(b.playerId));
+  else if(e.catalogVersion===TOP14_SQUADS){
+   const slots=ps.map(p=>p.playerId);
+   bench.sort((a,b)=>slots.indexOf(a.playerId)-slots.indexOf(b.playerId));
+  }
   team.starters=starters;team.bench=bench;team.plannedSubstitutions=changes.sort((a,b)=>a.period-b.period||a.notBeforeClockMs-b.notBeforeClockMs||(a.outPlayerId<b.outPlayerId?-1:1));
   team.selectionRevision=rev;m.pins.selectionRevisions[team.teamId]=rev;
  }
@@ -294,8 +301,8 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const id=seniorId(x.playerId);
   if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
   const p=n.players[x.playerId],a=availability(n,p,n.day);
-  const projected=manager?.phaseModel===CONSOLIDATED&&e.catalogVersion===TOP14_RATED?
-    seniorProjection(p,e.clubs.find(c=>c.teamId===p.teamId).strength):p;
+  const projected=manager?.phaseModel===CONSOLIDATED&&isRatedTop14(e)?
+    seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength):p;
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;

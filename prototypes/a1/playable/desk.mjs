@@ -1,5 +1,6 @@
 import {styleOf} from '../players/rugby-profile.mjs';
 import {urbaForm,urbaRating} from '../competition/urba-ratings.mjs';
+import {squads,squadPlayers} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
 import {clubMedia,documentedPlayers} from './club-media.mjs';
 import {pitchMarkup} from './pitch.mjs';
@@ -30,10 +31,11 @@ const academyFocuses={SKILLS:'Pase y patadas',DEFENSE:'Defensa y tackle',CONTACT
 const surnamePool = ['Quiroga','Almada','Aguirre','Ríos','Paz','Funes','Salvatierra','Roldán','Costa','Ibarra','Crespo','Acosta','Pereyra','Correa','Núñez','Beltrán','Montes','Ferrer','Roca','Bravo','Ponce','Olmedo','Aranda'];
 
 export function playerName(id) {
+  if(squadPlayers[id]?.name)return squadPlayers[id].name;
   if(documentedPlayers[id])return documentedPlayers[id].name;
   const juvenile=academyName(id);
   if(juvenile)return juvenile;
-  const parts=/^(.+-first)-p(\d+)$/.exec(id);
+  const parts=/^(.+-first)-[px](\d+)$/.exec(id);
   if(!parts)return id;
   const club=num(parts[1]), player=Number(parts[2]);
   return namePool[(player+club*5)%23]+' '+surnamePool[(player*7+club*3)%23];

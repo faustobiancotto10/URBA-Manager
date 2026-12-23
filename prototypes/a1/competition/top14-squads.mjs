@@ -1,5 +1,4 @@
-// Proposed 2027 game lineups. Shirt order is intentional. A null slot uses
-// the fictional pool. The 1–15 numbers on the bench are gameplay positions.
+// Proposed 2027 game lineups. Shirt order is intentional. The 1–15 numbers on the bench are gameplay positions.
 // See docs/TOP14-PLANTELES.md for provenance and positions awaiting review.
 export const TOP14_SQUADS='urba-top14-2027-squads-v1';
 const lineups={
@@ -11,7 +10,7 @@ const lineups={
       'Paul Cardinal', 'Alejandro Urtubey', 'Mateo Montoya', 'Joaquín de la Vega', 'Rodrigo Díaz de Vivar',
       'Lucas Nava', 'Gonzalo Gutiérrez Taboada',
       'Justo Ortiz Basualdo', 'Benjamín Lanfranco', 'Simón Prince', 'Santiago Marolda', 'Juan Bautista Daireaux',
-      'Teófilo Mackinlay', null, 'Manuel Lozano', 'Francisco Lascombes', 'Faustino Santarelli',
+      'Teófilo Mackinlay', 'Isidro Bosch', 'Manuel Lozano', 'Francisco Lascombes', 'Faustino Santarelli',
       'Lucas Marguery', 'Cruz Ulloa', 'Jerónimo Ulloa',
     ]
   },
@@ -23,7 +22,7 @@ const lineups={
       'Manuel Curuchaga', 'Ciro Plorutti', 'Andrea Panzarini', 'Santos Fernández de Oliveira', 'Tomás Meyrelles',
       'Mateo Albanese', 'Agustín Sascaro',
       'Bernabé López Fleming', 'Carlos Pirán', 'Nicanor Acosta', 'Timoteo Silva', 'Francisco González Capdevilla',
-      null, 'Marcos Piccinini', 'Ignacio Noel', 'Lucas Sommer', 'Franco Delger',
+      'Lucas Rocha', 'Marcos Piccinini', 'Ignacio Noel', 'Lucas Sommer', 'Franco Delger',
       'Felipe Sascaro', 'Santiago Pavlovsky', 'Ignacio Pietranera',
     ]
   },
@@ -35,8 +34,8 @@ const lineups={
       'Salvador Ochoa', 'Ignacio Larrague', 'Eugenio Sartori', 'Ignacio Torrado', 'Luis Briatore',
       'Joaquín Sánchez', 'Felipe Hileman',
       'Pedro Repetto', 'Benjamín Belaga', 'Tomás Phelan', 'Santiago David', 'Juan Akemeier',
-      'Juan Albareda', null, 'Félix Paolucci', 'Leo Mazzini', 'Benito Paolucci',
-      null, 'Jerónimo Solveyra', 'Matías Phelan',
+      'Juan Albareda', 'Joaquín Britto', 'Félix Paolucci', 'Leo Mazzini', 'Benito Paolucci',
+      'Eliseo Roger', 'Jerónimo Solveyra', 'Matías Phelan',
     ]
   },
   'urba-alumni-first':{
@@ -47,44 +46,44 @@ const lineups={
       'Manuel Mora', 'Sebastián Fauve', 'Ignacio Cubilla', 'Juan Patricio Anderson', 'Santiago Montagner',
       'Rocco Testoni', 'Bautista Canzani',
       'Mateo Castanier', 'Santiago González Iglesias', 'Tomás Cubilla', 'Santiago Pernas', 'Filippo Testoni',
-      null, null, null, 'Santiago Alduncin', 'Santiago Neyra',
+      'Máximo Lamelas', 'Federico Lucca', 'Francisco Bottoni', 'Santiago Alduncin', 'Santiago Neyra',
       'Ezequiel Zalazar', 'Ramón Fuentes', 'Franco Sábato',
     ]
   },
   'urba-regatas-bella-vista-first':{
     forwards:85,backs:85,overall:85,star:9,
-    bench:[2,1,3,4,6,9,12,15],provisional:[23],
+    bench:[2,1,3,4,6,9,12,14],provisional:[],
     names:[
       'Diego Torres Agüero', 'Beltrán Landivar', 'Marcos Camerlinckx',
       'Tomás Sanguinetti', 'Valentín Sanguinetti', 'Agustín García Campos', 'Lucas Gobet', 'Felipe Camerlinckx',
       'Marcos Joseph', 'José de la Torre',
       'Enrique Camerlinckx', 'Mateo Camerlinckx', 'Francisco Pisani', 'Santiago Cordero', 'Felipe Rugolo',
-      null, 'Fabrizio Cebrón', 'Tomás Castro Feijoo', 'Marcelo Toledo', 'Santiago Ruiz',
-      null, 'Juan Cruz Corso', 'Felipe Terra',
+      'Pedro García Colinas', 'Fabrizio Cebrón', 'Tomás Castro Feijoo', 'Marcelo Toledo', 'Santiago Ruiz',
+      'Esteban de la Torre', 'Juan Cruz Corso', 'Felipe Terra',
     ]
   },
   'urba-los-tilos-first':{
     forwards:87,backs:86,overall:87,star:10,
-    bench:[2,1,3,4,6,9,12,15],provisional:[22, 23],
+    bench:[2,1,3,4,6,9,12,15],provisional:[23],
     names:[
       'Manuel Puertas', 'Hipólito San Sebastián', 'Ramiro Berardi',
       'Juan Blaiotta Lago', 'Bautista Gatti', 'Eliseo Chiavassa', 'Felipe Puertas', 'Felipe Bares',
       'Marcos Albina', 'Joaquín Tuculet',
       'Gastón Martínez Salgado', 'Tomás Fernández Armendariz', 'Thiago Bassagaisteguy', 'Ignacio Guichon', 'Bautista Santamarina',
-      null, 'Elio Basualdo', 'Facundo Maffei', 'Martín Leiva', 'Augusto Cabano Wall',
-      null, 'Segundo Tuculet', 'Pedro Rodríguez Alcobendas',
+      'Cosme Carruccio', 'Elio Basualdo', 'Facundo Maffei', 'Martín Leiva', 'Augusto Cabano Wall',
+      'Tomás Varde', 'Segundo Tuculet', 'Pedro Rodríguez Alcobendas',
     ]
   },
   'urba-la-plata-first':{
     forwards:84,backs:82,overall:83,star:11,
-    bench:[2,1,3,4,6,9,12,15],provisional:[20],
+    bench:[2,1,3,4,7,9,12,15],provisional:[],
     names:[
       'Ariel del Cerro', 'Joaquín Núñez', 'Martín Patat',
       'Bautista Ozog', 'Iván Kucic', 'Segundo Pineda', 'Nicolás Chiappani', 'Tomás Bernasconi',
       'Manuel de la Fuente', 'Santino Di Lucca',
       'Pedro Addiechi', 'Francisco Paz Rizzoli', 'Francisco Cejas', 'Facundo Panigatti', 'Federico Sica Manuele',
-      'Martín Fontán', null, 'Ignacio Luna', null, 'Francisco Ringuelet',
-      null, 'Luca Juliano', 'Tomás Suárez Folch',
+      'Martín Fontán', 'Mirko Casin', 'Ignacio Luna', 'Valentino Barreiro', 'Francisco Ringuelet',
+      'Martín Nanni', 'Luca Juliano', 'Tomás Suárez Folch',
     ]
   },
   'urba-san-cirano-first':{
@@ -107,32 +106,32 @@ const lineups={
       'Santiago Uriarte', 'Santos Cayol', 'Lucas Campion', 'Segundo Pisani', 'Benito Ortiz de Rosas',
       'Félix Corleto', 'Valentín Mastroizzi',
       'Pedro Castro Nevares', 'Rafael Benedit', 'Felipe de la Vega', 'Bautista Casaurang', 'Marcos Eliçagaray',
-      'Juan Pedro Garoby', 'Lucas Roque Pitt', 'Francisco Garoby', null, 'Bautista Cogorno',
-      null, 'Agustín Peres', 'Felipe Perdomo',
+      'Juan Pedro Garoby', 'Lucas Roque Pitt', 'Francisco Garoby', 'Marcos Loza', 'Bautista Cogorno',
+      'Ignacio Albani', 'Agustín Peres', 'Felipe Perdomo',
     ]
   },
   'urba-san-luis-2-first':{
     forwards:82,backs:80,overall:81,star:5,
-    bench:[2,1,3,4,6,9,12,15],provisional:[22, 23],
+    bench:[2,1,3,4,6,9,10,15],provisional:[],
     names:[
       'Joaquín Napolitano', 'Mateo Caffaro', 'Mateo Calistro',
       'Lahuen Argemi', 'Santiago Canal', 'Fernando Ibáñez', 'Matías Perissinotto', 'M. Etchantchu',
       'Martín Aereboe', 'Segundo Blanco Fresco',
       'Felipe Hernández', 'Benjamín Marban', 'Facundo Gibert', 'F. Cuccolo', 'Felipe Crispo',
-      null, 'Alejo García', 'Alejandro Scarselli', 'Augusto Von Kluges', 'Nahuel Curti',
+      'Santiago Bonavento', 'Alejo García', 'Alejandro Scarselli', 'Augusto Von Kluges', 'Nahuel Curti',
       'Luka Gullo', 'Ignacio Quattrochi', 'Valentino Quattrochi',
     ]
   },
   'urba-hindu-club-first':{
     forwards:92,backs:94,overall:93,candidate:9,
-    bench:[2,1,3,4,8,9,10,12],provisional:[23],
+    bench:[2,1,3,4,8,9,12,13],provisional:[],
     names:[
       'Franco Diviesti', 'Agustín Capurro', 'Nicolás Leiva',
       'Carlos Repetto', 'Tomás Scallan', 'Santino Amaya', 'Nicolás D’Amorim', 'Lautaro Bávaro',
       'Felipe Ezcurra', 'Fermín Ormaechea',
       'Tomás Ahmer', 'Federico Graglia', 'Ramón Fernández Miranda', 'Sebastián Cancelliere', 'Pascal Senillosa',
-      null, null, 'Ramiro Herrera', 'Juan Comolli', 'Nicolás Amaya',
-      null, 'Bautista Farisse', 'Lisandro Rodríguez',
+      'Facundo Gattas', 'Juan Martínez Sosa', 'Ramiro Herrera', 'Juan Comolli', 'Nicolás Amaya',
+      'Lucas Fernández Miranda', 'Bautista Farisse', 'Lisandro Rodríguez',
     ]
   },
   'urba-belgrano-athletic-first':{
@@ -143,32 +142,32 @@ const lineups={
       'Luciano Tecca', 'Ramón Duggan', 'Mateo Gasparotti', 'Julián Rebussone', 'Augusto Vaccarino',
       'Theo Blacksley', 'Juan Landó',
       'Félix Ceñal', 'Martín Arana', 'Tomás Etchepare', 'Pedro Arana', 'Nicolás Spinelli',
-      'Santiago Villegas', null, 'Franco Morales', 'Rodrigo Fernández Criado', 'Franco Vega',
+      'Santiago Villegas', 'Mateo Etchecoin', 'Franco Morales', 'Rodrigo Fernández Criado', 'Franco Vega',
       'Justo Echeverría', 'Juan Brescia', 'Ignacio Díaz',
     ]
   },
   'urba-atletico-del-rosario-first':{
     forwards:83,backs:83,overall:83,candidate:15,
-    bench:[2,1,3,4,6,9,12,13],provisional:[15],
+    bench:[2,1,3,4,6,9,12,13],provisional:[],
     names:[
       'Ezequiel Reyes', 'Ramiro Rubio', 'Bruno Montenegro',
       'Octavio Capella', 'José Cáceres', 'Ignacio Sapino', 'Francisco Echenique', 'Lucas Malanos',
       'Felipe Nogués', 'Manuel Nogués',
       'Nicolás Casals', 'Ramiro Musio', 'Tomás Malanos', 'Juan Cruz Bertero', 'Martín Elías',
-      null, 'José Carro', 'Lisandro Dipierri', null, 'Federico Etcheverry',
+      'Matías Malanos', 'José Carro', 'Lisandro Dipierri', 'Jerónimo Gómez Vara', 'Federico Etcheverry',
       'Tomás Cornejo', 'Pedro de Haro', 'Bautista Estellés',
     ]
   },
   'urba-buenos-aires-crc-first':{
     forwards:83,backs:82,overall:82,candidate:8,
-    bench:[2,1,3,4,6,9,12,15],provisional:[22, 23],
+    bench:[2,1,3,4,6,9,13,15],provisional:[],
     names:[
       'Tomás Gallo', 'Tomás Rosasco', 'Renzo Zanella',
       'Pedro del Carril', 'Francisco Syriani Landi', 'Bautista Saint Bonnet', 'Francisco Sluga', 'Pablo Bourdal',
       'Mateo Freire', 'Tomás Bunge',
       'Julián Quetglas', 'Agustín Lamensa', 'Tobías Díaz Borda', 'Alfonso Latorre', 'Nicolás Pizzo',
-      null, null, 'Blas Coria', null, 'Lucas Etcheverry',
-      null, 'Ramiro Costa', 'Alejo Novo',
+      'Tomás Ruiz', 'Tomás Herrador', 'Blas Coria', 'Juan Bautista Durañona', 'Lucas Etcheverry',
+      'Nicolás del Campo', 'Ramiro Costa', 'Alejo Novo',
     ]
   },
 };

@@ -14,7 +14,15 @@ test('the game edition pins the supplied Top 14 grades, stars and positions',()=
   ]);
   const players=Object.values(squadPlayers);
   assert.equal(players.length,322);
-  assert.equal(players.filter(p=>p.name).length,295);
+  assert.equal(new Set(players.map(p=>p.name)).size,322);
+  for(const {slots} of Object.values(squads)){
+    assert.equal(slots.length,23);
+    assert.equal(new Set(slots.slice(15).map(s=>s.position)).size,8);
+  }
+  assert.deepEqual(players.filter(p=>p.provisional).map(p=>p.playerId),[
+    'urba-los-tilos-first-x23',
+    ...Array.from({length:8},(_,i)=>'urba-san-cirano-first-x'+(16+i))
+  ]);
   assert.equal(players.filter(p=>p.candidate).length,4);
   assert.deepEqual(players.filter(p=>p.star).map(p=>[p.number,p.name]),[
     [10,'Gonzalo Gutiérrez Taboada'],[9,'Mateo Albanese'],[15,'Juan Akemeier'],
@@ -23,9 +31,9 @@ test('the game edition pins the supplied Top 14 grades, stars and positions',()=
   ]);
   assert.equal(squads['urba-newman-first'].slots[9].nickname,'Scooby');
   for(const p of players){
-    assert.ok(p.name||p.number>15);
+    assert.ok(p.name?.trim()&&!/pendiente/i.test(p.name));
     assert.notEqual(playerName(p.playerId),p.playerId);
-    if(p.name)assert.equal(playerName(p.playerId),p.name);
+    assert.equal(playerName(p.playerId),p.name);
   }
   assert.deepEqual(validateEdition(structuredClone(e)),e);
   for(const mode of [TOP14,TOP14_RATED]){

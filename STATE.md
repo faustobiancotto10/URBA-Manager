@@ -1,5 +1,7 @@
 # Estado actual — 2026-12-22
 
+2026-12-23 · Cierre del PR #41 sobre bcd2a6030983. Se completaron las 27 vacantes con referencias de Primera. Hay 322 nombres distintos y nueve puestos provisionales, detallados en [Planteles](docs/TOP14-PLANTELES.md). Los cambios de puesto corresponden a la edición de carreras nuevas, previa a su primera publicación. Se conservan las ediciones guardadas de Pages.
+
 2026-12-22 · [PR #41](https://github.com/faustobiancotto10/URBA-Manager/pull/41). Después de `17cc00196bdd` se amplió el selector de vista en pantallas chicas y se agregó `node diagnostics/live-broadcast.cjs` para reproducir la prueba de los diez tries. La comparación de pantallas cubrió 667 × 375, 844 × 390, 852 × 393, 932 × 430, 1024 × 768, 1366 × 768 y 1920 × 1080 en Chromium. El paquete anterior `bcd2a6030983` creó una partida de San Cirano. Al abrirla con el paquete `7abde1c52872` se conservaron las 23 identidades, el resultado de Primera (41–5), el informe y una fecha de M19. Se pudo crear otro slot con Newman y su nueva convocatoria en el mismo navegador.
 
 2026-12-22 · Top 14 y transmisión, rama `corcho/top14-figuras-directo` sobre `bcd2a6030983` (PR #40). Lógica de transmisión en `17cc00196bdd`. [Planteles, referencias y calibración](docs/TOP14-PLANTELES.md). Las carreras nuevas usan 14 valoraciones, 295 nombres y 27 reservas ficticias. Hay diez figuras elegidas y cuatro candidatas. Las partidas guardadas mantienen su edición, IDs, atributos y actas.

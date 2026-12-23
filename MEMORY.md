@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+2026-12-23 · El selector de Primera admite un suplente por puesto. Comprobar ocho coberturas distintas y primera línea 2/1/3 con squads.test.mjs. El dorsal del banco por sí solo no acredita un puesto. Consultar F19 a F26 en docs/TOP14-PLANTELES.md para los agregados del PR #41.
+
 2026-12-22 · Mantener `TOP14` y `TOP14_RATED` al reconstruir carreras viejas. `TOP14_SQUADS` usa el sufijo `-xNN` para separar el orden de la convocatoria del puesto, el ID viejo y el número que recibe quien entra desde el banco. La primera línea de reserva cubre 2, 1 y 3. La figura pertenece al jugador. No trasladarla a quien ocupa su lugar al promover juveniles. Para auditar la procedencia y los campos de cada plaza consultar [TOP14-PLANTELES](docs/TOP14-PLANTELES.md).
 
 Para repetir una jugada se usa el tiempo de simulación de cada período y se preservan el índice, el tiempo fraccional y los eventos vistos. El reloj deportivo puede estar detenido. Mantener bloqueados cambios, confirmación y navegación libre durante el clip, y reiniciar `done` al volver a reproducirlo. La edición inicial de una partida guardada determina la convocatoria. No sobrescribirla al cargar.

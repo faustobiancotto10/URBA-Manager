@@ -1,3 +1,4 @@
+import {openBoard} from './board.mjs';
 import {adjust,resetCoach} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
 import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
@@ -835,7 +836,7 @@ async function playLive(f) {
   window.scrollTo(0,0);
 }
 
-async function applyLiveSub(benchIndex,minute,order=null,adjustment=null) {
+async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request=0) {
   const r=ctx.report;
   if(!r?.live||!ctx.lineup||ctx.busy||benchLocked(r)||r.selected===r.endIndex)return;
   const benchId=ctx.lineup.bench[benchIndex];
@@ -856,7 +857,7 @@ async function applyLiveSub(benchIndex,minute,order=null,adjustment=null) {
     const half=atHalf?2:period,prev=changes.at(-1);
     if(prev&&prev[0]===half&&prev[1]>=at)changes.pop();
     if(changes.length>=24){message('Se alcanzaron las 24 órdenes del partido.','warn');if(wasRunning)startReplay();return}
-    changes.push(adjustment?[half,at,order,adjustment]:[half,at,order]);
+    changes.push(request?[half,at,order,adjustment,request]:adjustment?[half,at,order,adjustment]:[half,at,order]);
   }else{
   const ownTeam=r.teams.find(t=>t.teamId===ctx.club);
   const minutesMap={};
@@ -1090,11 +1091,37 @@ app.addEventListener('click',async event=>{
     await execute(command('COACH',{book:action==='coach-save'?ctx.coachDraft:null}));
     return;
   }
+  if(action==='board'){
+    if(ctx.blocked||ctx.pending)return;
+    openBoard(ctx,b=>execute(command('COACH',{book:b})),(book,seed,system)=>{
+      const f=status(ctx).own;
+      if(!f)throw Error('Abrí la siguiente fecha para ensayar.');
+      const payload=ctx.lineup?.fixtureId===f.fixtureId?buildMatchPayload(f,true):
+        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:CONSOLIDATED,penalty:ctx.penalty};
+      return game.previewMatch(ctx.view.universeId,payload,{book,seed,system});
+    },playerName);
+    return;
+  }
+  if(action==='live-call'){
+    const i=Number(button.dataset.plan);
+    const p=ctx.report.payload.changes?.at(-1)?.[3]??ctx.view.coach.book.plans[i];
+    await applyLiveSub(null,0,i,p,Number(button.dataset.move));return;
+  }
+  if(action==='drill-clip'){
+    const r=ctx.report,p=r?.phases[Number(button.dataset.phase)];
+    if(p?.move&&canBrowse(r)){
+      const start=replayPosition(r.timeline,p.period,Math.max(0,p.tick*.2-1));
+      const end=replayPosition(r.timeline,p.period,(r.frames[p.end]?.tick??p.tick+45)*.2+1);
+      reviewAt(start,{title:p.name,index:p.at,period:p.period,start,end},true);
+    }
+    return;
+  }
   if(action==='chalk'){
-    const box=button.querySelector('svg').getBoundingClientRect();
+    const svg=button.querySelector('svg'),box=svg.getBoundingClientRect();
+    const pos=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
     if(!box.width||!event.detail)return;
-    adjust(ctx,'distance',Math.max(0,Math.min(4,Math.round(((event.clientX-box.left)*330/box.width-48)/46)-1)));
-    adjust(ctx,'start',Math.max(0,Math.min(3,Math.round(((event.clientY-box.top)*175/box.height-68)/21)-1)));
+    adjust(ctx,'distance',Math.max(0,Math.min(4,Math.round((pos.x-48)/46)-1)));
+    adjust(ctx,'start',Math.max(0,Math.min(3,Math.round((pos.y-68)/21)-1)));
     refreshEditor();return;
   }
   if(action==='xv-clip'){

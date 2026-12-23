@@ -23,7 +23,9 @@ export function lesson(ctx){
   const c=ctx.view.coach;
   if(!c)return '';
   const i=c.book.active;
-  return pick('study','Táctica · Plan '+letters[i],modules.map((m,j)=>m+' · '+c.practice[i][j]+'%'),ctx.study);
+  const focus=c.book.library?.moves.find(x=>x.id===c.book.library.focus);
+  const drill=focus?.plans[i]?' · '+focus.name:'';
+  return pick('study','Táctica · Plan '+letters[i],modules.map((m,j)=>m+(j===5?drill:'')+' · '+c.practice[i][j]+'%'),ctx.study);
 }
 function chalk(p){
   const x=48+46*(p.distance+1),y=68+(p.start+1)*21,dx=[0,-33,33,17][p.route];
@@ -60,7 +62,7 @@ export function editor(ctx,squad,name,scout){
       '<small class="xv-full">Cada sesión trabaja un módulo del plan base. Cambiar instrucciones reduce la coordinación del módulo editado.</small>';
   }else if(tab==='Rival')body=`<div class="xv-full">${scout}</div>`;
   else {
-    if(tab==='Pizarra')body=`<div class="xv-full">${chalk(p)}</div>`;
+    if(tab==='Pizarra')body=`<div class="xv-full"><button class="primary" data-action="board">Pizarra de backs · 9–15</button><small> Biblioteca · ${b.library?.moves.length??0} jugadas</small><h3>Llamada rápida</h3>${chalk(p)}</div>`;
     body+=Object.entries(groups[tab]).map(([k,[label,...opts]])=>pick(k,label,opts,p[k])).join('');
   }
   return `<div class="xv-editor">
@@ -83,9 +85,13 @@ export function liveOrders(ctx,r){
   const fields=Object.entries(groups).filter(([k])=>k!=='Pizarra').map(([title,items])=>
     `<details><summary>${title}</summary>${Object.entries(items).map(([k,[label,...opts]])=>field(k,label,opts,p[k])).join('')}</details>`).join('');
   const jobs=p.jobs.map(([role],i)=>field('role'+i,'N.º '+(i+1),roleNames(i),role)).join('');
+  const requests=(b.library?.moves??[]).filter(m=>m.plans[index]&&!m.archived);
+  const response=last?.[4]?r.phases.findLast(p=>p.request===last[4]&&p.at<=r.seen&&p.period===last[0]&&p.tick>=last[1])?.response:null;
   return `<p>Orden para la próxima fase. Tiene prioridad sobre las reglas situacionales.</p>
     <div class="xv-live">${b.plans.map((p,i)=>`<button data-action="live-plan" data-plan="${i}">${letters[i]} · ${styles[p.style]}</button>`).join('')}</div>
     <small>${r.payload.changes?.length?'Última orden · '+letters[r.payload.changes.at(-1)[2]]:'Plan base '+letters[b.active]+' · lectura situacional'}</small>
+    ${requests.map(m=>`<button data-action="live-call" data-plan="${index}" data-move="${m.id}">Pedir · ${m.name}</button>`).join('')}
+    ${last?.[4]?`<p>${response??'En espera de la próxima fase'}</p>`:''}
     <details class="xv-direct"><summary>Ajustar ${letters[index]} para este partido</summary>${fields}
       <details><summary>Roles del XV</summary>${jobs}</details>
       <button data-action="live-adjust" data-plan="${index}">Aplicar ajustes</button>
@@ -189,6 +195,21 @@ export function analysis(r,archive){
    const mean=a=>a.length?(a.reduce((s,[,v])=>s+v,0)/a.length/1000).toFixed(2)+' s':'—';
    const brief=plans.map((p,i)=>!p.att&&!p.def?'':`<p>${letters[i]} · ${p.breaks} quiebres en ${p.att} fases a favor. ${p.conceded} en ${p.def} en contra.</p>`).join('');
    const sent=calls.filter(p=>p.sent!=null).length,delivered=calls.filter(p=>p.delivered).length;
+   const moves=calls.filter(p=>p.move);
+   const log=[...new Set(moves.map(p=>p.move))].map(id=>{
+     const seq=moves.filter(p=>p.move===id),steps=seq.flatMap(p=>p.steps);
+     const sent=steps.filter(a=>a.sent!=null).length;
+     const started=seq.filter(p=>p.started!=null);
+     return `<details><summary>${seq[0].name} · v${seq[0].version} · ${seq.filter(p=>p.finished).length}/${started.length} completas</summary>
+       <p>${seq.length} llamadas · ${started.length} inicios · ${steps.filter(s=>s.branch).length} variantes. Pases previstos ${steps.filter(a=>a.kind<4).length}, enviados ${sent}, recibidos ${steps.filter(a=>a.received!=null).length}.</p>
+       ${seq.map(p=>{
+         const end=p.end??p.at;
+         const plays=frames.slice(p.at,end).map(f=>f.events[0].type);
+         const metres=Math.round(((frames[end-1]?.x??p.startX)-p.startX)*(side===p.period-1?1:-1)/100);
+         const label=clock(p)+' · '+(p.abort||'Completa')+' · '+metres+' m'+(plays.includes('LINE_BREAK')?' · quiebre':'')+(plays.includes('TURNOVER')?' · pérdida':'')+(p.steps.some(s=>s.branch)?' · variante':'');
+         return archive&&p.started!=null?`<button data-action="drill-clip" data-phase="${phases.indexOf(p)}">${label}</button>`:`<p>${label}</p>`;
+       }).join('')}</details>`;
+   }).join('');
    return `<div class="xv-analysis"><h3>${label} · acarreos →</h3>${map(cells)}
     <p>${ratio(territory,carries)} terminaron en campo rival. ${losses} pérdidas por turnover · ${penalties} infracciones.</p>
     <p>Line propio ${lineWins}/${ownLine} · adelante, medio y atrás ${lines.join(' / ')}.</p>
@@ -199,7 +220,7 @@ export function analysis(r,archive){
       <p>Pizarra · ${calls.length} llamadas, ${sent} pases al receptor y ${delivered} recepciones (${ratio(delivered,calls)} de las llamadas). ${calls.filter(p=>p.abort).length} abortos registrados.</p>
       <small>${own.filter((p,i)=>!i||p.index!==own[i-1].index||p.reason!==own[i-1].reason).map(p=>clock(p)+' '+letters[p.index]+' · '+p.reason).join(' / ')}</small>
     </details>
-    ${positions(r,side)}
+    ${log}${positions(r,side)}
     <details><summary>Puntos y última fase</summary>${points.join('')||'Sin puntos'}</details></div>`;
  });
  return `<section class="panel"><h2>Lectura táctica</h2>${sides.join('')}</section>`;

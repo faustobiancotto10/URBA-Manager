@@ -203,6 +203,7 @@ function settings(ctx){
     <label>Ritmo de partido<select id="default-speed">${[1,2,4,8].map(v=>`<option value="${v}" ${ctx.replaySpeed===v?'selected':''}>${v}×</option>`).join('')}</select></label>
     <label>Cámara<select id="default-camera">${[['auto','Jugada'],['close','Cercana'],['full','Cancha entera']].map(([k,v])=>`<option value="${k}" ${ctx.replayCamera===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Repetir tries automáticamente<input type="checkbox" id="auto-tries" ${ctx.autoTries?'checked':''}></label>
+    <label class="locked-side">Invertir horizontal con rotación bloqueada<input type="checkbox" id="reverse-landscape" ${ctx.reverseLandscape?'checked':''}></label>
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
     ${document.fullscreenEnabled?btn(ctx,icon('screen')+(document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'),'fullscreen','','subtle'):''}
     ${ctx.view?btn(ctx,icon('save')+' Verificar guardado','save-local',ctx.blocked?'disabled':'','subtle')+btn(ctx,icon('exit')+' Cambiar partida','leave','','subtle'):''}
@@ -528,6 +529,11 @@ function roster(ctx) {
     <tbody>${players.map(p=>`<tr>${columns.map(key=>'<td>'+cell(key,p)+'</td>').join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 
+const mental={decisions:'Decisiones',vision:'Visión',flair:'Atrevimiento'};
+const physical={speed:'Velocidad',acceleration:'Aceleración',agility:'Agilidad',balance:'Equilibrio',stamina:'Resistencia'};
+const attributes=entries=>Object.entries(entries).map(([name,value])=>`<div class="attribute"><span>${esc(name)}</span><meter min="0" max="20" value="${value}">${value}</meter><b>${Math.round(value)}/20</b></div>`).join('');
+const traits=(p,labels)=>Object.fromEntries(Object.entries(labels).map(([key,name])=>[name,p.rugby[key]]));
+
 function profileView(ctx,id) {
   const p=ctx.view.players.find(player=>player.playerId===id);
   if(!p)return roster(ctx);
@@ -538,10 +544,6 @@ function profileView(ctx,id) {
     <div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Min.</th><th>Contactos</th><th>Acciones en carrera</th></tr></thead>
     <tbody>${games.slice().reverse().map(r=>`<tr><td>${r.round}</td><td>${r.minutes}</td><td>${r.contacts}</td><td>${r.runs}</td></tr>`).join('')}</tbody></table></div>`:
     '<p class="muted">Todavía no hay minutos en partidos con informe detallado.</p>';
-  const mental={decisions:'Decisiones',vision:'Visión',flair:'Atrevimiento'};
-  const physical={speed:'Velocidad',acceleration:'Aceleración',agility:'Agilidad',balance:'Equilibrio',stamina:'Resistencia'};
-  const attributes=entries=>Object.entries(entries).map(([name,value])=>`<div class="attribute"><span>${esc(name)}</span><meter min="0" max="20" value="${value}">${value}</meter><b>${Math.round(value)}/20</b></div>`).join('');
-  const traits=labels=>Object.fromEntries(Object.entries(labels).map(([key,name])=>[name,p.rugby[key]]));
   return `<div class="split dossier"><section class="panel"><div class="avatar">${esc(playerName(id).split(' ').filter((part,i,all)=>!i||i===all.length-1).map(part=>part[0]).join(''))}</div><span class="eyebrow">${slot?.name?'CONVOCATORIA PROPUESTA · #'+slot.number:person?'IDENTIDAD DOCUMENTADA · 2026':'JUGADOR FICTICIO'}</span><h2>${esc(playerName(id))}${slot?.nickname?' «'+esc(slot.nickname)+'»':''}</h2>${figureTag(slot)}
     <p>${namedPlayer(id)?'':p.age+' años · '}${esc(teamName(ctx,p.teamId))} · ${positions[p.position]}</p>
     ${slot?.name?`<p class="muted">${slot.provisional?'Puesto provisional. ':''}Formación, atributos y disponibilidad de juego.</p>`:''}
@@ -553,20 +555,38 @@ function profileView(ctx,id) {
     ${p.teamId!==ctx.club?scoutButton(ctx,p):''}</div></section>
     <section class="panel">${panes(ctx,'player',[
       ['Técnica',attributes(Object.fromEntries(Object.entries(p.attributes).map(([key,value])=>[attributeLabels[key],value])))],
-      ['Físico',attributes(traits(physical))],
-      ['Mental',attributes(traits(mental))],
+      ['Físico',attributes(traits(p,physical))],
+      ['Mental',attributes(traits(p,mental))],
       ['Historial',history],
       ['Carga',Object.entries({CONTACT:'Contacto',RUNNING:'Carrera',MENTAL:'Mental'}).map(([key,name])=>`<p class="domain"><b>${name}</b><span>Condición ${pct(p.fitness[key])} · fatiga ${pct(p.fatigue[key])}</span></p>`).join('')]
     ])}</section></div>`;
 }
 
 const shape=[[1,2,3],[4,5],[6,8,7],[9,10],[11,12,13,14],[15]];
-function pitch(ctx,mini=false) {
-  return `<div class="pitch ${mini?'mini':''}" aria-label="Quince posiciones de rugby">${shape.map(line=>`<div class="pitch-line">${line.map(n=>{
-    const name=ctx.lineup?.starters[n-1]?playerName(ctx.lineup.starters[n-1]):positions[n];
-    const body=`<b>${n}</b>${mini?'':`<small>${esc(name.split(' ').at(-1))}</small>`}`;
-    return mini||!status(ctx).own?`<span class="pitch-player" title="${esc(positions[n])}">${body}</span>`:btn(ctx,body,'position',`data-position="${n}" aria-label="${n} · ${esc(positions[n])}"`,'pitch-player');
+function pitch(ctx,xv) {
+  const roles=ctx.panels.lineup===3&&ctx.chapter===2;
+  const selected=roles?ctx.job:ctx.inspectSlot;
+  const action=ctx.view.mode==='TOP14'&&ctx.panels.lineup?'Ver roles':'Ver atributos';
+  return `<div class="pitch" aria-label="Quince posiciones de rugby">${shape.map(line=>`<div class="pitch-line">${line.map(n=>{
+    const id=xv[n-1]?.playerId,name=id?playerName(id):'Vacante';
+    const body=`<b>${n}</b><small>${esc(name.split(' ').at(-1))}</small>`;
+    return btn(ctx,body,'position',`data-position="${n}" aria-pressed="${selected===n-1}" aria-label="${action} · ${n} · ${esc(name)} · ${positions[n]}"`,'pitch-player');
   }).join('')}</div>`).join('')}</div>`;
+}
+
+function starterCard(ctx,p,i,change){
+  const id=p.playerId;
+  return `<div class="starter-card">
+    <div class="starter-head">
+      ${btn(ctx,'‹ XV','pane','data-group="lineup" data-index="0" aria-label="Volver al XV"','subtle')}
+      <div><strong>${esc(playerName(id))}</strong><small>${i+1} · ${positions[i+1]}${badge(ctx,id)}</small></div>
+      <div class="starter-rating"><small>Valoración</small><b>${rating(p)}</b>/20</div>
+    </div>
+    <div class="starter-tools">${ctx.view.mode==='TOP14'?btn(ctx,'Roles personales','roles',`data-position="${i+1}"`):''}${change}</div>
+    <div class="starter-state">★ ${p.rugby.stars}/5 · Físico ${Math.round(mean(p.fitness)*100)}% · Fatiga ${Math.round(mean(p.fatigue)*100)}% · ${availabilityLabels[p.availability.availability]}</div>
+    <div class="starter-attributes">${attributes(Object.fromEntries(Object.entries(p.attributes).map(([key,v])=>[attributeLabels[key],v])))}
+      ${attributes(traits(p,physical))}${attributes(traits(p,mental))}</div>
+  </div>`;
 }
 
 function preparation(ctx){
@@ -604,11 +624,19 @@ function tactics(ctx) {
     const v=Math.round(mean(p.fatigue)*100);
     return `<small class="load-pill ${v>=30?'warn':v>=18?'mid':'ok'}" title="Fatiga media">${v}%</small>`;
   };
-  const players=lineup?lineupUnits.map(([unitTitle,indices])=>`<div class="unit-group"><div class="unit-title">${unitTitle}</div>${indices.map(i=>{
-    const id=lineup.starters[i],cur=byId.get(id);
-    return `<label class="lineup-row"><span><b>${i+1}</b> ${positions[i+1]}${badge(ctx,id)} ${fatigueTag(cur)}</span>
-      <select data-slot="${i}" aria-label="Titular ${i+1} · ${positions[i+1]}" ${ctx.busy?'disabled':''}>${squad.filter(p=>p.position===i+1).map(p=>`<option value="${esc(p.playerId)}" ${id===p.playerId?'selected':''}>${esc(playerName(p.playerId))}${available(p)?'':' · '+availabilityLabels[p.availability.availability]}</option>`).join('')}</select></label>`;
-  }).join('')}</div>`).join(''):'';
+  // The reference XV is read-only. Only a confirmed selection can start a match.
+  const xv=Array.from({length:15},(_,i)=>lineup?byId.get(lineup.starters[i]):squad.find(p=>p.position===i+1));
+  const change=i=>lineup?`<div class="swap-starter"><span aria-hidden="true">⇄ Cambiar</span>
+    <select data-slot="${i}" aria-label="Cambiar titular ${i+1} · ${positions[i+1]}" ${ctx.busy?'disabled':''}>${squad.filter(p=>p.position===i+1).map(p=>`<option value="${esc(p.playerId)}" ${xv[i]===p?'selected':''}>${esc(playerName(p.playerId))}${available(p)?'':' · '+availabilityLabels[p.availability.availability]}</option>`).join('')}</select></div>`:'';
+  const inspected=xv[ctx.inspectSlot];
+  const players=inspected?starterCard(ctx,inspected,ctx.inspectSlot,change(ctx.inspectSlot)):
+    lineupUnits.map(([unitTitle,indices])=>`<div class="unit-group"><div class="unit-title">${unitTitle}</div>${indices.map(i=>{
+      const cur=xv[i];
+      if(!cur)return `<p>${positions[i+1]} · Vacante</p>`;
+      const id=cur.playerId;
+      const info=`<b>${i+1}</b><span>${esc(playerName(id))}<small>${positions[i+1]}${badge(ctx,id)} ${fatigueTag(cur)}${available(cur)?'':' · '+availabilityLabels[cur.availability.availability]}</small></span><strong>${rating(cur)}</strong>`;
+      return `<div class="starter-row">${btn(ctx,info,'attributes',`data-position="${i+1}"`,'starter-info')}${change(i)}</div>`;
+    }).join('')}</div>`).join('');
   const trainingPending=status(ctx).training.length>0;
   const plan=`      <div class="tactic-meta"><span class="pill-tag">Identidad del club · ${clubStyle}</span>${f?`<span class="pill-tag">Fecha ${f.round} · ${f.homeTeamId===ctx.club?'Local':'Visitante'}</span>`:''}</div>
       <div class="plan-grid">
@@ -632,12 +660,12 @@ function tactics(ctx) {
         ${btn(ctx,'Dirigir en vivo '+icon('arrow'),'play-live',`data-fixture="${esc(f.fixtureId)}" ${ctx.blocked?'disabled':''}`,'primary')}
         ${btn(ctx,'Simular','play',`data-fixture="${esc(f.fixtureId)}" ${ctx.blocked?'disabled':''}`,'subtle')}
         ${trainingPending?nav(ctx,'Entrenar','Entrenamiento'):''}
-      `:jump(ctx,f,'Cargar XV sugerido '+icon('arrow'),'selection')}</div>`:'<p class="muted">El XV se prepara para cada fecha pendiente.</p>'}`;
+      `:jump(ctx,f,'Cargar XV sugerido '+icon('arrow'),'selection')}</div>`:'<p class="muted">XV de referencia · Sin partido pendiente</p>'}`;
   return `<div class="tactics-board">
-    <section class="field-board">${pitch(ctx)}${launch}</section>
+    <section class="field-board">${pitch(ctx,xv)}${launch}</section>
     <section class="panel">${panes(ctx,'lineup',[
-      ['XV titular',lineup?`<div class="lineup" id="lineup">${players}</div>`:'<p class="muted">Cargá el XV sugerido para revisar titulares, banco y plan táctico de la fecha.</p>'],
-      ['Suplentes',bench||'Sin partido pendiente.'],['Plan',plan],...(ctx.view.mode==='TOP14'?[['Sistema',editor(ctx,squad,id=>esc(playerName(id)),opponentReport(ctx,f))]]:[])
+      ['XV titular',`<div class="lineup" id="lineup">${players}</div>`],
+      ['Suplentes',bench||'Sin partido pendiente.'],['Partido',plan],...(ctx.view.mode==='TOP14'?[['Táctica',editor(ctx,squad,id=>esc(playerName(id)),opponentReport(ctx,f))]]:[])
     ])}</section>
   </div>`;
 }

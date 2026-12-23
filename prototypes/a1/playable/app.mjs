@@ -1,4 +1,4 @@
-import {choiceTarget,installChoices,prepareChoices,showChoices} from './choices.mjs';
+import {choiceTarget,installChoices,prepareChoices} from './choices.mjs';
 import {openBoard} from './board.mjs';
 import {adjust,resetCoach,sideline} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
@@ -50,6 +50,8 @@ const ctx={
 };
 const smallScreen=matchMedia('(max-width: 1079px)');
 
+ctx.reverseLandscape=getPref('urba-reverse-landscape')==='1';
+document.body.classList.toggle('reverse-landscape',ctx.reverseLandscape);
 const quality=getPref('urba-graphics');
 ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
 ctx.autoTries=getPref('urba-try-replays')!=='off';
@@ -117,12 +119,12 @@ async function enterFullscreen(){
 }
 const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(installed)void landscape();
-else if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock){
+if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock){
   // Only the first real menu tap has activation. Respect a subsequent exit.
   app.addEventListener('click',function startLandscape(event){
     if(!event.isTrusted||!event.target.closest('.entry-link'))return;
     app.removeEventListener('click',startLandscape);
-    if(document.fullscreenEnabled&&!document.fullscreenElement)enterFullscreen().catch(()=>landscape());
+    if(!installed&&document.fullscreenEnabled&&!document.fullscreenElement)enterFullscreen().catch(()=>landscape());
     else void landscape();
   },true);
 }
@@ -179,9 +181,10 @@ function suspend(){
   if(review)showMinute(Number(review.value));
   clearTimeout(hideControls);
 }
-function resume(){
+function resume(event){
   if(document.hidden)return;
   orient();
+  if((event?.type!=='pageshow'||event.persisted)&&(installed||document.fullscreenElement)&&matchMedia('(orientation:portrait)').matches)void landscape();
   const previous=suspended;
   suspended=null;
   if(previous&&previous===ctx.report&&!ctx.busy&&!app.inert)startReplay();
@@ -475,6 +478,7 @@ function toTab(tab,focus=true) {
   stopReplay();
   ctx.profile=null;
   ctx.report=null;
+  ctx.inspectSlot=null;
   ctx.tab=tab;
   ctx.calendarRound=null;
   if(ctx.compact)ctx.menu=false;
@@ -983,7 +987,7 @@ async function saveTraining(rest) {
   }
   const plan=rest?null:{focus:ctx.focus,minutes};
   const split=plan&&ctx.view.coach?.book.library?.v===2&&ctx.split;
-  if(split&&ctx.study===ctx.secondary){message('Elegí dos módulos diferentes.','warn');return}
+  if(split&&ctx.study===ctx.secondary){message('Elegí dos áreas de entrenamiento diferentes.','warn');return}
   const study=split?[[ctx.study,100-split*25],[ctx.secondary,split*25]]:ctx.study;
   if(await execute(command('TRAIN',{day,plan,...(plan&&ctx.view.coach?{study}:{})})))ctx.trainingDay=0;
 }
@@ -1052,7 +1056,7 @@ app.addEventListener('change',event=>{
 
   if(input.dataset.coach){
     adjust(ctx,input.dataset.coach,Number(input.value));
-    if(input.dataset.coach==='split')render('#xv-split');
+    if(['split','chapter','job'].includes(input.dataset.coach))render('#'+input.id);
     else if(!['study','secondary'].includes(input.dataset.coach))refreshEditor(input.id);
     return;
   }
@@ -1063,6 +1067,12 @@ app.addEventListener('change',event=>{
   }
   if(input.id==='default-speed'){ctx.replaySpeed=Number(input.value);setPref('urba-speed',input.value)}
   if(input.id==='default-camera'){ctx.replayCamera=input.value;setPref('urba-camera',input.value)}
+  if(input.id==='reverse-landscape'){
+    ctx.reverseLandscape=input.checked;
+    document.body.classList.toggle('reverse-landscape',input.checked);
+    if(!setPref('urba-reverse-landscape',input.checked?'1':'0'))message('El giro solo se aplicará a esta sesión.','warn');
+    return;
+  }
   if(input.id==='reduce-motion'){
     ctx.reduced=input.checked;setPref('urba-reduce',ctx.reduced?'1':'0');
     document.body.classList.toggle('reduced',ctx.reduced);
@@ -1146,7 +1156,12 @@ app.addEventListener('click',async event=>{
   if(action==='coach-save'||action==='coach-clear'){
     if(ctx.pending||ctx.blocked)return;
     if(action==='coach-clear'&&!confirm('¿Borrar los tres planes y su familiaridad? Los partidos confirmados se conservan.'))return;
+    const {job,chapter,edit}=ctx;
     await execute(command('COACH',{book:action==='coach-save'?ctx.coachDraft:null}));
+    if(action==='coach-save'&&ctx.view.coach){
+      Object.assign(ctx,{job,chapter,edit});
+      render('#xv-chapter');
+    }
     return;
   }
   if(action==='line-add'||action==='line-delete'){
@@ -1206,6 +1221,7 @@ app.addEventListener('click',async event=>{
   if(action==='more-scout'){moreScouts(button);return}
   if(action==='pane'){
     const {group,index}=button.dataset;
+    if(group==='lineup')ctx.inspectSlot=null;
     ctx.panels[group]=Number(index);
     render('[data-group="'+group+'"][data-index="'+index+'"]');return;
   }
@@ -1282,13 +1298,13 @@ app.addEventListener('click',async event=>{
   if(action==='profile-back'){ctx.profile=null;render();return}
   if(action==='shortlist'){toggleShortlist(button.dataset.player);return}
   if(action==='selection'){await selectFixture(button.dataset.fixture);return}
-  if(action==='position'){
+  if(action==='position'||action==='attributes'||action==='roles'){
     const slot=Number(button.dataset.position)-1;
-    if(!ctx.lineup){const f=status(ctx).own;if(f)await selectFixture(f.fixtureId)}
-    if(ctx.panels.lineup){ctx.panels.lineup=0;render()}
-    const select=app.querySelector('[data-slot="'+slot+'"]');
-    select?.scrollIntoView({block:'nearest'});
-    if(!showChoices(select))select?.focus();
+    const roles=ctx.view.mode==='TOP14'&&(action==='roles'||(action==='position'&&ctx.panels.lineup));
+    ctx.panels.lineup=roles?3:0;
+    ctx.inspectSlot=roles?null:slot;
+    if(roles){ctx.chapter=2;ctx.job=slot}
+    render(roles?'#xv-job0':'.starter-head button');
     return;
   }
   if(action==='train-preset'){

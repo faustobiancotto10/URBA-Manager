@@ -1,5 +1,9 @@
 # Estado actual · 23 de diciembre de 2026
 
+Táctica por jugador · Rama `corcho/tactica-por-jugador` sobre f72b9cf. En XV titular, tocar la camiseta o el nombre abre valoración y 14 atributos. Cambiar abre el recambio. En Táctica, tocar la camiseta abre el rol y las seis instrucciones del plan en edición. Entre fechas se muestra un XV de referencia sin habilitar cambios ni lanzar partidos. La pizarra está en Táctica → Instrucciones. Se conserva el motor y el formato de la carrera.
+
+Configuración permite invertir la vista horizontal solo cuando el navegador informa un espacio vertical. Se recuerda en el dispositivo y se respeta el paisaje nativo. El navegador no controla los gestos de iOS. Comprobados el selector, la ficha y los roles en Chromium 143 y WebKitGTK 2.54.3. Comprobado guardado de rol e instrucciones al recargar en Chromium. Falta prueba en iPhone físico. Ver integración y publicación en Actions.
+
 iPhone · Desde 4e635b3, rama corcho/ios-horizontal. El selector táctil vive en #game-frame y conserva el control del formulario. Ver [proyecto iOS](ios/README.md). La app de iPhone requiere firma para instalarse y almacena las carreras por separado. Verificar la compilación y la orientación de los gestos en el dispositivo antes de afirmar que están validados.
 
 PR 45 · Ejecución 4 para las nuevas llamadas de Primera, escala de pizarra y orientación del dispositivo. Ver [resultados y pasos](docs/CIERRE-TACTICA.md). Rama corcho/pizarra-ejecucion. Consultar CI y Pages para el estado de publicación.

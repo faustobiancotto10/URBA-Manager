@@ -3,7 +3,7 @@ import {book,preset,newSet,lineFields,groups,styles,modules,contexts,personal,ro
 const letters=['A','B','C'];
 const sections=['Ataque','Defensa','Roles','Pie','Formaciones','Pizarra','Situaciones','Familiaridad','Rival'];
 const pick=(key,name,opts,i)=>`<label class="field">${name}<select id="xv-${key}" data-coach="${key}">${opts.map((v,j)=>`<option value="${j}" ${j===i?'selected':''}>${v}</option>`).join('')}</select></label>`;
-const selectPlan=(b,i)=>pick('edit','Editar',b.plans.map((p,j)=>letters[j]+' · '+styles[p.style]),i);
+const selectPlan=(b,i)=>pick('edit','Editar plan',letters.map((l,j)=>l+(b.active===j?' · Base':'')),i);
 export function resetCoach(ctx){
   ctx.coachDraft=structuredClone(ctx.view.coach?.book??book());
   if(!ctx.view.coach)ctx.coachDraft.library=emptyLibrary();
@@ -41,8 +41,8 @@ export function lesson(ctx){
   const names=modules.map((m,j)=>m+(j===5?drill:'')+' · '+c.practice[i][j]+'%');
   const first=pick('study','Táctica · Plan '+letters[i],names,ctx.study);
   if(c.book.library?.v!==2)return first;
-  return first+pick('split','Reparto de minutos',['Un módulo','75% / 25%','50% / 50%','25% / 75%'],ctx.split)+
-    (ctx.split?pick('secondary','Segundo módulo',names,ctx.secondary):'');
+  return first+pick('split','Reparto de minutos',['Una sola área','75% / 25%','50% / 50%','25% / 75%'],ctx.split)+
+    (ctx.split?pick('secondary','Segunda área',names,ctx.secondary):'');
 }
 function chalk(p){
   const x=48+46*(p.distance+1),y=68+(p.start+1)*21,dx=[0,-33,33,17][p.route];
@@ -67,9 +67,13 @@ function jobs(ctx,p,squad,name){
   const rating=Math.round((technical*3+support)/4);
   const known=ctx.view.coach?.individual?.[starters?.playerId]?.[ctx.edit]?.[2]??0;
   const risk=p.jobs[8][0]===3&&p.jobs[9][0]===3?'9 y 10 priorizan correr. Falta una primera opción de distribución.':p.jobs[10][0]===1&&p.jobs[13][0]===1?'Ambos wings buscan juego interior. Revisá el ancho.':'';
-  return `<div class="xv-full">Encaje estimado · ${rating}/20 · ${skillName[skill]} × 3 y ${skill==='passing'?'pie':'pase'} × 1. Práctica del titular · ${known}%. ${risk}</div>`+pick('job','Camiseta',xv.map((q,k)=>(k+1)+' · '+(q?name(q.playerId):'Vacante')),i)+pick('job0','Rol',opts,j[0])+
-   `<small class="xv-full">Familiaridad de roles · ${trained(ctx.view.coach,ctx.coachDraft)[ctx.edit][2]}%. ${skillName[skill]} del titular · ${xv[i]?.attributes[skill]??'–'}/20. El reemplazo hereda el rol del puesto.</small>`+
-   personal.map((label,k)=>pick('job'+(k+1),label,['Menos','Normal','Más'],j[k+1])).join('');
+  return `<div class="role-head xv-full">
+    <button data-action="attributes" data-position="${i+1}">${i+1} · ${starters?name(starters.playerId):'Vacante'} <small>Ver atributos</small></button>
+    <span>Encaje <b>${rating}/20</b> · Práctica ${known}%</span></div>`+
+   `<div class="xv-full">${pick('job0','Rol personal',opts,j[0])}</div>`+
+   personal.map((label,k)=>pick('job'+(k+1),label,['Menos','Normal','Más'],j[k+1])).join('')+
+   `<div class="xv-full">${pick('job','Otra camiseta',xv.map((q,k)=>(k+1)+' · '+(q?name(q.playerId):'Vacante')),i)}</div><small class="xv-full">${risk} El suplente hereda el rol del puesto. Familiaridad del equipo · ${trained(ctx.view.coach,ctx.coachDraft)[ctx.edit][2]}%. Encaje estimado por ${skillName[skill]} (${technical}/20) × 3 y ${skill==='passing'?'pie':'pase'} × 1.</small>`;
+
 }
 function formations(ctx,p,squad,name){
   const set=p.set??newSet();
@@ -112,7 +116,7 @@ export function editor(ctx,squad,name,scout){
   else if(tab==='Familiaridad'){
     const r=trained(c,b)[i];
     body=`<div class="xv-full">${pick('specialty','Especialidad del cuerpo técnico',modules,b.specialty)}<small>El staff acelera el aprendizaje en esta área. La continuidad del XV también ayuda si los titulares asisten.</small></div>`+modules.map((m,j)=>`<label>${m} · ${r[j]}%<progress max="100" value="${r[j]}"></progress></label>`).join('')+
-      '<small class="xv-full">La sesión permite repartir minutos entre dos módulos del plan base. Cambiar instrucciones reduce la coordinación del módulo editado.</small>';
+      '<small class="xv-full">La sesión permite repartir minutos entre dos áreas del plan base. Cambiar instrucciones reduce la coordinación en el área editada.</small>';
   }else if(tab==='Rival')body=`<div class="xv-full">${scout}</div>`;
   else {
     if(tab==='Pizarra')body=`<div class="xv-full"><button class="primary" data-action="board">Pizarra de backs · 9–15</button><small> Biblioteca · ${b.library?.moves.length??0} jugadas</small><h3>Llamada rápida</h3>${chalk(p)}</div>`;
@@ -124,15 +128,19 @@ export function editor(ctx,squad,name,scout){
     if(tab==='Formaciones')body+=formations(ctx,p,squad,name);
   }
   return `<div class="xv-editor">
-   <div class="actions"><button class="primary" data-action="coach-save" ${!dirty||!validBook(b)||ctx.blocked?'disabled':''}>${!c?'Activar planes':dirty?'Guardar cambios':'Guardado'}</button>
-   ${c?'<button data-action="coach-reset">Descartar</button>':''}
-   <small>${!validBook(b)?'Revisá dorsales repetidos de pase, señuelo y lineout.':dirty?'Borrador · guardá antes de jugar':'Plan base '+letters[b.active]}</small></div>
-   <div class="xv-grid">
-    ${selectPlan(b,i)}${pick('active','Plan base',letters,b.active)}
-    ${pick('chapter','Módulo',sections,ctx.chapter)}${pick('style','Aplicar plantilla',styles,p.style)}
-    <small class="xv-full">Una plantilla reemplaza el plan que editás. Personalizado conserva tus ajustes.</small>
-    ${body}
-   </div>${c?'<button data-action="coach-clear">Desactivar y borrar planes</button>':''}
+   <div class="xv-grid coach-bar">
+    ${pick('chapter','Instrucciones',sections,ctx.chapter)}
+    ${selectPlan(b,i)}
+    <button class="primary" data-action="coach-save" ${!dirty||!validBook(b)||ctx.blocked?'disabled':''}>${!c?'Activar':dirty?'Guardar':'Guardado'}</button>
+   </div>
+   ${!validBook(b)?'<small>Revisá dorsales repetidos de pase, señuelo y lineout.</small>':''}
+   <div class="xv-grid">${body}</div>
+   <div class="xv-grid plan-options">
+    <strong class="xv-full">Plan ${letters[i]} · ${styles[p.style]}</strong>
+    ${pick('active','Plan base',letters,b.active)}${pick('style','Aplicar plantilla',styles,p.style)}
+    <small class="xv-full">La plantilla reemplaza el plan que editás. Personalizado conserva tus ajustes.</small>
+    ${c?'<button data-action="coach-reset">Descartar cambios</button><button data-action="coach-clear">Desactivar y borrar planes</button>':''}
+   </div>
   </div>`;
 }
 export function sideline(ctx,r,seen){

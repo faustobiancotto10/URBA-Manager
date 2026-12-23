@@ -855,8 +855,13 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
  #game-frame{position:absolute;inset:0 auto auto 0;transform-origin:top left;transform:translateX(100vw) rotate(90deg);
   width:100vh;width:100dvh;height:100vw;height:100dvw;
   --left:env(safe-area-inset-top,0px);--top:env(safe-area-inset-right,0px);--bottom:env(safe-area-inset-left,0px);--right:env(safe-area-inset-bottom,0px)}
+ .reverse-landscape #game-frame{
+  transform:translateY(100vh) rotate(-90deg);transform:translateY(100dvh) rotate(-90deg);
+  --left:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-left,0px);
+  --right:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-right,0px)}
  #app{height:100%}
 }
+@media(orientation:landscape){.settings-list .locked-side{display:none}}
 .youth-summary [data-youth-team] td:first-child,.youth-summary th:first-child{text-align:center;width:46px}
 .youth-summary .real-crest.tiny{width:26px;height:26px;grid-template:100%/100%}
 .youth-summary .real-crest.tiny b{font-size:9px}
@@ -930,3 +935,40 @@ urba-choice[aria-expanded=true]{outline:2px solid var(--blue)}
 .choice-options button[aria-pressed=true]::after{content:'✓';margin-left:auto;font-size:18px}
 .choice-options button:active{background:#284564}
 .choice-options button:focus-visible{outline-offset:-3px}
+
+/* One pitch, two views of the current shirt. */
+.tactics-board .pitch-player[aria-pressed=true] b{background:var(--mint);color:#081728;border-color:#fff;box-shadow:0 0 0 4px #b8f75544}
+.tactics-board .pitch-player[aria-pressed=true] small{color:var(--mint)}
+.starter-row,.starter-tools,.starter-head,.role-head{display:flex;align-items:center;gap:6px}
+.starter-row{border-bottom:1px solid var(--line)}
+.starter-info{display:grid;grid-template-columns:auto 1fr auto;flex:1;align-items:center;min-width:0;text-align:left;gap:6px;padding:5px 2px;background:transparent;border:0}
+.starter-info b{color:var(--blue);width:21px;text-align:center}
+.starter-info strong,.starter-rating b,.role-head b{color:var(--mint)}
+.starter-info>span>small,.starter-head small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.swap-starter{position:relative;display:grid;place-items:center;min-height:37px;min-width:82px;padding:0 5px;background:#193654;border:1px solid #345070;border-radius:5px;color:var(--blue);font-size:13px;font-weight:700}
+.swap-starter :is(urba-choice,select){position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.swap-starter select{opacity:0}
+.swap-starter:focus-within{outline:2px solid var(--blue)}
+.starter-head{justify-content:space-between}
+.starter-head button,.starter-tools button,.coach-bar button{padding:5px 8px;white-space:nowrap}
+.starter-rating{text-align:right;font-size:12px}
+.starter-rating b{font:700 24px var(--display)}
+.starter-tools{margin-block:6px}
+.starter-tools>*{flex:1}
+.starter-state,.role-head span{font-size:12px;color:var(--blue)}
+.starter-attributes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 14px}
+.starter-attributes .attribute{padding:5px 0;font-size:13px;grid-template-columns:106px minmax(0,1fr) 42px}
+.starter-attributes meter{accent-color:var(--mint);min-width:0}
+.xv-editor .coach-bar{position:sticky;top:0;z-index:2;background:var(--panel);margin:0;padding:3px 0 6px;border-bottom:1px solid var(--line);grid-template-columns:1fr 1fr auto;align-items:end;gap:5px}
+.coach-bar button{font-size:13px;min-height:36px}
+.xv-editor .field{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.xv-grid urba-choice{width:100%}
+.xv-grid .field select{color:var(--text)}
+.lineup .unit-group{padding:4px 6px;margin:4px 0}
+.starter-info .load-pill{display:inline-block}
+.starter-info span{overflow-wrap:anywhere}
+.role-head{justify-content:space-between}
+.role-head button{display:block;background:none;border:0;color:var(--text);font-weight:700;text-align:left;padding:2px 0}
+.role-head button small{display:block;color:var(--blue)}
+.role-head span{max-width:42%;text-align:right}
+.plan-options{border-top:1px solid var(--line);padding-top:10px}

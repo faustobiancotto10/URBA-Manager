@@ -44,7 +44,30 @@ function getRaw(db,id){
     const request=store.get(id);request.onsuccess=()=>finish(request.result);
   });
 }
-function cas(db,id,expectedCanonical,next,fault){
+// IDB has already cloned the data. Compare every field against the private,
+// verified JSON tree. A checksum string alone does not detect edited content.
+function sameStored(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+  if(Array.isArray(b)){
+    if(!Array.isArray(a)||a.length!==b.length||Object.keys(a).length!==b.length)return false;
+    for(let i=0;i<b.length;i++)if(!Object.hasOwn(a,i)||!sameStored(a[i],b[i]))return false;
+    return true;
+  }
+  if(Object.getPrototypeOf(a)!==Object.prototype)return false;
+  const keys=Object.keys(a);
+  if(keys.length!==Object.keys(b).length)return false;
+  for(const k of keys)if(!Object.hasOwn(b,k)||!sameStored(a[k],b[k]))return false;
+  return true;
+}
+function immutable(value){
+  if(value&&typeof value==='object'&&!Object.isFrozen(value)){
+    for(const item of Object.values(value))immutable(item);
+    Object.freeze(value);
+  }
+  return value;
+}
+function cas(db,id,expected,next,fault){
   return transaction(db,'readwrite',(store,finish,fail)=>{
     const get=store.get(id);
     get.onsuccess=()=>{
@@ -52,7 +75,7 @@ function cas(db,id,expectedCanonical,next,fault){
         // Compare all stored bytes semantically, not revision alone: a rejected
         // command can add a receipt at the SAME revision. A race is retried
         // from a freshly checksum-verified snapshot outside this transaction.
-        if(get.result===undefined||canonicalJSON(get.result)!==expectedCanonical){finish(false);return;}
+        if(get.result===undefined||!sameStored(get.result,expected)){finish(false);return;}
         const put=store.put(next,id);
         put.onsuccess=()=>{
           if(fault==='ABORT_AFTER_PUT'){fail(Error('INJECTED_ABORT'));return;}
@@ -117,24 +140,32 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
     const entry={version:REPLAY_VERSION,...record,savedAt:Date.now()};
     return Boolean(await replayTx(rdb,'readwrite',(s,finish)=>{
       s.put(entry,key);
-      const list=[];
-      const cur=s.openCursor();
-      cur.onsuccess=()=>{
-        const c=cur.result;
-        if(c){list.push({key:c.key,savedAt:c.value?.savedAt??0});c.continue();return;}
-        if(list.length>MAX_REPLAYS){
-          list.sort((a,b)=>a.savedAt-b.savedAt);
-          for(const old of list.slice(0,list.length-MAX_REPLAYS))s.delete(old.key);
-        }
-        finish(true);
+      // Do not deserialize every full tape while still below capacity.
+      const count=s.count();
+      count.onsuccess=()=>{
+        if(count.result<=MAX_REPLAYS){finish(true);return;}
+        evict();
       };
+      function evict(){
+        const list=[];
+        const cur=s.openCursor();
+        cur.onsuccess=()=>{
+          const c=cur.result;
+          if(c){list.push({key:c.key,savedAt:c.value?.savedAt??0});c.continue();return;}
+          if(list.length>MAX_REPLAYS){
+            list.sort((a,b)=>a.savedAt-b.savedAt);
+            for(const old of list.slice(0,list.length-MAX_REPLAYS))s.delete(old.key);
+          }
+          finish(true);
+        };
+      }
     }));
   }
   async function clearReplays(universeId){
     const rdb=await replayDb();
     if(!rdb)return;
     await replayTx(rdb,'readwrite',(s,finish)=>{
-      const cur=s.openCursor();
+      const cur=s.openKeyCursor();
       cur.onsuccess=()=>{
         const c=cur.result;
         if(!c){finish(true);return;}
@@ -148,6 +179,33 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
     const raw=await getRaw(db,id);
     requireThat(raw!==undefined,'UNIVERSE_NOT_FOUND');
     return verifyEnvelope(raw,manifest,id);
+  }
+  // One immutable working set per connection. Keep normal read() detached
+  // for callers that own and edit their results. The async domain transaction
+  // may carry out work before CAS, but cannot mutate its verified base.
+  let current;
+  async function inspect(id){
+    requireThat(typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id),'INVALID_UNIVERSE');
+    const raw=await getRaw(db,id);
+    requireThat(raw!==undefined,'UNIVERSE_NOT_FOUND');
+    if(current?.universeId===id&&raw?.checksum===current.checksum&&sameStored(raw,current))return current;
+    return current=immutable(await verifyEnvelope(raw,manifest,id));
+  }
+  async function update(input,decide,fault='NONE'){
+    requireThat(typeof decide==='function'&&faults.includes(fault),'INVALID_EXECUTION');
+    const prepared=immutable(await prepareCommand(input)), id=prepared.command.universeId;
+    for(let tries=0;tries<16;tries++){
+      const base=await inspect(id);
+      const decision=await decide(base,prepared);
+      const gate=classify(base,prepared);
+      if(gate.kind!=='READY')return {outcome:gate};
+      const next=await prepareNext(base,prepared,decision,manifest);
+      if(!await cas(db,id,base,next.envelope,fault))continue;
+      if(fault==='LOSE_RESPONSE_AFTER_COMMIT')throw Error('INJECTED_RESPONSE_LOSS');
+      current=immutable(next.envelope);
+      return {envelope:current,outcome:{kind:next.receipt.accepted?'COMMITTED':'REJECTED',receipt:next.receipt}};
+    }
+    throw Error('CAS_RETRY_LIMIT');
   }
   async function create(id,initial){
     const e=await initialEnvelope(manifest,id,initial);
@@ -166,7 +224,7 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
       // Synchronous pure reducer only. Promise/invalid decision rejected by snapshot.
       const decision=decide(snapshot(base),snapshot(prepared.command));
       const next=await prepareNext(base,prepared,decision,manifest);
-      if(!await cas(db,id,canonicalJSON(base),next.envelope,fault))continue;
+      if(!await cas(db,id,base,next.envelope,fault))continue;
       if(fault==='LOSE_RESPONSE_AFTER_COMMIT')throw Error('INJECTED_RESPONSE_LOSS');
       return {kind:next.receipt.accepted?'COMMITTED':'REJECTED',receipt:next.receipt};
     }
@@ -196,8 +254,9 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
         }catch(e){fail(e);}
       };
     });
+    if(current?.universeId===id)current=null;
     await clearReplays(id);
     return removed;
   }
-  return {catalog,remove,create,read,execute,getReplay,putReplay,clearReplays,close:()=>{db.close();replayDbPromise?.then(r=>r?.close());}};
+  return {catalog,remove,create,read,inspect,update,execute,getReplay,putReplay,clearReplays,close:()=>{db.close();replayDbPromise?.then(r=>r?.close());}};
 }

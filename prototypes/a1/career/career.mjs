@@ -238,10 +238,13 @@ function aggregates(e,s,log){
 // prefix). Rejected receipts carry no payload in the inherited envelope, so
 // only their structure, chronology, and supported reason codes are verifiable.
 export function createVerifier(){
-  const cache=new Map();
-  return async function verify(raw){
-    const id=raw.universeId;
-    const b=await verifyEnvelope(raw,MANIFEST,id),{state}=b;
+  const replay=domainVerifier();
+  return async raw=>replay(await verifyEnvelope(raw,MANIFEST,raw.universeId));
+}
+function domainVerifier(){
+  let cached;
+  return async function verify(b){
+    const {universeId:id,state}=b;
     ok((exact(state,['edition','genesis','cycle','journal'])||exact(state,['edition','genesis','cycle','journal','managedTeamId']))&&
       (exact(state.genesis,['seed','constraints'])||exact(state.genesis,['seed','constraints','managedTeamId']))&&Array.isArray(state.journal),'CAREER_STATE');
     const e=validateEdition(state.edition);
@@ -260,7 +263,7 @@ export function createVerifier(){
     // original edition, even when opening a save several seasons later.
     const elapsed=state.journal.filter(c=>c.type==='NEXT_SEASON').length;
     const first=elapsed?makeEdition({mode:e.catalogVersion,universeId:e.universeId,season:e.season-elapsed}):e;
-    const prior=cache.get(id);
+    const prior=cached?.id===id?cached:null;
     const usable=prior&&eq(prior.state.edition,e)&&eq(prior.state.genesis,state.genesis)&&prior.revision<=b.revision&&eq(prior.state.journal,state.journal.slice(0,prior.revision))&&eq(prior.log,b.log.slice(0,prior.log.length));
     const baseLen=usable?prior.log.length:0;
     let replay=usable?{revision:prior.revision,state:snapshot(prior.state),log:prior.log}:{revision:0,state:{edition:first,genesis:state.genesis,cycle:await createPlayerCycle(first,state.genesis),journal:[]},log:[]};
@@ -276,7 +279,7 @@ export function createVerifier(){
     ok(b.simDate===dateFor(e,state.cycle.day)&&eq(b.cursors,b.revision?{commands:b.revision,fixtureEvents:b.log.length}:{}),'CAREER_CURSOR');
     const totals=aggregates(e,state.cycle,b.log);
     const cachedLog=replay.log.length===baseLen?replay.log:[...replay.log.slice(0,baseLen),...snapshot(replay.log.slice(baseLen))];
-    cache.set(id,{revision:replay.revision,state:snapshot(replay.state),log:cachedLog});
+    cached={id,revision:replay.revision,state:snapshot(replay.state),log:cachedLog};
     return {envelope:b,totals};
   };
 }
@@ -297,24 +300,28 @@ async function model({envelope:b,totals}){
   }
   return snapshot({universeId:b.universeId,appearances,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
-const baseChanged=()=>Error('CAREER_BASE_CHANGED');
+
 // Public API: local career store, narrow UI projection. The adapter remains
 // private; test fault injection is separate from the command payload.
 export async function openCareer(name,{signal}={}){
-  const store=await openPersistence(name,MANIFEST,{signal}),verify=createVerifier();
+  const store=await openPersistence(name,MANIFEST,{signal}),verify=domainVerifier();
   let latest,lastTape;
-  const checked=async id=>{
+  const validated=async stored=>{
     // The adapter verifies the stored bytes on every read. Reuse the domain
     // replay and aggregates only for the same verified snapshot.
-    const stored=await store.read(id);
+    const id=stored.universeId;
     if(latest?.envelope.universeId===id&&latest.envelope.checksum===stored.checksum)return latest;
+    if(lastTape?.universeId!==id)lastTape=null;
     const verified=await verify(stored);
-    latest=verified;
-    return verified;
+    latest={envelope:stored,totals:verified.totals};
+    return latest;
   };
+  const checked=async id=>validated(await store.inspect(id));
   async function create(options){
     const initial=await createCareerInitial(options);
-    return model(await verify(await store.create(initial.state.edition.universeId,initial)));
+    const stored=await store.create(initial.state.edition.universeId,initial);
+    lastTape=null;
+    return model(await validated(stored));
   }
   async function read(id){return model(await checked(id))}
   async function selection(id,fixtureId){
@@ -368,7 +375,7 @@ export async function openCareer(name,{signal}={}){
     if(result.status!=='COMPLETED')throw Error('MATCH_INTERRUPTED');
     const frames=projectFrames(result.events);
     const teams=p.match.input.teams.map(({teamId:tid,starters,bench,plannedSubstitutions})=>({teamId:tid,starters,bench,plannedSubstitutions}));
-    return {segments:structuredClone(result.segments),live:true,payload:snapshot(payload),
+    return {segments:result.segments,live:true,payload:snapshot(payload),
       ...snapshot({frames,teams,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
         stats:summarize(result.events,p.match.pins),score:result.score,logHash:result.logHash,inputHash:result.inputHash})};
   }
@@ -400,32 +407,33 @@ export async function openCareer(name,{signal}={}){
         ok(replay.logHash===confirmed.logHash&&replay.inputHash===confirmed.inputHash,'CAREER_REPLAY_DIVERGENCE');
         await store.putReplay({universeId:id,fixtureId,inputHash:confirmed.inputHash,logHash:confirmed.logHash,segments:replay.segments});
       }
-      segments=structuredClone(replay.segments);
-      lastTape={universeId:id,fixtureId,segments:replay.segments,inputHash:confirmed.inputHash,logHash:confirmed.logHash};
+      // Transfer ownership to the report. Persistent replays are detached
+      // IDB reads and the next request will reload or reconstruct the tape.
+      segments=replay.segments;
+      lastTape=null;
     }
     return {...(segments?{segments}:{}),replaySource,...snapshot({frames,teams,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};
   }
   async function execute(input,fault='NONE'){
-    const prepared=await prepareCommand(input),c=prepared.command;
-    for(let i=0;i<16;i++){
-      const {envelope:b}=await checked(c.universeId),gate=classify(b,prepared);
-      if(gate.kind!=='READY')return gate;
-      let tape;
-      const d=await transitionSnapshot(snapshot(b),snapshot(c),value=>{tape=value}),bytes=canonicalJSON(b);
-      try{
-        const outcome=await store.execute(c,(actual,command)=>{
-          if(canonicalJSON(actual)!==bytes)throw baseChanged();
-          ok(eq(command,c),'CAREER_COMMAND_CHANGED');
-          return d;
-        },fault);
-        if(tape&&outcome.kind==='COMMITTED'){
-          lastTape=tape;
-          await store.putReplay(tape);
-        }
-        return outcome;
-      }catch(e){if(e.message!=='CAREER_BASE_CHANGED')throw e;}
+    let tape;
+    const {outcome,envelope}=await store.update(input,async(base,prepared)=>{
+      tape=undefined;
+      await validated(base);
+      if(classify(base,prepared).kind!=='READY')return;
+      return transitionSnapshot(base,prepared.command,value=>{tape=value});
+    },fault);
+    if(envelope){
+      // This connection just verified the prefix and produced the suffix.
+      // Rebuild and check exposure from the sealed log without simulating it
+      // again. Another tab or a cold load still requires domain verification.
+      const {edition,cycle}=envelope.state;
+      latest={envelope,totals:aggregates(edition,cycle,envelope.log)};
+      if(tape&&outcome.kind==='COMMITTED'){
+        lastTape=tape;
+        await store.putReplay(tape);
+      }
     }
-    throw Error('CAREER_RETRY_LIMIT');
+    return outcome;
   }
   const slots=()=>store.catalog((id,e)=>{
     const state=e?.state,edition=state?.edition;

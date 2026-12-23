@@ -21,8 +21,8 @@ export function approach(where,sign,foot,id=null){
 
 export function lineCall(attack,defence,mark,sign,tactic,rand,opponent){
   const deep=progress(mark.x,sign)>81;
-  const hook=attack.find(p=>p.slot===2)??attack.find(p=>p.slot<=8);
-  const pack=side=>side.filter(p=>p.slot<=8&&p.slot!==2&&p!==hook).sort((a,b)=>a.slot-b.slot);
+  const hook=attack.find(p=>p.slot===[2,2,1,8][tactic.thrower])??attack.find(p=>p.slot===2)??attack.find(p=>p.slot<=8);
+  const pack=side=>side.filter(p=>p.slot<=8&&(p.slot!==2||side===attack&&hook.slot!==2)&&p!==hook).sort((a,b)=>a.slot-b.slot);
   const a=pack(attack),d=pack(defence);
   if(!hook||Math.min(a.length,d.length)<3)return null;
   const count=Math.min(a.length,d.length,tactic.line?3+2*tactic.line:!deep&&rand()<tactic.width*.48?5:7);
@@ -58,7 +58,7 @@ export function lineCall(attack,defence,mark,sign,tactic,rand,opponent){
     lifters[i].reduce((sum,p)=>sum+p.skill.carry*.016-p.load*.12,0);
   const error=(index/(count-1))*(20-hook.skill.passing)*.009+hook.load*.07;
   const target=index===1?'FRONT':index===count-2?'BACK':'MIDDLE';
-  const move=deep?'DRIVE':target==='FRONT'?'SHIFT_FRONT':target==='BACK'?'SHIFT_BACK':'PEEL';
+  const move=[null,'SHIFT_FRONT','PEEL','SHIFT_BACK','DRIVE'][tactic.move]??(deep?'DRIVE':target==='FRONT'?'SHIFT_FRONT':target==='BACK'?'SHIFT_BACK':'PEEL');
   return {hook,groups,jumpers,lifters,contest,count,index,target,move,
     notStraight:clamp(error*.58+(tactic.jobs?(50-tactic.f[4])*.0005:0)+(target==='BACK'?.018:0),.012,.11),
     scrappy:contest?clamp(.12+error*.85,.045,.25):.03,

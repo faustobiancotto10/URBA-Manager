@@ -857,7 +857,7 @@ async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request
     const half=atHalf?2:period,prev=changes.at(-1);
     if(prev&&prev[0]===half&&prev[1]>=at)changes.pop();
     if(changes.length>=24){message('Se alcanzaron las 24 órdenes del partido.','warn');if(wasRunning)startReplay();return}
-    changes.push(request?[half,at,order,adjustment,request]:adjustment?[half,at,order,adjustment]:[half,at,order]);
+    changes.push(request===-1?[half,at,order,null]:request?[half,at,order,adjustment,request]:adjustment?[half,at,order,adjustment]:[half,at,order]);
   }else{
   const ownTeam=r.teams.find(t=>t.teamId===ctx.club);
   const minutesMap={};
@@ -897,7 +897,7 @@ async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request
       next.elapsed=pos.elapsed;
       if(next.motion)next.seen=motionAt(next.motion,next.elapsed).index;
     }
-    message(order!==null?'Plan '+'ABC'[order]+' solicitado para la próxima fase.':minute>0?`Cambio programado (${playerName(benchId)} desde ${minute}'). Se aplicará en la próxima interrupción válida.`:`Cambio cancelado para ${playerName(benchId)}.`,'ok');
+    message(request===-1?'Reglas automáticas desde la próxima fase.':order!==null?'Plan '+'ABC'[order]+' solicitado para la próxima fase.':minute>0?`Cambio programado (${playerName(benchId)} desde ${minute}'). Se aplicará en la próxima interrupción válida.`:`Cambio cancelado para ${playerName(benchId)}.`,'ok');
   });
   if(wasRunning&&ctx.report?.motion)startReplay();
 }
@@ -1091,6 +1091,10 @@ app.addEventListener('click',async event=>{
     await execute(command('COACH',{book:action==='coach-save'?ctx.coachDraft:null}));
     return;
   }
+  if(action==='line-add'||action==='line-delete'){
+    adjust(ctx,action,Number(button.dataset.index));refreshEditor();return;
+  }
+  if(action==='cancel-order'){await applyLiveSub(null,0,ctx.view.coach.book.active,null,-1);return}
   if(action==='board'){
     if(ctx.blocked||ctx.pending)return;
     openBoard(ctx,b=>execute(command('COACH',{book:b})),(book,seed,system)=>{

@@ -11,6 +11,7 @@ for(const i of [1,2,3]){
   assert.ok(validBook(b));
   m.coaching=[b,book()].map(book=>({book,changes:[],practice:freshPractice()}));
   for(const config of ['base','same','mirror','trained','blitz']){
+    if(i===3)m.seed=(710).toString(16).padStart(32,'0');
     move.side=config==='mirror'?-1:1;
     const c=m.coaching[0];
     c.work=config==='trained'?{1:{together:100,players:Object.fromEntries(m.input.teams.flatMap(t=>t.starters.map((p,n)=>[p.playerId,{skill:100,role:n+1}])) )}}:{};

@@ -1,16 +1,28 @@
-import {book,preset,groups,styles,modules,contexts,personal,roleNames,shirt,trained,validBook} from '../match/strategy.mjs';
+import {emptyLibrary} from '../match/playbook.mjs';
+import {book,preset,newSet,lineFields,groups,styles,modules,contexts,personal,roleNames,shirt,trained,validBook} from '../match/strategy.mjs';
 const letters=['A','B','C'];
 const sections=['Ataque','Defensa','Roles','Pie','Formaciones','Pizarra','Situaciones','Familiaridad','Rival'];
 const pick=(key,name,opts,i)=>`<label class="field">${name}<select id="xv-${key}" data-coach="${key}">${opts.map((v,j)=>`<option value="${j}" ${j===i?'selected':''}>${v}</option>`).join('')}</select></label>`;
 const selectPlan=(b,i)=>pick('edit','Editar',b.plans.map((p,j)=>letters[j]+' · '+styles[p.style]),i);
 export function resetCoach(ctx){
   ctx.coachDraft=structuredClone(ctx.view.coach?.book??book());
+  if(!ctx.view.coach)ctx.coachDraft.library=emptyLibrary();
   ctx.edit=ctx.coachDraft.active;
   ctx.chapter=ctx.job=ctx.study=0;
 }
 export function adjust(ctx,key,n){
   const b=ctx.coachDraft,p=b.plans[ctx.edit];
-  if(['edit','job','chapter','study'].includes(key))ctx[key]=n;
+  if(key==='restart'||key==='penalty')(p.set??=newSet())[key]=n;
+  else if(key.startsWith('call-')){
+    const [,i,j]=key.split('-');p.set.calls[i][j]=n;
+  }
+  else if(key==='line-add'){
+    const calls=(p.set??=newSet()).calls;
+    if(calls.length<5)calls.push([p.line,p.target,p.lift,p.jumper,p.maul,0,0,0]);
+  }
+  else if(key==='line-delete')p.set.calls.splice(n,1);
+  else if(key==='focus')b.library.focus=[0,...b.library.moves.filter(x=>!x.archived).map(x=>x.id)][n];
+  else if(['edit','job','chapter','study'].includes(key))ctx[key]=n;
   else if(key==='active'||key==='specialty')b[key]=n;
   else if(key==='style'){
     if(n===7)p.style=7;
@@ -45,9 +57,45 @@ const skillName={kicking:'Pie',passing:'Pase',ruck:'Ruck',defense:'Defensa',carr
 function jobs(ctx,p,squad,name){
   const i=ctx.job,j=p.jobs[i],opts=roleNames(i),skill=roleSkill(opts[j[0]]);
   const xv=Array.from({length:15},(_,k)=>squad.find(q=>q.playerId===ctx.lineup?.starters[k])??squad.find(q=>q.position===k+1));
-  return pick('job','Camiseta',xv.map((q,k)=>(k+1)+' · '+(q?name(q.playerId):'Vacante')),i)+pick('job0','Rol',opts,j[0])+
+  const starters=xv[i],technical=starters?.attributes[skill]??0;
+  const support=starters?.attributes[skill==='passing'?'kicking':'passing']??0;
+  const rating=Math.round((technical*3+support)/4);
+  const known=ctx.view.coach?.individual?.[starters?.playerId]?.[ctx.edit]?.[2]??0;
+  const risk=p.jobs[8][0]===3&&p.jobs[9][0]===3?'9 y 10 priorizan correr. Falta una primera opción de distribución.':p.jobs[10][0]===1&&p.jobs[13][0]===1?'Ambos wings buscan juego interior. Revisá el ancho.':'';
+  return `<div class="xv-full">Encaje estimado · ${rating}/20 · ${skillName[skill]} × 3 y ${skill==='passing'?'pie':'pase'} × 1. Práctica del titular · ${known}%. ${risk}</div>`+pick('job','Camiseta',xv.map((q,k)=>(k+1)+' · '+(q?name(q.playerId):'Vacante')),i)+pick('job0','Rol',opts,j[0])+
    `<small class="xv-full">Familiaridad de roles · ${trained(ctx.view.coach,ctx.coachDraft)[ctx.edit][2]}%. ${skillName[skill]} del titular · ${xv[i]?.attributes[skill]??'–'}/20. El reemplazo hereda el rol del puesto.</small>`+
    personal.map((label,k)=>pick('job'+(k+1),label,['Menos','Normal','Más'],j[k+1])).join('');
+}
+function formations(ctx,p,squad,name){
+  const set=p.set??newSet();
+  const player=n=>squad.find(q=>q.playerId===ctx.lineup?.starters[n-1])??squad.find(q=>q.position===n);
+  const badge=n=>{
+    const q=player(n);
+    return `<span title="${q?name(q.playerId):'Ausente'}">${n}<small>${q?.attributes.ruck??'–'}</small></span>`;
+  };
+  const custom=[['Zona','Todas','22 propios','Propio','Medio','22 rival'],['Movimiento','Lectura','Corta','Desprender','Larga','Empuje'],['Lanza','Habitual','2','1','8']];
+  const linked=ctx.coachDraft.library?.moves.filter(m=>m.plans[ctx.edit]&&!m.archived&&[0,2,3].includes(m.origin)).map(m=>m.name);
+  return `<section class="xv-full"><h3>Scrum · puesto y ruck</h3>
+    ${[[1,2,3],[6,4,5,7],[8,9]].map(ns=>`<div class="pack-map">${ns.map(badge).join('')}</div>`).join('')}
+    <small>Salida · ${groups.Formaciones.scrum[p.scrum+1]} · Formaciones ${trained(ctx.view.coach,ctx.coachDraft)[ctx.edit][4]}%. Backs · ${linked?.join(', ')||'juego abierto'}.</small></section>
+    ${pick('restart','Reinicio',['Lectura','Largo','A la banda','Medio','A disputar'],set.restart)}
+    ${pick('penalty','Penal si decide el capitán',['Lectura','Palos','Touch','Rápido','Scrum','Campo'],set.penalty)}
+    <section class="xv-full"><h3>Lineout · llamadas del plan</h3>
+    <small>Se alternan las compatibles con la zona y el XV. Sin opciones, se usa la lectura base.</small>
+    ${set.calls.map((c,i)=>{
+      const jump=c[3]?c[3]+3:5,count=c[0]===1?5:7;
+      const thrower=[2,2,1,8][c[7]],group=[1,2,3,4,5,6,7,8].filter(n=>n!==thrower&&n!==jump).slice(0,count-1);
+      group.splice(c[1]===1?1:c[1]===3?count-2:Math.floor(count/2),0,jump);
+      return `<details open><summary>Opción ${i+1} · ${custom[0][c[5]+1]}</summary>
+      <div class="pack-map">${badge(thrower)} → ${group.map(n=>n===jump?'<b>'+badge(n)+'</b>':badge(n)).join('')}</div>
+      <div class="xv-grid">${lineFields.map((k,j)=>{
+        const [label,...options]=groups.Formaciones[k]??custom[j-5];
+        return pick('call-'+i+'-'+j,label,options,c[j]);
+      }).join('')}</div>
+      ${jump===thrower?'El lanzador no puede saltar.':''}
+      <button data-action="line-delete" data-index="${i}">Quitar opción</button></details>`;
+    }).join('')}
+    <button data-action="line-add" ${set.calls.length>=5?'disabled':''}>+ Llamada de line</button></section>`;
 }
 export function editor(ctx,squad,name,scout){
   const b=ctx.coachDraft,c=ctx.view.coach,i=ctx.edit,p=b.plans[i],tab=sections[ctx.chapter];
@@ -63,12 +111,17 @@ export function editor(ctx,squad,name,scout){
   }else if(tab==='Rival')body=`<div class="xv-full">${scout}</div>`;
   else {
     if(tab==='Pizarra')body=`<div class="xv-full"><button class="primary" data-action="board">Pizarra de backs · 9–15</button><small> Biblioteca · ${b.library?.moves.length??0} jugadas</small><h3>Llamada rápida</h3>${chalk(p)}</div>`;
+    if(tab==='Pizarra'&&b.library){
+      const list=b.library.moves.filter(m=>!m.archived);
+      body=pick('focus','Entrenar en Jugadas',['General',...list.map(m=>m.name+(m.plans[b.active]?'':' · fuera de base'))],1+list.findIndex(m=>m.id===b.library.focus))+body;
+    }
     body+=Object.entries(groups[tab]).map(([k,[label,...opts]])=>pick(k,label,opts,p[k])).join('');
+    if(tab==='Formaciones')body+=formations(ctx,p,squad,name);
   }
   return `<div class="xv-editor">
    <div class="actions"><button class="primary" data-action="coach-save" ${!dirty||!validBook(b)||ctx.blocked?'disabled':''}>${!c?'Activar planes':dirty?'Guardar cambios':'Guardado'}</button>
    ${c?'<button data-action="coach-reset">Descartar</button>':''}
-   <small>${!validBook(b)?'Elegí dorsales distintos para receptor y señuelo.':dirty?'Borrador · guardá antes de jugar':'Plan base '+letters[b.active]}</small></div>
+   <small>${!validBook(b)?'Revisá dorsales repetidos de pase, señuelo y lineout.':dirty?'Borrador · guardá antes de jugar':'Plan base '+letters[b.active]}</small></div>
    <div class="xv-grid">
     ${selectPlan(b,i)}${pick('active','Plan base',letters,b.active)}
     ${pick('chapter','Módulo',sections,ctx.chapter)}${pick('style','Aplicar plantilla',styles,p.style)}
@@ -80,7 +133,7 @@ export function editor(ctx,squad,name,scout){
 export function liveOrders(ctx,r){
   if(!ctx.view.coach||!r.live||r.review||r.selected===r.endIndex)return '';
   const b=ctx.view.coach.book;
-  const last=r.payload.changes?.at(-1),index=last?.[2]??b.active,p=last?.[3]??b.plans[index];
+  const last=r.payload.changes?.at(-1),index=last?.[3]===null?b.active:last?.[2]??b.active,p=last?.[3]??b.plans[index];
   const field=(key,name,opts,val)=>pick('during-'+key,name,opts,val).replace('data-coach','data-during');
   const fields=Object.entries(groups).filter(([k])=>k!=='Pizarra').map(([title,items])=>
     `<details><summary>${title}</summary>${Object.entries(items).map(([k,[label,...opts]])=>field(k,label,opts,p[k])).join('')}</details>`).join('');
@@ -89,7 +142,8 @@ export function liveOrders(ctx,r){
   const response=last?.[4]?r.phases.findLast(p=>p.request===last[4]&&p.at<=r.seen&&p.period===last[0]&&p.tick>=last[1])?.response:null;
   return `<p>Orden para la próxima fase. Tiene prioridad sobre las reglas situacionales.</p>
     <div class="xv-live">${b.plans.map((p,i)=>`<button data-action="live-plan" data-plan="${i}">${letters[i]} · ${styles[p.style]}</button>`).join('')}</div>
-    <small>${r.payload.changes?.length?'Última orden · '+letters[r.payload.changes.at(-1)[2]]:'Plan base '+letters[b.active]+' · lectura situacional'}</small>
+    <small>${last&&last[3]!==null?'Última orden · '+letters[r.payload.changes.at(-1)[2]]:'Plan base '+letters[b.active]+' · lectura situacional'}</small>
+    ${last&&last[3]!==null?`<button data-action="cancel-order">Volver a reglas automáticas</button>`:''}
     ${requests.map(m=>`<button data-action="live-call" data-plan="${index}" data-move="${m.id}">Pedir · ${m.name}</button>`).join('')}
     ${last?.[4]?`<p>${response??'En espera de la próxima fase'}</p>`:''}
     <details class="xv-direct"><summary>Ajustar ${letters[index]} para este partido</summary>${fields}
@@ -104,7 +158,7 @@ export function opponentReport(ctx,f){
  const row=ctx.view.table.find(r=>r.teamId===id),obs=ctx.view.observations?.[id];
  if(!row?.played)return 'Todavía no hay resultados del rival esta temporada.';
  const pts=(row.pointsFor/row.played).toFixed(1);
- const data=obs?observed(obs):'Sin registro de acciones individuales del rival.';
+ const data=obs?'Último registro · día '+obs.lastDay+' · confianza '+(obs.carries>200?'alta':obs.carries>70?'media':'baja')+'. '+observed(obs):'Sin registro de acciones individuales del rival.';
  const frequent=obs&&obs.kicks*6>obs.passes;
  const read=obs?frequent?'Uso frecuente del pie.':'Mayor continuidad por pase.':'La tabla sola no permite inferir un estilo.';
  const tip=obs?frequent?'Revisá la cobertura del fondo.':'Revisá la separación de tu línea.':'Observá las primeras salidas antes de ajustar la presión.';
@@ -220,7 +274,7 @@ export function analysis(r,archive){
       <p>Pizarra · ${calls.length} llamadas, ${sent} pases al receptor y ${delivered} recepciones (${ratio(delivered,calls)} de las llamadas). ${calls.filter(p=>p.abort).length} abortos registrados.</p>
       <small>${own.filter((p,i)=>!i||p.index!==own[i-1].index||p.reason!==own[i-1].reason).map(p=>clock(p)+' '+letters[p.index]+' · '+p.reason).join(' / ')}</small>
     </details>
-    ${log}${positions(r,side)}
+    ${[...new Set(own.map(p=>p.adaptation).filter(Boolean))].map(v=>`<p>Ajuste rival · ${v} · ${own.filter(p=>p.adaptation===v).length} fases</p>`).join('')}${log}${positions(r,side)}
     <details><summary>Puntos y última fase</summary>${points.join('')||'Sin puntos'}</details></div>`;
  });
  return `<section class="panel"><h2>Lectura táctica</h2>${sides.join('')}</section>`;

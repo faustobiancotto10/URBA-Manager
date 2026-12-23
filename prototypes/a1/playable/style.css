@@ -904,3 +904,8 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
 .back-board .lanes input{pointer-events:none;position:absolute;inset:0;margin:0;appearance:none;-webkit-appearance:none;border:0;background:transparent;padding:0}
 .back-board .lanes input::-webkit-slider-thumb{pointer-events:auto;cursor:grab}
 .back-board .lanes input::-moz-range-thumb{pointer-events:auto;cursor:grab}
+
+.pack-map{display:flex;gap:4px;align-items:center;justify-content:center;margin:4px 0}
+.pack-map span{display:grid;min-width:28px;padding:3px;text-align:center;background:#194061;border-radius:6px;font-size:14px}
+.pack-map b span{background:#276155;color:#dbff86}
+.pack-map small{font-size:11px;color:#ace1f2}

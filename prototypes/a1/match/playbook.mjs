@@ -22,8 +22,9 @@ export function template(i,id,plan=0){
     routes[3][1]=[11,-3,7,1,0,0];actions[1]=[10,1,13,6,33,2,12,1,2];
   }
   if(i===3){
-    routes[1].splice(1,1,[10,7,6,2,5,0],[15,7,7,0,0,0],[18,1,7,0,0,0]);
-    actions.push(step(12,10,15));
+    routes[1].splice(1,1,[8,7,8,2,0,0],[17,7,9,0,0,0],[20,1,7,0,0,0]);
+    routes[3][1]=[11,0,5,0,0,0];
+    actions.push(step(12,10,15));actions[2][8]=3;
   }
   return {id,version:1,name:['Nueva jugada','Cruce de centros','Salteo','Redoble'][i],tag:'',origin:1,
     side:1,zone:0,plans:[0,1,2].map(n=>n===plan?2:0),archived:false,routes,actions};

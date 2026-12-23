@@ -138,7 +138,13 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       if(book!==null&&!validBook(book))return reject('MANAGER_TACTICS');
       if(eq(book,s.coach?.book??null))return reject('NO_DOMAIN_CHANGE');
       const {coach,...prior}=s;
-      next={...prior,revision:s.revision+1,...(book?{coach:{book,practice:trained(coach,book),...transfer(coach,book)}}:{})};
+      const practice=book&&trained(coach,book);
+      const extras=book?.library?{individual:{}}:{};
+      if(book?.library&&coach?.individual){
+        for(const [id,previous] of Object.entries(coach.individual))
+          extras.individual[id]=trained({book:coach.book,practice:previous},book);
+      }
+      next={...prior,revision:s.revision+1,...(book?{coach:{book,practice,...transfer(coach,book),...extras}}:{})};
     }else if(c.type==='TRAIN'){
       const {day,plan}=c.payload;
       let plans;
@@ -164,6 +170,14 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
           recent[1].some(p=>p.playerId===id)&&next.players[id].trainingMinutes>s.players[id].trainingMinutes).length/15;
         const rate=.18+.045*continuity+(study===coach.book.specialty?.035:0);
         row[study]=Math.min(100,row[study]+Math.round(attendance/squad.length*rate));
+        if(coach.individual){
+          for(const p of squad){
+            const elapsed=p.trainingMinutes-s.players[p.playerId].trainingMinutes;
+            const skills=coach.individual[p.playerId]??=coach.practice.map(r=>r.map(()=>0));
+            const session=skills[coach.book.active];
+            session[study]=Math.min(100,session[study]+Math.round(elapsed*rate*(1-session[study]/125)));
+          }
+        }
         if(study===5)rehearse(coach,squad,s.players,day,rate);
         next={...next,coach};
       }
@@ -329,6 +343,7 @@ async function model({envelope:b,totals}){
     const id=ev.payload.feedTeamId??ev.teamId;
     if(!id)continue;
     const o=observations[id]??={passes:0,kicks:0,subs:0,rucks:0,ms:0,tackles:0,carries:0,opponentHalf:0,wide:0,line:[0,0],scrum:[0,0]};
+    o.lastDay=s.confirmed[ev.fixtureId].day;
     if(ev.type==='CARRY'){
       const home=s.confirmed[ev.fixtureId].pinned.pins.homeTeamId;
       o.carries++;
@@ -440,6 +455,7 @@ export async function openCareer(name,{signal}={}){
       ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
       input.seed=trial.seed.toString(16).padStart(32,'0');
       const other=input.coaching[Number(input.pins.homeTeamId===teamId)];
+      delete other.scouting;
       for(const plan of other.book.plans)plan.system=trial.system;
     }
     const result=await simulateMatch(input,{capture:true,continuous:true});

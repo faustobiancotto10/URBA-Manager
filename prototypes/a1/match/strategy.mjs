@@ -63,14 +63,21 @@ const presets=[{}, {width:4,pace:2,carry:0,passing:2,offload:2,release:2,kicks:0
  {scrum:1,maul:3,target:2,foot:3,carry:2,clean:2},{}];
 export function preset(style=0){
   const base=Object.fromEntries(Object.entries(settings).map(([k,v])=>[k,v.length===4?1:0]));
-  return {...base,style,mentality:2,width:2,line:0,lift:0,maulExit:0,contest:0,receiver:1,decoy:5,distance:1,start:1,
+  return {...base,style,depth:1,mentality:2,width:2,line:0,lift:0,maulExit:0,contest:0,receiver:1,decoy:5,distance:1,start:1,
     jobs:Array.from({length:15},()=>[0,1,1,1,1,1,1]),...presets[style]};
 }
 export const book=()=>({v:1,active:0,specialty:0,plans:[preset(),preset(3),preset(1)],rules:contexts.map(()=>0)});
 const num=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
 const list=(a,n,fn)=>Array.isArray(a)&&a.length===n&&a.every(fn);
+export const newSet=()=>({restart:0,penalty:0,calls:[]});
+export const lineFields=['line','target','lift','jumper','maul','zone','move','thrower'];
+function validSet(s){
+  return s&&Object.keys(s).length===3&&num(s.restart,5)&&num(s.penalty,6)&&Array.isArray(s.calls)&&s.calls.length<=5&&
+    s.calls.every(c=>list(c,8,(n,i)=>num(n,[3,4,3,6,4,5,5,4][i]))&&!(c[7]===3&&c[3]===5));
+}
 function validPlan(p){
-  return p&&num(p.style,8)&&Object.keys(p).length===Object.keys(settings).length+2&&
+  return p&&num(p.style,8)&&Object.keys(p).length===Object.keys(settings).length+2+Number(Object.hasOwn(p,'set'))&&
+      (!Object.hasOwn(p,'set')||validSet(p.set))&&
       Object.entries(settings).every(([k,v])=>num(p[k],v.length-1))&&
       (!p.origin||shirt(p,'receiver')!==shirt(p,'decoy'))&&
       list(p.jobs,15,(r,i)=>list(r,7,(n,j)=>num(n,j?3:roleNames(i).length)));
@@ -82,7 +89,7 @@ export function validBook(b){
 export function validChanges(changes){
   let last=-1;
   return Array.isArray(changes)&&changes.length<=24&&changes.every(c=>{
-    if(!Array.isArray(c)||!(c.length===3||(c.length===4||c.length===5&&num(c[4],1000000))&&validPlan(c[3]))||!c.slice(0,3).every(Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
+    if(!Array.isArray(c)||!(c.length===3||c.length===4&&c[3]===null||(c.length===4||c.length===5&&num(c[4],1000000))&&validPlan(c[3]))||!c.slice(0,3).every(Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
     const at=c[0]*100000+c[1];
     if(at<=last)return false;
     last=at;return true;
@@ -93,7 +100,7 @@ export function trained(previous,b){
   return b.plans.map((p,i)=>{
     const old=previous?.book.plans[i];
     if(!old)return modules.map(()=>0);
-    return [groups.Ataque,groups.Defensa,{jobs:1},groups.Pie,groups.Formaciones,groups.Pizarra,{pace:1,depth:1,system:1}].map((fields,j)=>{
+    return [groups.Ataque,groups.Defensa,{jobs:1},groups.Pie,{...groups.Formaciones,set:1},groups.Pizarra,{pace:1,depth:1,system:1}].map((fields,j)=>{
       const diff=Object.keys(fields).filter(k=>JSON.stringify(p[k])!==JSON.stringify(old[k])).length;
       return Math.round(previous.practice[i][j]*Math.pow(.7,diff));
     });
@@ -123,7 +130,8 @@ export function opposition(t,roster,round){
 // Priority at the next phase: coach override, cards, late score, transition, area.
 export function resolve(coach,base,{period,tick,field,margin,left,numbers,source}){
   const {book:b,changes,practice}=coach;
-  const live=changes.findLast(([h,t])=>h<period||h===period&&t<=tick);
+  const latest=changes.findLast(([h,t])=>h<period||h===period&&t<=tick);
+  const live=latest?.[3]===null?null:latest;
   const transition=['TURNOVER','HIGH_BALL','INTERCEPTION'].includes(source);
   const zone=field<=22?0:field<43?1:field>=78?3:2;
   const trigger=[numbers<0?7:numbers>0?6:-1,left<600&&margin!==0?(margin>0?4:5):-1,transition?8:-1,zone].find(i=>b.rules[i]);
@@ -163,4 +171,26 @@ export function routeCall(t,source,field,speed){
   const origin=['','SCRUM','LINEOUT','QUICK_TAP','RUCK','TURNOVER'][t.origin];
   return (origin===source||origin==='TURNOVER'&&source==='HIGH_BALL')&&
     [true,speed>0&&speed<=3,field>=78,field<50][t.trigger];
+}
+
+// Select only at the throw. Never inspect the defending team's private call.
+export function chooseLine(t,field,team,index){
+  const zone=field<=22?1:field<43?2:field>=78?4:3;
+  const slots=new Set(team.map(p=>p.slot));
+  const valid=t.set?.calls.filter(c=>(!c[5]||c[5]===zone)&&(!c[3]||slots.has(3+c[3]))&&(!c[7]||slots.has([2,2,1,8][c[7]])));
+  if(!valid?.length)return t;
+  const entry=valid[index%valid.length];
+  return {...t,...Object.fromEntries(lineFields.map((k,i)=>[k,entry[i]]))};
+}
+// Public, completed actions only. The lens is frozen for a complete window.
+export function observe(state,type,y,threshold){
+  if(!['CARRY','KICK','BOX_KICK','PASS'].includes(type))return;
+  state.count++;
+  if(type==='KICK'||type==='BOX_KICK')state.kicks++;
+  if(type==='PASS')state.passes++;
+  if(type==='CARRY'&&Math.abs(y-35)>19)state.wide++;
+  if(state.count<threshold)return;
+  state.read=state.kicks>=threshold*.16?'Fondo':state.wide>=threshold*.18?'Bandas':
+    state.passes>=threshold*.38?'Presión al 10':'Interior';
+  state.count=state.kicks=state.passes=state.wide=0;
 }

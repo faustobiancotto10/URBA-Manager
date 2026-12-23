@@ -244,6 +244,8 @@ try {
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('input[name=career-team]')].map(input=>input.value)"),
     realClubs.map(club=>'urba-'+club.url.split('/').at(-1)+'-first'));
   assert.equal(await t.evaluate("document.querySelectorAll('.club-option img').length"),14);
+  assert.equal(await t.evaluate("document.querySelectorAll('.club-option .team-grades').length"),14);
+  assert.equal(await t.evaluate("document.querySelector('input[value=urba-buenos-aires-crc-first]').closest('label').querySelector('.team-grades').ariaLabel"),'Forwards 83, backs 82, general 82');
   assert.equal(await t.evaluate("!!document.querySelector('#career-mode')"),false);
   await t.click('input[value="urba-buenos-aires-crc-first"]');
   await load(t,'biei-top14',true);
@@ -289,6 +291,10 @@ try {
   assert.equal(await text(t,'[data-kit-pattern=biei-topography] figcaption'),'Alternativa');
   assert.match(await text(t,'#app'),/Alternativa blanca de Biei.*trama topográfica/);
   await t.go('Plantel');assert.match(await text(t,'#app'),/Patricio Crovella/);
+  assert.equal(await t.evaluate("document.querySelector('.roster .figure-tag').closest('tr').querySelector('.player-link').textContent"),'Francisco Calello');
+  await t.click('[data-player="urba-san-cirano-first-x15"]');
+  assert.match(await text(t,'.dossier'),/★ Figura/);
+  await t.action('profile-back');
   await plan(t);await plan(t,true);
   await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);
   await t.action('selection');
@@ -303,7 +309,9 @@ try {
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
-    ['rewind','replay-toggle','cinema','replay-half','replay-end','report-back']);
+    ['replay-toggle','cinema','replay-half','replay-end','report-back']);
+  assert.equal(await t.evaluate("!!document.querySelector('#replay-jump')"),false);
+  assert.equal(await text(t,'.broadcast-label'),'EN JUEGO');
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
   await t.click('[data-action="match-panel"][data-panel="stats"]');
@@ -358,9 +366,15 @@ try {
     window.cancelAnimationFrame=()=>{pending=null};
     window.runReplay=()=>{
       let time=performance.now(),late=false,fast=false,normal=false,tries=[];
+      let frozen=null;
       for(let i=0;pending&&i<7500;i++){
         const frame=pending;pending=null;time+=100;frame(time);
         const clock=document.querySelector('#replay-clock').textContent;
+        const instant=!!document.querySelector('.clip-review:not(:has(#review-speed))');
+        const board=clock+' '+document.querySelector('#replay-score').textContent;
+        if(frozen&&frozen!==board)throw Error('Replay changed live score or clock');
+        frozen=instant?board:null;
+        if(instant&&document.querySelector('#replay-jump,[data-action=rewind],[data-action=confirm-live],[data-action=live-sub]'))throw Error('Replay is not read-only');
         const seconds=Number(clock.split(':')[0]);
         late||=seconds>=70&&seconds<80;
         fast||=document.querySelector('#replay-pace')?.textContent==='Cámara rápida';
@@ -382,10 +396,16 @@ try {
   const final=await text(t,'#final-score');
   await t.fill('#replay-jump','0');
   assert.ok(await t.evaluate("!!document.querySelector('.match-canvas')"));
-  await t.action('rewind');
+  assert.equal(await text(t,'.broadcast-label'),'REPETICIÓN');
+  assert.equal(await t.evaluate("!!document.querySelector('[data-action=rewind],#replay-jump')"),false);
+  await t.fill('#review-speed','0.5');
   await t.evaluate('window.runReplay()');
+  assert.equal(await text(t,'[data-action="replay-toggle"]'),'Repetir');
+  await t.action('replay-toggle');
+  assert.equal(await text(t,'[data-action="replay-toggle"]'),'Pausar');
   await t.action('review-back');
   assert.equal(await text(t,'#final-score'),final);
+  await t.action('rewind');assert.equal(await text(t,'.broadcast-label'),'ARCHIVO');
   await t.action('replay-toggle');await t.action('replay-end');
   assert.equal(await text(t,'#replay-clock'),'80:00');
   await t.go('Calendario');await t.action('simulate-rival');

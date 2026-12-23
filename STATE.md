@@ -1,5 +1,7 @@
 # Estado actual · 23 de diciembre de 2026
 
+PR 45 · Ejecución 4 para las nuevas llamadas de Primera, escala de pizarra y orientación del dispositivo. Ver [resultados y pasos](docs/CIERRE-TACTICA.md). Rama corcho/pizarra-ejecucion. Consultar CI y Pages para el estado de publicación.
+
 Pizarra entrenada · [ejecución 3, resultados y reproducción](docs/CIERRE-TACTICA.md). Rama corcho/pizarra-ejecucion sobre PR 44.
 
 Actualización sobre PR 43 · Pizarra de backs v2, práctica repartida y lectura de partido. Ver [cierre de táctica](docs/CIERRE-TACTICA.md) para continuar. El estado de integración y despliegue se consulta en GitHub Actions para el último SHA de corcho/playable-consolidation. No reaplicar los parches anteriores de PR 42 y 43.

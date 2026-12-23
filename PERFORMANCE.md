@@ -1,5 +1,9 @@
 # Rendimiento móvil y estabilidad de URBA Manager
 
+## Pizarra en partido · PR 45
+
+[36 partidos por nivel de práctica y pruebas de pantalla](docs/CIERRE-TACTICA.md). Las muestras deportivas no miden velocidad. No comparar huellas de simulación entre Node 24.24.0 y 22.16.0, las dos pruebas de V10 que fallan en 24 ya fallaban en la base 1339fc1.
+
 ## Pizarra v2 · regresión sin órdenes
 
 [Serie nueva](docs/validacion/cierre-xv.jsonl) contra [PR 43](docs/validacion/cancha-xv.jsonl). Coincidencia exacta en 100/100 por marcador, cantidad de eventos y huellas de log, informe con destacados y cinta. Node 22.16.0, NODE_OPTIONS=--experimental-strip-types, desde prototypes/a1, ejecutar ALL_TAPES=1 node diagnostics/perf-xv.mjs i 3 100 con i igual a 0, 1 y 2 en paralelo y ordenar por i. Medianas de 2669,5 ms de pared y 3073,5 ms de CPU por partido con captura en esta ejecución. La concurrencia cambió respecto del PR 43. No calcular mejoras relativas de velocidad con estas muestras ni extrapolar FPS o autonomía de un teléfono. [Detalles de la validación](docs/CIERRE-TACTICA.md).

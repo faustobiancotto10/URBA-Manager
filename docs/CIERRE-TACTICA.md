@@ -1,6 +1,40 @@
 # Cierre de táctica V3
 
-## Ejecución entrenada · actualización sobre 1339fc16595b
+## Pizarra en partido · ejecución 4
+
+**Uso.** En Táctica → Sistema → Módulo → Pizarra → Pizarra de backs, guardá la secuencia y elegí en Plan qué prioridad tiene en A, B y C. El plan activo, la zona y el origen filtran las opciones. La prioridad más alta entre las disponibles fija la frecuencia de llamada. Baja corresponde al 45 %, media al 76 % y alta al 94 % de las fases compatibles. Son parámetros de juego. Si hay varias, el sorteo pondera la prioridad de cada una y reduce a la mitad el peso de la última usada. Se puede repetir una única jugada. La orden explícita compatible del banco tiene preferencia.
+
+Todas las llamadas preparan la salida, incluso sin práctica. Cada eslabón lee la ventana una vez. El pase, las decisiones, la carga, el aprendizaje de cada dorsal y los minutos compartidos por esa pareja condicionan el tiempo de reacción y la precisión del envío. El contacto, la cobertura y la física pueden cortar la combinación. Una recepción por el segundo eslabón se distingue del recorrido completo en el informe. Seleccionar Jugadas y la combinación en el plan base para entrenarla. Los partidos ya registrados conservan la versión del comando. En carreras con biblioteca v1, volver a guardar en la pizarra para actualizarla.
+
+### Ensayos reproducibles
+
+[36 partidos completos](validacion/jugadas-partido.jsonl) en Node 24.24.0. Cuatro cruces, dos lados, tres plantillas, una combinación a prioridad media por partido. Los ensayos de entrenamiento reúnen a los mismos titulares en sesiones de 60 minutos a tasa 0,18. Se verifican los destinatarios de cada recepción. Cada cambio de decisión puede cambiar las posesiones siguientes. Los valores son una muestra del motor y no predicen el resultado de cualquier jugada.
+
+| Sesiones | Llamadas / rucks compatibles | Completas / iniciadas | Eficacia |
+|---|---|---|---|
+| 0 | 1562 / 2031 | 547 / 1305 | 41,9 % |
+| 1 | 1524 / 1978 | 608 / 1297 | 46,9 % |
+| 3 | 1716 / 2261 | 726 / 1461 | 49,7 % |
+
+Con tres sesiones se completaron 260/445 cruces, 287/565 salteos y 179/451 redobles. Se admiten alternativas previstas. La métrica exige la cadena de recepciones completa y no mide tries ni metros. El efecto varía por rival y patrón, especialmente en el redoble.
+
+Desde prototypes/a1, usar el mismo runtime en las dos ramas para comparar. El control de regresión general y CI usan Node 22.16.0. En Node 24.24.0 fallan dos pruebas históricas de V10 en duels y phase-play, también al correrlas en 1339fc1 sin estos cambios. No regenerar los valores de referencia con otra versión.
+
+```sh
+for args in '705 1 1' '706 -1 2' '711 1 0' '712 -1 4'; do
+  node diagnostics/execution.mjs 4 0 $args
+  SESSIONS=1 node diagnostics/execution.mjs 4 0 $args
+  SESSIONS=3 node diagnostics/execution.mjs 4 0 $args
+done
+```
+
+### Móvil
+
+El manifiesto solicita orientación horizontal al abrir desde inicio. En pantallas táctiles compatibles el primer toque en el menú solicita pantalla completa y orientación nativa. Si el navegador rechaza el pedido, se conserva el encuadre horizontal dentro de la ventana. Solo el sistema mueve el indicador de inicio y el Centro de control. Si siguen en los bordes verticales, abrir en Safari con el bloqueo vertical desactivado. La salida del modo cancha respeta una pantalla completa que ya estaba activa antes del partido.
+
+Chromium 143, diagnostics/board.cjs --split verificó apertura táctil, escala inicial, pinza, centrar, dibujo, recuperación del plan, 45 minutos de práctica, orden en vivo, 13 repeticiones y archivo coincidente. WebKitGTK 2.54.3 mantuvo escala 1, campos de 16 px y vista completa al alternar 393×852, 852×393, 667×375 y 375×667 y reabrir el editor. Falta prueba de gestos físicos en iPhone.
+
+## Antecedente · ejecución 3 · actualización sobre 1339fc16595b
 
 Las próximas partidas dirigidas y ensayos con biblioteca v2 usan ejecución 3. Un libro v1 pasa a v2 al guardarlo en la pizarra. No hace falta empezar una carrera. PLAY fija el algoritmo en la entrada del diario. Los partidos ya jugados y sus repeticiones conservan la versión que tenían. No editar comandos históricos.
 

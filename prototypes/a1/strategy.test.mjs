@@ -39,7 +39,7 @@ import {TOP14_SQUADS} from './competition/top14-squads.mjs';
 import {seasonDays} from './competition/catalog.mjs';
 import {emptyLibrary,template} from './match/playbook.mjs';
 import {CONSOLIDATED} from './match/spatial-laws.mjs';
-for(const board of [0,3,4])test('Top 14 saves, trains and replays actual instructions independently of later edits · '+(board?'board '+board:'legacy'),async()=>{
+for(const board of [0,3,4,5])test('Top 14 saves, trains and replays actual instructions independently of later edits · '+(board?'board '+board:'legacy'),async()=>{
  const universeId='coaching-xv',managedTeamId='urba-san-cirano-first';
  const options={edition:{universeId,mode:TOP14_SQUADS},managedTeamId,seed:'00112233445566778899aabbccddeeff',constraints:[]};
  let save=await initialEnvelope(MANIFEST,universeId,await createCareerInitial(options));

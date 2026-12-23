@@ -202,7 +202,7 @@ export function pickMove(coach,t,source,field,sequence,last,request,random){
   const pool=coach.book.library.moves.filter(m=>!m.archived&&m.plans[t.index]&&(!m.zone||m.zone===zone)&&(!m.origin||origin===m.origin));
   if(request)return pool.find(m=>m.id===request);
   if(!pool.length)return;
-  if(coach.execution===4){
+  if(coach.execution===4||coach.execution===5){
     // One eligible combination may repeat. The coach sets how much room
     // to leave for open play. Use the match RNG, never the display clock.
     const weight=m=>m.plans[t.index]*(m.id===last&&pool.length>1?.5:1);

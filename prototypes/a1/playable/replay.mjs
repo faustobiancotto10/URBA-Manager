@@ -137,12 +137,17 @@ export function replayTimeline(report){
   return {timeline,halfIndex:timeline.findIndex(item=>item.checkpoint&&item.period===1),endIndex:timeline.length-1};
 }
 
-export function scoringTry(frames,after,through){
+export function scoringFrame(frames,after,through){
   for(let index=Math.max(0,after+1);index<=through;index++){
     const event=frames[index].events[0];
-    if(event.type==='SCORE'&&['TRY','PENALTY_TRY'].includes(event.kind))return event.teamId;
+    if(event.type==='SCORE'&&['TRY','PENALTY_TRY'].includes(event.kind))return index;
   }
   return null;
+}
+
+export function scoringTry(frames,after,through){
+  const index=scoringFrame(frames,after,through);
+  return index===null?null:frames[index].events[0].teamId;
 }
 
 // Tick time survives a stopped match clock. Segments share a boundary sample.
@@ -196,4 +201,20 @@ export function liveClip(report,clip){
   const edge=report.liveEdge;
   if(!edge||!beforePosition(edge.index,edge.elapsed,clip.end))return clip;
   return {...clip,end:{...edge}};
+}
+
+// The directed preview and the first viewing of a simulated game run forward.
+// Only a confirmed archive supports free navigation.
+export const canBrowse=report=>!!report&&!report.live&&!report.broadcast&&!report.review;
+export function tryReplay(report,index){
+  if(!report.broadcast||report.review||index<=(report.lastReplay??-1)||index>report.seen)return null;
+  const frame=report.frames[index],event=frame?.events[0];
+  const step=report.timeline[0]?.sampleMs/1000;
+  if(!step||!Number.isInteger(frame?.tick)||event.type!=='SCORE'||event.kind!=='TRY')return null;
+  const seconds=frame.tick*step;
+  const start=replayPosition(report.timeline,frame.period,seconds-6);
+  const end={index:report.selected,elapsed:report.elapsed};
+  if(!beforePosition(start.index,start.elapsed,end))return null;
+  return {automatic:true,index,period:frame.period,team:event.teamId,start,end,
+    title:matchClock(frame)+' · Try',slowFrom:Math.max(0,seconds-1.6)};
 }

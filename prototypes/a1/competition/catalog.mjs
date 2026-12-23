@@ -3,9 +3,12 @@ import {ENGINE_VERSION,RNG_VERSION} from '../match/versions.mjs';
 import {STRICT_SPORT_PROFILE} from '../sport-validation.mjs';
 import {realClubs,officialRounds} from './top14-data.mjs';
 import {urbaRating} from './urba-ratings.mjs';
+import {TOP14_SQUADS,squads,squadBias} from './top14-squads.mjs';
 export const TOP14='urba-top14-2027-v1';
 export const TOP14_RATED='urba-top14-2027-rated-v1';
-const top14Mode=mode=>mode===TOP14||mode===TOP14_RATED;
+const ratedMode=mode=>mode===TOP14_RATED||mode===TOP14_SQUADS;
+const top14Mode=mode=>mode===TOP14||ratedMode(mode);
+export const isRatedTop14=e=>ratedMode(e.catalogVersion);
 export const isTop14=e=>top14Mode(e.catalogVersion);
 export const realTeamId=i=>'urba-'+realClubs[i].url.split('/').at(-1)+'-first';
 export const requireThat=(ok,code)=>{if(!ok)throw Error(code)};
@@ -17,8 +20,17 @@ const pad=n=>String(n).padStart(2,'0'),clamp=x=>Math.min(19,Math.max(2,x));
 function club(i,identity){
  const clubId=identity?.clubId??'fictional-club-'+pad(i),teamId=clubId+'-first',strength=identity?.strength??(i%7)-3;
  const players=Array.from({length:23},(_,j)=>{
-  const n=j+1,position=n<=15?n:n-15;
-  return {playerId:teamId+'-p'+pad(n),position,attributes:{carry:clamp(12+strength+(n%4)-1),defense:clamp(12+strength+(n%4)-1),passing:clamp(11+strength+(n%5)-2),goalKicking:clamp((position===10?16:8)+strength),kicking:clamp((position>=9?14:7)+Math.sign(strength)),ruck:clamp(12+strength+(n%4)-1)}};
+  const n=j+1,slot=identity?.squad?.slots[j],position=slot?.position??(n<=15?n:n-15);
+  const bias=slot?squadBias(teamId,position):strength;
+  const physical=clamp(12+bias+(n%4)-1);
+  const attributes={carry:physical,defense:physical,passing:clamp(11+bias+(n%5)-2),
+   goalKicking:clamp((position===10?16:8)+bias),kicking:clamp((position>=9?14:7)+Math.sign(bias)),ruck:physical};
+  // A figure's advantage belongs to the selected player, not to his shirt.
+  if(slot?.star){
+   const skills=position<=8?['carry','defense','ruck']:position<=10?['passing','kicking','goalKicking']:['carry','defense','kicking'];
+   for(const skill of skills)attributes[skill]=clamp(attributes[skill]+3);
+  }
+  return {playerId:slot?.playerId??teamId+'-p'+pad(n),position,attributes};
  });
  return {clubId,teamId,name:identity?.name??'Club ficticio '+pad(i),origin:identity?'DOCUMENTED_CLUB':'SYNTHETIC',category:'ADULT_FIRST_XV',strength,players,tactics:{carryBias:.35+(i%5)*.075,width:.35+(i%4)*.1,defensivePressure:.35+(i%3)*.15,pace:.35+(i%5)*.075,kickBias:.35+(i%4)*.1}};
 }
@@ -47,6 +59,10 @@ function makeTop14(options){
   const teamId=realTeamId(index);
   const identity={clubId:teamId.slice(0,-6),name:source.name};
   if(mode===TOP14_RATED)identity.strength=urbaRating(teamId);
+  if(mode===TOP14_SQUADS){
+   identity.squad=squads[teamId];
+   identity.strength=squadBias(teamId);
+  }
   return club(index+1,identity);
  });
  const fixtures=officialRounds.flatMap(date=>date.games.map(([home,away],index)=>({
@@ -112,7 +128,7 @@ export function buildMatch(e,fixtureId,seed){
    snapshotRevisions[playerId]=snapshotRevision;
    if(i<15)starters.push({playerId,position});else bench.push({playerId,eligiblePositions:[position]});
   }
-  teams.push({teamId,fixtureId,windowId:scope.windowId,selectionRevision:1,starters,bench,plannedSubstitutions:[{outPlayerId:starters[0].playerId,inPlayerId:bench[0].playerId,period:1,notBeforeClockMs:1200000}]});
+  teams.push({teamId,fixtureId,windowId:scope.windowId,selectionRevision:1,starters,bench,plannedSubstitutions:[{outPlayerId:starters[0].playerId,inPlayerId:bench.find(p=>p.eligiblePositions.includes(1)).playerId,period:1,notBeforeClockMs:1200000}]});
   selectionRevisions[teamId]=1;tactics[teamId]={...c.tactics};
  }
  const phaseModel=isTop14(e)?{phaseModel:'top14-phase-v1'}:{};

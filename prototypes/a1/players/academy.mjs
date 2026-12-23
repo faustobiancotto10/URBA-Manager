@@ -1,5 +1,5 @@
 import {deriveStream} from '../deterministic.ts';
-import {seasonDays,TOP14_RATED} from '../competition/catalog.mjs';
+import {seasonDays,isRatedTop14} from '../competition/catalog.mjs';
 
 export const ACADEMY_LEVELS=['M15','M16','M17','M19'];
 import {urbaRating} from '../competition/urba-ratings.mjs';
@@ -28,7 +28,7 @@ function academy(state,edition,teamId,level='M19'){
   if(existing)return existing;
   const ceiling=Number(level.slice(1));
   const seed=Number.parseInt(state.seed.slice(0,8),16)+(19-ceiling)*97+Math.max(0,edition.season-2027)*17;
-  const form=edition.catalogVersion===TOP14_RATED&&level==='M19'?Math.round(urbaRating(teamId,level)*.6):0;
+  const form=isRatedTop14(edition)&&level==='M19'?Math.round(urbaRating(teamId,level)*.6):0;
   const players=Array.from({length:15},(_,index)=>{
     const position=index+1;
     const playerId=teamId+'-'+level.toLowerCase()+'-'+edition.season+'-p'+String(position).padStart(2,'0');
@@ -90,7 +90,7 @@ export async function playAcademyMatch(state,edition,teamId,{round,focus,level='
   const average=squad.reduce((total,p)=>total+p.attributes.carry+p.attributes.passing,0)/Math.max(1,squad.length*2);
   const replacements=15-squad.length;
   const score=outcome(.30+average*.011+(view.next.home?.035:0)+(focus==='CONTACT'?.035:0)-replacements*.012,focus==='SKILLS'?.69:.60);
-  const rival=edition.catalogVersion===TOP14_RATED&&level==='M19'?urbaRating(view.next.opponent,level)*.019:0;
+  const rival=isRatedTop14(edition)&&level==='M19'?urbaRating(view.next.opponent,level)*.019:0;
   const against=outcome(.38+rival+replacements*.012-(focus==='DEFENSE'?.047:0),.63);
   for(const player of squad){
     player.appearances++;

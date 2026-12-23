@@ -4,10 +4,11 @@ import {simulateMatch} from '../match/engine.mjs';
 import {book,preset,freshPractice,validBook} from '../match/strategy.mjs';
 import {emptyLibrary,template} from '../match/playbook.mjs';
 const moveLogs=new Map();
-for(const i of [1,2,3]){
+for(const i of [1,2,3].filter(i=>!process.argv[2]||i===Number(process.argv[2]))){
   const m=scenario(i,'balanced',13);
-  const b=book(),move=template(i,1);
-  b.library={...emptyLibrary(),moves:[move],next:2,focus:1};
+  const compiler=process.env.COMPILER==='1'?1:2;
+  const b=book(),move=template(i,1,0,compiler);
+  b.library={...emptyLibrary(),v:compiler,moves:[move],next:2,focus:1};
   assert.ok(validBook(b));
   m.coaching=[b,book()].map(book=>({book,changes:[],practice:freshPractice()}));
   for(const config of ['base','same','mirror','trained','blitz']){

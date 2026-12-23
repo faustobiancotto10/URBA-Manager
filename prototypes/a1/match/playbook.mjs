@@ -1,4 +1,4 @@
-// Compiler 1. Units: metres relative to gain line and open side, tenths of a
+// Compiler 2 uses reception-relative continuations. Compiler 1 stays replayable. Units: metres relative to gain line and open side, tenths of a
 // second for windows. Sequences are acyclic; branches exit to open play.
 export const origins=['Libre','Ruck','Scrum','Lineout','Penal rápido','Recuperación'];
 export const kinds=['Pase','Salteo','Por detrás','Offload','Amague','Conservar','Patada'];
@@ -9,8 +9,8 @@ const inRange=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const list=(a,min,max)=>Array.isArray(a)&&inRange(a.length,min,max);
 const label=(s,min,max)=>typeof s==='string'&&s.trim().length>=min&&s.length<=max&&/^[\p{L}\p{N} ._()·-]*$/u.test(s);
 const exact=(o,keys)=>o&&Object.keys(o).sort().join(' ')===keys;
-export const emptyLibrary=()=>({v:1,next:1,focus:0,moves:[],history:[]});
-export function template(i,id,plan=0){
+export const emptyLibrary=()=>({v:2,next:1,focus:0,moves:[],history:[]});
+export function template(i,id,plan=0,compiler=2){
   const routes=[[0,1],[6,4],[-9,5],[12,6],[18,8],[30,10],[23,12]].map(([x,y],n)=>
     [[x,y,5,n===0||n===6?2:n===2||n===5?3:0,0,0],[x+(n?2:0),y-6,5,n===0||n===6?2:n===2||n===5?3:0,n?5:0,0]]);
   const step=(from,to,at)=>[from,0,to,at,32,0,0,from===9?0:1,2];
@@ -24,23 +24,40 @@ export function template(i,id,plan=0){
   if(i===3){
     routes[1].splice(1,1,[8,7,8,2,0,0],[17,7,9,0,0,0],[20,1,7,0,0,0]);
     routes[3][1]=[11,0,5,0,0,0];
-    actions.push(step(12,10,15));actions[2][8]=3;
+    if(compiler>=2){
+      routes[1]=[[6,4,5,0,0,0],[7,4,5,0,5,0],[11,7,8,2,0,0,2],[17,5,8,0,0,0],[21,0,7,0,0,0]];
+      routes[3]=[[11,7,5,0,0,0],[11,6,4,0,7,0],[10,-2,4,0,0,0]];
+    }
+    actions.push(step(12,10,15));actions[2][8]=3;if(compiler>=2)actions[2][3]=22;
   }
   return {id,version:1,name:['Nueva jugada','Cruce de centros','Salteo','Redoble'][i],tag:'',origin:1,
     side:1,zone:0,plans:[0,1,2].map(n=>n===plan?2:0),archived:false,routes,actions};
 }
-export function issue(m){
-  if(!exact(m,'actions archived id name origin plans routes side tag version zone')||
+export function issue(m,first=9){
+  if(!exact(m,(m?.forks?'actions archived forks':'actions archived')+' id name origin plans routes side tag version zone')||
     !inRange(m.id,1,999999)||!inRange(m.version,1,999999)||!label(m.name,1,36)||!label(m.tag,0,18)||
     !inRange(m.origin,0,5)||![1,-1].includes(m.side)||!inRange(m.zone,0,4)||typeof m.archived!=='boolean'||
     !list(m.plans,3,3)||!m.plans.every(x=>inRange(x,0,3)))return 'Revisá nombre, etiqueta y contexto.';
-  if(!list(m.routes,7,7))return 'Faltan dorsales.';
+  return checkSequence(m,first,0,{left:12});
+}
+function checkSequence(m,first,depth,budget){
+  if(depth>3||!list(m.routes,7,7))return 'Faltan dorsales.';
   for(const [i,r] of m.routes.entries()){
-    if(!list(r,1,28)||r.some((p,j)=>!list(p,6,6)||!p.every((x,k)=>inRange(x,[-34,-16,1,0,0,0][k],[34,18,9,5,60,1][k]))))
+    if(!list(r,1,28)||r.some((p,j)=>!list(p,6,7)||!p.every((x,k)=>inRange(x,[-34,-16,1,0,0,0,-5][k],[34,18,9,5,60,1,5][k]))))
       return 'Ruta inválida del '+(i+9);
   }
   if(!list(m.actions,1,12))return 'Agregá entre 1 y 12 acciones.';
-  let actor=9,last=-1;
+  if(m.forks){
+    if(typeof m.forks!=='object'||Array.isArray(m.forks))return 'Ramas inválidas.';
+    for(const [id,next] of Object.entries(m.forks)){
+      const a=m.actions[id];
+      if(!/^(0|[1-9]|1[01])$/.test(id)||!a?.[6]||!exact(next,next?.forks?'actions forks routes':'actions routes')||--budget.left<0)
+        return 'Revisá la alternativa de la acción '+(Number(id)+1)+'.';
+      const problem=checkSequence(next,a[6],depth+1,budget);
+      if(problem)return problem;
+    }
+  }
+  let actor=first,last=-1;
   for(const [i,a] of m.actions.entries()){
     if(!list(a,9,9)||!a.every((x,k)=>inRange(x,[9,0,9,0,2,0,0,0,1][k],[15,6,15,160,60,4,15,4,3][k]))||
       a[0]!==actor||a[2]===actor||a[3]<=last||a[6]&&(a[6]<9||a[6]===actor||a[6]===a[2]||a[1]>=4))
@@ -52,15 +69,42 @@ export function issue(m){
   return '';
 }
 export function validLibrary(l){
-  return exact(l,'focus history moves next v')&&l.v===1&&inRange(l.next,1,1000000)&&list(l.moves,0,24)&&list(l.history,0,48)&&
-    new Set(l.moves.map(m=>m?.id)).size===l.moves.length&&l.moves.every(m=>!issue(m)&&m.id<l.next)&&
+  return exact(l,'focus history moves next v')&&[1,2].includes(l.v)&&inRange(l.next,1,1000000)&&list(l.moves,0,24)&&list(l.history,0,48)&&
+    new Set(l.moves.map(m=>m?.id)).size===l.moves.length&&l.moves.every(m=>!issue(m)&&m.id<l.next&&(l.v===2||!m.forks&&m.routes.every(r=>r.every(p=>p.length===6))))&&
     l.history.every(m=>!issue(m)&&l.moves.some(n=>n.id===m.id&&n.version>m.version))&&
     (l.focus===0||l.moves.some(m=>m.id===l.focus&&!m.archived));
 }
+// A signed control offset in metres. Approximate arc length with the
+// same subdivisions in the editor and on the pitch. Keep the input immutable.
+export function curve(a,b){
+  const bend=b[6]??0,dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  if(!bend||!len)return [a,b];
+  const offset=Math.sign(bend)*Math.min(Math.abs(bend),len*.5);
+  return Array.from({length:13},(_,i)=>{
+    const t=i/12,h=4*t*(1-t)*offset/len;
+    return [a[0]+t*dx-h*dy,a[1]+t*dy+h*dx];
+  });
+}
+export const lengthOf=(a,b)=>curve(a,b).reduce((s,p,i,r)=>i?s+Math.hypot(p[0]-r[i-1][0],p[1]-r[i-1][1]):0,0);
 export function routeAt(route,time){
   let [x,y]=route[0],t=time;
   for(let i=1;i<route.length;i++){
-    const [a,b,pace,job,wait]=route[i],duration=Math.hypot(a-x,b-y)/pace;
+    const [a,b,pace,job,wait,bound,bend]=route[i];
+    if(bend){
+      const points=curve(route[i-1],route[i]);
+      t-=wait/10;
+      for(let j=1;j<points.length;j++){
+        const [u,v]=points[j-1],[dx,dy]=[points[j][0]-u,points[j][1]-v];
+        const seconds=Math.hypot(dx,dy)/pace;
+        if(t<seconds&&seconds>0){
+          const f=Math.max(0,t/seconds);
+          return {x:u+dx*f,y:v+dy*f,pace:t<0?2:pace,job,node:i-1};
+        }
+        t-=seconds;
+      }
+      x=a;y=b;continue;
+    }
+    const duration=Math.hypot(a-x,b-y)/pace;
     t-=wait/10;
     if(t<duration){
       const k=Math.max(0,t/duration);
@@ -75,7 +119,8 @@ export function common(old,m){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const geometry=m.routes.filter((r,i)=>same(r,old.routes[i])).length/7;
   const links=m.actions.filter((a,i)=>same(a,old.actions[i])).length/Math.max(old.actions.length,m.actions.length);
-  return Math.round(40*geometry+50*links+10*Number(m.origin===old.origin));
+  const shared=40*geometry+50*links+10*Number(m.origin===old.origin);
+  return Math.round(shared*(same(old.forks,m.forks)?1:.8));
 }
 export function transfer(coach,b){
   if(!b.library)return {};

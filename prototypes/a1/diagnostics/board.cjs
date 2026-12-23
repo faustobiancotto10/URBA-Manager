@@ -59,6 +59,10 @@ async function run(){
       await press('tool3');await press('shirt1');await press('shirt4');
       await press('tab1');await press('mode');
       await page.selectOption('[data-k=condition]','2');await page.selectOption('[data-k=branch]','4');
+      await press('fork');await press('tab0');await page.selectOption('[data-k=node]','1');
+      await page.fill('[data-k=bend]','2');await page.keyboard.press('Tab');
+      await press('tab1');await press('closeFork');
+      assert.equal(await page.locator('[data-do=unfork]').count(),1);
       await press('tab2');
       await page.selectOption('[data-k=plan1]','3');
       await page.fill('[data-k=name]','Doble salida');await page.keyboard.press('Tab');
@@ -81,7 +85,10 @@ async function run(){
     await click('[data-tab="Táctica"]');
     await click('[data-group=lineup][data-index="3"]');
     await page.selectOption('#xv-chapter','5');
-    await action('board');await page.click('[data-do=tab4]');
+    await action('board');await page.click('[data-do=tab1]');
+    await page.selectOption('[data-k=act]','1');
+    assert.equal(await page.locator('[data-do=unfork]').count(),1);
+    await page.click('[data-do=tab4]');
     assert.match(await page.locator('.back-board strong').innerText(),/Doble salida/);
     assert.match(await page.locator('.back-board aside').textContent(),/60 min juntos/);
     console.log('Trabajo',await page.locator('.back-board aside').textContent().then(t=>t.slice(0,260)));

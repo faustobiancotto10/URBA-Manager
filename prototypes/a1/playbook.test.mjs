@@ -69,3 +69,30 @@ test('attendance and changes carry over individual rehearsal only where appropri
   assert.ok(transfer(c,next).work[1].players.p1.skill<12);
   assert.equal(row.players.p1.skill,12);
 });
+
+import {curve,lengthOf,routeAt} from './match/playbook.mjs';
+test('a curved path respects speed, both endpoints and waits; old routes remain linear',()=>{
+  const a=[0,0,5,0,0,0],b=[10,0,5,0,3,0,3],r=[a,b];
+  const len=lengthOf(a,b);
+  assert.ok(len>10);
+  assert.equal(curve(a,b)[6][1],3);
+  assert.equal(routeAt(r,.2).x,0);
+  assert.equal(routeAt(r,.31+len/5).x,10);
+  for(let i=1;i<=40;i++){
+    const u=routeAt(r,(i-1)*.1),v=routeAt(r,i*.1);
+    assert.ok(Math.hypot(u.x-v.x,u.y-v.y)<=.500001);
+  }
+  assert.equal(routeAt([a,b.slice(0,6)],1.3).x,5);
+});
+test('a nested variant starts with its own receiver and cannot be replayed as compiler 1',()=>{
+  const l=system().library,m=l.moves[1];
+  const branch={routes:structuredClone(m.routes),actions:[[12,0,14,5,30,0,15,0,2]]};
+  m.forks={1:branch};
+  branch.forks={0:{routes:structuredClone(m.routes),actions:[[15,0,10,7,24,0,0,0,1]]}};
+  assert.ok(validLibrary(l));
+  assert.ok(!validLibrary({...l,v:1}));
+  assert.equal(ideal(branch,0,12).owner,12);
+  branch.forks[0].actions[0][0]=12;
+  assert.ok(!validLibrary(l));
+  assert.ok(validLibrary({...emptyLibrary(),v:1,next:2,moves:[template(3,1,0,1)]}));
+});

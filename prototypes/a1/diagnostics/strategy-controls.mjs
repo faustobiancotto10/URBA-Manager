@@ -7,7 +7,7 @@ import {book,settings,preset,freshPractice,validBook,resolve,duty} from '../matc
 const [start=0,step=1,seed=705]=process.argv.slice(2).map(Number);
 const m=scenario(1,'balanced',13);
 m.seed=seed.toString(16).padStart(32,'0');
-const coach=()=>({book:book(),practice:freshPractice(),changes:[]});
+const coach=()=>({book:{...book(),library:{v:2,focus:0,moves:[],history:[],next:1}},practice:freshPractice(),changes:[]});
 m.coaching=[coach(),coach()];
 const home=m.coaching[0],base=m.tactics[m.pins.homeTeamId];
 const standard=Object.assign(preset(),{origin:4,maul:2,kicks:2,receiver:1,decoy:5});
@@ -20,6 +20,7 @@ for(let i=start;i<keys.length;i+=step){
  const key=keys[i],alt=structuredClone(standard);
  if(key.startsWith('role'))alt.jobs[Number(key.slice(4))][0]=1;
  else if(key.startsWith('duty'))alt.jobs[Number(key.slice(4))===2?6:9][Number(key.slice(4))+1]=2;
+ else if(key==='scrum')alt.scrum=2;
  else alt[key]=alt[key]===0?settings[key].length-2:0;
  home.book.plans=[standard,alt,preset()];
  assert.ok(validBook(home.book));

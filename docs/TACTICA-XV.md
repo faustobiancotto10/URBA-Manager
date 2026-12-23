@@ -1,0 +1,16 @@
+# Sistema táctico XV · continuidad
+
+Rama corcho/sistema-tactico-xv sobre 79e6ac1a8c38, jugable del PR 41. Ver TACTICA-PROYECTO.txt para la extracción del PDF del usuario. Usar el último HEAD remoto de esta rama y git log, consultar este archivo antes de editar. No reiniciar sobre main.
+
+## Auditoría de la base
+
+En prototypes/a1, career/career.mjs valida PLAY y TRAIN, reconstruye el diario y vuelve a simular al faltar cinta. players/cycle.mjs prepara el XV. match/engine.mjs firma cinco valores de táctica. match/spatial.mjs usa decisiones contextuales V13. El visor en playable/app.mjs anticipa el partido, vuelve a calcular al cambiar jugadores y al confirmar. El panel Plan en playable/desk.mjs solo describe una plantilla. Mantener exactamente las entradas antiguas cuando falte la nueva táctica.
+
+## Alcance pendiente al iniciar
+
+1. Motor y versión de tres planes, zonas, roles, estructuras, defensa, pie y formaciones. Probar causalidad con iguales semillas.
+2. Diario, familiaridad por sesiones, IA y reanudación en vivo sin cambiar el pasado.
+3. Pantalla horizontal, pizarra con variantes y abortos, informes y métricas.
+4. Regresión, CI y publicación comprobada. xP queda como investigación según el PDF.
+
+Referencia de control en Chromium con la semilla de diagnostics/live-broadcast.cjs sin táctica avanzada, Belgrano 56–12 San Cirano. En prototypes/a1 usar Node 22.16, npm run check y los cuatro browser-check.mjs de playable, persistence, integration y career. No inferir éxito de CI por la presencia del commit.

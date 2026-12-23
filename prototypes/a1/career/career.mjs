@@ -460,12 +460,22 @@ export async function openCareer(name,{signal}={}){
     const {fixtureId,selection,tactic,phaseModel,penalty,redCardMode}=payload;
     ok(teamId&&typeof fixtureId==='string'&&typeof tactic==='string'&&own(TACTICS,tactic),'MANAGER_TACTICS');
     const manager={teamId,selection,tactics:TACTICS[tactic],changes:payload.changes??[],phaseModel,penalty,...(redCardMode?{redCardMode}:{})};
-    const projected=trial?{...s,coach:{book:trial.book,practice:trained(s.coach,trial.book),...transfer(s.coach,trial.book)}}:s;
+    let projected=s;
+    if(trial){
+      ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
+      const book=trial.book,coach={book,practice:trained(s.coach,book),...transfer(s.coach,book)};
+      if(book.library?.v===2&&s.coach){
+        if(s.coach.pack)coach.pack=s.coach.pack;
+        coach.individual={};
+        for(const [id,practice] of Object.entries(s.coach.individual??{}))
+          coach.individual[id]=trained({book:s.coach.book,practice},book);
+      }
+      projected={...s,coach};
+    }
     const p=preparePlayerFixture(projected,e,fixtureId,manager);
     if(p.status!=='READY')throw Error(p.reason??p.status);
     const input=trial?structuredClone(p.match):p.match;
     if(trial){
-      ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
       input.seed=trial.seed.toString(16).padStart(32,'0');
       const other=input.coaching[Number(input.pins.homeTeamId===teamId)];
       delete other.scouting;

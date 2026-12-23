@@ -3,7 +3,7 @@
 Base jugable 2727b4f56583d350e6e44d822c17f51e8828e566. Los PR 42 y 43 ya se integraron. No restaurar encima la copia parcial anterior a la pizarra. Ver la matriz de docs/TACTICA-XV.md y el proyecto integral V3 de diciembre de 2026.
 
 1. Recuperado diagnostics/strategy-controls.mjs, ejecutable desde prototypes/a1 con Node 22.16.0 y NODE_OPTIONS=--experimental-strip-types. Compara cada ajuste por separado y verifica el caso inactivo. La semilla es el tercer argumento.
-2. Pendientes de la base, sincronización de redoble y práctica, ramificación, reparto semanal, informes por rol y regresión. Conservar la versión 1 en el diario y las repeticiones anteriores. El candidato solo se integra tras probarlo.
+2. Pendientes identificados al comenzar, sincronización de redoble y práctica, ramificación, reparto semanal, informes por rol y regresión. Conservar la versión 1 en el diario y las repeticiones anteriores. El candidato solo se integra tras probarlo.
 
 ## Ejecución y editor
 
@@ -16,3 +16,17 @@ Redoble sincronizado con el pase real y la posición del centro, lectura tempran
 Con biblioteca v2, en Entrenamiento elegí dos módulos distintos y el reparto. El comando permite hasta siete y exige 100% exacto. Las fracciones acumuladas se redondean conservando los minutos de asistencia. Se registra trabajo por pareja en Jugadas y Formaciones. El motor usa la coordinación de los socios en la jugada y del lanzador y levantadores con el saltador. La familiaridad de la jugada decae 5% por semana completa después de dos de gracia sin práctica. Es un parámetro de diseño. No se eliminan minutos históricos. En Chromium, node diagnostics/board.cjs --split confirmó que de 60 minutos quedaron 45 en Jugadas después de recargar. El partido terminó 49 a 12 y se abrió su archivo.
 
 [61 contrastes](validacion/cierre-controles.jsonl) con semilla 705. Ejecutar node diagnostics/strategy-controls.mjs desde prototypes/a1. Un cambio de log confirma sensibilidad, no su calidad ni la dirección del efecto. COMPILER=1 reprodujo exactamente las 15 filas de cancha-jugadas.jsonl.
+
+## Qué retomar después de esta entrega
+
+| Área | Comprobación | Alcance |
+|---|---|---|
+| Decisiones | diagnostics/strategy-controls.mjs | 61 cambios en el log con plan activo. Se comprueba igualdad al resolver el plan inactivo, no se simulan 61 partidos negativos. No cubre cada combinación posible. |
+| Variantes | diagnostics/branch.mjs y playbook.test.mjs | Con oposición, 10 continuaciones desde el 12 tras recibir la segunda opción. Un envío al 15 y una recepción. Dos niveles probados en el validador. |
+| Pizarra y móvil | diagnostics/board.cjs --split | Chromium 143 automatizado, 852×393 y 393×852, dibujo, corrección, deshacer y rehacer, alternativa, curva, planes A y B, ensayo, entrenamiento, recarga, órdenes y archivo. Sin retroceso en directo. 9 repeticiones, 8 retornos automáticos y uno manual. El reloj virtual no sirve para medir FPS. |
+| Análisis | match/spatial.mjs y playable/coaching.mjs | Separación media de pares del mismo pod al organizar la fase, roles por dorsal con sustituciones, motivos de corte con clips. Las categorías son descriptivas. Una ventana vencida no prueba que el jugador leyó mal. No se infiere intención ni se calcula xP. |
+| Compatibilidad | diagnostics/perf-xv.mjs | 100/100 sin órdenes. Ver PERFORMANCE.md. Al guardar en pizarra solo se actualiza el libro actual. Se conservan los partidos fijados y sus reglas de ejecución. |
+
+En Chromium se verificó la carrera de San Cirano ante Belgrano. El panel de datos registró los dos equipos, el plan del banco, los cortes y las distancias. Si hay cambios sin confirmar en Sistema se advierte antes de dirigir o entrar en el partido manual. El ensayo toma la práctica por jugador y del pack de la carrera.
+
+El cruce base terminó 19 veces en 130 inicios frente a 5 en 108. El salteo terminó 26 en 88 frente a 43 en 119. En el redoble espejado hubo 0 en 75. La muestra no permite garantizar una mejora uniforme. Antes de ajustar ventanas, medir por lado, posición del 12 al recibir, tiempo hasta el tackle, cobertura del 13 y oposición en más semillas. No garantizar una devolución mediante pases imposibles. Pendientes de campo, pinza y fluidez en iOS/Safari y Android físicos, calibración por especialista y balance estadístico entre estilos. Las curvas usan un control lateral por tramo, sin edición independiente de ambas tangentes.

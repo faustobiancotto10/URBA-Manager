@@ -261,6 +261,20 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       if(orders[1-side].adaptation)entry.adaptation=orders[1-side].adaptation;
       phases.push(entry);
       plan.record=entry;
+      if(coaching[side].book.library?.v===2){
+        // Collect before individual timing shifts. The two waves are assigned
+        // delays 0 and 5 by planPhase. Sample actual XY, not role targets.
+        const pods=[[],[]];
+        for(const [p,r] of plan.roles)if(p.slot<=8&&['inside','tip','outside'].includes(r.job))
+          pods[Number(r.delay===5)].push(p);
+        entry.gaps=pods.map(players=>{
+          let sum=0,count=0;
+          for(let i=1;i<players.length;i++)for(let j=0;j<i;j++){
+            sum+=distance(players[i],players[j]);count++;
+          }
+          return count?Math.round(100*sum/count):null;
+        });
+      }
       for(const [p,r] of plan.roles){
         if(p.slot===9)continue;
         const j=t.duties[p.slot-1];

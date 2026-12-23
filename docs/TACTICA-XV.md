@@ -1,5 +1,7 @@
 # Táctica XV · PR 43
 
+Esta matriz describe el PR 43. Los cambios posteriores, las pruebas y los límites vigentes están en [Cierre de táctica V3](CIERRE-TACTICA.md).
+
 ## Manejo
 
 En Primera abrir **Táctica → Sistema → Módulo → Pizarra → Pizarra de backs**. Mis jugadas permite empezar desde cero, cruce, salteo o redoble. Mover dorsales con Inicio. Seleccionar una camiseta, Trazar, revisar la corrección y Aceptar. En Nodos, ajustar los metros de cada punto. La profundidad positiva se mide hacia atrás. El botón Simple cambia a Avanzado sin borrar datos. En Pase tocar el receptor. En Pelota revisar la cadena, ventanas y segunda opción. La acción del señuelo se distingue por amarillo discontinuo.

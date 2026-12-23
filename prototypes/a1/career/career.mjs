@@ -1,6 +1,6 @@
-import {transfer,rehearse} from '../match/playbook.mjs';
+import {allocation,share,pairPractice,maintain,transfer,rehearse} from '../match/playbook.mjs';
 import {penaltyPlanAllowed} from '../match/penalty.mjs';
-import {validBook,trained,validChanges,modules} from '../match/strategy.mjs';
+import {validBook,trained,validChanges} from '../match/strategy.mjs';
 import {CONSOLIDATED,isSpatialModel} from '../match/spatial-laws.mjs';
 import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 // Experimental career composition. UI never supplies pins, logs, reducers or decisions.
@@ -140,6 +140,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       const {coach,...prior}=s;
       const practice=book&&trained(coach,book);
       const extras=book?.library?{individual:{}}:{};
+      if(book?.library?.v===2&&coach?.pack)extras.pack=coach.pack;
       if(book?.library&&coach?.individual){
         for(const [id,previous] of Object.entries(coach.individual))
           extras.individual[id]=trained({book:coach.book,practice:previous},book);
@@ -150,7 +151,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       let plans;
       if(teamId){
         const {study}=c.payload;
-        const practice=plan&&s.coach&&Number.isInteger(study)&&study>=0&&study<modules.length&&exact(c.payload,['day','plan','study']);
+        const practice=plan&&s.coach&&(Number.isInteger(study)||s.coach.book.library?.v===2)&&allocation(study)&&exact(c.payload,['day','plan','study']);
         if(!(practice||exact(c.payload,['day','plan']))||(plan!==null&&!exact(plan,['focus','minutes'])))return reject('MANAGER_SCOPE');
         plans=rivalPlans(s,e,day,teamId);
         if(plan) plans.push({...plan,teamId});
@@ -163,22 +164,29 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       if(teamId&&own(c.payload,'study')){
         const {study}=c.payload,coach=structuredClone(s.coach),row=coach.practice[coach.book.active];
         const squad=Object.values(next.players).filter(p=>p.teamId===teamId);
-        const attendance=squad.reduce((sum,p)=>sum+p.trainingMinutes-s.players[p.playerId].trainingMinutes,0);
+        const parts=allocation(study),stamp=e.season*366+day;
+        maintain(coach,stamp);
         const recent=Object.values(s.confirmed).sort((a,b)=>b.day-a.day).slice(0,2)
           .map(m=>m.pinned.input.teams.find(t=>t.teamId===teamId)?.starters??[]);
         const continuity=recent.length<2?0:recent[0].filter(({playerId:id})=>
           recent[1].some(p=>p.playerId===id)&&next.players[id].trainingMinutes>s.players[id].trainingMinutes).length/15;
-        const rate=.18+.045*continuity+(study===coach.book.specialty?.035:0);
-        row[study]=Math.min(100,row[study]+Math.round(attendance/squad.length*rate));
-        if(coach.individual){
-          for(const p of squad){
-            const elapsed=p.trainingMinutes-s.players[p.playerId].trainingMinutes;
-            const skills=coach.individual[p.playerId]??=coach.practice.map(r=>r.map(()=>0));
-            const session=skills[coach.book.active];
-            session[study]=Math.min(100,session[study]+Math.round(elapsed*rate*(1-session[study]/125)));
+        for(const [part,[study]] of parts.entries()){
+          const minutesFor=p=>share(p.trainingMinutes-s.players[p.playerId].trainingMinutes,parts,part);
+          const attendance=squad.reduce((sum,p)=>sum+minutesFor(p),0);
+          const rate=.18+.045*continuity+(study===coach.book.specialty?.035:0);
+          row[study]=Math.min(100,row[study]+Math.round(attendance/squad.length*rate));
+          if(coach.individual){
+            for(const p of squad){
+              const elapsed=minutesFor(p);
+              const skills=coach.individual[p.playerId]??=coach.practice.map(r=>r.map(()=>0));
+              const session=skills[coach.book.active];
+              session[study]=Math.min(100,session[study]+Math.round(elapsed*rate*(1-session[study]/125)));
+            }
           }
+          if(study===5)rehearse(coach,squad,s.players,day,rate,minutesFor,stamp);
+          if(study===4&&coach.book.library?.v===2)
+            pairPractice(coach.pack??={},squad.filter(p=>p.position<=8).map(p=>({id:p.playerId,minutes:minutesFor(p)})),rate);
         }
-        if(study===5)rehearse(coach,squad,s.players,day,rate);
         next={...next,coach};
       }
     }else if(c.type==='RIVALS'&&exact(c.payload,['round'])){
@@ -229,6 +237,11 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
   if(next.revision===s.revision)return reject('NO_DOMAIN_CHANGE');
   ok(next.revision===s.revision+1,'CAREER_REVISION');
   if(modern&&(claimedTeam||teamId)){
+    if(next.coach?.book.library?.v===2&&next.day!==s.day&&next.coach.work){
+      const coach=structuredClone(next.coach);
+      maintain(coach,edition.season*366+next.day);
+      next={...next,coach};
+    }
     next=await settleM19(next,edition,claimedTeam??teamId);
     // Pin the first command under the new calendar. Older commands must
     // reproduce their original results, including manual M19 selections.
@@ -447,12 +460,22 @@ export async function openCareer(name,{signal}={}){
     const {fixtureId,selection,tactic,phaseModel,penalty,redCardMode}=payload;
     ok(teamId&&typeof fixtureId==='string'&&typeof tactic==='string'&&own(TACTICS,tactic),'MANAGER_TACTICS');
     const manager={teamId,selection,tactics:TACTICS[tactic],changes:payload.changes??[],phaseModel,penalty,...(redCardMode?{redCardMode}:{})};
-    const projected=trial?{...s,coach:{book:trial.book,practice:trained(s.coach,trial.book),...transfer(s.coach,trial.book)}}:s;
+    let projected=s;
+    if(trial){
+      ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
+      const book=trial.book,coach={book,practice:trained(s.coach,book),...transfer(s.coach,book)};
+      if(book.library?.v===2&&s.coach){
+        if(s.coach.pack)coach.pack=s.coach.pack;
+        coach.individual={};
+        for(const [id,practice] of Object.entries(s.coach.individual??{}))
+          coach.individual[id]=trained({book:s.coach.book,practice},book);
+      }
+      projected={...s,coach};
+    }
     const p=preparePlayerFixture(projected,e,fixtureId,manager);
     if(p.status!=='READY')throw Error(p.reason??p.status);
     const input=trial?structuredClone(p.match):p.match;
     if(trial){
-      ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
       input.seed=trial.seed.toString(16).padStart(32,'0');
       const other=input.coaching[Number(input.pins.homeTeamId===teamId)];
       delete other.scouting;

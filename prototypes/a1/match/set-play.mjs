@@ -1,3 +1,4 @@
+import {joint} from './playbook.mjs';
 import {clamp,progress,pitch} from './spatial-laws.mjs';
 import {playerVariation} from '../players/rugby-profile.mjs';
 
@@ -57,10 +58,11 @@ export function lineCall(attack,defence,mark,sign,tactic,rand,opponent){
   const quality=i=>(jumpers[i].build.height-1)*2+jumpers[i].profile.balance*.035+
     lifters[i].reduce((sum,p)=>sum+p.skill.carry*.016-p.load*.12,0);
   const error=(index/(count-1))*(20-hook.skill.passing)*.009+hook.load*.07;
+  const familiarity=tactic.pack?[hook,...lifters[0]].reduce((sum,p)=>sum+joint(tactic.pack,p.id,jumpers[0].id),0)/3:null;
   const target=index===1?'FRONT':index===count-2?'BACK':'MIDDLE';
   const move=[null,'SHIFT_FRONT','PEEL','SHIFT_BACK','DRIVE'][tactic.move]??(deep?'DRIVE':target==='FRONT'?'SHIFT_FRONT':target==='BACK'?'SHIFT_BACK':'PEEL');
   return {hook,groups,jumpers,lifters,contest,count,index,target,move,
-    notStraight:clamp(error*.58+(tactic.jobs?(50-tactic.f[4])*.0005:0)+(target==='BACK'?.018:0),.012,.11),
+    notStraight:clamp(error*.58+(tactic.jobs?(50-(familiarity==null?tactic.f[4]:(tactic.f[4]+familiarity)/2))*.0005:0)+(target==='BACK'?.018:0),.012,.11),
     scrappy:contest?clamp(.12+error*.85,.045,.25):.03,
     steal:contest?clamp(.09+error+(quality(1)-quality(0))*.19,.025,.38):0};
 }

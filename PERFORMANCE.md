@@ -1,5 +1,9 @@
 # Rendimiento móvil y estabilidad de URBA Manager
 
+## Pizarra v2 · regresión sin órdenes
+
+[Serie nueva](docs/validacion/cierre-xv.jsonl) contra [PR 43](docs/validacion/cancha-xv.jsonl). Coincidencia exacta en 100/100 por marcador, cantidad de eventos y huellas de log, informe con destacados y cinta. Node 22.16.0, NODE_OPTIONS=--experimental-strip-types, desde prototypes/a1, ejecutar ALL_TAPES=1 node diagnostics/perf-xv.mjs i 3 100 con i igual a 0, 1 y 2 en paralelo y ordenar por i. Medianas de 2669,5 ms de pared y 3073,5 ms de CPU por partido con captura en esta ejecución. La concurrencia cambió respecto del PR 43. No calcular mejoras relativas de velocidad con estas muestras ni extrapolar FPS o autonomía de un teléfono. [Detalles de la validación](docs/CIERRE-TACTICA.md).
+
 ## PR 43 · control de equivalencia con cinta íntegra
 
 Comparación con 90cd73e40a48, sin libro táctico. Node 22.16.0, dos procesos por versión simultáneos, seis cruces y cuatro estilos. En `prototypes/a1`, usar `NODE_OPTIONS=--experimental-strip-types ALL_TAPES=1 node diagnostics/perf-xv.mjs 0 1 100`. En la base aplicar el mismo diagnóstico de esta rama para capturar todos los partidos. [100 pares ordenados por i](docs/validacion/cancha-xv.jsonl). La columna control corresponde a la base.

@@ -56,9 +56,14 @@ async function run(){
       await page.setViewportSize({width:393,height:852});
       await page.locator('[data-do=accept]').tap();
       await page.setViewportSize({width:852,height:393});await press('undo');await press('redo');
+      await press('mirror');await press('mirror');
       await press('tool3');await press('shirt1');await press('shirt4');
       await press('tab1');await press('mode');
       await page.selectOption('[data-k=condition]','2');await page.selectOption('[data-k=branch]','4');
+      await press('fork');await press('tab0');await page.selectOption('[data-k=node]','1');
+      await page.fill('[data-k=bend]','2');await page.keyboard.press('Tab');
+      await press('tab1');await press('closeFork');
+      assert.equal(await page.locator('[data-do=unfork]').count(),1);
       await press('tab2');
       await page.selectOption('[data-k=plan1]','3');
       await page.fill('[data-k=name]','Doble salida');await page.keyboard.press('Tab');
@@ -73,7 +78,10 @@ async function run(){
       assert.ok(await page.locator('[data-action=coach-clear]').count());
     }
     await click('[data-tab=Entrenamiento]');
-    await page.selectOption('#xv-study','5');await action('train');
+    await page.selectOption('#xv-study','5');
+    const split=process.argv.includes('--split');
+    if(split)await page.selectOption('#xv-split','1');
+    await action('train');
     await action('skip-training');
     await page.reload();
     await page.waitForSelector('.entry-link[data-action=slot]');
@@ -81,9 +89,13 @@ async function run(){
     await click('[data-tab="Táctica"]');
     await click('[data-group=lineup][data-index="3"]');
     await page.selectOption('#xv-chapter','5');
-    await action('board');await page.click('[data-do=tab4]');
+    await action('board');await page.click('[data-do=tab1]');
+    await page.selectOption('[data-k=act]','1');
+    assert.equal(await page.locator('[data-do=unfork]').count(),1);
+    await page.click('[data-do=tab4]');
     assert.match(await page.locator('.back-board strong').innerText(),/Doble salida/);
-    assert.match(await page.locator('.back-board aside').textContent(),/60 min juntos/);
+    assert.match(await page.locator('.back-board aside').textContent(),split?/45 min juntos/:/60 min juntos/);
+    assert.match(await page.locator('.back-board aside').textContent(),/Coordinación por pareja/);
     console.log('Trabajo',await page.locator('.back-board aside').textContent().then(t=>t.slice(0,260)));
     await page.click('[data-do=exit]');
     await page.evaluate(()=>{
@@ -171,6 +183,10 @@ async function run(){
     assert.equal(archive.seek,true);
     {
       assert.equal(await page.locator('.xv-heat').count(),2);
+      const detail=await page.locator('.xv-analysis').allTextContents();
+      assert.match(detail.join(' '),/Pod 1 · [0-9.]+ m/);
+      assert.ok(detail.every(text=>text.includes('Acciones por jugador')&&text.includes('acarreos, ')));
+      assert.match(detail.join(' '),/Motivos de corte/);
       assert.ok((await page.locator('.xv-analysis').last().textContent()).includes('Banco'));
       await page.selectOption('[data-filter-drill=period]','1',{force:true});
       assert.equal(await page.locator('.drill-list [data-period="0"]:not([hidden])').count(),0);

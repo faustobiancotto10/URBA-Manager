@@ -1,5 +1,11 @@
 # Estado actual · 23 de diciembre de 2026
 
+Actualización sobre PR 43 · Pizarra de backs v2, práctica repartida y lectura de partido. Ver [cierre de táctica](docs/CIERRE-TACTICA.md) para continuar. El estado de integración y despliegue se consulta en GitHub Actions para el último SHA de corcho/playable-consolidation. No reaplicar los parches anteriores de PR 42 y 43.
+
+## Antecedentes
+
+Continuación sobre 2727b4f (PR 43 integrado). Rama corcho/cierre-tactica-v3. Retomar desde docs/CIERRE-TACTICA.md y el último commit remoto de la rama.
+
 [PR #43](https://github.com/faustobiancotto10/URBA-Manager/pull/43) integra el trabajo de #42 y extiende la pizarra a los siete backs. Rama de trabajo `corcho/tactica-v3-cancha`, destino jugable `corcho/playable-consolidation`. Partió de 90cd73e40a48, sobre la publicación 79e6ac1a8c38. Verificar en GitHub Actions el último SHA de ese PR y el despliegue de Pages antes de informar el estado público.
 
 Abrir Táctica → Sistema → Módulo → Pizarra → Pizarra de backs. La biblioteca, planes, entrenamiento y clips son propios de la carrera. El calendario usa una sola localía y rival por edad. Al abrir en vertical, la superficie del juego se presenta de costado directamente. El menú utiliza la cancha aportada y la revisión se encuentra en la etiqueta urba-build del documento.

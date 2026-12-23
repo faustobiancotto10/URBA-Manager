@@ -1,4 +1,4 @@
-import {template,issue,routeAt,origins,kinds,jobs,conditions,triggers,common,emptyLibrary,validLibrary} from '../match/playbook.mjs';
+import {curve,lengthOf,template,issue,routeAt,origins,kinds,jobs,conditions,triggers,common,emptyLibrary,validLibrary} from '../match/playbook.mjs';
 const copy=structuredClone,limit=(n,a,b)=>Math.max(a,Math.min(b,n));
 const btn=(id,label,on=false,off=false)=>`<button type="button" data-do="${id}" class="${on?'primary':''}" ${off?'disabled':''}>${label}</button>`;
 const pick=(id,name,options,value)=>`<label>${name}<select data-k="${id}">${options.map((v,i)=>`<option value="${i}" ${i===value?'selected':''}>${v}</option>`).join('')}</select></label>`;
@@ -20,9 +20,9 @@ export function simplify(points,tolerance){
   }
   return split?[...simplify(points.slice(0,split+1),tolerance).slice(0,-1),...simplify(points.slice(split),tolerance)]:[points[0],points.at(-1)];
 }
-export function ideal(m,t){
+export function ideal(m,t,first=9){
   const positions=shirts.map((n,i)=>routeAt(m.routes[i],t));
-  let owner=9,ball=positions[0],warning='',last=0;
+  let owner=first,ball=positions[first-9],warning='',last=0;
   for(const [i,[from,kind,to,at]] of m.actions.entries()){
     const start=at/10;
     if(start<last&&!warning)warning='Acción '+(i+1)+' · esperá la recepción.';
@@ -46,6 +46,34 @@ export function openBoard(ctx,save,simulate,playerName){
   const key='urba-backs-1:'+ctx.view.universeId,plan=ctx.edit;
   const base=ctx.coachDraft.library??emptyLibrary();
   let lib=copy(base),m=copy(lib.moves.find(x=>!x.archived)??template(1,lib.next,plan));
+  const trail=[];
+  const first=()=>trail.length?trail.at(-1).owner:9;
+  function combined(){
+    let row=m;
+    for(let i=trail.length-1;i>=0;i--){
+      const {parent,index}=trail[i],{routes,actions,forks}=row;
+      row={...parent,forks:{...parent.forks,[index]:{routes,actions,...(forks?{forks}:{})}}};
+    }
+    return row;
+  }
+  function enterBranch(){
+    const owner=m.actions[act]?.[6];
+    if(!owner||trail.length>=3)return;
+    const next=m.forks?.[act]??{routes:copy(m.routes),actions:[[owner,0,owner===13?15:13,5,30,0,0,1,2]]};
+    trail.push({parent:m,index:act,owner,undo,redo});
+    const {forks,...baseMove}=m;
+    m={...baseMove,...copy(next)};undo=[];redo=[];sel=owner-9;
+    time=act=node=0;trial=raw=null;tab=1;draft();draw();
+  }
+  function leaveBranch(discard){
+    if(!discard&&issue(m,first())){notice='Revisá las acciones de la variante.';draw();return}
+    const {parent,index,undo:back,redo:forward}=trail.pop();
+    const {actions,routes,forks}=m;
+    m=parent;undo=back;redo=forward;act=index;time=node=0;trial=raw=null;tab=1;
+    if(discard)draw();
+    else change(()=>{(m.forks??={})[index]={actions,routes,...(forks?{forks}:{})}});
+    draft();
+  }
   let mode=0,tab=0,tool=0,sel=1,node=0,act=0,speed=1,time=0,raf=0,last=0;
   let raw=null,smooth=1,undo=[],redo=[],dirty=false,busy=false,notice='',trial=null,clip=0,seed=704,system=0;
   let view=[-37,-19,74,40],gesture=null,anchor=null;
@@ -62,10 +90,10 @@ export function openBoard(ctx,save,simulate,playerName){
   const old=()=>base.moves.find(x=>x.id===m.id);
   const selected=()=>m.routes[sel];
   const stop=()=>{cancelAnimationFrame(raf);raf=0;last=0};
-  const duration=()=>trial?(trial.clips[clip].samples.length-1)*.2:Math.max(7,(m.actions.at(-1)?.[3]??0)/10+3,...m.routes.map(r=>r.slice(1).reduce((a,[x,y,v,,wait],i)=>a+wait/10+Math.hypot(x-r[i][0],y-r[i][1])/v,0)));
+  const duration=()=>trial?(trial.clips[clip].samples.length-1)*.2:Math.max(7,(m.actions.at(-1)?.[3]??0)/10+3,...m.routes.map(r=>r.slice(1).reduce((a,[x,y,v,,wait],i)=>a+wait/10+lengthOf(r[i],r[i+1])/v,0)));
   function draft(){
     dirty=true;
-    try{localStorage.setItem(key,JSON.stringify({base:JSON.stringify(base),m,lib}))}catch{notice='Sin espacio para el borrador local.'}
+    try{localStorage.setItem(key,JSON.stringify({base:JSON.stringify(base),m:combined(),lib}))}catch{notice='Sin espacio para el borrador local.'}
   }
   function change(fn){
     stop();trial=null;time=0;notice='';raw=null;
@@ -85,7 +113,8 @@ export function openBoard(ctx,save,simulate,playerName){
   function pause(){if(document.hidden){stop();draw()}}
   document.addEventListener('visibilitychange',pause);
   function compile(forTrial=false){
-    const next=copy(lib),entry=copy(m),prev=old();
+    const next=copy(lib),entry=copy(combined()),prev=old();
+    next.v=2;
     if(prev){
       const modified=JSON.stringify(prev)!==JSON.stringify(m);
       if(modified){
@@ -129,7 +158,7 @@ export function openBoard(ctx,save,simulate,playerName){
       let t=0;
       return `<div><b>${n}</b>${m.routes[i].slice(1).map(([x,y,v,j,w],k)=>{
         const initial=t+w/10;
-        t=initial+Math.hypot(x-m.routes[i][k][0],y-m.routes[i][k][1])/v;
+        t=initial+lengthOf(m.routes[i][k],m.routes[i][k+1])/v;
         return `<i style="left:${initial/duration()*100}%;width:${(t-initial)/duration()*100}%;background:${color[j]}"></i>`;
       }).join('')}</div>`;
     });
@@ -143,13 +172,15 @@ export function openBoard(ctx,save,simulate,playerName){
       ${raw?pick('smooth','Corrección',['Fina','Media','Fuerte'],smooth)+btn('accept','Aceptar',true)+btn('reject','Revertir'):''}
       <div class="bcols">${pick('node','Punto',r.map((v,i)=>i||'Inicio'),node)}${pick('job','Intención',jobs,pt[3])}
       ${field('x','Lateral · m',pt[0],-34,34)}${field('y','Prof. · m',pt[1],-16,18)}
-      ${mode?field('v','Ritmo m/s',pt[2],1,9)+field('w','Espera 0,1 s',pt[4],0,60):''}</div>
+      ${mode?field('v','Ritmo m/s',pt[2],1,9)+field('w','Espera 0,1 s',pt[4],0,60)+(node?field('bend','Curva lateral · m',pt[6]??0,-5,5):''):''}</div>
       ${btn('addnode','+ Nodo',false,r.length>=28)}${btn('delnode','Quitar',false,!node)}
       ${btn('pin',pt[5]?'Soltar':'Fijar',!!pt[5])}${btn('clear','Borrar ruta')}${btn('reset','Centrar')}`;
     if(tab===1)return `<div class="brow">${btn('add','+ Acción',true,!actor()||m.actions.length>=12)}${btn('del','Quitar',false,!a)}</div>
       ${a?pick('act','Posesión prevista',m.actions.map(([f,k,t],i)=>(i+1)+' · '+f+' '+kinds[k]+' → '+t),act)+
       '<div class="bcols">'+pick('kind','Acción',kinds,a[1])+pick('target','Destino',shirts,a[2]-9)+field('at','Salida 0,1 s',a[3],0,160)+
       (mode?field('window','Ventana 0,1 s',a[4],2,60)+pick('trigger','Disparador',triggers,a[7])+pick('condition','Condición',conditions,a[5])+pick('branch','Alternativa',['Juego libre',...shirts],a[6]?a[6]-8:0)+field('weight','Preferencia',a[8],1,3):'')+'</div>':''}
+      ${mode&&a?.[6]&&trail.length<3?btn('fork','Continuar con el '+a[6],true):''}
+      ${m.forks?.[act]?btn('unfork','Quitar variante'):''}
       ${timeline()}<small>Arrastrá los pases en la pista superior. Azul carrera · amarillo señuelo.</small>`;
     if(tab===2)return `${field('name','Jugada',m.name,null,36)}<div class="bcols">${field('tag','Etiqueta',m.tag,null,18)}
       ${pick('origin','Origen',origins,m.origin)}${pick('zone','Zona',['Todas','22 propios','Propio','Medio','22 rival'],m.zone)}
@@ -167,6 +198,12 @@ export function openBoard(ctx,save,simulate,playerName){
     ${trial?pick('clip','Secuencias · '+trial.log.slice(0,8),trial.clips.map((p,i)=>(i+1)+' · '+(p.finished?'Completa':p.abort)+(p.steps.some(s=>s.branch)?' · variante':'')),clip):''}
     <h3>Coordinación · ${work?.together??0}%</h3>
     <small>${work?.minutes??0} min juntos · ${work?.sessions??0} ${work?.sessions===1?'sesión':'sesiones'}. Entrená Jugadas con este plan base.</small>
+    ${work?.decayed?'<small>Semanas con pérdida de coordinación por inactividad · '+work.decayed+'</small>':''}
+    ${work?.pairs?'<details><summary>Coordinación por pareja</summary>'+Object.entries(work.pairs).flatMap(([key,row])=>{
+      const ids=JSON.parse(key),players=ids.map(id=>team.find(p=>p.playerId===id));
+      if(players.includes(undefined)||!m.actions.some(a=>[a[2],a[6]].some(n=>[a[0],n].sort().join()===players.map(p=>p.position).sort().join())))return [];
+      return ['<p>'+ids.map(id=>playerName(id)).join(' + ')+' · '+row.skill+'% · '+row.minutes+' min</p>'];
+    }).join('')+'</details>':''}
     ${team.map(p=>{
       const row=work?.players[p.playerId];
       return `<p>${p.position} · ${playerName(p.playerId)}<br>${row?.skill??0}% · ${row?.minutes??0} min · última ${row?.last??0} min</p>`;
@@ -175,24 +212,24 @@ export function openBoard(ctx,save,simulate,playerName){
   function draw(){
     node=limit(node,0,selected().length-1);act=limit(act,0,Math.max(0,m.actions.length-1));
     const scroll=modal.querySelector('aside')?.scrollTop??0;
-    const problem=issue(m),prev=old(),warning=problem||ideal(m,0).warning;
-    modal.innerHTML=`<header>${btn('exit','‹ Salir')}<strong>${m.name} · v${m.version}${dirty?' *':''}</strong>
-      ${btn('undo','↶',false,!undo.length)}${btn('redo','↷',false,!redo.length)}${btn('mirror','Espejar')}
-      ${btn('mode',mode?'Avanzado':'Simple')}${btn('save','Guardar',true,!!problem||!!raw)}</header>
+    const problem=issue(m,first()),prev=old(),warning=problem||ideal(m,0,first()).warning;
+    modal.innerHTML=`<header>${trail.length?btn('cancelFork','Cancelar'):btn('exit','‹ Salir')}<strong>${m.name} · v${m.version}${dirty?' *':''}</strong>
+      ${btn('undo','↶',false,!undo.length)}${btn('redo','↷',false,!redo.length)}${trail.length?'':btn('mirror','Espejar')}
+      ${btn('mode',mode?'Avanzado':'Simple')}${trail.length?btn('closeFork','Aplicar rama',true,!!problem||!!raw):btn('save','Guardar',true,!!problem||!!raw)}</header>
       <main><section class="bfield"><svg viewBox="${view.join(' ')}"></svg><small role="status"></small></section>
       <footer>${btn('start','|‹')}${btn('back','−')}${btn('play',raf?'Pausa':'Play',true)}${btn('next','+')}
         <input aria-label="Tiempo del ensayo" type="range" min="0" max="${duration()}" step=".01" value="${time}" data-seek>
         ${btn('rate',rate[speed]+'×')}</footer></main>
-      <section class="bside"><nav>${['Rutas','Pelota','Plan','Mis jugadas','Ensayo'].map((v,i)=>btn('tab'+i,v,tab===i)).join('')}</nav>
-      <aside>${panel()}</aside><small class="bhint"></small></section>`;
+      <section class="bside"><nav>${['Rutas','Pelota','Plan','Mis jugadas','Ensayo'].slice(0,trail.length?2:5).map((v,i)=>btn('tab'+i,v,tab===i)).join('')}</nav>
+      <aside>${trail.length?'<p>Variante '+trail.length+' · después de recibir el '+first()+' · tiempo desde la recepción</p>':''}${panel()}</aside><small class="bhint"></small></section>`;
     modal.querySelector('aside').scrollTop=scroll;
-    modal.querySelector('.bhint').textContent=notice||warning||(prev?'Conservás '+common(prev,m)+'% del aprendizaje.':'Asignación inicial · plan '+'ABC'[plan]);
+    modal.querySelector('.bhint').textContent=notice||warning||(prev?'Conservás '+common(prev,combined())+'% del aprendizaje.':'Asignación inicial · plan '+'ABC'[plan]);
     modal.inert=busy;
     paint();
   }
   function actor(){
     const a=m.actions.at(-1);
-    return !a?9:a[1]<4?a[2]:a[1]===4?a[0]:0;
+    return !a?first():a[1]<4?a[2]:a[1]===4?a[0]:0;
   }
   function add(to){
     const from=actor(),at=(m.actions.at(-1)?.[3]??-8)+8;
@@ -233,7 +270,7 @@ export function openBoard(ctx,save,simulate,playerName){
       ball=[row[1],row[2]];
       message='XV · azul · '+(c.period)+'T · '+(row[6]/60000).toFixed(1)+'′ · '+(time>=duration()?(c.abort||'Completa'):'Con oposición');
     }else{
-      const {positions,ball:b,owner}=ideal(m,time);
+      const {positions,ball:b,owner}=ideal(m,time,first());
       ball=[m.side*b.x+1.4,b.y-.55];
       message='Ideal · '+time.toFixed(1)+' s · '+(owner?'pelota del '+owner:'en vuelo')+' · ↑ ataque';
       svg.setAttribute('viewBox',view.join(' '));
@@ -241,7 +278,7 @@ export function openBoard(ctx,save,simulate,playerName){
       m.routes.forEach((r,i)=>{
         for(let j=1;j<r.length;j++){
           const job=r[j][3];
-          content+=path([r[j-1],r[j]],color[job],job===1?'1 .5':job===2?'.55 .3':'',sel===i?.55:.3,true);
+          content+=path(curve(r[j-1],r[j]),color[job],job===1?'1 .5':job===2?'.55 .3':'',sel===i?.55:.3,true);
         }
       });
       for(const [from,k,to,at,,,alt] of m.actions){
@@ -274,13 +311,16 @@ export function openBoard(ctx,save,simulate,playerName){
       if(['name','tag'].includes(k)&&(!/^[\p{L}\p{N} ._()·-]*$/u.test(el.value)||k==='name'&&!el.value.trim())){notice='Usá letras, números o guiones.';draw();return}
       change(()=>{
         const props=['x','y','v','job','w'],keys=['from','kind','target','at','window','condition','branch','trigger','weight'];
-        if(props.includes(k)){
+        if(k==='bend')selected()[node][6]=n;
+        else if(props.includes(k)){
           const index=props.indexOf(k);
           if(node===0&&index>=2)for(const point of selected().slice(1))point[index]=n;
           selected()[node][index]=n;
         }
         else if(k.startsWith('time-'))m.actions[+k.slice(5)][3]=n;
         else if(keys.includes(k)){
+          if(k==='branch'&&m.forks?.[act]&&n+8!==m.actions[act][6])delete m.forks[act];
+          if(k==='kind'&&n>=4){m.actions[act][6]=0;if(m.forks)delete m.forks[act]}
           m.actions[act][keys.indexOf(k)]=k==='target'?n+9:k==='branch'&&n?n+8:n;link();
         }else if(k.startsWith('plan'))m.plans[+k.slice(4)]=n;
         else if(k==='side')m.side=n?-1:1;
@@ -294,6 +334,9 @@ export function openBoard(ctx,save,simulate,playerName){
   modal.onclick=async e=>{
     const id=e.target.closest('[data-do]')?.dataset.do;if(!id||busy)return;
     const n=Number(id.match(/\d+/)?.[0]);
+    if(id==='fork')return enterBranch();
+    if(id==='closeFork'||id==='cancelFork')return leaveBranch(id==='cancelFork');
+    if(id==='unfork')return change(()=>delete m.forks[act]);
     if(id==='exit')return close();
     if(id==='save'||id==='delete')return commit(id==='delete');
     if(id==='trial'){
@@ -325,7 +368,9 @@ export function openBoard(ctx,save,simulate,playerName){
     else if(id==='accept'){const points=corrected();return change(()=>{m.routes[sel]=points;node=points.length-1})}
     else if(id==='reject')raw=null;
     else if(id==='add')return add(actor()===10?12:10);
-    else if(id==='del')return change(()=>{m.actions.splice(act,1);link()});
+    else if(id==='del')return change(()=>{m.actions.splice(act,1);
+      if(m.forks)m.forks=Object.fromEntries(Object.entries(m.forks).filter(([k])=>Number(k)!==act).map(([k,v])=>[k>act?k-1:k,v]));
+      link()});
     else if(id==='addnode')return change(()=>{const p=copy(selected().at(-1));p[1]=Math.max(-16,p[1]-3);selected().push(p);node=selected().length-1});
     else if(id==='delnode')return change(()=>selected().splice(node,1));
     else if(id==='clear')return change(()=>selected().splice(1));

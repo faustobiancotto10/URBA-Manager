@@ -1,4 +1,4 @@
-import {routeAt,pickMove} from './playbook.mjs';
+import {routeAt,pickMove,joint} from './playbook.mjs';
 import {resolve,duty,shirt,routeCall,chooseLine,observe} from './strategy.mjs';
 import {preferredFoot,approach as kickApproach,lineCall,linePlace,quickPair,restartOption,restartFault,specialistFor,scrumPack} from './set-play.mjs';
 import {strike,flightPoint} from './place-kick.mjs';
@@ -91,6 +91,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(read==='Interior')t.span=0;
       }
       t.duties=t.jobs.map((_,i)=>duty(t,i+1));
+      t.cleaning=coaching[n].book.library?.v===2&&t.jobs.some(j=>j[3]!==1);
       orders[n]=t;
     }
   }
@@ -127,19 +128,33 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const work=c.work?.[m.id],way=plan.way*m.side;
     const delays=actors.map((p,i)=>{
       const row=work?.players[p?.id],skill=row?.role===i+9?row.skill:0;
-      return Math.round((100-skill)*.025+(100-(work?.together??0))*.015+(p?.load??0)*2);
+      let together=work?.together??0;
+      if(c.book.library.v===2&&work?.pairs&&p){
+        const partners=m.actions.filter(a=>a[1]<4&&(a[0]===i+9||a[2]===i+9))
+          .map(a=>actors[(a[0]===i+9?a[2]:a[0])-9]).filter(Boolean);
+        if(partners.length)together=partners.reduce((s,q)=>s+joint(work.pairs,p.id,q.id),0)/partners.length;
+      }
+      return Math.round((100-skill)*.025+(100-together)*.015+(p?.load??0)*2);
     });
     entry.delay=delays.reduce((a,b)=>a+b,0);
-    plan.drill={m,actors,delays,way,index:0,pending:null};
+    const coordinated=c.book.library.v===2;
+    plan.drill={m,actors,delays,way,index:0,pending:null,coordinated,work,level:0};
+    if(coordinated)entry.compiler=2;
   }
   function stepDone(){
     const d=plan.drill;
-    if(d.branch||++d.index===d.m.actions.length){endMove();return}
+    const continuation=d.coordinated&&d.branch&&d.m.forks?.[d.index];
+    if(continuation){
+      // The ball has actually been caught on the alternative. No suspended
+      // original route survives, and all targets still go through locomotion.
+      d.m=continuation;d.level++;d.index=0;d.branch=false;d.released=tick;
+      d.depart=null;d.lane=null;d.kind=null;
+    }else if(d.branch||++d.index===d.m.actions.length){endMove();return}
     d.pending=null;d.target=null;d.step=null;d.since=tick;
   }
   function directMove(){
     const d=plan.drill,{m,actors,delays,way}=d,r=plan.record;
-    const released=plan.released!=null,elapsed=released?(tick-plan.released)*dt:0;
+    const released=plan.released!=null,elapsed=released?(tick-(d.released??plan.released))*dt:0;
     const [actor,kind,to,at,tolerance,condition,alt,trigger,priority]=m.actions[d.index];
     if(d.actors.some(p=>p&&p.absent))return endMove('Cambio o tarjeta');
     if(plan.broken||period!==r.period)return endMove('Fase desordenada');
@@ -147,12 +162,44 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(!d.pending&&elapsed*10>at+tolerance)return endMove('Ventana vencida');
     for(const [i,p] of actors.entries()){
       if(!p||p.absent||p.offside||p.checked>tick||p.down>tick||plan.bound?.has(p)||(!released&&i===0))continue;
-      const spot=routeAt(m.routes[i],released?Math.max(0,elapsed+.55-delays[i]*dt):0);
-      const y=plan.mark.y+way*spot.x;
+      let phaseTime=released?Math.max(0,elapsed+.55-delays[i]*dt):0;
+      const path=m.routes[i];
+      if(d.coordinated&&released){
+        // Training reduces scatter around a shared start, not the target
+        // receiving depth. Wait for the actual ball before running a loop.
+        const scatter=delays[i]*dt*.38;
+        phaseTime=Math.max(0,elapsed+.18-scatter);
+        const previous=m.actions[d.index-1];
+        if(p.slot===to&&previous?.[0]===to&&d.depart!=null){
+          phaseTime=previous[3]/10+(tick-d.depart)*dt+.48-scatter;
+        }
+      }
+      const spot=routeAt(path,phaseTime);
+      let y=plan.mark.y+way*spot.x;
       if(y<.5||y>69.5)continue;
       if(p===carrier){d.lane=y;continue}
       if(d.pending===p)continue;
-      send(p,pitch(plan.mark.x-plan.sign*spot.y,y),released?clamp(spot.pace/7,.35,1):.94);
+      let x=plan.mark.x-plan.sign*spot.y;
+      const loop=d.coordinated&&released&&d.depart!=null&&
+        (d.pending?m.actions[d.index+1]?.[2]===p.slot&&actor===p.slot:
+          p.slot===to&&m.actions[d.index-1]?.[0]===to);
+      if(loop){
+        const pivot=d.pending??carrier;
+        if(pivot){
+          // Round the back of the actual receiver. The runner still needs
+          // time to get across and the carrier may choose another outlet.
+          const along=way*(p.y-pivot.y);
+          const offset=clamp(way*(y-pivot.y),2.8,7);
+          y=clamp(pivot.y+way*offset,1,69);
+          x=pivot.x-plan.sign*(along<1.8?3.6:2.2);
+        }
+      }else if(d.coordinated&&released&&carrier&&carrier.side===r.side&&p.slot===to&&kind<4){
+        const gap=Math.abs(carrier.y-p.y);
+        const depth=clamp(.8+gap*.20+Math.max(0,p.vx*plan.sign)*.4,1.4,6.8);
+        const behind=plan.sign*(carrier.x-x);
+        if(behind<depth)x=carrier.x-plan.sign*depth;
+      }
+      send(p,pitch(x,y),loop?1:released?clamp(spot.pace/7,.35,1):.94);
     }
     if(!released||!carrier||d.pending||carrier.side!==r.side)return;
     if(carrier!==actors[actor-9]){
@@ -169,8 +216,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const node=routeAt(m.routes[actor-9],elapsed).node;
     const readyAt=[elapsed*10>=at,tick>=(d.since??plan.released)+1,elapsed*10>=m.routes[actor-9][1]?.[4],node>0,tick>=(d.depart??plan.released)+2][trigger];
     if(!readyAt||elapsed*10<at-4)return;
+    if(d.coordinated&&d.index>0&&d.since!=null&&tick===d.since)return;
     const primary=actors[to-9],secondary=actors[alt-9];
-    const free=q=>q&&!q.absent&&!q.offside&&q.down<=tick&&!plan.bound?.has(q)&&distance(q,carrier)<28;
+    const free=q=>q&&!q.absent&&!q.offside&&q.down<=tick&&!plan.bound?.has(q)&&distance(q,carrier)<28&&
+      (!d.coordinated||q.checked<=tick&&Math.abs(q.y-carrier.y)>=1.2&&leadPass(carrier,q,plan.sign,plan.roles.get(q)));
     const near=closest(defenders,carrier);
     const pressure=near?distance(near,carrier):20;
     const reading=(carrier.profile.vision+carrier.profile.decisions-20)*.06;
@@ -184,6 +233,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     d.target=d.branch?secondary:primary;
     d.kind=d.branch?0:kind;d.priority=priority;
     d.step={actor,kind:d.kind,to:d.target?.slot??to,branch:!!d.branch,at:events.length};
+    if(d.coordinated)d.step.level=d.level;
     r.steps.push(d.step);
     if(kind===4||kind===5){
       if(kind===4&&primary)plan.feint={y:clamp(carrier.y+Math.sign(carrier.y-primary.y)*3,2,68),ends:tick+3,p:carrier};
@@ -211,6 +261,20 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       if(orders[1-side].adaptation)entry.adaptation=orders[1-side].adaptation;
       phases.push(entry);
       plan.record=entry;
+      if(coaching[side].book.library?.v===2){
+        // Collect before individual timing shifts. The two waves are assigned
+        // delays 0 and 5 by planPhase. Sample actual XY, not role targets.
+        const pods=[[],[]];
+        for(const [p,r] of plan.roles)if(p.slot<=8&&['inside','tip','outside'].includes(r.job))
+          pods[Number(r.delay===5)].push(p);
+        entry.gaps=pods.map(players=>{
+          let sum=0,count=0;
+          for(let i=1;i<players.length;i++)for(let j=0;j<i;j++){
+            sum+=distance(players[i],players[j]);count++;
+          }
+          return count?Math.round(100*sum/count):null;
+        });
+      }
       for(const [p,r] of plan.roles){
         if(p.slot===9)continue;
         const j=t.duties[p.slot-1];
@@ -430,7 +494,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     restart={kind,side,where,awarded:tick,at:tick+wait,from,placeAt:tick};
     if(v11&&kind==='LINEOUT'){
       const called=chooseLine(tacticsOf(side),progress(where.x,dir(side)),own(side),lineIndex[side]++);
-      const call=restart.call=lineCall(own(side),own(1-side),where,dir(side),called,rand,orders[1-side]);
+      const pack=coaching?.[side]?.pack;
+      const call=restart.call=lineCall(own(side),own(1-side),where,dir(side),pack?{...called,pack}:called,rand,orders[1-side]);
       if(call&&called!==orders[side])call.exit=called.maul;
       if(call)restart.at=Math.max(restart.at,tick+12+Math.ceil(Math.max(...call.groups.flat().map(p=>
         distance(p,linePlace(call,p,where,dir(p.side)))/(.48*p.speed*(1-p.load*.29))))/dt));
@@ -1213,8 +1278,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       collision(p,defender);return;
     }
     if(clear&&v13&&audit&&(age()===1||age()%5===0))explain('CARRY',readNow.run.goal?'OPEN_GOAL':'OPEN_LANE');
-    if(clear||tick<ready)return;
-    if(collective&&(p.footwork||!crossing&&(tick-ready)%(waves&&gap<5?2:4)!==0))return;
+    const rehearsed=plan?.drill?.coordinated&&plan.drill.step&&plan.drill.kind<3&&
+      plan.drill.index>0&&age()>=1&&p.profile.decisions+p.profile.vision>=18;
+    if(clear||tick<ready&&!rehearsed)return;
+    if(collective&&(p.footwork||!rehearsed&&!crossing&&(tick-ready)%(waves&&gap<5?2:4)!==0))return;
     if(base&&plan.eight&&age()<8&&gap>2.6&&plan.insideRoom)return;
     if(base&&age()<=6){
       const outlets=optionsFor(p).filter(o=>o.q.slot>=10&&o.depth<8.1)
@@ -1290,7 +1357,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         explain('DROP','POINTS_IN_RANGE');carry();startPosts('DROP',p,ballSpot,null);return;
       }
       const choice=chooseOpenPlay({unit,stalled:trapped?Math.max(3,plan.stalled):plan?.stalled,openField:unit&&gap>6&&spaceHere>5,
-        distributing:halfback||unit&&plan.passers.size===0&&[9,10].includes(p.slot),field,support:nearby,space:spaceHere,gap,score,remaining:(2-period)*2400+(HALF_MS-clock)/1000,
+        distributing:halfback||rehearsed&&bestPass?.q===plan.drill.target||unit&&plan.passers.size===0&&[9,10].includes(p.slot),field,support:nearby,space:spaceHere,gap,score,remaining:(2-period)*2400+(HALF_MS-clock)/1000,
         load:p.load,pressure:Math.max(0,(7-gap)/7),pass:bestPass,canKick,collective,ruckSpeed,box:canKick&&recycled&&p.slot===9&&age()<13,
         grass:Math.max(0,5-deep),kicking:p.skill.kicking,tactic:coaching?{...attack,kickBias:clamp(attack.kickBias+
           (plan?.drill?.kind===6?.5:0)+(attack.duties[p.slot-1].territorial?.24:0)+(p.slot===shirt(attack,'kicker')?.16:0)+(attack.f[3]-50)*.001,0,1)}:attack,vision:p.profile.vision,decision:p.profile.decisions},rand());
@@ -1608,6 +1675,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       // Commit the closest cleaner and a second if the other side contests.
       // Once bound, they cannot simultaneously be first receiver or tackler.
       if(!contest.bound){
+        if(orders[side]?.cleaning){
+          const cost=a=>distance(a,mark)-(orders[side].jobs[a.slot-1][3]-1)*1.25;
+          friendly.sort((a,b)=>cost(a)-cost(b));
+        }
         const first=rival[0],support=friendly[0];
         const def=orders[1-side],att=orders[side];
         const challenge=first&&(!def||def.dispute!==0||!support)&&(!support||distance(first,mark)<distance(support,mark)+1.8+(def?(def.dispute-1)*1.1+def.duties[first.slot-1].ruck*.32+(def.discipline-1)*.35:0));

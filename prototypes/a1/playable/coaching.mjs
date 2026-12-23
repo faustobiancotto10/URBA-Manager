@@ -7,8 +7,9 @@ const selectPlan=(b,i)=>pick('edit','Editar',b.plans.map((p,j)=>letters[j]+' · 
 export function resetCoach(ctx){
   ctx.coachDraft=structuredClone(ctx.view.coach?.book??book());
   if(!ctx.view.coach)ctx.coachDraft.library=emptyLibrary();
+  ctx.savedPlan=JSON.stringify(ctx.coachDraft);
   ctx.edit=ctx.coachDraft.active;
-  ctx.chapter=ctx.job=ctx.study=0;
+  ctx.chapter=ctx.job=ctx.study=ctx.split=0;ctx.secondary=1;
 }
 export function adjust(ctx,key,n){
   const b=ctx.coachDraft,p=b.plans[ctx.edit];
@@ -22,7 +23,7 @@ export function adjust(ctx,key,n){
   }
   else if(key==='line-delete')p.set.calls.splice(n,1);
   else if(key==='focus')b.library.focus=[0,...b.library.moves.filter(x=>!x.archived).map(x=>x.id)][n];
-  else if(['edit','job','chapter','study'].includes(key))ctx[key]=n;
+  else if(['edit','job','chapter','study','split','secondary'].includes(key))ctx[key]=n;
   else if(key==='active'||key==='specialty')b[key]=n;
   else if(key==='style'){
     if(n===7)p.style=7;
@@ -37,7 +38,11 @@ export function lesson(ctx){
   const i=c.book.active;
   const focus=c.book.library?.moves.find(x=>x.id===c.book.library.focus);
   const drill=focus?.plans[i]?' · '+focus.name:'';
-  return pick('study','Táctica · Plan '+letters[i],modules.map((m,j)=>m+(j===5?drill:'')+' · '+c.practice[i][j]+'%'),ctx.study);
+  const names=modules.map((m,j)=>m+(j===5?drill:'')+' · '+c.practice[i][j]+'%');
+  const first=pick('study','Táctica · Plan '+letters[i],names,ctx.study);
+  if(c.book.library?.v!==2)return first;
+  return first+pick('split','Reparto de minutos',['Un módulo','75% / 25%','50% / 50%','25% / 75%'],ctx.split)+
+    (ctx.split?pick('secondary','Segundo módulo',names,ctx.secondary):'');
 }
 function chalk(p){
   const x=48+46*(p.distance+1),y=68+(p.start+1)*21,dx=[0,-33,33,17][p.route];
@@ -107,7 +112,7 @@ export function editor(ctx,squad,name,scout){
   else if(tab==='Familiaridad'){
     const r=trained(c,b)[i];
     body=`<div class="xv-full">${pick('specialty','Especialidad del cuerpo técnico',modules,b.specialty)}<small>El staff acelera el aprendizaje en esta área. La continuidad del XV también ayuda si los titulares asisten.</small></div>`+modules.map((m,j)=>`<label>${m} · ${r[j]}%<progress max="100" value="${r[j]}"></progress></label>`).join('')+
-      '<small class="xv-full">Cada sesión trabaja un módulo del plan base. Cambiar instrucciones reduce la coordinación del módulo editado.</small>';
+      '<small class="xv-full">La sesión permite repartir minutos entre dos módulos del plan base. Cambiar instrucciones reduce la coordinación del módulo editado.</small>';
   }else if(tab==='Rival')body=`<div class="xv-full">${scout}</div>`;
   else {
     if(tab==='Pizarra')body=`<div class="xv-full"><button class="primary" data-action="board">Pizarra de backs · 9–15</button><small> Biblioteca · ${b.library?.moves.length??0} jugadas</small><h3>Llamada rápida</h3>${chalk(p)}</div>`;
@@ -220,16 +225,34 @@ function positions(r,side){
    <table><thead><tr><th>N.º</th><th>1T</th><th>2T</th></tr></thead><tbody>
    ${halves[0].map((a,j)=>`<tr><td>${j+1}</td><td>${fmt(a,0)}</td><td>${fmt(halves[1][j],1)}</td></tr>`).join('')}</tbody></table></details>`;
 }
-export function analysis(r,archive){
+function interruption(reason){
+ if(['Error de manos','Knock-on','Pase no recibido'].includes(reason))return 'Ejecución y recepción';
+ if(['Condición no cumplida','Receptor no disponible','Distribución libre','Patada libre','Ventana vencida'].includes(reason))return 'Lectura y ventana';
+ if(['Cambio','Cambio o tarjeta','Dorsal ausente','Ausencia o distancia'].includes(reason))return 'Disponibilidad';
+ return 'Contacto, rival u otro corte';
+}
+export function analysis(r,archive,playerLabel=id=>id){
  if(!r.coaching||!r.phases?.length)return '';
  const {frames,phases}=r;
  const labels=['Local','Visitante'];
  const sides=labels.map((label,side)=>{
    const id=side?r.f.awayTeamId:r.f.homeTeamId;
+   const slots=new Map(r.teams.find(team=>team.teamId===id).starters.map((p,i)=>[p.playerId??p,(p.position??i+1)-1]));
+   const roles=new Map(),coach=r.coaching[side];
    const cells=Array(15).fill(0),lines=[0,0,0],rucks=[[],[]],points=[];
    let carries=0,territory=0,losses=0,penalties=0,ownLine=0,lineWins=0;
    const own=phases.filter(p=>p.side===side);
    const calls=own.filter(p=>p.route);
+   const stops=new Map();
+   for(const p of calls)if(p.abort){
+     const kind=interruption(p.abort);
+     stops.set(kind,(stops.get(kind)??0)+1);
+   }
+   const gaps=[0,1].map(i=>{
+     const a=own.map(p=>p.gaps?.[i]).filter(Number.isFinite);
+     if(!a.length)return '';
+     return `<p>Pod ${i+1} · ${(a.reduce((v,x)=>v+x,0)/100/a.length).toFixed(1)} m en ${a.length} fases</p>`;
+   }).join('');
    const plans=letters.map(()=>({att:0,breaks:0,def:0,conceded:0}));
    let n=-1;
    for(const [i,frame] of frames.entries()){
@@ -239,6 +262,22 @@ export function analysis(r,archive){
        if(p.side===side)plans[p.index].att++;else plans[p.defence].def++;
      }
      const phase=phases[n];
+     if(e.teamId===id&&e.type==='SUBSTITUTION'){
+       slots.delete(e.actorIds[0]);
+       slots.set(e.actorIds[1],e.position-1);
+     }
+     const actor=e.actorIds?.[0],slot=slots.get(actor);
+     if(e.teamId===id&&slot!=null&&phase?.period===frame.period&&['PASS','CARRY','KICK','BOX_KICK','TACKLE','OFFLOAD'].includes(e.type)){
+       const planIndex=phase.side===side?phase.index:phase.defence;
+       const order=coach.changes.findLast(([h,t])=>h<phase.period||h===phase.period&&t<=phase.tick);
+       const p=order?.[3]??coach.book.plans[planIndex];
+       const role=roleNames(slot)[p.jobs[slot][0]];
+       const key=actor+'/'+slot+'/'+role;
+       if(!roles.has(key))roles.set(key,{actor,role,slot,pass:0,carry:0,tackle:0,kick:0});
+       const counts=roles.get(key);
+       const field=e.type==='CARRY'?'carry':e.type==='TACKLE'?'tackle':e.type.endsWith('KICK')?'kick':'pass';
+       counts[field]++;
+     }
      if(e.type==='LINE_BREAK'&&phase&&phase.period===frame.period){
        if(phase.side===side&&e.teamId===id)plans[phase.index].breaks++;
        if(phase.side!==side&&e.teamId!==id)plans[phase.defence].conceded++;
@@ -281,7 +320,7 @@ export function analysis(r,archive){
          const end=p.end??p.at;
          const plays=frames.slice(p.at,end).map(f=>f.events[0].type);
          const metres=Math.round(((frames[end-1]?.x??p.startX)-p.startX)*(side===p.period-1?1:-1)/100);
-         const label=clock(p)+' · '+(p.abort||'Completa')+' · '+metres+' m'+(plays.includes('LINE_BREAK')?' · quiebre':'')+(plays.includes('TURNOVER')?' · pérdida':'')+(p.steps.some(s=>s.branch)?' · variante':'');
+         const label=clock(p)+' · '+(p.abort?interruption(p.abort)+' · '+p.abort:'Completa')+' · '+metres+' m'+(plays.includes('LINE_BREAK')?' · quiebre':'')+(plays.includes('TURNOVER')?' · pérdida':'')+(p.steps.some(s=>s.branch)?' · variante':'');
          const x=side===p.period-1?p.startX:10000-p.startX;
          const zone=x<=2200?0:x<4300?1:x>=7800?3:2;
          const filterKeys=`data-period="${p.period-1}" data-plan="${p.index}" data-zone="${zone}" data-shirt="${p.steps.flatMap(a=>[a.actor,a.to]).join(' ')}"`;
@@ -301,6 +340,11 @@ export function analysis(r,archive){
       <p>Pizarra · ${calls.length} llamadas, ${sent} pases al receptor y ${delivered} recepciones (${ratio(delivered,calls)} de las llamadas). ${calls.filter(p=>p.abort).length} abortos registrados.</p>
       <small>${own.filter((p,i)=>!i||p.index!==own[i-1].index||p.reason!==own[i-1].reason).map(p=>clock(p)+' '+letters[p.index]+' · '+p.reason).join(' / ')}</small>
     </details>
+    <details><summary>Acciones por jugador y rol</summary>
+    <small>En fases registradas. Los pases incluyen descargas y las patadas incluyen reinicios.</small>
+    ${[...roles.values()].sort((a,b)=>a.slot-b.slot).map(v=>`<p><b>${v.slot+1} · ${playerLabel(v.actor)}</b><br>${v.role} · ${v.pass} pases, ${v.carry} acarreos, ${v.tackle} tackles y ${v.kick} patadas.</p>`).join('')}</details>
+    ${gaps?`<details><summary>Separación de los pods</summary>${gaps}<small>Distancia media entre compañeros al asignarse los grupos al inicio de cada fase.</small></details>`:''}
+    ${stops.size?`<details><summary>Motivos de corte</summary>${[...stops].map(([reason,n])=>'<p>'+reason+' · '+n+'</p>').join('')}<small>Clasificación de lo observado. No atribuye responsabilidad a un jugador.</small></details>`:''}
     ${[...new Set(own.map(p=>p.adaptation).filter(Boolean))].map(v=>`<p>Ajuste rival · ${v} · ${own.filter(p=>p.adaptation===v).length} fases</p>`).join('')}${log}${positions(r,side)}
     <details><summary>Puntos y última fase</summary>${points.join('')||'Sin puntos'}</details></div>`;
  });

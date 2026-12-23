@@ -811,6 +811,9 @@ function buildMatchPayload(f,manual){
   return payload;
 }
 
+function unsavedPlan(){
+  return ctx.view.mode==='TOP14'&&ctx.savedPlan!==JSON.stringify(ctx.coachDraft);
+}
 async function play(f,manual) {
   if(!f||ctx.pending||ctx.blocked)return;
   if(status(ctx).training.length){
@@ -819,6 +822,7 @@ async function play(f,manual) {
     return;
   }
   if(manual&&ctx.lineup?.fixtureId!==f.fixtureId){await selectFixture(f.fixtureId);return}
+  if(manual&&unsavedPlan()&&!confirm('Hay ajustes sin guardar. ¿Jugar con el último plan guardado?'))return;
   const payload=buildMatchPayload(f,manual);
   if(await execute(command('PLAY',payload))&&manual)await showReport(f.fixtureId,true);
 }
@@ -831,6 +835,7 @@ async function playLive(f) {
     return;
   }
   if(ctx.lineup?.fixtureId!==f.fixtureId){await selectFixture(f.fixtureId);return}
+  if(unsavedPlan()&&!confirm('Hay ajustes sin guardar. ¿Dirigir con el último plan guardado?'))return;
   stopReplay();
   ctx.profile=null;
   const payload=buildMatchPayload(f,true);
@@ -947,7 +952,10 @@ async function saveTraining(rest) {
     return;
   }
   const plan=rest?null:{focus:ctx.focus,minutes};
-  if(await execute(command('TRAIN',{day,plan,...(plan&&ctx.view.coach?{study:ctx.study}:{})})))ctx.trainingDay=0;
+  const split=plan&&ctx.view.coach?.book.library?.v===2&&ctx.split;
+  if(split&&ctx.study===ctx.secondary){message('Elegí dos módulos diferentes.','warn');return}
+  const study=split?[[ctx.study,100-split*25],[ctx.secondary,split*25]]:ctx.study;
+  if(await execute(command('TRAIN',{day,plan,...(plan&&ctx.view.coach?{study}:{})})))ctx.trainingDay=0;
 }
 
 async function advance() {
@@ -1014,7 +1022,8 @@ app.addEventListener('change',event=>{
 
   if(input.dataset.coach){
     adjust(ctx,input.dataset.coach,Number(input.value));
-    if(input.dataset.coach!=='study')refreshEditor(input.id);
+    if(input.dataset.coach==='split')render('#xv-split');
+    else if(!['study','secondary'].includes(input.dataset.coach))refreshEditor(input.id);
     return;
   }
   if(input.id==='graphics-quality'){

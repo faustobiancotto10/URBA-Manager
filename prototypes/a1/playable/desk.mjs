@@ -996,7 +996,7 @@ function reportView(ctx) {
     ${controls}</section>
     <div class="match-drawer">
       <div data-info="bench">${liveBenchPanel(ctx,report,finished)}</div>
-      <div data-info="stats">${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${finished?analysis(report,archive):""}${replacements}</div>
+      <div data-info="stats">${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${finished?analysis(report,archive,id=>esc(playerName(id))):""}${replacements}</div>
       <div data-info="plan">${plan}</div>
     </div></div>`;
 }

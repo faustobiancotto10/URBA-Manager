@@ -1,8 +1,12 @@
 # Estado actual — 2026-12-22
 
+2026-12-22 · El código jugable de [#40](https://github.com/faustobiancotto10/URBA-Manager/pull/40) está en `6091f44ca0c9`. [CI de esa revisión](https://github.com/faustobiancotto10/URBA-Manager/actions/runs/51214322420) con 245 pruebas unitarias, 10 escenarios de interfaz y 13 de persistencia, integración y 10 de carrera. Los cambios de cierre son pruebas y documentación. En la comparación de paquetes, la mediana de la fecha pasó de 9.747 a 4.205 ms. Ver [PERFORMANCE.md](PERFORMANCE.md) para mediciones, limitaciones y reproducción.
+
+Para verificar un despliegue, comparar `urba-build` y los tres nombres con revisión (app, worker y style) con los primeros 12 caracteres del merge en `corcho/playable-consolidation`. Reconstruir con el flujo de Pages y comparar todos los archivos. La próxima prioridad es medir la apertura de historiales extensos en Safari físico antes de diseñar guardado incremental. Conservar la lectura v1, la validación en frío, M19 A y los resultados históricos. No cambiar el redondeo del motor existente sin versionar su reproducción.
+
 2026-12-22 · Cierre del PR #40. Se corrigió la lectura de las doce repeticiones al guardar desde la decimotercera. Verificado en IndexedDB nativo, 13/13 escenarios incluida migración v1, apertura bloqueada y fallo de escritura entre la cinta y la fecha. Las partidas y su diario conservan el formato original.
 
-2026-12-22 · PR #40 en corcho/performance-mobile sobre f23d54368665. Lote final exacto 100/100, 371.953 eventos, cuatro cintas. Carrera rápida de veinte temporadas con igualdad de checksums en años 1, 5, 10 y 20. Ver PERFORMANCE.md. La apertura en frío y el guardado monolítico siguen siendo cuellos de botella. Se requiere verificar la CI del candidato, el deploy y el identificador urba-build.
+2026-12-22 · PR #40 en corcho/performance-mobile sobre f23d54368665. Lote final exacto 100/100, 371.953 eventos, cuatro cintas. Carrera rápida de veinte temporadas con igualdad de checksums en años 1, 5, 10 y 20. Ver PERFORMANCE.md. La apertura en frío y el guardado monolítico siguen siendo cuellos de botella. La guía de verificación figura arriba.
 
 2026-12-22 · Optimización en corcho/performance-mobile. Base del PR 39 y Pages verificada f23d54368665. Diagnósticos en prototypes/a1/diagnostics/perf-*. Ver PERFORMANCE.md antes de integrar.
 

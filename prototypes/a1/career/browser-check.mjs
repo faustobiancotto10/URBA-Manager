@@ -339,5 +339,6 @@ try{
  });
  const fullTop14=process.env.URBA_TOP14_LONG==='1';
  if(fullTop14)await check('Top 14 full-season envelope reopens after a browser restart',checkFullTop14);
- console.log('CAREER BROWSER PASS '+count+'/'+(fullTop14?10:9));
+ assert.equal(count,fullTop14?11:10);
+ console.log('CAREER BROWSER PASS '+count+'/'+count);
 }finally{await stop();await new Promise(resolve=>server.close(resolve));await rm(profile,{recursive:true,force:true});}

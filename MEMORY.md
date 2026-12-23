@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+2026-12-22 · En las pruebas con CDP esperar que la ventana vuelva a horizontal y el juego deje de estar inerte antes de iniciar el segundo tiempo. Un clic sintético puede entrar antes que el evento de orientación. Contar dibujos con `data-action` de la cancha. `data-ball` no cambia durante el sorteo y las reuniones. Usar Locator.waitFor para que el diagnóstico no retenga nodos ocultos. Para comparar el motor, fijar la versión de JavaScript además de semilla y entradas. Ya en #39 se observó una diferencia de punto flotante entre Chromium y WebKit.
+
 2026-12-22 · Repeticiones. La versión 2 de `:replays` agrega `replayTimes` con el índice de fecha. La actualización recorre solo las cintas previas, una vez. Escribir o borrar el par en la misma transacción. Poner el índice directamente sobre segmentos hizo más lentas las primeras doce inserciones en Chromium. Probar siempre el desborde con `node diagnostics/perf-replays.cjs chromium`. La base de carreras sigue en v1.
 
 2026-12-22 · Al probar el giro con CDP después de abrir otras pestañas, ejecutar Page.bringToFront y esperar visibilidad antes de cambiar las dimensiones. Las consultas de orientación de la pestaña de fondo pueden actualizarse más tarde. El repaso de M19 solo lee actions y lineup, nunca emite ACADEMY_PLAY. Las actas antiguas sin esos campos conservan el marcador.

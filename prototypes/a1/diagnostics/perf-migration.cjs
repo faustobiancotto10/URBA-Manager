@@ -73,6 +73,49 @@ const server=http.createServer((req,res)=>{
     await act('cinema');await act('replay-end');assert.equal(await page.locator('#final-score').textContent(),final);
     await tab('Juveniles');assert.equal(await page.locator('[data-academy-result]').count(),1);
     assert.deepEqual(await save(),old);assert.deepEqual(errors,[]);
+    if(process.env.SAMPLE_FRAMES){
+      // Each draw sets data-action, even during a referee meeting or toss.
+      // Count updates to the pitch, not empty display callbacks.
+      const cdp=engine==='chromium'?await page.context().newCDPSession(page):null;
+      for(const profile of ['auto','battery','balanced','high','auto']){
+        await tab('Configuración');await page.selectOption('#graphics-quality',profile);
+        await tab('Centro de datos');await act('report');await act('replay-toggle');
+        await page.locator('.match-canvas[data-players="30"]').waitFor();
+        const frames=await page.evaluate(async()=>{
+          const intervals=[];
+          let prev;
+          const observer=new MutationObserver(records=>{
+            if(!records.some(r=>r.target.matches('.match-canvas')))return;
+            const now=performance.now();
+            if(prev!==undefined)intervals.push(now-prev);
+            prev=now;
+          });
+          observer.observe(document.querySelector('#app'),{subtree:true,attributes:true,attributeFilter:['data-action']});
+          const t=performance.now();
+          await new Promise(r=>setTimeout(r,5000));
+          observer.disconnect();
+          const seconds=(performance.now()-t)/1000;
+          intervals.sort((a,b)=>a-b);
+          const canvas=document.querySelector('.match-canvas');
+          return {fps:+((intervals.length+1)/seconds).toFixed(1),
+            p95:+intervals[Math.floor(.95*intervals.length)].toFixed(1),over50:intervals.filter(v=>v>50).length,
+            pixels:[canvas.width,canvas.height],players:Number(canvas.dataset.players)};
+        });
+        assert.equal(frames.players,30);
+        await act('replay-end');
+        assert.equal(await page.locator('#final-score').textContent(),final);
+        await tab('Inicio');
+        assert.equal(await page.locator('.match-canvas').count(),0);
+        if(cdp){
+          await cdp.send('HeapProfiler.collectGarbage');
+          frames.heapAfter=(await cdp.send('Runtime.getHeapUsage')).usedSize;
+          frames.dom=await cdp.send('Memory.getDOMCounters');
+        }
+        console.log('FRAMES '+JSON.stringify({engine,browser:browser.version(),profile,final,...frames}));
+      }
+      assert.deepEqual(await save(),old);
+      assert.deepEqual(errors,[]);
+    }
     await tab('Entrenamiento');await act('train');assert.equal((await save())[0],old[0]+1);
     console.log('PASS',engine,final,await save());
   }catch(e){console.error(e,await p?.locator('#feedback').textContent().catch(()=>''));process.exitCode=1}

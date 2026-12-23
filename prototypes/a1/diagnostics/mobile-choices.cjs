@@ -40,7 +40,10 @@ async function test(){
     await tap('.choice-head button');
     assert.equal(await player(),before);
     await tap('[data-action=position][data-position="3"]');
+    assert.match(await page.locator('.starter-card').innerText(),/Aznar/);
+    await tap(trigger);
     await tap('.choice-options button:has-text("Leandro Paz")');
+    assert.match(await page.locator('.starter-card').innerText(),/Leandro Paz/);
     assert.notEqual(await player(),before);
     await tap(trigger);
     assert.match(await list.locator('[aria-pressed=true]').innerText(),/Leandro Paz/);

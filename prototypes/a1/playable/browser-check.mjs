@@ -304,6 +304,16 @@ try {
   await t.c.call('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:2,mobile:true});
   await t.wait("!!document.querySelector('urba-choice [data-slot=\"2\"]')");
   await t.click('[data-action=position][data-position="3"]');
+  assert.match(await text(t,'.starter-card'),/Aznar/);
+  assert.match(await text(t,'.starter-card'),/Valoración/);
+  assert.equal(await t.evaluate("document.querySelectorAll('.starter-card meter').length"),14);
+  await t.action('roles');
+  assert.equal(await t.evaluate("document.querySelector('#xv-job').value"),'2');
+  await t.click('[data-action=position][data-position="10"]');
+  assert.equal(await t.evaluate("document.querySelector('#xv-job').value"),'9');
+  await t.click('.role-head button');
+  await t.click('[data-action=position][data-position="3"]');
+  await t.click('.starter-card urba-choice');
   assert.match(await text(t,'#game-frame .choice-sheet'),/Aznar/);
   assert.match(await text(t,'.choice-options'),/Leandro Paz/);
   await t.c.call('Emulation.setDeviceMetricsOverride',{width:852,height:393,deviceScaleFactor:2,mobile:true});

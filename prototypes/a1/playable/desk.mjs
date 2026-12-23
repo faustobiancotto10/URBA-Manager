@@ -156,10 +156,28 @@ function brand() {
   return '<div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span><div><strong>URBA</strong><small>RUGBY MANAGER</small></div></div>';
 }
 
+function ratingStrip(teamId){
+  const {forwards,backs,overall}=squads[teamId];
+  return `<span class="team-grades" aria-label="Forwards ${forwards}, backs ${backs}, general ${overall}"><span>FWD <b>${forwards}</b></span><span>BKS <b>${backs}</b></span><span>GRL <b>${overall}</b></span></span>`;
+}
+const withSquads=ctx=>ctx.view?.players?.some(p=>squadPlayers[p.playerId]);
+function squadCard(ctx,teamId){
+  if(!withSquads(ctx)||!squads[teamId])return '';
+  const p=ctx.view.players.find(p=>p.teamId===teamId&&(squadPlayers[p.playerId]?.star||squadPlayers[p.playerId]?.candidate));
+  const slot=squadPlayers[p?.playerId];
+  return `<div class="squad-card"><small>VALORACIÓN INICIAL</small>${ratingStrip(teamId)}
+    ${slot?`<p>${figureTag(slot)} ${btn(ctx,esc(slot.name),'profile',`data-player="${slot.playerId}"`,'player-link')} · #${p.position}</p>`:''}</div>`;
+}
+const displayNames={
+  'la-plata':'La Plata','belgrano-athletic':'Belgrano Athletic','hindu-club':'Hindú',
+  'regatas-bella-vista':'Regatas','los-tilos':'Los Tilos',newman:'Newman','san-luis-2':'San Luis',
+  sic:'SIC','buenos-aires-crc':'BIEI',cuba:'CUBA','san-cirano':'San Cirano',
+  'atletico-del-rosario':'Atlético del Rosario',alumni:'Alumni',casi:'CASI'
+};
 function clubChoices(ctx) {
   return realClubs.map(({name},i)=>{
     const teamId=realIds[i];
-    return `<label class="club-option"><input type="radio" name="career-team" value="${teamId}" ${teamId===ctx.teamChoice?'checked':''}>${crest(teamId)}<span>${esc(name)}</span></label>`;
+    return `<label class="club-option"><input type="radio" name="career-team" value="${teamId}" ${teamId===ctx.teamChoice?'checked':''}>${crest(teamId)}<span class="club-option-body"><strong title="${esc(name)}">${esc(displayNames[teamId.slice(5,-6)]??name)}</strong>${ratingStrip(teamId)}</span></label>`;
   }).join('');
 }
 
@@ -209,7 +227,7 @@ function welcome(ctx) {
       ${btn(ctx,'‹ Volver','entry','data-view="main"','back-entry')}
       <section class="choose-club" ${active==='new'?'':'hidden'}>
         <h1>Elegí tu club</h1>
-        <fieldset ${ctx.busy?'disabled':''}><legend>Top 14 · Temporada 2027</legend>
+        <fieldset ${ctx.busy?'disabled':''}><legend>Top 14 · 2027 · Forwards / Backs / General</legend>
         <div class="club-options">${clubChoices(ctx)}</div></fieldset>
         <footer><details><summary>Clubes y fuentes</summary>${directory()}</details>
           ${btn(ctx,'Crear partida '+icon('arrow'),'create','','primary')}</footer>
@@ -239,8 +257,8 @@ function table(ctx,compact=false) {
 
 function matchup(ctx,f) {
   const score=result(ctx,f)?.score;
-  return `<div class="matchup"><div>${crest(f.homeTeamId,'large')}<strong>${esc(teamName(ctx,f.homeTeamId))}</strong></div>
-    <div class="versus">${score?score[f.homeTeamId]+' : '+score[f.awayTeamId]:'VS'}</div><div>${crest(f.awayTeamId,'large')}<strong>${esc(teamName(ctx,f.awayTeamId))}</strong></div></div>`;
+  return `<div class="matchup"><div>${crest(f.homeTeamId,'large')}<strong>${esc(teamName(ctx,f.homeTeamId))}${withSquads(ctx)?'<span class="team-level">'+squads[f.homeTeamId].overall+'</span>':''}</strong></div>
+    <div class="versus">${score?score[f.homeTeamId]+' : '+score[f.awayTeamId]:'VS'}</div><div>${crest(f.awayTeamId,'large')}<strong>${esc(teamName(ctx,f.awayTeamId))}${withSquads(ctx)?'<span class="team-level">'+squads[f.awayTeamId].overall+'</span>':''}</strong></div></div>`;
 }
 
 function news(ctx){
@@ -442,9 +460,21 @@ function financePage(ctx){
     ])}</section></div>`;
 }
 
+function figureTag(slot){
+  if(slot?.star)return '<span class="figure-tag">★ Figura</span>';
+  if(slot?.candidate)return '<span class="figure-tag possible">☆ Propuesta</span>';
+  return '';
+}
+function identityNote(p){
+  const slot=squadPlayers[p.playerId];
+  if(p.origin==='ACADEMY_GRADUATE')return 'De juveniles';
+  if(slot?.name)return '#'+slot.number+(slot.provisional?' · Puesto provisional':' · Convocatoria');
+  return documentedPlayers[p.playerId]?'Real · 2026':'Ficticio';
+}
+const namedPlayer=id=>documentedPlayers[id]||squadPlayers[id]?.name;
 function badge(ctx,id){
   const choice=ctx.lineup??ctx.designation;
-  return id===choice?.captain?' · Capitán':id===choice?.vice?' · Vicecapitán':'';
+  return figureTag(squadPlayers[id])+(id===choice?.captain?' · Capitán':id===choice?.vice?' · Vicecapitán':'');
 }
 // Panels share their content with the keyboard and touch flows. Keep one form per action.
 function panes(ctx,key,entries){
@@ -457,7 +487,7 @@ function panes(ctx,key,entries){
 const rating=p=>Math.round(mean(p.attributes)*10)/10;
 const playerCols={
   name:['Jugador',p=>playerName(p.playerId)],position:['Posición',p=>p.position],
-  age:['Edad',p=>documentedPlayers[p.playerId]?0:p.age],rating:['Nivel',rating],
+  age:['Edad',p=>namedPlayer(p.playerId)?0:p.age],rating:['Nivel',rating],
   skills:['Skills',p=>p.rugby.stars],fitness:['Físico',p=>mean(p.fitness)],fatigue:['Fatiga',p=>mean(p.fatigue)],
   status:['Estado',p=>availabilityLabels[p.availability.availability]],minutes:['Min.',p=>p.matchMinutes],
   training:['Práctica',p=>p.trainingMinutes],speed:['Vel.',p=>p.rugby.speed],vision:['Visión',p=>p.rugby.vision],
@@ -473,7 +503,7 @@ function roster(ctx) {
   const cell=(key,p)=>{
     const value=playerCols[key][1](p);
     if(key==='name')return btn(ctx,esc(value),'profile',`data-player="${esc(p.playerId)}"`,'player-link')+badge(ctx,p.playerId)+
-      (ctx.view.mode==='TOP14'?'<small class="identity-note">'+(p.origin==='ACADEMY_GRADUATE'?'De juveniles':documentedPlayers[p.playerId]?'Real · 2026':'Ficticio')+'</small>':'');
+      (ctx.view.mode==='TOP14'?'<small class="identity-note">'+identityNote(p)+'</small>':'');
     if(key==='position')return `<span class="shirt-no">${value}</span> ${positions[value]}`;
     if(key==='status')return `<span class="status ${available(p)?'good':''}">${value}</span>`;
     if(key==='fitness'||key==='fatigue')return `<meter min="0" max="1" value="${value}"></meter> ${pct(value)}`;
@@ -492,7 +522,7 @@ function roster(ctx) {
 function profileView(ctx,id) {
   const p=ctx.view.players.find(player=>player.playerId===id);
   if(!p)return roster(ctx);
-  const person=documentedPlayers[id];
+  const person=documentedPlayers[id],slot=squadPlayers[id];
   const games=ctx.view.appearances?.[id]??[];
   const history=games.length?`<h3>Minutos por fecha</h3><div class="minutes-graph">${games.map(r=>
     `<div title="${r.minutes} minutos"><meter min="0" max="80" value="${r.minutes}"></meter><small>F${r.round}</small></div>`).join('')}</div>
@@ -503,13 +533,14 @@ function profileView(ctx,id) {
   const physical={speed:'Velocidad',acceleration:'Aceleración',agility:'Agilidad',balance:'Equilibrio',stamina:'Resistencia'};
   const attributes=entries=>Object.entries(entries).map(([name,value])=>`<div class="attribute"><span>${esc(name)}</span><meter min="0" max="20" value="${value}">${value}</meter><b>${Math.round(value)}/20</b></div>`).join('');
   const traits=labels=>Object.fromEntries(Object.entries(labels).map(([key,name])=>[name,p.rugby[key]]));
-  return `<div class="split dossier"><section class="panel"><div class="avatar">${esc(playerName(id).split(' ').map(part=>part[0]).join(''))}</div><span class="eyebrow">${person?'IDENTIDAD DOCUMENTADA · 2026':'JUGADOR FICTICIO'}</span><h2>${esc(playerName(id))}</h2>
-    <p>${person?'':p.age+' años · '}${esc(teamName(ctx,p.teamId))} · ${positions[p.position]}</p>
+  return `<div class="split dossier"><section class="panel"><div class="avatar">${esc(playerName(id).split(' ').filter((part,i,all)=>!i||i===all.length-1).map(part=>part[0]).join(''))}</div><span class="eyebrow">${slot?.name?'CONVOCATORIA PROPUESTA · #'+slot.number:person?'IDENTIDAD DOCUMENTADA · 2026':'JUGADOR FICTICIO'}</span><h2>${esc(playerName(id))}${slot?.nickname?' «'+esc(slot.nickname)+'»':''}</h2>${figureTag(slot)}
+    <p>${namedPlayer(id)?'':p.age+' años · '}${esc(teamName(ctx,p.teamId))} · ${positions[p.position]}</p>
+    ${slot?.name?`<p class="muted">${slot.provisional?'Puesto provisional. ':''}Formación, atributos y disponibilidad de juego.</p>`:''}
     ${person?`<p class="muted">Atributos y disponibilidad simulados. <a href="${esc(person.lineup)}" target="_blank" rel="noopener noreferrer">Formación de referencia</a></p>`:''}
     <p class="skill-stars" aria-label="${p.rugby.stars} de 5 estrellas de evasión">${'★'.repeat(p.rugby.stars)}<span>${'☆'.repeat(5-p.rugby.stars)}</span></p>
     <div class="metrics">${label('Práctica (min)',p.trainingMinutes)}${label('Juego (min)',Math.round(p.matchMinutes))}</div>
     <p class="muted">${availabilityLabels[p.availability.availability]} · hasta ${p.availability.allowedMinutes} minutos</p>
-    <div class="actions">${btn(ctx,ctx.tab==='Captación'?'Volver a captación':'Volver al plantel','profile-back','','subtle')}
+    <div class="actions">${btn(ctx,ctx.tab==='Captación'?'Volver a captación':ctx.tab==='Club'?'Volver al club':'Volver al plantel','profile-back','','subtle')}
     ${p.teamId!==ctx.club?scoutButton(ctx,p):''}</div></section>
     <section class="panel">${panes(ctx,'player',[
       ['Técnica',attributes(Object.fromEntries(Object.entries(p.attributes).map(([key,value])=>[attributeLabels[key],value])))],
@@ -626,8 +657,8 @@ function scouting(ctx) {
 }
 
 export function scoutRows(ctx,players){
-  return players.map(p=>`<tr><td>${btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')}${badge(ctx,p.playerId)} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+(documentedPlayers[p.playerId]?'Real · 2026':'Ficticio')+'</small>':''}</td>
-    <td>${esc(teamName(ctx,p.teamId))}</td><td>${positions[p.position]}</td><td>${documentedPlayers[p.playerId]?'—':p.age}</td><td>${Math.round(p.matchMinutes)}</td><td>${scoutButton(ctx,p)}</td></tr>`).join('');
+  return players.map(p=>`<tr><td>${btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')}${badge(ctx,p.playerId)} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+identityNote(p)+'</small>':''}</td>
+    <td>${esc(teamName(ctx,p.teamId))}</td><td>${positions[p.position]}</td><td>${namedPlayer(p.playerId)?'—':p.age}</td><td>${Math.round(p.matchMinutes)}</td><td>${scoutButton(ctx,p)}</td></tr>`).join('');
 }
 
 function attendance(ctx,days) {
@@ -777,14 +808,16 @@ function shirt(kit,label,description=label) {
 
 function clubPage(ctx) {
   const current=team(ctx,ctx.club);
-  const chosen=ctx.clubDetail??(ctx.view.mode==='TOP14'?ctx.club:realIds[0]);
+  const next=status(ctx).future;
+  const rival=next?.homeTeamId===ctx.club?next.awayTeamId:next?.homeTeamId;
+  const chosen=ctx.clubDetail??(ctx.view.mode==='TOP14'?rival??ctx.club:realIds[0]);
   const documented=realClubs[realIds.indexOf(chosen)];
   const media=clubMedia[chosen];
   const samples=Object.values(documentedPlayers).filter(p=>ctx.view.players.some(v=>v.teamId===chosen&&documentedPlayers[v.playerId]===p)).length;
-  return `<div class="split">${section(esc(current.name),`${crest(ctx.club,'large')}<p>Tu club gestionado durante la carrera.</p>
+  return `<div class="split">${section(esc(current.name),`${crest(ctx.club,'large')}${squadCard(ctx,ctx.club)}
     <p class="muted">Rugby amateur. La disponibilidad por estudio y trabajo se aplica al entrenamiento.</p>`)}
     ${section('Identidad de los clubes',`<label for="club-detail">Consultar club</label><select id="club-detail">${realClubs.map((c,i)=>`<option value="${realIds[i]}" ${realIds[i]===chosen?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
-      <div class="club-detail">${crest(chosen,'large')}<h3>${esc(documented.name)}</h3></div>
+      <div class="club-detail">${crest(chosen,'large')}<h3>${esc(documented.name)}</h3></div>${squadCard(ctx,chosen)}
       <div class="kits">${shirt(media.kits[0],'Titular')}${shirt(media.kits[1],'Alternativa',media.historicalAlternateSource?'Alternativa histórica':'Alternativa')}</div>
       ${media.historicalAlternateSource?`<p class="muted">Blanca con V azul y negra. Vigencia en Primera para 2027 sin confirmar. <a href="${esc(media.historicalAlternateSource)}" target="_blank" rel="noopener noreferrer">Fuente de la alternativa</a></p>`:''}
       ${formSummary(chosen,'FIRST')}

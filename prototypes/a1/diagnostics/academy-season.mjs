@@ -1,14 +1,17 @@
-// Node 22.16.0 --experimental-strip-types diagnostics/academy-season.mjs [club]
+// Node 22.16.0 --experimental-strip-types diagnostics/academy-season.mjs [--squads] [club]
 import assert from 'node:assert/strict';
 import {createCareerInitial,createVerifier,transition,MANIFEST} from '../career/career.mjs';
 import {initialEnvelope,prepareCommand,prepareNext} from '../persistence/envelope.mjs';
+import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {TOP14_RATED,seasonDays} from '../competition/catalog.mjs';
 import {academyReadModel} from '../players/academy.mjs';
 import {academyLeague} from '../players/academy-league.mjs';
 
-for(const club of process.argv.length>2?process.argv.slice(2):['sic','san-cirano','newman']){
+const mode=process.argv.includes('--squads')?TOP14_SQUADS:TOP14_RATED;
+const clubs=process.argv.slice(2).filter(arg=>arg!=='--squads');
+for(const club of clubs.length?clubs:['sic','san-cirano','newman']){
   const universeId='season-'+club,managedTeamId='urba-'+club+'-first';
-  const options={edition:{universeId,mode:TOP14_RATED},managedTeamId,seed:'00112233445566778899aabbccddeeff',constraints:[]};
+  const options={edition:{universeId,mode},managedTeamId,seed:'00112233445566778899aabbccddeeff',constraints:[]};
   let save=await initialEnvelope(MANIFEST,universeId,await createCareerInitial(options));
   const edition=save.state.edition;
   const academy=()=>academyReadModel(save.state.cycle,edition,managedTeamId);

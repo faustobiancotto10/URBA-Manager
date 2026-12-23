@@ -791,3 +791,47 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
   .youth-console{padding:4px 7px}
   .youth-log li{font-size:13px}
 }
+
+/* Launch ratings belong to the 2027 roster, not the historical form chart. */
+.choose-club fieldset{clear:both}
+.start-dialog .club-option .real-crest{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.start-dialog .real-crest:has(img:not([hidden])) b{display:none}
+.club-option-body{display:grid;gap:3px;min-width:0;flex:1}
+.club-option-body strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team-grades{display:flex;align-items:baseline;gap:10px;font-size:11px;color:#acc3dd;line-height:1.15;font-weight:650;white-space:nowrap}
+.team-grades b{color:#f5faff;font:700 15px/1 var(--display);font-variant-numeric:tabular-nums}
+.team-grades>span:last-child,.team-grades>span:last-child b,.team-level{color:var(--mint)}
+.team-grades>span:last-child{margin-left:auto}
+.start-dialog .club-option{position:relative;padding-inline:8px;gap:9px}
+.start-dialog .club-option input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.start-dialog .club-option:focus-within{outline:2px solid var(--blue);outline-offset:1px}
+.start-dialog .club-option:has(:checked){box-shadow:inset 3px 0 var(--mint)}
+.start-dialog .club-option .real-crest{flex:none;margin:0;max-width:30px}
+.start-dialog .real-crest:has(img[hidden]) b{font-size:9px;max-width:100%;overflow:hidden}
+.start-dialog .team-grades{justify-content:space-between}
+.start-dialog .team-grades>span:last-child{margin-left:0}
+.squad-card{max-width:325px;margin-block:10px}
+.squad-card>small{letter-spacing:.1em;color:#abc1d9}
+.squad-card .team-grades{margin:5px 0;background:#0a1931;padding:9px 11px;justify-content:space-between;border-left:3px solid var(--mint)}
+.squad-card .team-grades b{font-size:21px}
+.squad-card .team-grades>span:last-child{margin-left:0}
+.team-level{font:700 14px var(--display);padding-inline-start:5px}
+.figure-tag{display:inline-flex;align-items:center;color:#ffe18a;font-weight:700;font-size:12px;white-space:nowrap;margin-inline:4px}
+.figure-tag.possible{color:#afc8e9}
+.squad-card p{margin:0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+@media(max-width:950px){
+ .club-option .team-grades{gap:6px;font-size:10px}
+ .club-option .team-grades b{font-size:13px}
+ .club-option .real-crest{width:22px;height:27px}
+ .start-dialog .club-option{gap:6px;padding-inline:6px}
+}
+@media(max-width:930px){
+ .start-screen[data-view=new]{padding-inline:calc(var(--left) + 2vw) calc(var(--right) + 2vw)}
+ .start-dialog .club-options{grid-template-columns:repeat(auto-fit,minmax(min(181px,100%),1fr))}
+}
+@media(max-height:560px){
+ .start-screen[data-view=new]{padding-block:calc(var(--top) + 1vh) calc(var(--bottom) + 1vh)}
+ .start-dialog .club-options{gap:3px 5px;max-height:calc(98dvh - 128px - var(--top) - var(--bottom))}
+ .start-dialog .club-option{padding-block:3px;line-height:1.1}
+ .club-option-body{gap:2px}
+}

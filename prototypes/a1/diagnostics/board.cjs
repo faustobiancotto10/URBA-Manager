@@ -77,7 +77,10 @@ async function run(){
       assert.ok(await page.locator('[data-action=coach-clear]').count());
     }
     await click('[data-tab=Entrenamiento]');
-    await page.selectOption('#xv-study','5');await action('train');
+    await page.selectOption('#xv-study','5');
+    const split=process.argv.includes('--split');
+    if(split)await page.selectOption('#xv-split','1');
+    await action('train');
     await action('skip-training');
     await page.reload();
     await page.waitForSelector('.entry-link[data-action=slot]');
@@ -90,7 +93,7 @@ async function run(){
     assert.equal(await page.locator('[data-do=unfork]').count(),1);
     await page.click('[data-do=tab4]');
     assert.match(await page.locator('.back-board strong').innerText(),/Doble salida/);
-    assert.match(await page.locator('.back-board aside').textContent(),/60 min juntos/);
+    assert.match(await page.locator('.back-board aside').textContent(),split?/45 min juntos/:/60 min juntos/);
     console.log('Trabajo',await page.locator('.back-board aside').textContent().then(t=>t.slice(0,260)));
     await page.click('[data-do=exit]');
     await page.evaluate(()=>{

@@ -198,6 +198,12 @@ export function openBoard(ctx,save,simulate,playerName){
     ${trial?pick('clip','Secuencias · '+trial.log.slice(0,8),trial.clips.map((p,i)=>(i+1)+' · '+(p.finished?'Completa':p.abort)+(p.steps.some(s=>s.branch)?' · variante':'')),clip):''}
     <h3>Coordinación · ${work?.together??0}%</h3>
     <small>${work?.minutes??0} min juntos · ${work?.sessions??0} ${work?.sessions===1?'sesión':'sesiones'}. Entrená Jugadas con este plan base.</small>
+    ${work?.decayed?'<small>Semanas con pérdida de coordinación por inactividad · '+work.decayed+'</small>':''}
+    ${work?.pairs?'<details><summary>Coordinación por pareja</summary>'+Object.entries(work.pairs).flatMap(([key,row])=>{
+      const ids=JSON.parse(key),players=ids.map(id=>team.find(p=>p.playerId===id));
+      if(players.includes(undefined)||!m.actions.some(a=>[a[2],a[6]].some(n=>[a[0],n].sort().join()===players.map(p=>p.position).sort().join())))return [];
+      return ['<p>'+ids.map(id=>playerName(id)).join(' + ')+' · '+row.skill+'% · '+row.minutes+' min</p>'];
+    }).join('')+'</details>':''}
     ${team.map(p=>{
       const row=work?.players[p.playerId];
       return `<p>${p.position} · ${playerName(p.playerId)}<br>${row?.skill??0}% · ${row?.minutes??0} min · última ${row?.last??0} min</p>`;

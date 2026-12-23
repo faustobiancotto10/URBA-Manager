@@ -947,7 +947,10 @@ async function saveTraining(rest) {
     return;
   }
   const plan=rest?null:{focus:ctx.focus,minutes};
-  if(await execute(command('TRAIN',{day,plan,...(plan&&ctx.view.coach?{study:ctx.study}:{})})))ctx.trainingDay=0;
+  const split=plan&&ctx.view.coach?.book.library?.v===2&&ctx.split;
+  if(split&&ctx.study===ctx.secondary){message('Elegí dos módulos diferentes.','warn');return}
+  const study=split?[[ctx.study,100-split*25],[ctx.secondary,split*25]]:ctx.study;
+  if(await execute(command('TRAIN',{day,plan,...(plan&&ctx.view.coach?{study}:{})})))ctx.trainingDay=0;
 }
 
 async function advance() {
@@ -1014,7 +1017,8 @@ app.addEventListener('change',event=>{
 
   if(input.dataset.coach){
     adjust(ctx,input.dataset.coach,Number(input.value));
-    if(input.dataset.coach!=='study')refreshEditor(input.id);
+    if(input.dataset.coach==='split')render('#xv-split');
+    else if(!['study','secondary'].includes(input.dataset.coach))refreshEditor(input.id);
     return;
   }
   if(input.id==='graphics-quality'){

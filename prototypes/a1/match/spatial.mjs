@@ -1,4 +1,4 @@
-import {routeAt,pickMove} from './playbook.mjs';
+import {routeAt,pickMove,joint} from './playbook.mjs';
 import {resolve,duty,shirt,routeCall,chooseLine,observe} from './strategy.mjs';
 import {preferredFoot,approach as kickApproach,lineCall,linePlace,quickPair,restartOption,restartFault,specialistFor,scrumPack} from './set-play.mjs';
 import {strike,flightPoint} from './place-kick.mjs';
@@ -128,7 +128,13 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const work=c.work?.[m.id],way=plan.way*m.side;
     const delays=actors.map((p,i)=>{
       const row=work?.players[p?.id],skill=row?.role===i+9?row.skill:0;
-      return Math.round((100-skill)*.025+(100-(work?.together??0))*.015+(p?.load??0)*2);
+      let together=work?.together??0;
+      if(c.book.library.v===2&&work?.pairs&&p){
+        const partners=m.actions.filter(a=>a[1]<4&&(a[0]===i+9||a[2]===i+9))
+          .map(a=>actors[(a[0]===i+9?a[2]:a[0])-9]).filter(Boolean);
+        if(partners.length)together=partners.reduce((s,q)=>s+joint(work.pairs,p.id,q.id),0)/partners.length;
+      }
+      return Math.round((100-skill)*.025+(100-together)*.015+(p?.load??0)*2);
     });
     entry.delay=delays.reduce((a,b)=>a+b,0);
     const coordinated=c.book.library.v===2;
@@ -474,7 +480,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     restart={kind,side,where,awarded:tick,at:tick+wait,from,placeAt:tick};
     if(v11&&kind==='LINEOUT'){
       const called=chooseLine(tacticsOf(side),progress(where.x,dir(side)),own(side),lineIndex[side]++);
-      const call=restart.call=lineCall(own(side),own(1-side),where,dir(side),called,rand,orders[1-side]);
+      const pack=coaching?.[side]?.pack;
+      const call=restart.call=lineCall(own(side),own(1-side),where,dir(side),pack?{...called,pack}:called,rand,orders[1-side]);
       if(call&&called!==orders[side])call.exit=called.maul;
       if(call)restart.at=Math.max(restart.at,tick+12+Math.ceil(Math.max(...call.groups.flat().map(p=>
         distance(p,linePlace(call,p,where,dir(p.side)))/(.48*p.speed*(1-p.load*.29))))/dt));

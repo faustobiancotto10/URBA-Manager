@@ -8,7 +8,7 @@ export function resetCoach(ctx){
   ctx.coachDraft=structuredClone(ctx.view.coach?.book??book());
   if(!ctx.view.coach)ctx.coachDraft.library=emptyLibrary();
   ctx.edit=ctx.coachDraft.active;
-  ctx.chapter=ctx.job=ctx.study=0;
+  ctx.chapter=ctx.job=ctx.study=ctx.split=0;ctx.secondary=1;
 }
 export function adjust(ctx,key,n){
   const b=ctx.coachDraft,p=b.plans[ctx.edit];
@@ -22,7 +22,7 @@ export function adjust(ctx,key,n){
   }
   else if(key==='line-delete')p.set.calls.splice(n,1);
   else if(key==='focus')b.library.focus=[0,...b.library.moves.filter(x=>!x.archived).map(x=>x.id)][n];
-  else if(['edit','job','chapter','study'].includes(key))ctx[key]=n;
+  else if(['edit','job','chapter','study','split','secondary'].includes(key))ctx[key]=n;
   else if(key==='active'||key==='specialty')b[key]=n;
   else if(key==='style'){
     if(n===7)p.style=7;
@@ -37,7 +37,11 @@ export function lesson(ctx){
   const i=c.book.active;
   const focus=c.book.library?.moves.find(x=>x.id===c.book.library.focus);
   const drill=focus?.plans[i]?' · '+focus.name:'';
-  return pick('study','Táctica · Plan '+letters[i],modules.map((m,j)=>m+(j===5?drill:'')+' · '+c.practice[i][j]+'%'),ctx.study);
+  const names=modules.map((m,j)=>m+(j===5?drill:'')+' · '+c.practice[i][j]+'%');
+  const first=pick('study','Táctica · Plan '+letters[i],names,ctx.study);
+  if(c.book.library?.v!==2)return first;
+  return first+pick('split','Reparto de minutos',['Un módulo','75% / 25%','50% / 50%','25% / 75%'],ctx.split)+
+    (ctx.split?pick('secondary','Segundo módulo',names,ctx.secondary):'');
 }
 function chalk(p){
   const x=48+46*(p.distance+1),y=68+(p.start+1)*21,dx=[0,-33,33,17][p.route];
@@ -107,7 +111,7 @@ export function editor(ctx,squad,name,scout){
   else if(tab==='Familiaridad'){
     const r=trained(c,b)[i];
     body=`<div class="xv-full">${pick('specialty','Especialidad del cuerpo técnico',modules,b.specialty)}<small>El staff acelera el aprendizaje en esta área. La continuidad del XV también ayuda si los titulares asisten.</small></div>`+modules.map((m,j)=>`<label>${m} · ${r[j]}%<progress max="100" value="${r[j]}"></progress></label>`).join('')+
-      '<small class="xv-full">Cada sesión trabaja un módulo del plan base. Cambiar instrucciones reduce la coordinación del módulo editado.</small>';
+      '<small class="xv-full">La sesión permite repartir minutos entre dos módulos del plan base. Cambiar instrucciones reduce la coordinación del módulo editado.</small>';
   }else if(tab==='Rival')body=`<div class="xv-full">${scout}</div>`;
   else {
     if(tab==='Pizarra')body=`<div class="xv-full"><button class="primary" data-action="board">Pizarra de backs · 9–15</button><small> Biblioteca · ${b.library?.moves.length??0} jugadas</small><h3>Llamada rápida</h3>${chalk(p)}</div>`;

@@ -132,24 +132,65 @@ export function transfer(coach,b){
     const row=structuredClone(prev);
     row.version=m.version;row.together=Math.round(row.together*scale);
     for(const p of Object.values(row.players))p.skill=Math.round(p.skill*scale);
+    if(row.pairs)for(const pair of Object.values(row.pairs))pair.skill=Math.round(pair.skill*scale);
     work[m.id]=row;
   }
   return {work};
 }
-export function rehearse(coach,squad,prior,day,rate){
+// Shared minutes require attendance of both players in the same part of the
+// session. Do not add the same minutes again for a repeated pass.
+export function allocation(study){
+  if(inRange(study,0,6))return [[study,100]];
+  if(!list(study,2,7)||!study.every(x=>list(x,2,2)&&inRange(x[0],0,6)&&inRange(x[1],1,99))||
+     new Set(study.map(x=>x[0])).size!==study.length||study.reduce((sum,x)=>sum+x[1],0)!==100)return null;
+  return study;
+}
+export function share(minutes,parts,i){
+  const before=parts.slice(0,i).reduce((s,x)=>s+x[1],0);
+  return Math.round(minutes*(before+parts[i][1])/100)-Math.round(minutes*before/100);
+}
+const pairKey=(a,b)=>JSON.stringify([a,b].sort());
+export const joint=(pairs,a,b)=>pairs?.[pairKey(a,b)]?.skill??0;
+export function pairPractice(pairs,group,rate){
+  for(let i=0;i<group.length;i++)for(const other of group.slice(0,i)){
+    const p=group[i],n=Math.min(p.minutes,other.minutes);
+    if(!n)continue;
+    const row=pairs[pairKey(p.id,other.id)]??={skill:0,minutes:0};
+    row.minutes+=n;row.skill=Math.min(100,row.skill+Math.round(n*rate*(1-row.skill/125)));
+  }
+}
+export function maintain(coach,day){
+  if(coach.book.library?.v!==2)return;
+  for(const row of Object.values(coach.work??{})){
+    if(row.practiced==null)continue;
+    // Two weeks without decay, then 5% per complete inactive week.
+    const missed=Math.max(0,Math.floor((day-row.practiced-14)/7));
+    const steps=missed-(row.decayed??0);
+    if(steps<=0)continue;
+    const scale=.95**steps;
+    row.together=Math.round(row.together*scale);
+    for(const p of [...Object.values(row.players),...Object.values(row.pairs??{})])p.skill=Math.round(p.skill*scale);
+    row.decayed=missed;
+  }
+}
+export function rehearse(coach,squad,prior,day,rate,minutesFor,stamp=day){
   const b=coach.book,m=b.library?.moves.find(x=>x.id===b.library.focus);
   if(!m||!m.plans[b.active]||m.archived)return;
   const work=coach.work??={},row=work[m.id]??={version:m.version,players:{},together:0,sessions:0,minutes:0};
   const group=[];
   for(const p of squad){
     if(!inRange(p.position,9,15))continue;
-    const id=p.playerId,minutes=p.trainingMinutes-prior[id].trainingMinutes;
+    const id=p.playerId,minutes=minutesFor?minutesFor(p):p.trainingMinutes-prior[id].trainingMinutes;
     const r=row.players[id]??={role:p.position,minutes:0,skill:0,sessions:0};
     r.last=minutes;r.day=day;
     if(!minutes)continue;
     r.sessions++;r.minutes+=minutes;
     r.skill=Math.min(100,r.skill+Math.round(rate*minutes*(1-r.skill/125)));
     group.push(p);
+  }
+  if(b.library.v===2&&group.length){
+    pairPractice(row.pairs??={},group.map(p=>({id:p.playerId,minutes:row.players[p.playerId].last})),rate);
+    row.practiced=stamp;row.decayed=0;
   }
   const involved=new Set(m.actions.flatMap(a=>[a[0],a[2],a[6]]).filter(Boolean));
   const minutes=Math.min(...Array.from(involved,n=>Math.max(0,...group.filter(p=>p.position===n).map(p=>row.players[p.playerId].last))));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {book,validBook,validChanges,chooseLine,newSet,observe,resolve,freshPractice} from './match/strategy.mjs';
-import {template,emptyLibrary,validLibrary,common,rehearse,pickMove,transfer} from './match/playbook.mjs';
+import {allocation,share,pairPractice,joint,maintain,template,emptyLibrary,validLibrary,common,rehearse,pickMove,transfer} from './match/playbook.mjs';
 import {simplify,ideal} from './playable/board.mjs';
 import {lineCall} from './match/set-play.mjs';
 function system(){
@@ -95,4 +95,24 @@ test('a nested variant starts with its own receiver and cannot be replayed as co
   branch.forks[0].actions[0][0]=12;
   assert.ok(!validLibrary(l));
   assert.ok(validLibrary({...emptyLibrary(),v:1,next:2,moves:[template(3,1,0,1)]}));
+});
+
+test('split sessions conserve minutes and pair practice requires both players',()=>{
+  const parts=allocation([[5,50],[4,25],[0,25]]);
+  for(let n=0;n<=120;n++)assert.equal(parts.reduce((s,_,i)=>s+share(n,parts,i),0),n);
+  for(const bad of [7,-1,[[5,50],[5,50]],[[0,75],[1,24]],[[1,0],[2,100]],[[1,45.5],[2,54.5]]])
+    assert.equal(allocation(bad),null);
+  const pairs={};
+  pairPractice(pairs,[{id:'a',minutes:30},{id:'b',minutes:45},{id:'c',minutes:0}],.2);
+  assert.equal(joint(pairs,'b','a'),6);
+  assert.equal(joint(pairs,'a','c'),0);
+  assert.equal(Object.values(pairs)[0].minutes,30);
+});
+test('missing weeks reduce familiarity once, preserving historical minutes and v1',()=>{
+  const row={players:{a:{skill:80}},pairs:{ab:{skill:40}},together:60,minutes:200,practiced:300};
+  const c={book:system(),work:{1:row}};
+  maintain(c,320);assert.equal(row.together,60);
+  maintain(c,321);maintain(c,323);
+  assert.deepEqual([row.together,row.players.a.skill,row.pairs.ab.skill,row.minutes],[57,76,38,200]);
+  c.book.library.v=1;maintain(c,359);assert.equal(row.together,57);
 });

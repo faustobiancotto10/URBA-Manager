@@ -1,5 +1,40 @@
 # Cierre de táctica V3
 
+## Ejecución entrenada · actualización sobre 1339fc16595b
+
+Las próximas partidas dirigidas y ensayos con biblioteca v2 usan ejecución 3. Un libro v1 pasa a v2 al guardarlo en la pizarra. No hace falta empezar una carrera. PLAY fija el algoritmo en la entrada del diario. Los partidos ya jugados y sus repeticiones conservan la versión que tenían. No editar comandos históricos.
+
+La práctica conjunta y de los involucrados, el pase y la toma de decisiones influyen en sostener la llamada. La preparación alcanza su peso máximo a 32 puntos de familiaridad media si pase y decisiones promedian al menos 11. Es un parámetro de juego. El motor prioriza apoyos alternativos para limpiar el ruck, prepara profundidad antes de la salida y proyecta el punto de encuentro con la aceleración, la velocidad y la fatiga del receptor. El portador prioriza el pase previsto si llega a tiempo. En el redoble el centro corta adentro, el pasador da la vuelta y el pase de retorno espera a que gane el exterior. Se conservan los controles de distancia y dirección, la física de vuelo, la defensa, los errores y los tackles.
+
+### Prueba de secuencias completas
+
+[30 partidos y cortes por paso](validacion/ejecucion-pizarra.jsonl). Comparación emparejada en 12 partidos por versión con cuatro cruces Top 14 de atributos proyectados. Se usa una sola jugada por partido para provocar repeticiones. Las posesiones divergen con las decisiones. Un inicio es una llamada con portador que inició el patrón. Se exige cada pase y recepción en el orden completo, incluida la alternativa prevista. El inicio por el segundo eslabón no cuenta como éxito. La métrica no mide ganancia territorial ni tries.
+
+| Patrón | Anterior | Actual | Actual, solo principal |
+|---|---:|---:|---:|
+| Cruce | 18/327 (5,5%) | 190/287 (66,2%) | 190/287 |
+| Salteo | 62/290 (21,4%) | 197/305 (64,6%) | 178/305 |
+| Redoble | 6/319 (1,9%) | 144/257 (56,0%) | 144/257 |
+| Total | 86/936 (9,2%) | 531/849 (62,5%) | 512/849 |
+
+Hubo 1002 llamadas nuevas, de las que 849 iniciaron y 531 completaron la secuencia. En seis partidos adicionales se usó rehearse con tres sesiones de 60 minutos, asistencia completa y los mismos titulares, sin asignar el porcentaje manualmente. Con 33 de coordinación completaron 281/473 (59,4%). El redoble en esta segunda muestra quedó en 72/149, con 35/56 por abierto y 37/93 por ciego. Queda variabilidad entre rivales y lados. No extrapolar a todas las rutas libres, formaciones o niveles de práctica.
+
+Desde prototypes/a1 con Node 22.16.0 y NODE_OPTIONS=--experimental-strip-types, ejecutar estas dos series. El diagnóstico comprueba el receptor de cada envío contra los eventos reales.
+
+```sh
+for v in 2 3; do
+  node diagnostics/execution.mjs "$v" 55 705 1 1
+  node diagnostics/execution.mjs "$v" 60 706 -1 2
+  node diagnostics/execution.mjs "$v" 65 709 -1 5
+  node diagnostics/execution.mjs "$v" 70 710 1 3
+done
+SESSIONS=3 node diagnostics/execution.mjs 3 0 711 1 0
+SESSIONS=3 node diagnostics/execution.mjs 3 0 712 -1 4
+node --test playbook.test.mjs strategy.test.mjs
+```
+
+## Antecedentes del PR 44
+
 Base jugable 2727b4f56583d350e6e44d822c17f51e8828e566. Los PR 42 y 43 ya se integraron. No restaurar encima la copia parcial anterior a la pizarra. Ver la matriz de docs/TACTICA-XV.md y el proyecto integral V3 de diciembre de 2026.
 
 1. Recuperado diagnostics/strategy-controls.mjs, ejecutable desde prototypes/a1 con Node 22.16.0 y NODE_OPTIONS=--experimental-strip-types. Compara cada ajuste por separado y verifica el caso inactivo. La semilla es el tercer argumento.

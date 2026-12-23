@@ -1,5 +1,7 @@
 # Estado actual · 23 de diciembre de 2026
 
+Pizarra entrenada · [ejecución 3, resultados y reproducción](docs/CIERRE-TACTICA.md). Rama corcho/pizarra-ejecucion sobre PR 44.
+
 Actualización sobre PR 43 · Pizarra de backs v2, práctica repartida y lectura de partido. Ver [cierre de táctica](docs/CIERRE-TACTICA.md) para continuar. El estado de integración y despliegue se consulta en GitHub Actions para el último SHA de corcho/playable-consolidation. No reaplicar los parches anteriores de PR 42 y 43.
 
 ## Antecedentes

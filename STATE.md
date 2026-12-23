@@ -1,14 +1,10 @@
 # Estado actual — 2026-12-22
 
-2026-12-22 · El código jugable de [#40](https://github.com/faustobiancotto10/URBA-Manager/pull/40) está en `6091f44ca0c9`. [CI de esa revisión](https://github.com/faustobiancotto10/URBA-Manager/actions/runs/51214322420) con 245 pruebas unitarias, 10 escenarios de interfaz y 13 de persistencia, integración y 10 de carrera. Los cambios de cierre son pruebas y documentación. En la comparación de paquetes, la mediana de la fecha pasó de 9.747 a 4.205 ms. Ver [PERFORMANCE.md](PERFORMANCE.md) para mediciones, limitaciones y reproducción.
+2026-12-22 · [PR #40](https://github.com/faustobiancotto10/URBA-Manager/pull/40) sobre `f23d54368665`. El último cambio de juego está en `f494b829adeb`. [Pruebas de esa revisión](https://github.com/faustobiancotto10/URBA-Manager/actions/runs/51218473220). La mediana de la fecha completa en Chromium pasó de 10.031 a 4.381 ms. Se compararon 100 partidos, 371.953 eventos y cuatro cintas con igualdad exacta. La carrera rápida de 20 temporadas igualó los checksums en los años 1, 5, 10 y 20. El ensayo extendido en Chromium recuperó los 182 partidos al reabrir una temporada. Ver [PERFORMANCE.md](PERFORMANCE.md) para condiciones, límites y reproducción.
 
 Para verificar un despliegue, comparar `urba-build` y los tres nombres con revisión (app, worker y style) con los primeros 12 caracteres del merge en `corcho/playable-consolidation`. Reconstruir con el flujo de Pages y comparar todos los archivos. La próxima prioridad es medir la apertura de historiales extensos en Safari físico antes de diseñar guardado incremental. Conservar la lectura v1, la validación en frío, M19 A y los resultados históricos. No cambiar el redondeo del motor existente sin versionar su reproducción.
 
 2026-12-22 · Cierre del PR #40. Se corrigió la lectura de las doce repeticiones al guardar desde la decimotercera. Verificado en IndexedDB nativo, 13/13 escenarios incluida migración v1, apertura bloqueada y fallo de escritura entre la cinta y la fecha. Las partidas y su diario conservan el formato original.
-
-2026-12-22 · PR #40 en corcho/performance-mobile sobre f23d54368665. Lote final exacto 100/100, 371.953 eventos, cuatro cintas. Carrera rápida de veinte temporadas con igualdad de checksums en años 1, 5, 10 y 20. Ver PERFORMANCE.md. La apertura en frío y el guardado monolítico siguen siendo cuellos de botella. La guía de verificación figura arriba.
-
-2026-12-22 · Optimización en corcho/performance-mobile. Base del PR 39 y Pages verificada f23d54368665. Diagnósticos en prototypes/a1/diagnostics/perf-*. Ver PERFORMANCE.md antes de integrar.
 
 Continuación de PR #39 desde 658b52eb36ab en corcho/horizontal-m19-cierre. Antes de integrar, Pages servía bb13174be42a. La prueba de giro fallida en Actions 51151987478 ya pasó localmente con la pestaña activa. Recorrido en Chromium, 15 secciones y 7 tamaños, y tres carreras completas con fecha 1 de 2028. En Juveniles → M19 → A → Partido se pueden consultar todas las actas detalladas de la temporada y reproducir los tantos. Verificar la CI del último commit y la etiqueta urba-build del merge en Pages.
 

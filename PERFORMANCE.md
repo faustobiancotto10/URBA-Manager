@@ -4,41 +4,41 @@ Base jugable y publicada al iniciar la auditoría `f23d54368665`, integración d
 
 ## Comparación del paquete final
 
-Se midieron la base `f23d54368665` y el código jugable `6091f44ca0c9` con los comandos de Pages y esbuild 0.25.12. [Mediciones de la base](docs/perf/packaged-before.jsonl) y [mediciones finales](docs/perf/packaged-after.jsonl). Los cambios posteriores del informe y de los diagnósticos no forman parte del juego distribuido.
+Se midieron la base `f23d54368665` y el código jugable `f494b829adeb` con los comandos de Pages y esbuild 0.25.12. [Mediciones de la base](docs/perf/packaged-before.jsonl) y [mediciones finales](docs/perf/packaged-after.jsonl). Los cambios posteriores del informe y de los diagnósticos no forman parte del juego distribuido.
 
 Tres recorridos por versión, en orden A B B A A B, con Chromium 143.0.7499.0 y Playwright 1.62.1 en modo headless, pantalla táctil emulada de 874 × 402 CSS y escala 2. San Cirano, Top 14, semilla `00112233445566778899aabbccddeeff`, misma selección y táctica. Servidor local en un contexto nuevo, escudos externos bloqueados. La tabla usa medianas y muestra la variación respecto de la base. Las cifras negativas indican una reducción.
 
 | Indicador | Antes | Después | Variación |
 |---|---:|---:|---:|
-| Menú montado, ms | 43 | 41 | −4,7 % |
-| Evento load, ms | 69 | 59 | −14,5 % |
-| Crear carrera, ms | 148 | 97 | −34,5 % |
-| Manejador de navegación, ms | 3,85 | 4 | +3,9 % |
+| Menú montado, ms | 46 | 42 | −8,7 % |
+| Evento load, ms | 74 | 62 | −16,2 % |
+| Crear carrera, ms | 150 | 108 | −28 % |
+| Manejador de navegación, ms | 4 | 4 | 0 % |
 | Navegación hasta dos callbacks, ms | 33 | 33 | 0 % |
 | Abrir Captación, ms | 50 | 33 | −34 % |
-| Entrenar, ms | 247 | 95 | −61,5 % |
-| Descansar, ms | 234 | 83 | −64,5 % |
-| Elegir XV, ms | 72 | 54 | −25 % |
-| Jugar y abrir el visor, ms | 6.772 | 3.372 | −50,2 % |
-| Ir al final, ms | 21 | 20 | −4,8 % |
-| Seis rivales, ms | 1.203 | 284 | −76,4 % |
-| Cerrar fecha, ms | 1.202 | 267 | −77,8 % |
-| Fecha completa, ms | 9.747 | 4.205 | −56,9 % |
-| Reabrir después de recargar, ms | 3.341 | 2.842 | −14,9 % |
+| Entrenar, ms | 246 | 111 | −54,9 % |
+| Descansar, ms | 244 | 83 | −66 % |
+| Elegir XV, ms | 81 | 55 | −32,1 % |
+| Jugar y abrir el visor, ms | 7.026 | 3.511 | −50 % |
+| Ir al final, ms | 24 | 19 | −20,8 % |
+| Seis rivales, ms | 1.185 | 291 | −75,4 % |
+| Cerrar fecha, ms | 1.250 | 272 | −78,2 % |
+| Fecha completa, ms | 10.031 | 4.381 | −56,3 % |
+| Reabrir después de recargar, ms | 3.450 | 2.807 | −18,6 % |
 | Tareas largas de la ventana | 22 | 1 | −95,5 % |
-| Duración total de esas tareas, ms | 9.490 | 96 | −99 % |
-| Tarea más larga, ms | 3.041 | 96 | −96,8 % |
-| Callbacks por segundo | 60 | 60 | 0 % |
-| Intervalo p95, ms | 16,7 | 16,8 | +0,6 % |
-| Heap JS de la ventana durante el partido, MB | 91,65 | 14,03 | −84,7 % |
-| Heap JS de la ventana al cerrar la fecha, MB | 91,08 | 4,36 | −95,2 % |
+| Duración total de esas tareas, ms | 9.642 | 97 | −99 % |
+| Tarea más larga, ms | 3.155 | 97 | −96,9 % |
+| Callbacks por segundo | 59,8 | 60 | +0,3 % |
+| Intervalo p95, ms | 16,8 | 16,7 | −0,6 % |
+| Heap JS de la ventana durante el partido, MB | 91,7 | 14,03 | −84,7 % |
+| Heap JS de la ventana al cerrar la fecha, MB | 91,1 | 4,29 | −95,3 % |
 | Guardado de la fecha, bytes | 3.449.104 | 3.449.104 | 0 % |
-| Recursos al evento load, bytes | 1.042.461 | 819.865 | −21,4 % |
-| JS completo en disco, bytes | 828.537 | 480.917 | −42,0 % |
+| Recursos al evento load, bytes | 1.042.461 | 815.830 | −21,7 % |
+| JS completo en disco, bytes | 828.537 | 481.016 | −42,0 % |
 
 El menú se considera montado cuando aparece `#universe`. Se miden el manejador síncrono y dos `requestAnimationFrame` tras liberarse `aria-busy` en tres vueltas por doce secciones. La fecha suma entrenamiento, descanso, selección, jugar, ir al final, rivales y cierre por recorrido. Se excluyen los cinco segundos de observación. Los seis recorridos acabaron 41 a 5 y reabrieron la fecha 2. Los recursos de `load` incluyen los cuerpos locales ya recibidos, sin HTML, cabeceras ni compresión. Algunas descargas del Worker pueden terminar después.
 
-Las tareas largas de `PerformanceObserver` se cuentan en la ventana hasta el cierre de la fecha. El heap se tomó por CDP tras solicitar GC. **Excluye el Worker, los buffers transferidos, la GPU e IndexedDB.** La caída del heap de la ventana no permite deducir el ahorro total de RAM. El manejador de navegación tardó 0,15 ms más y la mediana hasta dos callbacks permaneció en 33 ms. Aún hay tareas de más de 50 ms. Las tasas de callbacks por sí solas no miden la presentación en la pantalla física.
+Las tareas largas de `PerformanceObserver` se cuentan en la ventana hasta el cierre de la fecha. El heap se tomó por CDP tras solicitar GC. **Excluye el Worker, los buffers transferidos, la GPU e IndexedDB.** La caída del heap de la ventana no permite deducir el ahorro total de RAM. La medición del manejador por separado permite distinguir el procesamiento síncrono del tiempo hasta la siguiente actualización de pantalla. Aún hay tareas de más de 50 ms. Las tasas de callbacks por sí solas no miden la presentación en la pantalla física.
 
 ## Crear y recuperar partidas
 
@@ -63,17 +63,21 @@ La base opcional `:replays` migra de versión 1 a 2 al primer uso y lee las fech
 
 ## Compatibilidad y reproducción gráfica
 
+En Chromium se recorrieron las quince secciones, menú, selector de clubes, ficha individual y aviso de orientación en 667 × 375, 844 × 390, 852 × 393, 932 × 430, 1024 × 768, 1366 × 768 y 1920 × 1080. En 852 × 393 se inyectaron márgenes de 59 px a los lados y 21 px abajo. Se abrió el partido dirigido, con plan, datos y suplentes, se avanzó al descanso y al final, se confirmó el resultado y se llegó a la fecha 2 con una sola acta de M19 A. Los escudos externos se bloquearon en ese ensayo local. También se repitió el recorrido de gestión y partido con `Worker` deshabilitado. Se obtuvo el mismo 41 a 5 y un guardado de 3.449.104 bytes. Esa alternativa no ofrece el mismo aislamiento del trabajo pesado.
+
 Se abrió en cada navegador el guardado que había producido la versión anterior, en el mismo origen. Se comprobó que conserva revisión, checksum, un resultado de M19 A y longitud del registro. Se abrieron los 299 rivales en Captación, se suspendió y reanudó la reproducción, se giró el visor pausado y se entrenó después de recargar. Se probaron 390 × 844, 844 × 390, 932 × 430, 667 × 375 y 874 × 402. El aviso vertical preservó el estado.
 
 [Dibujos de la cancha](docs/perf/frames.jsonl) durante cinco segundos por perfil sobre la misma repetición, con treinta jugadores, en el mismo orden que la tabla. Se cuentan actualizaciones de `data-action` del canvas agrupadas por notificación, incluyendo el sorteo. El p95 mide los milisegundos entre esas actualizaciones. El ensayo mide trabajo de dibujo en navegadores sin pantalla. Se desconoce cuántos cuadros presentó una GPU física.
 
 | Perfil | Chromium, dibujos/s | p95, ms | WebKit, dibujos/s | p95, ms |
 |---|---:|---:|---:|---:|
-| Automático | 60 | 18,3 | 53,8 | 24 |
-| Ahorro de batería | 29,6 | 34,2 | 22,6 | 49 |
-| Equilibrado | 59,6 | 17,4 | 57,8 | 21 |
-| Alta calidad | 59,8 | 18 | 54,7 | 24 |
-| Automático al volver | 60 | 18 | 55 | 24 |
+| Automático | 60,1 | 17,4 | 54,7 | 25 |
+| Ahorro de batería | 29,8 | 33,7 | 30 | 48 |
+| Equilibrado | 60 | 17,1 | 58,1 | 21 |
+| Alta calidad | 60 | 17 | 54,3 | 26 |
+| Automático al volver | 60 | 17,8 | 54,4 | 25 |
+
+En la [prueba anterior](docs/perf/frames-before.jsonl) de ahorro, WebKit dibujó 22,6 veces por segundo. El visor volvía a esperar un intervalo entero desde cada cuadro tardío. Al conservar el próximo vencimiento, el promedio subió a 30. El p95 de 48 ms muestra que los intervalos siguen siendo irregulares. Chromium pasó de 29,6 a 29,8. El tiempo transcurrido sigue midiendo el movimiento y no se acumula trabajo durante una suspensión. La prueba unitaria incluye 30, 50, 55, 60, 90, 120 y 144 Hz.
 
 Al volver cinco veces a Inicio, Chromium conservó 1.150 nodos, 47 escuchas de eventos y un documento. El heap de la ventana tras solicitar GC pasó de 4,52 a 4,63 MB. Es una observación breve. Quedan por medir sesiones de varias horas, el Worker y el consumo de un dispositivo real. Ni los 60 cuadros/s ni los 30 de ahorro están garantizados.
 
@@ -116,9 +120,13 @@ La CPU se obtuvo con process.cpuUsage y puede superar el tiempo de pared. Las co
 
 La mediana de las 520 fechas pasó de 664 a 318 ms. El primer año fue más lento con fuerte contención de CPU. Solo hay una observación por año. El sellado final tardó 33,16 y 26,91 s, con 737,2 y 738,0 MB de heap tras GC y el sobre materializado. **El costo del guardado completo sigue creciendo.** No está demostrado que una carrera de 20 años se pueda guardar y reabrir en iOS. La siguiente mejora prioritaria es un archivo incremental por temporada con migración atómica, validación de cada bloque, prueba ante falta de cuota y lectura de v1. No se purgó historia ni se cambió el esquema para maquillar las cifras.
 
+## Reinicio real del navegador
+
+Prueba adicional `URBA_TOP14_LONG=1 node career/browser-check.mjs` con Node 22.16.0 y Chromium 143, once escenarios aprobados. La carrera de Top 14 con San Cirano acumuló 130 comandos y 16.855 eventos. Se construyó en 46.210 ms con dos decisiones de entrenamiento por fecha y se escribió el estado final de 12.939.579 bytes en IndexedDB. Luego se cerró el navegador por completo. La reapertura en frío tardó 4.656 ms y reconstruyó los 182 resultados, 26 con detalle completo y 26 partidos por equipo. [Salida del ensayo](docs/perf/reopen.json). Se usó el modo rápido y una sola escritura de temporada. La comparación de paquetes anterior sí utiliza el partido espacial y el guardado interactivo.
+
 ## Ajuste de la distribución
 
-Se midió la descarga con un servidor local y max-age=600. Al iniciar el Worker desde la misma IIFE, Chromium recuperó la segunda solicitud desde caché y WebKit volvió a transferir los 480.621 bytes. Se separaron las entradas de interfaz y carrera en módulos ES con la misma revisión. Los módulos compartidos se identifican por hash de contenido. Se aislaron las constantes de versión para que el catálogo del menú no importe la simulación entera. El paquete de `4cbdff430e74` ocupaba 480.534 bytes JS en disco. El cierre ocupa 480.917 bytes, incluidos los módulos de respaldo. Se mantiene la carga local sin compilar. Como referencia histórica, los datos [antes](docs/perf/chromium-before.jsonl) y [después](docs/perf/chromium-after.jsonl) de la primera iteración corresponden a la comparación con `63aee6a`, anterior a separar el paquete y corregir el giro. No se mezclan con la tabla final.
+Se midió la descarga con un servidor local y max-age=600. Al iniciar el Worker desde la misma IIFE, Chromium recuperó la segunda solicitud desde caché y WebKit volvió a transferir los 480.621 bytes. Se separaron las entradas de interfaz y carrera en módulos ES con la misma revisión. Los módulos compartidos se identifican por hash de contenido. Se aislaron las constantes de versión para que el catálogo del menú no importe la simulación entera. El paquete de `4cbdff430e74` ocupaba 480.534 bytes JS en disco. El cierre ocupa 481.016 bytes, incluidos los módulos de respaldo. Se mantiene la carga local sin compilar. Como referencia histórica, los datos [antes](docs/perf/chromium-before.jsonl) y [después](docs/perf/chromium-after.jsonl) de la primera iteración corresponden a la comparación con `63aee6a`, anterior a separar el paquete y corregir el giro. No se mezclan con la tabla final.
 
 ## Reproducción
 

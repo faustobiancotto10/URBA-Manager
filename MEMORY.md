@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+2026-12-22 · En Ahorro conservar el vencimiento de cada dibujo a 30 Hz y descartar atrasos grandes. Esperar 33 ms desde el último dibujo degradó WebKit a 22,6 dibujos/s. El partido no usa ese reloj para simular. Ejecutar `SAMPLE_FRAMES=1` en los dos navegadores y `node diagnostics/perf-compare.mjs` al cambiar el visor.
+
 2026-12-22 · En las pruebas con CDP esperar que la ventana vuelva a horizontal y el juego deje de estar inerte antes de iniciar el segundo tiempo. Un clic sintético puede entrar antes que el evento de orientación. Contar dibujos con `data-action` de la cancha. `data-ball` no cambia durante el sorteo y las reuniones. Usar Locator.waitFor para que el diagnóstico no retenga nodos ocultos. Para comparar el motor, fijar la versión de JavaScript además de semilla y entradas. Ya en #39 se observó una diferencia de punto flotante entre Chromium y WebKit.
 
 2026-12-22 · Repeticiones. La versión 2 de `:replays` agrega `replayTimes` con el índice de fecha. La actualización recorre solo las cintas previas, una vez. Escribir o borrar el par en la misma transacción. Poner el índice directamente sobre segmentos hizo más lentas las primeras doce inserciones en Chromium. Probar siempre el desborde con `node diagnostics/perf-replays.cjs chromium`. La base de carreras sigue en v1.

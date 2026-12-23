@@ -14,3 +14,7 @@ En prototypes/a1, career/career.mjs valida PLAY y TRAIN, reconstruye el diario y
 4. Regresión, CI y publicación comprobada. xP queda como investigación según el PDF.
 
 Referencia de control en Chromium con la semilla de diagnostics/live-broadcast.cjs sin táctica avanzada, Belgrano 56–12 San Cirano. En prototypes/a1 usar Node 22.16, npm run check y los cuatro browser-check.mjs de playable, persistence, integration y career. No inferir éxito de CI por la presencia del commit.
+
+## Avance 1 · Contrato
+
+match/strategy.mjs y strategy.test.mjs definen tres planes, selección situacional, prácticas, roles y órdenes de banco por período y tick. Aún falta conectarlos al motor, diario e interfaz. La ruta sin libro debe seguir siendo idéntica. La referencia de 100 partidos se obtiene con diagnostics/perf-xv.mjs en la base 79e6ac1.

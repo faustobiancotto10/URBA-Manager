@@ -85,20 +85,43 @@ function cas(db,id,expected,next,fault){
     };
   });
 }
-const REPLAY_STORE='replays',REPLAY_VERSION=1,MAX_REPLAYS=12;
-function openReplayDB(name){
+const REPLAY_STORE='replays',REPLAY_TIMES='replayTimes',REPLAY_VERSION=1,MAX_REPLAYS=12;
+// Only the optional tape database gains an index. The upgrade is atomic and
+// leaves v1 tape values, primary keys and the separate career database intact.
+function openReplayDB(name,invalidate){
   if(typeof indexedDB==='undefined')return Promise.resolve(null);
   return new Promise(resolve=>{
     try{
-      const req=indexedDB.open(name+':replays',1);
+      let blocked=false;
+      const req=indexedDB.open(name+':replays',2);
       req.onupgradeneeded=()=>{
-        if(!req.result.objectStoreNames.contains(REPLAY_STORE))req.result.createObjectStore(REPLAY_STORE);
+        // Keep the index on tiny records. Some browsers clone a complete
+        // spatial tape again on every put when the index lives on the tape.
+        const times=req.result.createObjectStore(REPLAY_TIMES);
+        times.createIndex('savedAt','savedAt');
+        if(!req.result.objectStoreNames.contains(REPLAY_STORE)){
+          req.result.createObjectStore(REPLAY_STORE);
+          return;
+        }
+        // Backfill at most the existing 12 timestamps inside the upgrade.
+        const old=req.transaction.objectStore(REPLAY_STORE).openCursor();
+        old.onsuccess=()=>{
+          const c=old.result;
+          if(!c)return;
+          times.put({savedAt:c.value?.savedAt??0},c.key);
+          c.continue();
+        };
       };
-      req.onerror=()=>resolve(null);
-      req.onblocked=()=>resolve(null);
+      req.onerror=()=>{invalidate();resolve(null)};
+      req.onblocked=()=>{blocked=true;resolve(null)};
       req.onsuccess=()=>{
         const rdb=req.result;
-        rdb.onversionchange=()=>rdb.close();
+        // A blocked request can still succeed after another tab closes.
+        // Its caller already fell back to reconstructing the match.
+        const release=()=>{rdb.close();invalidate()};
+        if(blocked){release();return}
+        rdb.onversionchange=release;
+        rdb.onclose=invalidate;
         resolve(rdb);
       };
     }catch{resolve(null);}
@@ -108,11 +131,12 @@ function replayTx(rdb,mode,run){
   if(!rdb)return Promise.resolve(null);
   return new Promise(resolve=>{
     try{
-      const tx=rdb.transaction(REPLAY_STORE,mode);
+      const tx=rdb.transaction(mode==='readwrite'?[REPLAY_STORE,REPLAY_TIMES]:REPLAY_STORE,mode);
       let val=null;
       tx.oncomplete=()=>resolve(val);
       tx.onabort=()=>resolve(null);
-      run(tx.objectStore(REPLAY_STORE),v=>{val=v;});
+      try{run(tx.objectStore(REPLAY_STORE),v=>{val=v;})}
+      catch{tx.abort()}
     }catch{resolve(null);}
   });
 }
@@ -125,7 +149,7 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
   requireThat(typeof name==='string'&&name.length>0,'INVALID_DB_NAME');
   const db=await openDB(name,signal);
   let replayDbPromise=null;
-  const replayDb=()=>replayDbPromise??=openReplayDB(name);
+  const replayDb=()=>replayDbPromise??=openReplayDB(name,()=>{replayDbPromise=null});
   async function getReplay(universeId,fixtureId){
     const rdb=await replayDb();
     const rec=await replayTx(rdb,'readonly',(s,finish)=>{
@@ -139,26 +163,21 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
     const key=record.universeId+':'+record.fixtureId;
     const entry={version:REPLAY_VERSION,...record,savedAt:Date.now()};
     return Boolean(await replayTx(rdb,'readwrite',(s,finish)=>{
+      const times=s.transaction.objectStore(REPLAY_TIMES);
       s.put(entry,key);
-      // Do not deserialize every full tape while still below capacity.
-      const count=s.count();
+      times.put({savedAt:entry.savedAt},key);
+      // The index orders ties by primary key, matching the old stable sort.
+      // Read only the excess keys. Never deserialize 12 full spatial tapes.
+      const count=times.count();
       count.onsuccess=()=>{
-        if(count.result<=MAX_REPLAYS){finish(true);return;}
-        evict();
-      };
-      function evict(){
-        const list=[];
-        const cur=s.openCursor();
-        cur.onsuccess=()=>{
-          const c=cur.result;
-          if(c){list.push({key:c.key,savedAt:c.value?.savedAt??0});c.continue();return;}
-          if(list.length>MAX_REPLAYS){
-            list.sort((a,b)=>a.savedAt-b.savedAt);
-            for(const old of list.slice(0,list.length-MAX_REPLAYS))s.delete(old.key);
-          }
+        const excess=count.result-MAX_REPLAYS;
+        if(excess<=0){finish(true);return}
+        const oldest=times.index('savedAt').getAllKeys(null,excess);
+        oldest.onsuccess=()=>{
+          for(const key of oldest.result){s.delete(key);times.delete(key)}
           finish(true);
         };
-      }
+      };
     }));
   }
   async function clearReplays(universeId){
@@ -169,7 +188,10 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
       cur.onsuccess=()=>{
         const c=cur.result;
         if(!c){finish(true);return;}
-        if(String(c.key).startsWith(universeId+':'))s.delete(c.key);
+        if(String(c.key).startsWith(universeId+':')){
+          s.delete(c.key);
+          s.transaction.objectStore(REPLAY_TIMES).delete(c.key);
+        }
         c.continue();
       };
     });

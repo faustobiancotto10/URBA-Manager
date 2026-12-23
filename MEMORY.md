@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+2026-12-22 · Repeticiones. La versión 2 de `:replays` agrega `replayTimes` con el índice de fecha. La actualización recorre solo las cintas previas, una vez. Escribir o borrar el par en la misma transacción. Poner el índice directamente sobre segmentos hizo más lentas las primeras doce inserciones en Chromium. Probar siempre el desborde con `node diagnostics/perf-replays.cjs chromium`. La base de carreras sigue en v1.
+
 2026-12-22 · Al probar el giro con CDP después de abrir otras pestañas, ejecutar Page.bringToFront y esperar visibilidad antes de cambiar las dimensiones. Las consultas de orientación de la pestaña de fondo pueden actualizarse más tarde. El repaso de M19 solo lee actions y lineup, nunca emite ACADEMY_PLAY. Las actas antiguas sin esos campos conservan el marcador.
 
 2026-12-22 · El estado guarda academyFrom para que el verificador reproduzca el prefijo antiguo sin alterar las actas. La lectura recupera faltantes y el siguiente comando aceptado los persiste. La transición NEXT_SEASON conserva el historial en la misma partida y cambia el identificador del fixture. Las temporadas posteriores a la de referencia son generadas. Ver diagnostics/academy-season.mjs y docs/HORIZONTAL-M19.md.

@@ -1,5 +1,11 @@
 # Memoria continua de Corcho
 
+2026-12-22 · En Ahorro conservar el vencimiento de cada dibujo a 30 Hz y descartar atrasos grandes. Esperar 33 ms desde el último dibujo degradó WebKit a 22,6 dibujos/s. El partido no usa ese reloj para simular. Ejecutar `SAMPLE_FRAMES=1` en los dos navegadores y `node diagnostics/perf-compare.mjs` al cambiar el visor.
+
+2026-12-22 · En las pruebas con CDP esperar que la ventana vuelva a horizontal y el juego deje de estar inerte antes de iniciar el segundo tiempo. Un clic sintético puede entrar antes que el evento de orientación. Contar dibujos con `data-action` de la cancha. `data-ball` no cambia durante el sorteo y las reuniones. Usar Locator.waitFor para que el diagnóstico no retenga nodos ocultos. Para comparar el motor, fijar la versión de JavaScript además de semilla y entradas. Ya en #39 se observó una diferencia de punto flotante entre Chromium y WebKit.
+
+2026-12-22 · Repeticiones. La versión 2 de `:replays` agrega `replayTimes` con el índice de fecha. La actualización recorre solo las cintas previas, una vez. Escribir o borrar el par en la misma transacción. Poner el índice directamente sobre segmentos hizo más lentas las primeras doce inserciones en Chromium. Probar siempre el desborde con `node diagnostics/perf-replays.cjs chromium`. La base de carreras sigue en v1.
+
 2026-12-22 · Al probar el giro con CDP después de abrir otras pestañas, ejecutar Page.bringToFront y esperar visibilidad antes de cambiar las dimensiones. Las consultas de orientación de la pestaña de fondo pueden actualizarse más tarde. El repaso de M19 solo lee actions y lineup, nunca emite ACADEMY_PLAY. Las actas antiguas sin esos campos conservan el marcador.
 
 2026-12-22 · El estado guarda academyFrom para que el verificador reproduzca el prefijo antiguo sin alterar las actas. La lectura recupera faltantes y el siguiente comando aceptado los persiste. La transición NEXT_SEASON conserva el historial en la misma partida y cambia el identificador del fixture. Las temporadas posteriores a la de referencia son generadas. Ver diagnostics/academy-season.mjs y docs/HORIZONTAL-M19.md.
@@ -239,3 +245,7 @@ Una identidad portable y un único escritor activo; persistir contexto y estado 
 - En Top 14, la fecha lógica deriva del día real del fixture. No se debe forzar una progresión semanal continua: el fixture publicado incluye recesos. La repetición táctica reconstruye apoyo y dibujo desde eventos confirmados, sin atribuir el movimiento ilustrativo a datos reales.
 
 V11 · Para navegar por grabaciones usar el tick local de cada mitad. El reloj de juego se puede detener y dos segmentos comparten una muestra. Mantener la cinta fuera del estado canónico y contrastar las huellas de entrada y log antes de reutilizarla.
+
+2026-12-22 · Perfil de carrera en Node 24.24. La serialización canónica y structuredClone dominan el ciclo rápido. El historial de años ya cerrados solo se consulta en NEXT_SEASON y en la proyección. La identidad en caché de un calendario solo es válida para las ediciones inmutables construidas por el catálogo. Volver a validar todo objeto deserializado. Comparar con diagnostics/perf-career.mjs, separado del coste de IndexedDB.
+
+2026-12-22 · Rendimiento móvil. Conservar las coordenadas del destino antes de mover a cualquiera. Reutilizar la referencia si no cambia Y alteró los partidos 52, 63 y 91 del lote perf-xv. El caso 52 divergió en el pase 2781. En WebKit el viewport puede terminar de cambiar después de resize. Actualizar el canvas también al observar el tamaño final con el partido pausado. El Worker usa una entrada versionada separada porque WebKit descargaba dos veces la IIFE aun con max-age=600. No inferir la RAM total del heap de la ventana.

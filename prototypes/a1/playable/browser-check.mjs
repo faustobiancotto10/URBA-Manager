@@ -183,6 +183,9 @@ try {
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
  });
  await check('native write abort and exact retry without duplicate command',async()=>{
+  // Exercise the no-Worker fallback in this tab so fault injection reaches
+  // the native put. The other tabs continue to use the worker.
+  await b.c.call('Page.addScriptToEvaluateOnNewDocument',{source:'window.Worker=undefined'});
   await b.action('leave');await openLegacyCareer(b,'recovery');await b.go('Entrenamiento');
   await b.evaluate(`(()=>{const put=IDBObjectStore.prototype.put;window.attemptIds=[];let first=true;IDBObjectStore.prototype.put=function(value,...rest){const req=put.call(this,value,...rest);if(this.name==='universes'){window.attemptIds.push(value.receipts.at(-1).commandId);if(first){first=false;req.addEventListener('success',()=>req.source.transaction.abort(),{once:true})}}return req};window.restorePut=()=>{IDBObjectStore.prototype.put=put};return true})()`);
   try{
@@ -342,6 +345,9 @@ try {
     }
   }
   await t.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+  // CDP returns before the browser delivers the orientation change. A
+  // synthetic click can reach an inert button while a real tap cannot.
+  await t.wait("!document.hidden&&innerWidth===1280&&innerHeight===900&&!document.querySelector('#app').inert");
   await t.action('replay-half');
   assert.equal(await text(t,'#replay-clock'),'40:00');
   // Drive the real animation callbacks with a virtual clock. Only the
@@ -366,6 +372,7 @@ try {
     };
   })()`);
   await t.action('replay-toggle');
+  assert.equal(await text(t,'[data-action="replay-toggle"]'),'Pausar');
   const replay=await t.evaluate('window.runReplay()');
   assert.equal(replay.clock,'80:00');
   assert.ok(replay.late&&replay.fast&&replay.normal,JSON.stringify(replay));

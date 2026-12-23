@@ -368,8 +368,9 @@ export function officiate(segments,frames,teams){
       }
       if(ms>=expires){signal=null;card=null;}
       else if(card&&ms>=card.at)signal=card.colour;
-      const set=rx!=null||['SCRUM','MAUL','LINEOUT','RUCK','TACKLE'].includes(e.type);
-      const bx=rx??x,by=ry??y;
+      const hasRuck=rx!=null&&!Number.isNaN(rx);
+      const set=hasRuck||['SCRUM','MAUL','LINEOUT','RUCK','TACKLE'].includes(e.type);
+      const bx=hasRuck?rx:x,by=hasRuck?ry:y;
       if(by<19)flank=1;
       if(by>51)flank=-1;
       const lead=set?1.7:5;
@@ -439,13 +440,13 @@ export function motionAt(motion,seconds){
 export function trackedMotion(clip){
   let shirts=clip.shirtNumbers;
   const samples=clip.samples.map((row,i)=>{
-    if(row.length>97)shirts=row.slice(97);
+    if(row.length>97)shirts=Array.from(row.slice(97));
     const [index,x,y,height,ruckX,ruckY,clockMs]=row;
     const prev=clip.samples[i-1];
     // Dead-ball replacement is a camera cut, never a 50 m interpolation.
     const exchange=!!prev&&Math.hypot(x-prev[1],y-prev[2])>10&&row.some((v,j)=>j>=9&&j<97&&j%3===0&&v<0);
-    return {index,exchange,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:(clip.startMs??clip.samples[0][6])+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
-      const [x,y,flags]=row.slice(7+3*i,10+3*i);
+    return {index,exchange,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:(clip.startMs??clip.samples[0][6])+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null||Number.isNaN(ruckX)?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+      const base=7+3*i,x=row[base],y=row[base+1],flags=row[base+2];
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,captain:flags<0,active:!!(flags&4),
         fatigue:(flags>>20&15)?(flags>>20&15)/15-1/15:undefined,
         motionCode:flags>>24&63,recoil:!!(flags&1073741824),

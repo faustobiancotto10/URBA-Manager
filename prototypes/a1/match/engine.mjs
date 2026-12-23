@@ -4,7 +4,8 @@ import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,BREAKAWAY_P
 import {isSpatialModel} from './spatial-laws.mjs';
 import {simulateSpatial} from './spatial.mjs';
 import {continuousTrack,significantSequences} from './highlights.mjs';
-export const ENGINE_VERSION='synthetic-match-v2', RNG_VERSION='xoshiro128ss-v1';
+import {ENGINE_VERSION,RNG_VERSION} from "./versions.mjs";
+export {ENGINE_VERSION,RNG_VERSION};
 const HALF=2400000;
 // Version-pinned parameters, selected on a 50-seed development sample.
 export const MODEL=Object.freeze({minPhaseMs:14000,maxPhaseMs:30000,kickBase:.10,penaltyBase:.065,carryBase:4.4,carrySpread:8,contactLoss:.15,stoppage:.055,knockOn:.035});

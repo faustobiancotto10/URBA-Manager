@@ -243,19 +243,52 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
     spin,spinType,angle,state:ball.height>.2?'flight':sample.contest?'ruck':'ground'};
 }
 
-export function bindPitch(root,report,playerName){
+// Adapt only the raster budget, never simulation ticks, clock or camera scale.
+// Two sustained slow windows per adjustment. No oscillation within a match.
+export function rasterProfile(mode){
+  let cap=mode==='battery'?1:mode==='balanced'?1.5:2;
+  let frames=0,slow=0,bad=0;
+  return {
+    density(w,h,dpr){return Math.min(dpr,cap,Math.sqrt(2350000/(w*h)))},
+    observe(ms){
+      if(mode!=='auto'||cap===1||ms<=0||ms>150)return false;
+      if(ms>24)slow++;
+      if(++frames<120)return false;
+      bad=slow>30?bad+1:0;
+      frames=slow=0;
+      if(bad<2)return false;
+      bad=0;cap-=.5;
+      return true;
+    }
+  };
+}
+const budgets=new WeakMap();
+export function bindPitch(root,report,playerName,quality='auto',onResize){
   const canvas=root.querySelector('.match-canvas');
   const c=canvas?.getContext('2d',{alpha:false});
   if(!c)return null;
-  let W,H,density;
+  if(!budgets.has(report))budgets.set(report,rasterProfile(quality));
+  const profile=budgets.get(report);
+  let W,H,density,dirty=true,dpr;
+  const invalidate=()=>{dirty=true};
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+    invalidate();
+    // Mobile WebKit can settle the viewport after window.resize, when a
+    // paused match has no animation callback to pick up the new geometry.
+    if(canvas.isConnected&&!report.running)onResize?.();
+  }):null;
+  observer?.observe(canvas);
   function fit(){
+    const ratioNow=window.devicePixelRatio||1;
+    if(observer&&!dirty&&dpr===ratioNow)return;
+    dpr=ratioNow;dirty=false;
     const box=canvas.getBoundingClientRect();
     const w=Math.max(1,box.width),h=Math.max(1,box.height);
     const ratio=w/h;
     // One uniform projection, independent of physical resolution and orientation.
     W=ratio<1?Math.max(526,ratio*850):Math.min(1320,Math.max(820,ratio*505));
     H=W/ratio;
-    const d=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2350000/(w*h)));
+    const d=profile.density(w,h,dpr);
     const px=Math.round(w*d),py=Math.round(h*d);
     if(canvas.width!==px||canvas.height!==py){canvas.width=px;canvas.height=py;}
     density=px/W;
@@ -298,7 +331,7 @@ export function bindPitch(root,report,playerName){
         scale*(.24+Math.abs(Math.cos(t*16))),0,0,Math.PI*2);c.fill();c.stroke();
     }
   }
-  return (sample,view='auto',scene=null)=>{
+  const draw=(sample,view='auto',scene=null)=>{
     fit();
     if(scene){
       meetingShot(scene,sample);
@@ -696,4 +729,8 @@ export function bindPitch(root,report,playerName){
     canvas.dataset.ball=sample.ball.x.toFixed(2)+','+sample.ball.y.toFixed(2);
     canvas.dataset.ballState=ball.state;
   };
+  draw.dispose=()=>observer?.disconnect();
+  draw.invalidate=invalidate;
+  draw.observeFrame=ms=>{if(profile.observe(ms))invalidate()};
+  return draw;
 }

@@ -12,6 +12,7 @@ export function assertSameManifest(a: unknown,b: unknown): void {
   if (fields.some(k=>a[k]!==b[k])) throw Error('MANIFEST_MISMATCH');
 }
 function stringJSON(s: string): string {
+  if (!/[\ud800-\udfff]/.test(s)) return JSON.stringify(s);
   for (let i=0;i<s.length;i++) {
     const c=s.charCodeAt(i);
     if (c>=0xd800 && c<=0xdbff) { const d=s.charCodeAt(++i); if (!(d>=0xdc00 && d<=0xdfff)) throw Error('INVALID_UNICODE'); }

@@ -1,11 +1,14 @@
-import {openCareer} from '../career/career.mjs';
+import {connectCareer} from './career-runner.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
-import {shell, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
-import {benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
+import {shell, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
+import {batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
+// Pages gives both entries the same revision suffix.
+const workerURL=new URL(import.meta.url);
+workerURL.pathname=workerURL.pathname.replace(/\/app\./,'/worker.');
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
 const db='urba-playable-v1';
@@ -42,12 +45,18 @@ const ctx={
 };
 const smallScreen=matchMedia('(max-width: 1079px)');
 const portrait=matchMedia('(orientation: portrait) and (max-width: 1024px)');
+const quality=getPref('urba-graphics');
+ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
 ctx.reduced=getPref('urba-reduce')==='1';
 document.body.classList.toggle('reduced',ctx.reduced);
 const cameraPref=getPref('urba-camera'),speedPref=Number(getPref('urba-speed'));
 if(['auto','close','full'].includes(cameraPref))ctx.replayCamera=cameraPref;
 if([1,2,4,8].includes(speedPref))ctx.replaySpeed=speedPref;
-let game;
+let game,opening;
+async function connect(){
+  opening??=connectCareer(db,workerURL);
+  try{game=await opening}finally{opening=null}
+}
 let replayFrame;
 let drawPitch;
 let displayedCue;
@@ -73,7 +82,7 @@ function saveAttempt(command) {
 // Keep the native fullscreen target alive across half-time and replay rebuilds.
 let cinema=false,hideControls;
 function resizePitch(){
-  if(ctx.report?.motion&&drawPitch)paintReplay();
+  if(ctx.report?.motion&&drawPitch&&!document.hidden){drawPitch.invalidate();paintReplay()}
 }
 function reveal(){
   document.body.classList.remove('controls-hidden');
@@ -96,7 +105,7 @@ async function enterFullscreen(){
   try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
 }
 function orient(){
-  app.inert=portrait.matches;
+  app.inert=portrait.matches||ctx.busy;
   if(portrait.matches&&ctx.report?.running){
     stopReplay();
     render();
@@ -134,8 +143,28 @@ document.addEventListener('keydown',e=>{
 });
 for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(type,()=>{if(cinema)reveal()});
 // Reconcile the gate on return from another tab or the back-forward cache.
-window.addEventListener('pageshow',orient);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)orient()});
+let suspended;
+function suspend(){
+  if(ctx.report?.running){
+    suspended=ctx.report;
+    stopReplay();
+    replayButton();
+  }
+  pauseReview();
+  const review=app.querySelector('#review-minute');
+  if(review)showMinute(Number(review.value));
+  clearTimeout(hideControls);
+}
+function resume(){
+  if(document.hidden)return;
+  orient();
+  const previous=suspended;
+  suspended=null;
+  if(previous&&previous===ctx.report&&!ctx.busy&&!app.inert)startReplay();
+}
+window.addEventListener('pagehide',suspend);
+window.addEventListener('pageshow',resume);
+document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
 window.addEventListener('resize',orient);
 window.visualViewport?.addEventListener('resize',resizePitch);
 
@@ -165,13 +194,35 @@ function showMinute(minute){
 app.addEventListener('input',event=>{
   if(event.target.id==='review-minute'){pauseReview();showMinute(Number(event.target.value))}
 });
+let scoutObserver;
+function moreScouts(button){
+  if(!button.isConnected||ctx.busy)return;
+  const body=button.parentElement.querySelector('tbody'),start=body.rows.length;
+  const candidates=ctx.scoutResults;
+  body.insertAdjacentHTML('beforeend',scoutRows(ctx,candidates.slice(start,start+40)));
+  if(body.rows.length===candidates.length){scoutObserver?.disconnect();button.remove()}
+  else button.textContent='Ver más jugadores · '+body.rows.length+' de '+candidates.length;
+}
+
 function render(focus) {
   pauseReview();
+  scoutObserver?.disconnect();
+  ctx.scoutResults=null;
+  drawPitch?.dispose();
+  drawPitch=null;
+  if(!ctx.report)clearTimeout(hideControls);
   if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
+  if(ctx.scoutResults?.length>40&&typeof IntersectionObserver==='function'){
+    const more=app.querySelector('[data-action="more-scout"]');
+    scoutObserver=new IntersectionObserver(entries=>{
+      if(entries.some(item=>item.isIntersecting))moreScouts(more);
+    },{rootMargin:'200px'});
+    scoutObserver.observe(more);
+  }
   if(ctx.report?.motion){
-    drawPitch=bindPitch(app,ctx.report,playerName);
+    drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality,resizePitch);
     displayedCue=null;
     paintReplay();
   }
@@ -198,12 +249,20 @@ function friendly(error) {
 async function task(label,fn,focus) {
   if(ctx.busy)return;
   ctx.busy=true;
-  render();
+  app.setAttribute('aria-busy','true');
+  app.inert=true;
+  pauseReview();
+  const bar=document.createElement('div');
+  bar.className='save-progress';
+  bar.setAttribute('role','progressbar');
+  bar.setAttribute('aria-label',label);
+  app.append(bar);
   message(label+'…','loading');
   try{return await fn()}
   catch(error){message('Error: '+friendly(error),'error')}
   finally{
     ctx.busy=false;
+    app.inert=portrait.matches;
     render(focus);
   }
 }
@@ -272,7 +331,7 @@ function updateCareer(view) {
 
 const stamp=id=>'urba-playable-saved:'+id;
 async function listSlots(){
-  game??=await openCareer(db);
+  if(!game)await connect();
   const slots=await game.slots();
   ctx.slots=slots.map(s=>({...s,current:s.id===getPref(last),saved:Number(getPref(stamp(s.id)))||0}))
     .sort((a,b)=>b.saved-a.saved);
@@ -284,7 +343,7 @@ async function init(create,selected) {
     return;
   }
   await task(create?'Creando partida':'Cargando partida',async()=>{
-    game??=await openCareer(db);
+    if(!game)await connect();
     let view;
     try{view=await game.read(id)}
     catch(error){if(error.message!=='UNIVERSE_NOT_FOUND')throw error}
@@ -531,7 +590,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
-  if(!teamId)banner.hidden=true;
+  if(!teamId){if(!banner.hidden)banner.hidden=true;}
   else if(banner.hidden){
     const own=teamId===report.managedTeamId;
     banner.dataset.tone=own?'own':'rival';
@@ -601,7 +660,8 @@ function nextSegment(report,index){
 
 function startReplay(){
   const report=ctx.report;
-  if(!report||report.running)return;
+  if(!report||report.running||app.inert)return;
+  if(document.hidden){suspended=report;return}
   if(!report.motion){
     setReplaySegment(nextSegment(report,report.selected===report.endIndex?0:report.selected+1));
     render('[data-action="replay-toggle"]');
@@ -615,9 +675,15 @@ function startReplay(){
   report.running=true;
   replayButton();
   let last=performance.now();
+  const drawDue=ctx.quality==='battery'?batteryFrameGate(last):null;
   const tick=now=>{
     if(ctx.report!==report||ctx.busy||!report.running){stopReplay();return;}
-    const elapsed=document.hidden?0:Math.max(0,Math.min(.16,(now-last)/1000));
+    if(document.hidden){suspend();return}
+    if(drawDue&&!drawDue(now)){
+      replayFrame=requestAnimationFrame(tick);return;
+    }
+    const elapsed=Math.max(0,Math.min(.16,(now-last)/1000));
+    drawPitch?.observeFrame(now-last);
     last=now;
     if(report.meeting){
       const scene=report.meeting;
@@ -864,6 +930,11 @@ app.addEventListener('input',event=>{
 app.addEventListener('change',event=>{
   const input=event.target;
 
+  if(input.id==='graphics-quality'){
+    ctx.quality=input.value;
+    setPref('urba-graphics',ctx.quality);
+    return;
+  }
   if(input.id==='default-speed'){ctx.replaySpeed=Number(input.value);setPref('urba-speed',input.value)}
   if(input.id==='default-camera'){ctx.replayCamera=input.value;setPref('urba-camera',input.value)}
   if(input.id==='reduce-motion'){
@@ -940,6 +1011,7 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='more-scout'){moreScouts(button);return}
   if(action==='pane'){
     const {group,index}=button.dataset;
     ctx.panels[group]=Number(index);

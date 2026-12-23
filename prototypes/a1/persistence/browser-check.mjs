@@ -139,6 +139,79 @@ async function check(name,fn){await fn();console.log('PASS '+(++count)+': '+name
 try{
   await start();
   const a=await tab(),b=await tab();
+  await check('upgrade old replays, evict only the oldest key at capacity and isolate slots',async()=>{
+    const result=await a('('+async function(){
+      const name='urba-migrate';
+      const db=await new Promise((resolve,reject)=>{
+        const req=indexedDB.open(name+':replays',1);
+        req.onupgradeneeded=()=>req.result.createObjectStore('replays');
+        req.onsuccess=()=>resolve(req.result);
+        req.onerror=()=>reject(req.error);
+      });
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('replays','readwrite');
+        for(let n=0;n<12;n++){
+          const universeId=n===0?'other':'team',fixtureId=String(n);
+          tx.objectStore('replays').put({version:1,universeId,fixtureId,savedAt:n===8?1:100+n,segments:[[n]]},universeId+':'+fixtureId);
+        }
+        tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+      });
+      db.close();
+      const target=await api.openPersistence(name,manifest);
+      const previous=await target.getReplay('team','8');
+      const original=IDBObjectStore.prototype.openCursor;
+      let fullReads=0;
+      IDBObjectStore.prototype.openCursor=function(...args){
+        if(this.name==='replays')fullReads++;
+        return original.apply(this,args);
+      };
+      try{
+        const ok=await target.putReplay({universeId:'team',fixtureId:'12',segments:[[12]]});
+        const replaced=await target.putReplay({universeId:'team',fixtureId:'12',segments:[[120]]});
+        const removed=await target.getReplay('team','8'),next=await target.getReplay('team','12');
+        const kept=await target.getReplay('team','1');
+        await target.clearReplays('team');
+        const other=await target.getReplay('other','0');
+        const cleared=await target.getReplay('team','12');
+        return [previous.segments,ok,replaced,removed,next.segments,kept.segments,other.segments,cleared,fullReads];
+      }finally{IDBObjectStore.prototype.openCursor=original;target.close()}
+    }.toString()+')()');
+    assert.deepEqual(result,[[[8]],true,true,null,[[120]],[[1]],[[0]],null,0]);
+  });
+  await check('blocked replay upgrade recovers and a failed timestamp write rolls back the tape',async()=>{
+    const result=await a('('+async function(){
+      const name='urba-replay-recovery';
+      const req=indexedDB.open(name+':replays',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('replays');
+      const held=await new Promise((resolve,reject)=>{
+        req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+      });
+      const target=await api.openPersistence(name,manifest);
+      const tape={universeId:'slot',fixtureId:'one',segments:[[1]]};
+      const blocked=await target.putReplay(tape);
+      held.close();
+      // The upgrade must finish and release its late connection before retry.
+      await new Promise((resolve,reject)=>{
+        const ready=indexedDB.open(name+':replays',2);
+        ready.onsuccess=()=>{ready.result.close();resolve()};
+        ready.onerror=()=>reject(ready.error);
+      });
+      const first=await target.putReplay(tape);
+      const put=IDBObjectStore.prototype.put;
+      let failed;
+      try{
+        IDBObjectStore.prototype.put=function(...args){
+          if(this.name==='replayTimes')throw Error('INJECTED_INDEX_FAILURE');
+          return put.apply(this,args);
+        };
+        failed=await target.putReplay({...tape,segments:[[2]]});
+      }finally{IDBObjectStore.prototype.put=put}
+      const kept=await target.getReplay('slot','one');
+      target.close();
+      return [blocked,first,failed,kept?.segments];
+    }.toString()+')()');
+    assert.deepEqual(result,[false,true,false,[[1]]]);
+  });
   await check('two tabs same universe, one CAS winner',async()=>{
     const base=await a("store.create('u',initial)");const {outcomes}=await race(a,b,'a','b',"run('a')","run('b')",base);
     assert.deepEqual(outcomes.map(x=>x.kind).sort(),['COMMITTED','STALE_REVISION']);

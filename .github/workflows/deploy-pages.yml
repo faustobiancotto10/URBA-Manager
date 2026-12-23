@@ -36,8 +36,10 @@ jobs:
           revision="$(git rev-parse --short=12 HEAD)"
           cp -R prototypes/a1/playable/media _site/playable/
           cp prototypes/a1/playable/style.css "_site/playable/style.${revision}.css"
-          npx --yes esbuild@0.25.12 prototypes/a1/playable/app.mjs --bundle --platform=browser --format=iife --target=es2022 --outfile="_site/playable/app.${revision}.js"
-          sed -e "s|<script type=\"module\" src=\"./app.mjs\">|<script src=\"./app.${revision}.js\">|" \
+          npx --yes esbuild@0.25.12 prototypes/a1/playable/app.mjs prototypes/a1/playable/worker.mjs \
+            --bundle --minify --splitting --platform=browser --format=esm --target=es2022 \
+            --entry-names="[name].${revision}" --outdir=_site/playable
+          sed -e "s|<script type=\"module\" src=\"./app.mjs\">|<script type=\"module\" src=\"./app.${revision}.js\">|" \
               -e "s|./style.css|./style.${revision}.css|" \
               -e "s|</head>|<meta name=\"urba-build\" content=\"${revision}\"></head>|" \
               prototypes/a1/playable/index.html > _site/playable/index.html
@@ -58,6 +60,7 @@ jobs:
           HTML
           test -f _site/playable/index.html
           test -s "_site/playable/app.${revision}.js"
+          test -s "_site/playable/worker.${revision}.js"
           test ! -d _site/node_modules
       - name: Verify packaged site in Chromium
         run: |

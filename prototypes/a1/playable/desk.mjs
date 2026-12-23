@@ -330,9 +330,10 @@ function academyReview(ctx,results){
   const games=results.filter(r=>r.actions);
   if(!games.length)return '';
   const game=games.find(r=>r.round===ctx.reviewRound)??games.at(-1);
-  let us=0,them=0;
+  let us=0,them=0,firstUs=0,firstThem=0;
   const log=game.actions.map(a=>{
     if(a.own)us+=a.points;else them+=a.points;
+    if(a.minute<=35){firstUs=us;firstThem=them}
     const sideId=a.own?ctx.club:game.opponent;
     const scorer=a.scorer?playerName(a.scorer):teamName(ctx,a.own?ctx.club:game.opponent);
     const event=a.points===3?'Penal':a.points===7?'Try convertido':'Try';
@@ -345,6 +346,7 @@ function academyReview(ctx,results){
       <select id="review-round" aria-label="Partido de M19 A">${[...games].reverse().map(r=>
         `<option value="${r.round}" ${r===game?'selected':''}>F${r.round} · ${esc(teamName(ctx,r.opponent))} · ${r.home?'Local':'Visita'}</option>`).join('')}</select>
       <div class="youth-score">${side(ctx.club)}<strong id="youth-score">${game.score} – ${game.against}</strong>${side(game.opponent)}</div>
+      <div class="youth-halves"><span>1T · ${firstUs} – ${firstThem}</span><span>2T · ${us-firstUs} – ${them-firstThem}</span></div>
       <div class="youth-time"><output id="review-clock">70′</output><input id="review-minute" aria-label="Minuto" type="range" min="0" max="70" value="70">
         ${btn(ctx,'Repetir','review-play','','primary')}</div>
     </div>
@@ -407,7 +409,9 @@ function academyPage(ctx) {
     <p class="muted">Juveniles ficticios. ${managed?'Para subir a Primera se necesitan 18 años y dos partidos en M19 A.':''}</p>`;
   const schedule=`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Día</th><th>Rival</th><th>Sede</th><th>Local – Visita</th></tr></thead><tbody>${ownSchedule}</tbody></table></div>`;
   const upcomingTitle=upcoming?'Próximo · F'+upcoming.round+' · '+date(upcoming.localDate):'Calendario completo';
-  const headline=next?nextMatch:(upcoming?`<p>vs. ${esc(teamName(ctx,opp(upcoming,ctx.club)))}</p>`:'')+nextMatch;
+  const week=squads.A.fixtures.find(f=>mine(f,ctx.club)&&f.homeScore===undefined);
+  const bye=week&&week.round<=(upcoming?.round??Infinity)&&!fixtures.some(f=>mine(f,ctx.club)&&f.round===week.round);
+  const headline=next?nextMatch:(bye?`<p>Fecha ${week.round} libre · ${esc(teamName(ctx,opp(week,ctx.club)))} no presenta ${letter}.</p>`:'')+(upcoming?`<p>vs. ${esc(teamName(ctx,opp(upcoming,ctx.club)))}</p>`:'')+nextMatch;
   const summary=`<div class="two-up youth-summary"><div>${section('Tabla · '+groupName,leagueTable+'<small>4 por triunfo · 2 por empate'+(ctx.view.mode==='TOP14'?' · 1 por derrota hasta 7 puntos':'')+'</small>')}</div>
     <div>${section(upcomingTitle,headline+detail+history)}</div></div>`;
   return `<div class="academy-board"><div class="division-select">${tabs}${nav(ctx,'Primera','Competencias')}</div>

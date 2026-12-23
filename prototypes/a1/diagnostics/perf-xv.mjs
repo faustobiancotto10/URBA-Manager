@@ -11,7 +11,7 @@ for(let i=start;i<count;i+=step){
   const input=scenario(Math.floor(i/4)%6,style,13);
   input.seed=(704+Math.floor(i/4)).toString(16).padStart(32,'0');
   const cpu=process.cpuUsage(), begin=performance.now();
-  const {segments,...result}=await simulateMatch(input,{capture:i<4,continuous:true});
+  const {segments,...result}=await simulateMatch(input,{capture:i<4||process.env.ALL_TAPES==='1',continuous:true});
   const ms=Math.round(performance.now()-begin), usage=process.cpuUsage(cpu);
   assert.equal(result.status,'COMPLETED');
   assert.equal(result.events.at(-1).type,'MATCH_END');

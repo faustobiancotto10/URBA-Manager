@@ -130,6 +130,25 @@ export function editor(ctx,squad,name,scout){
    </div>${c?'<button data-action="coach-clear">Desactivar y borrar planes</button>':''}
   </div>`;
 }
+export function sideline(ctx,r,seen){
+  const id=Number(ctx.club===r.f.awayTeamId),order=r.payload?.changes?.at(-1);
+  const latest=r.phases?.findLast(p=>p.side===id&&p.at<=seen);
+  if(!latest)return 'Esperando la primera posesión.';
+  const active=letters[latest.index]+' · '+latest.reason;
+  const pending=order&&(latest.period<order[0]||latest.period===order[0]&&latest.tick<order[1]);
+  if(pending)return active+' · Orden pendiente.';
+  if(order?.[4]){
+    const phase=r.phases.findLast(p=>p.side===id&&p.request===order[4]&&p.at<=seen&&
+      (p.period>order[0]||p.period===order[0]&&p.tick>=order[1]));
+    return active+' · '+(phase?.response??'En espera')+(phase?.end<=seen&&phase.abort?' · '+phase.abort:'');
+  }
+  const recent=r.frames.slice(Math.max(0,seen-55),seen+1).map(f=>f.events[0]);
+  const slow=recent.filter(e=>e.teamId===ctx.club&&e.type==='TURNOVER').length;
+  const kicks=recent.filter(e=>e.teamId!==ctx.club&&e.type==='BOX_KICK').length;
+  if(kicks>=2)return active+' · '+kicks+' cajones rivales recientes. Revisá el fondo.';
+  if(slow>=2)return active+' · '+slow+' recuperaciones recientes. Revisá el apoyo.';
+  return active+(latest.adaptation?' · Rival ajustó '+latest.adaptation.toLowerCase():'');
+}
 export function liveOrders(ctx,r){
   if(!ctx.view.coach||!r.live||r.review||r.selected===r.endIndex)return '';
   const b=ctx.view.coach.book;
@@ -139,13 +158,12 @@ export function liveOrders(ctx,r){
     `<details><summary>${title}</summary>${Object.entries(items).map(([k,[label,...opts]])=>field(k,label,opts,p[k])).join('')}</details>`).join('');
   const jobs=p.jobs.map(([role],i)=>field('role'+i,'N.º '+(i+1),roleNames(i),role)).join('');
   const requests=(b.library?.moves??[]).filter(m=>m.plans[index]&&!m.archived);
-  const response=last?.[4]?r.phases.findLast(p=>p.request===last[4]&&p.at<=r.seen&&p.period===last[0]&&p.tick>=last[1])?.response:null;
   return `<p>Orden para la próxima fase. Tiene prioridad sobre las reglas situacionales.</p>
     <div class="xv-live">${b.plans.map((p,i)=>`<button data-action="live-plan" data-plan="${i}">${letters[i]} · ${styles[p.style]}</button>`).join('')}</div>
     <small>${last&&last[3]!==null?'Última orden · '+letters[r.payload.changes.at(-1)[2]]:'Plan base '+letters[b.active]+' · lectura situacional'}</small>
     ${last&&last[3]!==null?`<button data-action="cancel-order">Volver a reglas automáticas</button>`:''}
     ${requests.map(m=>`<button data-action="live-call" data-plan="${index}" data-move="${m.id}">Pedir · ${m.name}</button>`).join('')}
-    ${last?.[4]?`<p>${response??'En espera de la próxima fase'}</p>`:''}
+    <p id="sideline">${sideline(ctx,r,r.seen??-1)}</p>
     <details class="xv-direct"><summary>Ajustar ${letters[index]} para este partido</summary>${fields}
       <details><summary>Roles del XV</summary>${jobs}</details>
       <button data-action="live-adjust" data-plan="${index}">Aplicar ajustes</button>
@@ -254,14 +272,23 @@ export function analysis(r,archive){
      const seq=moves.filter(p=>p.move===id),steps=seq.flatMap(p=>p.steps);
      const sent=steps.filter(a=>a.sent!=null).length;
      const started=seq.filter(p=>p.started!=null);
-     return `<details><summary>${seq[0].name} · v${seq[0].version} · ${seq.filter(p=>p.finished).length}/${started.length} completas</summary>
+     const controls=[['period','Tiempo','1T','2T'],['plan','Plan','A','B','C'],['zone','Zona','22 propios','Propio','Medio','22 rival'],['shirt','Dorsal',9,10,11,12,13,14,15]];
+     const filter=controls.map(([k,label,...opts])=>`<select aria-label="${label}" data-filter-drill="${k}"><option value="">${label}</option>${opts.map((v,j)=>`<option value="${k==='shirt'?v:j}">${v}</option>`).join('')}</select>`).join('');
+     return `<details class="drill-list"><summary>${seq[0].name} · v${seq[0].version} · ${seq.filter(p=>p.finished).length}/${started.length} completas</summary>
        <p>${seq.length} llamadas · ${started.length} inicios · ${steps.filter(s=>s.branch).length} variantes. Pases previstos ${steps.filter(a=>a.kind<4).length}, enviados ${sent}, recibidos ${steps.filter(a=>a.received!=null).length}.</p>
+       <div class="xv-grid">${filter}</div><small data-sample>${seq.length} secuencias</small>
        ${seq.map(p=>{
          const end=p.end??p.at;
          const plays=frames.slice(p.at,end).map(f=>f.events[0].type);
          const metres=Math.round(((frames[end-1]?.x??p.startX)-p.startX)*(side===p.period-1?1:-1)/100);
          const label=clock(p)+' · '+(p.abort||'Completa')+' · '+metres+' m'+(plays.includes('LINE_BREAK')?' · quiebre':'')+(plays.includes('TURNOVER')?' · pérdida':'')+(p.steps.some(s=>s.branch)?' · variante':'');
-         return archive&&p.started!=null?`<button data-action="drill-clip" data-phase="${phases.indexOf(p)}">${label}</button>`:`<p>${label}</p>`;
+         const x=side===p.period-1?p.startX:10000-p.startX;
+         const zone=x<=2200?0:x<4300?1:x>=7800?3:2;
+         const filterKeys=`data-period="${p.period-1}" data-plan="${p.index}" data-zone="${zone}" data-shirt="${p.steps.flatMap(a=>[a.actor,a.to]).join(' ')}"`;
+         const eps=plays.includes('RUCK')?' · continuidad':'';
+         const chain=p.steps.map(a=>a.actor+(a.kind<4?'→'+a.to+(a.received!=null?' ✓':a.sent!=null?' ×':' ?'):['Amague','Conserva','Pie'][a.kind-4])).join(' · ');
+         const text=label+eps+' '+chain;
+         return `<div ${filterKeys}>${archive&&p.started!=null?`<button data-action="drill-clip" data-phase="${phases.indexOf(p)}">${text}</button>`:`<p>${text}</p>`}</div>`;
        }).join('')}</details>`;
    }).join('');
    return `<div class="xv-analysis"><h3>${label} · acarreos →</h3>${map(cells)}

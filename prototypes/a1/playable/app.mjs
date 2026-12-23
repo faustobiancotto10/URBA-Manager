@@ -1,5 +1,5 @@
 import {openBoard} from './board.mjs';
-import {adjust,resetCoach} from './coaching.mjs';
+import {adjust,resetCoach,sideline} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
 import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
@@ -109,7 +109,7 @@ async function enterFullscreen(){
   try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
 }
 function orient(){
-  app.inert=ctx.busy;
+  app.inert=ctx.busy||!!document.querySelector('.back-board');
   resizePitch();
 }
 window.addEventListener('resize',orient);
@@ -142,7 +142,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')screenMode(false);
 });
 for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(type,()=>{if(cinema)reveal()});
-// Reconcile the gate on return from another tab or the back-forward cache.
+// Preserve the match position across app switching and back-forward cache.
 let suspended;
 function suspend(){
   if(ctx.report?.running){
@@ -185,6 +185,7 @@ function showMinute(minute){
   }
   app.querySelector('.youth-log p').hidden=!!last;
   app.querySelector('#youth-score').textContent=last?.dataset.score??'0 – 0';
+  app.querySelector('.youth-halves').hidden=minute!==70;
   app.querySelector('#review-clock').textContent=minute+'′';
   if(minute===70)pauseReview();
   app.querySelector('[data-action=review-play]').textContent=reviewTimer?'Pausa':minute===70?'Repetir':'Seguir';
@@ -262,7 +263,7 @@ async function task(label,fn,focus) {
   catch(error){message('Error: '+friendly(error),'error')}
   finally{
     ctx.busy=false;
-    app.inert=ctx.busy;
+    app.inert=ctx.busy||!!document.querySelector('.back-board');
     render(focus);
   }
 }
@@ -628,6 +629,13 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   displayedCue=sample.index;
   const boardIndex=instant?.resume.seen??sample.index;
   const possession=report.frames[boardIndex]?.teamId;
+  if(report.live&&report.sidePanel==='plan'&&!instant){
+    const status=app.querySelector('#sideline');
+    if(status){
+      const text=sideline(ctx,report,boardIndex);
+      if(status.textContent!==text)status.textContent=text;
+    }
+  }
   for(const side of app.querySelectorAll('[data-side]')){
     side.classList.toggle('on-ball',side.dataset.side===possession);
     side.setAttribute('aria-label',side.title+(side.dataset.side===possession?' en posesión':''));
@@ -992,6 +1000,17 @@ function refreshEditor(id){
 }
 app.addEventListener('change',event=>{
   const input=event.target;
+  if(input.dataset.filterDrill){
+    const panel=input.closest('.drill-list');
+    const filters=Array.from(panel.querySelectorAll('[data-filter-drill]'));
+    let count=0;
+    for(const item of panel.querySelectorAll('[data-shirt]')){
+      item.hidden=filters.some(f=>f.value&&!item.dataset[f.dataset.filterDrill].split(' ').includes(f.value));
+      if(!item.hidden)count++;
+    }
+    panel.querySelector('[data-sample]').textContent=count+' secuencias'+(count<5?' · muestra chica':'');
+    return;
+  }
 
   if(input.dataset.coach){
     adjust(ctx,input.dataset.coach,Number(input.value));

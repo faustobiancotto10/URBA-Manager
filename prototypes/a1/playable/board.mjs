@@ -74,6 +74,7 @@ export function openBoard(ctx,save,simulate,playerName){
   }
   function choose(next){
     if(dirty&&!confirm('¿Dejar el borrador actual sin guardar?'))return;
+    try{localStorage.removeItem(key)}catch{}
     stop();trial=null;time=0;raw=null;undo=[];redo=[];dirty=false;notice='';
     m=copy(next);node=act=tool=0;tab=0;draw();
   }
@@ -204,7 +205,14 @@ export function openBoard(ctx,save,simulate,playerName){
     }
   }
   function corrected(){
-    const points=simplify(raw,[.55,1.1,2.4][smooth]);
+    const filtered=raw.map((p,i)=>{
+      if(!smooth||!i||i===raw.length-1||p[5])return p;
+      const a=raw[i-1],b=raw[i+1];
+      const dot=(p[0]-a[0])*(b[0]-p[0])+(p[1]-a[1])*(b[1]-p[1]);
+      if(dot<=0)return p;
+      return [0,1].map(k=>Math.round((a[k]+2*p[k]+b[k])/4)).concat(p.slice(2));
+    });
+    const points=simplify(filtered,[.55,1.1,2.4][smooth]);
     return points.length>28?[...points.slice(0,27),points.at(-1)]:points;
   }
   function path(points,stroke,dash='',width=.32,arrow=false){
@@ -266,7 +274,11 @@ export function openBoard(ctx,save,simulate,playerName){
       if(['name','tag'].includes(k)&&(!/^[\p{L}\p{N} ._()·-]*$/u.test(el.value)||k==='name'&&!el.value.trim())){notice='Usá letras, números o guiones.';draw();return}
       change(()=>{
         const props=['x','y','v','job','w'],keys=['from','kind','target','at','window','condition','branch','trigger','weight'];
-        if(props.includes(k))selected()[node][props.indexOf(k)]=n;
+        if(props.includes(k)){
+          const index=props.indexOf(k);
+          if(node===0&&index>=2)for(const point of selected().slice(1))point[index]=n;
+          selected()[node][index]=n;
+        }
         else if(k.startsWith('time-'))m.actions[+k.slice(5)][3]=n;
         else if(keys.includes(k)){
           m.actions[act][keys.indexOf(k)]=k==='target'?n+9:k==='branch'&&n?n+8:n;link();
@@ -342,7 +354,7 @@ export function openBoard(ctx,save,simulate,playerName){
     if(id!=null&&tool!==1){sel=+id;node=0}
     if(j!=null)node=+j;
     time=0;
-    if(tool===1)raw=[copy(selected()[0])];
+    if(tool===1)raw=copy(selected().slice(0,1+Math.max(0,selected().findLastIndex(p=>p[5]))));
     if(tool===1||tool===0&&id!=null||tool===2&&j!=null)gesture={before:copy(m),index:tool===0?0:node};
     paint();
   };
@@ -369,7 +381,7 @@ export function openBoard(ctx,save,simulate,playerName){
     if(!pointers.size)anchor=null;
     if(gesture){
       if(e.type==='pointercancel'){m=gesture.before;raw=null}
-      else if(tool!==1&&JSON.stringify(m)!==JSON.stringify(gesture.before)){undo.push(gesture.before);redo=[];draft()}
+      else if(tool!==1&&JSON.stringify(m)!==JSON.stringify(gesture.before)){undo.push(gesture.before);if(undo.length>60)undo.shift();redo=[];draft()}
       else if(raw?.length===1)raw=null;
       gesture=null;
     }

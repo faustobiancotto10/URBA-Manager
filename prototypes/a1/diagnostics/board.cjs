@@ -37,6 +37,13 @@ async function run(){
     {
       await click('[data-tab="Táctica"]');
       await click('[data-group=lineup][data-index="3"]');
+      await page.selectOption('#xv-chapter','4');
+      await action('line-add');
+      await page.selectOption('#xv-call-0-0','2');
+      await page.selectOption('#xv-call-0-1','1');
+      await page.selectOption('#xv-call-0-6','1');
+      await page.selectOption('#xv-call-0-7','2');
+      await page.selectOption('#xv-restart','1');
       await page.selectOption('#xv-chapter','5');
       await action('board');
       const press=id=>page.click('[data-do="'+id+'"]',{timeout:3500});
@@ -46,7 +53,9 @@ async function run(){
       const box=await page.locator('.bfield svg').boundingBox();
       await page.mouse.move(box.x+box.width*.61,box.y+box.height*.57);
       await page.mouse.down();await page.mouse.move(box.x+box.width*.68,box.y+box.height*.36,{steps:15});await page.mouse.up();
-      await press('accept');await press('undo');await press('redo');
+      await page.setViewportSize({width:393,height:852});
+      await page.locator('[data-do=accept]').tap();
+      await page.setViewportSize({width:852,height:393});await press('undo');await press('redo');
       await press('tool3');await press('shirt1');await press('shirt4');
       await press('tab1');await press('mode');
       await page.selectOption('[data-k=condition]','2');await page.selectOption('[data-k=branch]','4');
@@ -163,6 +172,9 @@ async function run(){
     {
       assert.equal(await page.locator('.xv-heat').count(),2);
       assert.ok((await page.locator('.xv-analysis').last().textContent()).includes('Banco'));
+      await page.selectOption('[data-filter-drill=period]','1',{force:true});
+      assert.equal(await page.locator('.drill-list [data-period="0"]:not([hidden])').count(),0);
+      await page.selectOption('[data-filter-drill=period]','',{force:true});
       await action('drill-clip');
       assert.equal((await page.evaluate(()=>board())).mode,'review');
       await action('review-back');

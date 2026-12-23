@@ -2525,8 +2525,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(Math.abs(gap)<rivalGap)y+=(gap===0?Math.sign(p.slot-q.slot)||1:Math.sign(gap))*(rivalGap-Math.abs(gap))*(v11?.42:.35);
       }
     }
-    y=clamp(y,.35,69.65);
-    return y===target.target.y?target:{...target,target:point(target.target.x,y)};
+    // A target may reference another moving athlete. Snapshot both axes before movement.
+    return {...target,target:point(target.target.x,clamp(y,.35,69.65))};
   }
   function record(){
     if(!capture)return;

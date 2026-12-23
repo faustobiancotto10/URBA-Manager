@@ -1,4 +1,6 @@
 # Estado actual — 2026-12-22
+2026-12-22 · Optimización en corcho/performance-mobile. Base del PR 39 y Pages verificada f23d54368665. Diagnósticos en prototypes/a1/diagnostics/perf-*. Ver PERFORMANCE.md antes de integrar.
+
 Continuación de PR #39 desde 658b52eb36ab en corcho/horizontal-m19-cierre. Antes de integrar, Pages servía bb13174be42a. La prueba de giro fallida en Actions 51151987478 ya pasó localmente con la pestaña activa. Recorrido en Chromium, 15 secciones y 7 tamaños, y tres carreras completas con fecha 1 de 2028. En Juveniles → M19 → A → Partido se pueden consultar todas las actas detalladas de la temporada y reproducir los tantos. Verificar la CI del último commit y la etiqueta urba-build del merge en Pages.
 
 Interfaz horizontal y calendario M19 A en `corcho/horizontal-m19`, sobre bb13174be42a de la rama jugable. [Capturas, compatibilidad, pruebas y continuidad](docs/HORIZONTAL-M19.md).

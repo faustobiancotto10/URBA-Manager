@@ -22,3 +22,7 @@ match/strategy.mjs y strategy.test.mjs definen tres planes, selección situacion
 ## Avance 2 · Simulación
 
 Se conectaron las órdenes al XV consolidado, incluidas las formas de ataque, persecución, lecturas por fase, alternativas de pizarra y registro de entregas. Ejecutar node diagnostics/strategy.mjs 0 1 100 desde prototypes/a1. Primer par completado antes del ajuste de persecución. Falta comprobar la serie completa e integrar la carrera y la pantalla.
+
+## Avance 3 · Diario y reproducción
+
+COACH guarda tres planes o los desactiva. TRAIN admite un foco táctico por sesión y calcula los minutos efectivos. PLAY conserva las órdenes por período y tick, el plan rival y las decisiones. El test de carrera con San Cirano verificó el diario al borrar el libro después del partido. En la primera comparación sin libro coincidieron los 100 registros y las cuatro cintas de perf-xv. La serie avanzada detectó dos fallos. Se restringió el box kick al 9 y se consume el derecho de lanzamiento al validar el envío de lineout, incluso si el saltador pierde la recepción (caso 14). Corregido el origen del tap. Repetir las dos series en el cierre. Siguiente paso, interfaz y prueba del banco en navegador.

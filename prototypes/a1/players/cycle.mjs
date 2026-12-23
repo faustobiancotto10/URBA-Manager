@@ -1,3 +1,4 @@
+import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
 import {CONSOLIDATED,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
@@ -307,6 +308,11 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }
+ if(s.coach&&manager?.phaseModel===CONSOLIDATED){
+  m.coaching=[m.pins.homeTeamId,m.pins.awayTeamId].map(id=>id===manager.teamId?
+   {...s.coach,changes:manager.changes??[]}:
+   opposition(m.tactics[id],Object.values(n.players).filter(p=>p.teamId===id),f.round));
+ }
  const v=validateSportSelection(m.input,m.pins);
  if(v.nominalShortfalls.length)return freeze({status:'BLOCKED',fixtureId,reason:'MINUTES_SHORTFALL',blocked:v.nominalShortfalls});
  return freeze({status:'READY',match:m,day:n.day});
@@ -348,6 +354,6 @@ export async function applyPlayerMatch(s,edition,match,result,manager){
   for(const k of DOMAINS){p.fatigue[k]=unit(p.fatigue[k]+.40*load[k]);p.fitness[k]=unit(p.fitness[k]+.004*load[k])}
   p.matchMs+=x.ms;
  }
- n.confirmed[fixtureId]={resultRevision:match.resultRevision,logHash:result.logHash,inputHash:result.inputHash,day:prepared.day,pinned:pinned(match),exposure:exp};
+ n.confirmed[fixtureId]={...(match.coaching?{coaching:match.coaching,phases:result.phases}:{}),resultRevision:match.resultRevision,logHash:result.logHash,inputHash:result.inputHash,day:prepared.day,pinned:pinned(match),exposure:exp};
  return complete(n,key,digest,{fixtureId,resultRevision:match.resultRevision,logHash:result.logHash,totalMs:Object.values(ms).reduce((a,b)=>a+b,0)});
 }

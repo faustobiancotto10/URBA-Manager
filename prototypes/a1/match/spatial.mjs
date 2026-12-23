@@ -538,7 +538,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(kind==='GOAL_DROP'||kind==='DROP_22'){
       if(distance(taker,where)>.08)return;
       emit('RESTART',side,{kind,teamId:teams[side],carrierId:taker.id},[taker],where,side);
-      lastTouch=side;open(taker,{newPossession:true,...(coaching&&restart?.tap?{source:'QUICK_TAP'}:{})});allowed5022=false;
+      lastTouch=side;open(taker,{newPossession:true});allowed5022=false;
       launchKick(taker,'RESTART',pitch(into(side,(kind==='DROP_22'?46:24)+taker.skill.kicking*.8),18+rand()*34));
     }else if(kind==='KICKOFF'||kind==='SCORE_RESTART'){
       emit('RESTART',side,{kind,teamId:teams[side],carrierId:taker.id},[taker],where,side);
@@ -551,7 +551,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       launchKick(taker,'RESTART',pitch(where.x+dir(side)*(15+rand()*10),14+rand()*42));
     }else{
       emit('RESTART',side,{kind,teamId:teams[side],carrierId:taker.id},[taker],where,side);
-      lastTouch=1-side;open(taker,{newPossession:true});
+      lastTouch=1-side;open(taker,{newPossession:true,...(coaching&&restart.tap&&!restart.claimant?{source:'QUICK_TAP'}:{})});
     }
   }
 
@@ -769,7 +769,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function kickPlan(p,kind,gap){
     const sign=dir(p.side),field=progress(p.x,sign);
     const wish=orders[p.side]?.foot;
-    if(wish===1&&p.slot===9||wish===4&&field<70)kind='BOX';
+    if(p.slot===9&&(wish===1||wish===4&&field<70))kind='BOX';
     if(wish===2)kind='TERRITORY';
     const tactical22=wish===8&&allowed5022&&field>=30&&field<50&&p.skill.kicking>=10&&gap>3|| (waves?kind!=='BOX'&&allowed5022&&cornerRead(p,sign,defenders,gap,tacticsOf(p.side),tick):field>=33&&field<50&&allowed5022&&p.skill.kicking>=10);
     const exitValue=v12?clamp((canClear?.67:.18)+.16*(gap<4)+tacticsOf(p.side).kickBias*.15-

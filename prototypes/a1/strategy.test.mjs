@@ -32,3 +32,37 @@ test('changing a role reduces only its practice, routes need the relevant restar
  const t={...preset(),origin:1,trigger:2};
  assert.ok(routeCall(t,'SCRUM',82,2));assert.ok(!routeCall(t,'LINEOUT',82,2));assert.ok(!routeCall(t,'SCRUM',40,2));
 });
+
+import {createCareerInitial,createVerifier,transition,MANIFEST} from './career/career.mjs';
+import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
+import {TOP14_SQUADS} from './competition/top14-squads.mjs';
+import {seasonDays} from './competition/catalog.mjs';
+import {CONSOLIDATED} from './match/spatial-laws.mjs';
+test('Top 14 saves, trains and replays the actual instructions independently of later edits',async()=>{
+ const universeId='coaching-xv',managedTeamId='urba-san-cirano-first';
+ const options={edition:{universeId,mode:TOP14_SQUADS},managedTeamId,seed:'00112233445566778899aabbccddeeff',constraints:[]};
+ let save=await initialEnvelope(MANIFEST,universeId,await createCareerInitial(options));
+ const e=save.state.edition;
+ async function step(type,payload,accepted=true){
+   const request=await prepareCommand({type,payload,universeId,expectedRevision:save.revision,commandId:'cmd-'+save.revision});
+   const decision=await transition(save,request.command);
+   assert.equal(decision.accepted,accepted,decision.reasonCodes?.join(','));
+   if(accepted)save=(await prepareNext(save,request,decision,MANIFEST)).envelope;
+ }
+ const b=book();b.plans[0].origin=4;
+ await step('COACH',{book:b});
+ await step('TRAIN',{day:seasonDays(e)[0]-4,plan:{focus:'SKILLS',minutes:55},study:5});
+ assert.ok(save.state.cycle.coach.practice[0][5]>0);
+ const f=e.fixtures.find(x=>x.round===1&&[x.homeTeamId,x.awayTeamId].includes(managedTeamId));
+ const ids=e.clubs.find(c=>c.teamId===managedTeamId).players.map(p=>p.playerId);
+ const play={fixtureId:f.fixtureId,tactic:'balanced',penalty:'AUTO',phaseModel:CONSOLIDATED,
+  selection:{starters:ids.slice(0,15),bench:ids.slice(15),launcher:10},changes:[[2,0,2]]};
+ await step('PLAY',{...play,changes:[[1,9,1],[1,8,0]]},false);
+ await step('PLAY',play);
+ await step('COACH',{book:null});
+ const loaded=await createVerifier()(JSON.parse(JSON.stringify(save)));
+ const {phases}=loaded.envelope.state.cycle.confirmed[f.fixtureId];
+ const own=phases.filter(p=>p.side===Number(f.awayTeamId===managedTeamId));
+ assert.ok(own.some(p=>p.period===1&&p.route)&&own.some(p=>p.period===2&&p.reason==='Banco'));
+ assert.ok(own.every(p=>p.index===(p.period===1?0:2)));
+});

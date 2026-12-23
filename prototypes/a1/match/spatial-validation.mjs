@@ -126,6 +126,8 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
             x:Math.max(0,Math.min(100,p.released.x+p.weather.x*drift)),
             y:Math.max(0,Math.min(70,p.released.y+p.weather.y*drift))})<.01,'WIND_CATCH');
         }
+        // A validated throw consumes the feed even if the jumper spills it.
+        if(set)feed=null;
         pass=e;carrier=null;break;
       }
       case 'RECEPTION':{

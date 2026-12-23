@@ -1,5 +1,7 @@
 # Estado actual — 2026-12-22
 
+2026-12-23 · [PR #42](https://github.com/faustobiancotto10/URBA-Manager/pull/42) en validación. Ya están motor, carrera, editor, banco y análisis. Evidencia en docs/validacion/xv-*.jsonl. Consultar el último avance de docs/TACTICA-XV.md antes de continuar.
+
 2026-12-23 · Sistema táctico XV en corcho/sistema-tactico-xv. Retomar desde [estado y pruebas](docs/TACTICA-XV.md) y el último commit de esa rama.
 
 2026-12-23 · Cierre del PR #41 sobre bcd2a6030983. Se completaron las 27 vacantes con referencias de Primera. Hay 322 nombres distintos y nueve puestos provisionales, detallados en [Planteles](docs/TOP14-PLANTELES.md). Los cambios de puesto corresponden a la edición de carreras nuevas, previa a su primera publicación. Se conservan las ediciones guardadas de Pages.

@@ -1,4 +1,5 @@
-import {editor,lesson,liveOrders,opponentReport} from './coaching.mjs';
+import {modules} from '../match/strategy.mjs';
+import {editor,lesson,liveOrders,opponentReport,analysis} from './coaching.mjs';
 import {styleOf} from '../players/rugby-profile.mjs';
 import {urbaForm,urbaRating} from '../competition/urba-ratings.mjs';
 import {squads,squadPlayers} from '../competition/top14-squads.mjs';
@@ -423,7 +424,7 @@ function staffPage(ctx){
     ['Preparación física','Organiza la carga semanal y la recuperación del Plantel Superior.','Entrenamiento'],
     ['Coordinación juvenil','Organiza M15 a M19 y aplica el rumbo de cada camada.','Juveniles']
   ];
-  return section('Cuerpo técnico',`<p class="muted">Roles simulados. Las nóminas de staff de los clubes están pendientes de verificación.</p>`+
+  return section('Cuerpo técnico',`${ctx.view.coach?'<p>Especialidad de Primera · '+modules[ctx.view.coach.book.specialty]+'. Cambiala en Táctica → Sistema → Familiaridad.</p>':''}<p class="muted">Roles simulados. Las nóminas de staff de los clubes están pendientes de verificación.</p>`+
     roles.map(([name,detail,tab])=>`<div class="finance-row"><div><h3>${name}</h3><p>${detail}</p></div>${nav(ctx,'Abrir '+tab,tab)}</div>`).join(''));
 }
 
@@ -978,7 +979,7 @@ function reportView(ctx) {
     ${controls}</section>
     <div class="match-drawer">
       <div data-info="bench">${liveBenchPanel(ctx,report,finished)}</div>
-      <div data-info="stats">${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${replacements}</div>
+      <div data-info="stats">${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${finished?analysis(report,archive):""}${replacements}</div>
       <div data-info="plan">${plan}</div>
     </div></div>`;
 }

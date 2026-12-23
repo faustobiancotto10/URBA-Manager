@@ -155,8 +155,12 @@ async function transitionSnapshot(b,c,capture,modern=true){
         const {study}=c.payload,coach=structuredClone(s.coach),row=coach.practice[coach.book.active];
         const squad=Object.values(next.players).filter(p=>p.teamId===teamId);
         const attendance=squad.reduce((sum,p)=>sum+p.trainingMinutes-s.players[p.playerId].trainingMinutes,0);
-        const continuity=squad.filter(p=>p.matchMs>0).length/squad.length;
-        row[study]=Math.min(100,row[study]+Math.round(attendance/squad.length*(.18+.045*continuity)));
+        const recent=Object.values(s.confirmed).sort((a,b)=>b.day-a.day).slice(0,2)
+          .map(m=>m.pinned.input.teams.find(t=>t.teamId===teamId)?.starters??[]);
+        const continuity=recent.length<2?0:recent[0].filter(({playerId:id})=>
+          recent[1].some(p=>p.playerId===id)&&next.players[id].trainingMinutes>s.players[id].trainingMinutes).length/15;
+        const rate=.18+.045*continuity+(study===coach.book.specialty?.035:0);
+        row[study]=Math.min(100,row[study]+Math.round(attendance/squad.length*rate));
         next={...next,coach};
       }
     }else if(c.type==='RIVALS'&&exact(c.payload,['round'])){
@@ -318,7 +322,14 @@ async function model({envelope:b,totals}){
     if(!own(s.confirmed,ev.fixtureId))continue;
     const id=ev.payload.feedTeamId??ev.teamId;
     if(!id)continue;
-    const o=observations[id]??={passes:0,kicks:0,subs:0,rucks:0,ms:0,line:[0,0],scrum:[0,0]};
+    const o=observations[id]??={passes:0,kicks:0,subs:0,rucks:0,ms:0,tackles:0,carries:0,opponentHalf:0,wide:0,line:[0,0],scrum:[0,0]};
+    if(ev.type==='CARRY'){
+      const home=s.confirmed[ev.fixtureId].pinned.pins.homeTeamId;
+      o.carries++;
+      if((home===id)===(ev.period===1)?ev.fieldAfter.x>5000:ev.fieldAfter.x<5000)o.opponentHalf++;
+      if(Math.abs(ev.fieldAfter.y-5000)>3000)o.wide++;
+    }
+    if(ev.type==='TACKLE')o.tackles++;
     if(ev.type==="PASS")o.passes++;
     if(ev.type==="KICK"||ev.type==="BOX_KICK")o.kicks++;
     if(ev.type==="SUBSTITUTION")o.subs++;

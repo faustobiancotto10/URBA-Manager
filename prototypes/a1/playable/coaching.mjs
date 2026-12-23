@@ -11,7 +11,7 @@ export function resetCoach(ctx){
 export function adjust(ctx,key,n){
   const b=ctx.coachDraft,p=b.plans[ctx.edit];
   if(['edit','job','chapter','study'].includes(key))ctx[key]=n;
-  else if(key==='active')b.active=n;
+  else if(key==='active'||key==='specialty')b[key]=n;
   else if(key==='style'){
     if(n===7)p.style=7;
     else b.plans[ctx.edit]=preset(n);
@@ -44,7 +44,7 @@ function jobs(ctx,p,squad,name){
   const i=ctx.job,j=p.jobs[i],opts=roleNames(i),skill=roleSkill(opts[j[0]]);
   const xv=Array.from({length:15},(_,k)=>squad.find(q=>q.playerId===ctx.lineup?.starters[k])??squad.find(q=>q.position===k+1));
   return pick('job','Camiseta',xv.map((q,k)=>(k+1)+' · '+(q?name(q.playerId):'Vacante')),i)+pick('job0','Rol',opts,j[0])+
-   `<small class="xv-full">${skillName[skill]} del titular · ${xv[i]?.attributes[skill]??'–'}/20. El reemplazo hereda el rol del puesto.</small>`+
+   `<small class="xv-full">Familiaridad de roles · ${trained(ctx.view.coach,ctx.coachDraft)[ctx.edit][2]}%. ${skillName[skill]} del titular · ${xv[i]?.attributes[skill]??'–'}/20. El reemplazo hereda el rol del puesto.</small>`+
    personal.map((label,k)=>pick('job'+(k+1),label,['Menos','Normal','Más'],j[k+1])).join('');
 }
 export function editor(ctx,squad,name,scout){
@@ -56,7 +56,7 @@ export function editor(ctx,squad,name,scout){
     contexts.map((label,j)=>pick('rule'+j,label,['Base',...letters],b.rules[j])).join('');
   else if(tab==='Familiaridad'){
     const r=trained(c,b)[i];
-    body=modules.map((m,j)=>`<label>${m} · ${r[j]}%<progress max="100" value="${r[j]}"></progress></label>`).join('')+
+    body=`<div class="xv-full">${pick('specialty','Especialidad del cuerpo técnico',modules,b.specialty)}<small>El staff acelera el aprendizaje en esta área. La continuidad del XV también ayuda si los titulares asisten.</small></div>`+modules.map((m,j)=>`<label>${m} · ${r[j]}%<progress max="100" value="${r[j]}"></progress></label>`).join('')+
       '<small class="xv-full">Cada sesión trabaja un módulo del plan base. Cambiar instrucciones reduce la coordinación del módulo editado.</small>';
   }else if(tab==='Rival')body=`<div class="xv-full">${scout}</div>`;
   else {
@@ -106,5 +106,101 @@ export function opponentReport(ctx,f){
 }
 function observed(o){
  const rate=([won,total])=>total?won+'/'+total:'—';
- return `${o.passes} pases · ${o.kicks} patadas · ${o.subs} cambios. Scrum propio ${rate(o.scrum)} · line propio ${rate(o.line)}. Ruck medio ${o.rucks?(o.ms/o.rucks/1000).toFixed(2)+' s':'sin registro'}.`;
+ return `${o.passes} pases · ${o.kicks} patadas · ${o.subs} cambios · ${o.tackles} tackles. Acarreos en campo rival ${ratio(o.opponentHalf,o.carries)} y por las bandas ${ratio(o.wide,o.carries)}. Scrum propio ${rate(o.scrum)} · line propio ${rate(o.line)}. Ruck medio ${o.rucks?(o.ms/o.rucks/1000).toFixed(2)+' s':'sin registro'}.`;
+}
+
+const origins={RUCK:'Ruck',SCRUM:'Scrum',LINEOUT:'Lineout',QUICK_TAP:'Penal rápido',TURNOVER:'Recuperación',
+ HIGH_BALL:'Patada recibida',RESTART:'Reinicio',MAUL:'Maul',INTERCEPTION:'Intercepción',QUICK_THROW:'Line rápido'};
+const clock=p=>Math.floor((p.period-1)*40+p.clock/60000)+"′";
+const ratio=(n,d)=>d?Math.round(n*100/d)+'%':'—';
+const cell=(x,y)=>Math.min(4,Math.floor(x/2000))+5*Math.min(2,Math.floor(y/3334));
+function map(cells){
+ const top=Math.max(...cells,1);
+ return `<svg class="xv-heat" viewBox="0 0 250 99" role="img" aria-label="Acarreos hacia la derecha por zona">${cells.map((n,i)=>
+  `<rect x="${50*(i%5)}" y="${33*Math.floor(i/5)}" width="49" height="32" fill="#25b890" opacity="${.14+n/top*.65}"/>
+   <text x="${50*(i%5)+25}" y="${33*Math.floor(i/5)+21}" text-anchor="middle" fill="white">${n}</text>`).join('')}</svg>`;
+}
+function positions(r,side){
+ const halves=[1,2].map(period=>{
+   const sums=Array.from({length:15},()=>[0,0,0]);
+   for(const clip of r.segments??[]){
+     if(clip.period!==period||!clip.samples)continue;
+     for(let i=0;i<clip.samples.length;i+=5){
+       const row=clip.samples[i];
+       for(let j=0;j<15;j++){
+         const k=7+(side*15+j)*3;
+         if(row[k+2]&8192)continue;
+         sums[j][0]+=row[k];sums[j][1]+=row[k+1];sums[j][2]++;
+       }
+     }
+   }
+   return sums;
+ });
+ const fmt=([x,y,n],p)=>!n?'—':(side===p?Math.round(x/n):100-Math.round(x/n))+' / '+Math.round(y/n);
+ if(!halves[0].some(r=>r[2]))return '';
+ return `<details><summary>Posición media por puesto</summary><small>Metros desde el ingoal propio y desde el lateral de referencia. Incluye detenciones y cambios.</small>
+   <table><thead><tr><th>N.º</th><th>1T</th><th>2T</th></tr></thead><tbody>
+   ${halves[0].map((a,j)=>`<tr><td>${j+1}</td><td>${fmt(a,0)}</td><td>${fmt(halves[1][j],1)}</td></tr>`).join('')}</tbody></table></details>`;
+}
+export function analysis(r,archive){
+ if(!r.coaching||!r.phases?.length)return '';
+ const {frames,phases}=r;
+ const labels=['Local','Visitante'];
+ const sides=labels.map((label,side)=>{
+   const id=side?r.f.awayTeamId:r.f.homeTeamId;
+   const cells=Array(15).fill(0),lines=[0,0,0],rucks=[[],[]],points=[];
+   let carries=0,territory=0,losses=0,penalties=0,ownLine=0,lineWins=0;
+   const own=phases.filter(p=>p.side===side);
+   const calls=own.filter(p=>p.route);
+   const plans=letters.map(()=>({att:0,breaks:0,def:0,conceded:0}));
+   let n=-1;
+   for(const [i,frame] of frames.entries()){
+     const e=frame.events[0];
+     while(n+1<phases.length&&phases[n+1].at<=i){
+       const p=phases[++n];
+       if(p.side===side)plans[p.index].att++;else plans[p.defence].def++;
+     }
+     const phase=phases[n];
+     if(e.type==='LINE_BREAK'&&phase&&phase.period===frame.period){
+       if(phase.side===side&&e.teamId===id)plans[phase.index].breaks++;
+       if(phase.side!==side&&e.teamId!==id)plans[phase.defence].conceded++;
+     }
+     if(e.type==='TURNOVER'&&frame.priorTeamId===id)losses++;
+     if(e.type==='LINEOUT'&&e.feed===id){
+       ownLine++;if(e.teamId===id)lineWins++;
+       const at=['FRONT','MIDDLE','BACK'].indexOf(e.line);if(at>=0)lines[at]++;
+     }
+     if(e.teamId!==id)continue;
+     if(e.type==='CARRY'){
+       const x=side===frame.period-1?frame.x:10000-frame.x;
+       cells[cell(x,frame.y)]++;carries++;if(x>5000)territory++;
+     }
+     if(e.type==='INFRINGEMENT')penalties++;
+     if(e.type==='RUCK'&&frame.recycleMs)rucks[frame.period-1].push([frame,frame.recycleMs]);
+     if(e.type==='SCORE'){
+       const p=phase?.side===side&&phase.period===frame.period?phase:null;
+       const desc=e.kind==='CONVERSION'?'Conversión':e.kind==='PENALTY_GOAL'?'Penal':e.kind==='DROP_GOAL'?'Drop':
+        p?letters[p.index]+' · '+(origins[p.source]??'Juego abierto'):'Pelota parada';
+       const clip=r.moments.findIndex(m=>m.index===i);
+       const text=clock({period:frame.period,clock:frame.clockMs})+' +'+e.points+' · '+desc;
+       points.push(archive&&clip>=0?`<button data-action="xv-clip" data-clip="${clip}">${text}</button>`:`<p>${text}</p>`);
+     }
+   }
+   const mean=a=>a.length?(a.reduce((s,[,v])=>s+v,0)/a.length/1000).toFixed(2)+' s':'—';
+   const brief=plans.map((p,i)=>!p.att&&!p.def?'':`<p>${letters[i]} · ${p.breaks} quiebres en ${p.att} fases a favor. ${p.conceded} en ${p.def} en contra.</p>`).join('');
+   const sent=calls.filter(p=>p.sent!=null).length,delivered=calls.filter(p=>p.delivered).length;
+   return `<div class="xv-analysis"><h3>${label} · acarreos →</h3>${map(cells)}
+    <p>${ratio(territory,carries)} terminaron en campo rival. ${losses} pérdidas por turnover · ${penalties} infracciones.</p>
+    <p>Line propio ${lineWins}/${ownLine} · adelante, medio y atrás ${lines.join(' / ')}.</p>
+    <details><summary>Ruck · 1T ${mean(rucks[0])} · 2T ${mean(rucks[1])}</summary>
+      ${rucks.map((rows,h)=>`<p>${h+1}T · segundos en orden de salida</p><small>${rows.map(([,ms])=>(ms/1000).toFixed(1)).join(' · ')}</small>`).join('')}
+    </details>
+    <details><summary>Rendimiento por plan</summary>${brief}
+      <p>Pizarra · ${calls.length} llamadas, ${sent} pases al receptor y ${delivered} recepciones (${ratio(delivered,calls)} de las llamadas). ${calls.filter(p=>p.abort).length} abortos registrados.</p>
+      <small>${own.filter((p,i)=>!i||p.index!==own[i-1].index||p.reason!==own[i-1].reason).map(p=>clock(p)+' '+letters[p.index]+' · '+p.reason).join(' / ')}</small>
+    </details>
+    ${positions(r,side)}
+    <details><summary>Puntos y última fase</summary>${points.join('')||'Sin puntos'}</details></div>`;
+ });
+ return `<section class="panel"><h2>Lectura táctica</h2>${sides.join('')}</section>`;
 }

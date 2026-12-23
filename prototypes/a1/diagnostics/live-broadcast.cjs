@@ -126,6 +126,14 @@ async function run(){
     assert.equal(archive.mode,'archive');
     assert.equal(archive.score,final.score);
     assert.equal(archive.seek,true);
+    if(process.argv.includes('--coach')){
+      assert.equal(await page.locator('.xv-heat').count(),2);
+      assert.ok((await page.locator('.xv-analysis').last().textContent()).includes('Banco'));
+      await action('xv-clip');
+      assert.equal((await page.evaluate(()=>board())).mode,'review');
+      await action('review-back');
+      assert.equal((await page.evaluate(()=>board())).score,final.score);
+    }
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({reviews,returns,final,archive}));
   }finally{

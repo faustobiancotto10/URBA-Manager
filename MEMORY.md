@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+2026-12-23 · Sistema táctico XV. Comparar determinismo dentro del mismo runtime (Node 22.16), con las mismas semillas. Los envíos al saltador consumen la introducción incluso si se le cae. Conservar la rama sin libro para los diarios anteriores y fijar las órdenes usadas en cada encuentro.
+
 2026-12-23 · El selector de Primera admite un suplente por puesto. Comprobar ocho coberturas distintas y primera línea 2/1/3 con squads.test.mjs. El dorsal del banco por sí solo no acredita un puesto. Consultar F19 a F26 en docs/TOP14-PLANTELES.md para los agregados del PR #41.
 
 2026-12-22 · Mantener `TOP14` y `TOP14_RATED` al reconstruir carreras viejas. `TOP14_SQUADS` usa el sufijo `-xNN` para separar el orden de la convocatoria del puesto, el ID viejo y el número que recibe quien entra desde el banco. La primera línea de reserva cubre 2, 1 y 3. La figura pertenece al jugador. No trasladarla a quien ocupa su lugar al promover juveniles. Para auditar la procedencia y los campos de cada plaza consultar [TOP14-PLANTELES](docs/TOP14-PLANTELES.md).

@@ -34,3 +34,20 @@ Táctica → Sistema → Activar planes. Cada plan tiene una jugada editable. El
 ## Avance 5 · Ajustes en juego
 
 Las órdenes admiten un cuarto valor opcional, el plan ajustado solo para el partido. El banco revisa que coincidan los eventos vistos. Se agregaron levantadores, salida de maul, patada a disputar de backs y distinción pase enviado / recibido. Seis pruebas de estrategia pasaron. El diagnóstico ampliado cambió amplitud en juego y plan en el entretiempo, confirmó 53–32 en el archivo y 13 repeticiones. Las series del avance 4 son intermedias. Recalcular con la versión final.
+
+## Avance 6 · Análisis y evidencia reproducible
+
+Al finalizar, Datos muestra mapas de acarreos, zonas de lineout, pérdidas, infracciones, velocidades de ruck por período, quiebres a favor y en contra, recepciones y abortos de jugadas y posición media de cada puesto. Desde el archivo se abre el clip de cada try disponible. Comprobados dos mapas, orden de banco y salto al clip con retorno al marcador en Chromium. El cuerpo técnico prioriza un área en Familiaridad. La continuidad se calcula por repetición de titulares en dos fechas con asistencia. El rival selecciona roles según sus jugadores. Revalidar en el candidato final.
+
+### Referencia de motor
+
+En prototypes/a1 con Node 22.16.0 y NODE_OPTIONS=--experimental-strip-types, ejecutar node diagnostics/perf-xv.mjs 0 1 100 sobre 79e6ac1 y sobre la rama de trabajo. Para los planes usar node diagnostics/strategy.mjs 0 1 100. Los tres argumentos son inicio, paso y límite. Se ejecutaron cuatro procesos con inicios 0 a 3 y paso 4. Ordenar por i. Guardados los resultados en docs/validacion/xv-{control,sin-planes,planes}.jsonl. Las duraciones se solaparon con otras tareas y no sirven para comparar rendimiento. Node 24.24 y 22.16 dieron resultados distintos incluso en el control. Mantener el mismo runtime.
+
+100/100 iguales sin activar planes en marcador, eventos, resumen, minutos y destacados (hash full) y 4/4 cintas. Planes, 50 pares con 6 cruces, misma semilla, mismo visitante, local expansivo o territorial. El visitante recibe B al descanso. El local usa cuatro estructuras y nueve preferencias de pie según el par. Resultado del motor de d09b936, sin depender del staff ni del selector de IA de carrera.
+
+| Local | Pases | KICK + BOX_KICK | Llamadas | Enviadas | Recibidas |
+|---|---:|---:|---:|---:|---:|
+| Expansivo | 13903 | 1809 | 9536 | 3520 | 3361 |
+| Territorial | 8795 | 2427 | 8614 | 2473 | 2380 |
+
+Más pases expansivos en 46/50 pares y más patadas territoriales en 49/50. Incluye reinicios registrados como KICK. Una llamada indica la intención al organizarse, antes de evaluar la presión. La muestra mide causalidad conjunta, sin validar frecuencia real de URBA ni cada control por separado.

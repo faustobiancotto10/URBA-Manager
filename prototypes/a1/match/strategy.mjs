@@ -65,7 +65,7 @@ export function preset(style=0){
   return {...base,style,mentality:2,width:2,line:0,lift:0,maulExit:0,contest:0,receiver:1,decoy:5,distance:1,start:1,
     jobs:Array.from({length:15},()=>[0,1,1,1,1,1,1]),...presets[style]};
 }
-export const book=()=>({v:1,active:0,plans:[preset(),preset(3),preset(1)],rules:contexts.map(()=>0)});
+export const book=()=>({v:1,active:0,specialty:0,plans:[preset(),preset(3),preset(1)],rules:contexts.map(()=>0)});
 const num=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
 const list=(a,n,fn)=>Array.isArray(a)&&a.length===n&&a.every(fn);
 function validPlan(p){
@@ -75,7 +75,7 @@ function validPlan(p){
       list(p.jobs,15,(r,i)=>list(r,7,(n,j)=>num(n,j?3:roleNames(i).length)));
 }
 export function validBook(b){
-  return b?.v===1&&Object.keys(b).length===4&&num(b.active,3)&&list(b.rules,9,n=>num(n,4))&&
+  return b?.v===1&&Object.keys(b).length===5&&num(b.specialty,7)&&num(b.active,3)&&list(b.rules,9,n=>num(n,4))&&
     list(b.plans,3,validPlan);
 }
 export function validChanges(changes){
@@ -105,8 +105,19 @@ export function opposition(t,roster,round){
   b.plans[0]=preset(t.kickBias>.59?3:t.width>.58?1:t.carryBias>.57?2:power>13?6:t.pace>.55?5:4);
   b.plans[0].system=t.defensivePressure>.53?1:2;
   b.plans[0].jobs[9][0]=t.kickBias>.55?2:1;
+  const at=n=>roster.find(p=>p.position===n)?.attributes;
+  const eight=at(8),nine=at(9),ten=at(10),full=at(15);
+  if(eight)b.plans[0].jobs[7][0]=eight.passing>eight.carry+2?1:eight.ruck>eight.carry?2:0;
+  if(nine)b.plans[0].jobs[8][0]=nine.kicking>nine.passing+2?2:nine.carry>nine.passing+2?3:0;
+  if(ten){
+    b.plans[0].mentality=ten.passing>=14?3:ten.passing<9?1:2;
+    if(ten.kicking>ten.passing+2)b.plans[0].jobs[9][0]=2;
+    b.plans[1].kicker=(full?.kicking??0)>ten.kicking?4:2;
+  }
+  if(at(4)&&at(5))b.plans[0].jumper=at(4).ruck>at(5).ruck?1:2;
+  b.specialty=b.plans[0].style===3?3:b.plans[0].style===6?4:0;
   b.rules=[2,0,0,3,2,3,3,2,3];
-  return {book:b,practice:b.plans.map(()=>modules.map(()=>Math.min(90,30+round*2))),changes:[]};
+  return {book:b,practice:b.plans.map(()=>modules.map((_,i)=>Math.min(90,30+round*2+(i===b.specialty?10:0)))),changes:[]};
 }
 // Priority at the next phase: coach override, cards, late score, transition, area.
 export function resolve(coach,base,{period,tick,field,margin,left,numbers,source}){

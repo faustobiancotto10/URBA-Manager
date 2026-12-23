@@ -1101,6 +1101,11 @@ app.addEventListener('click',async event=>{
     adjust(ctx,'start',Math.max(0,Math.min(3,Math.round(((event.clientY-box.top)*175/box.height-68)/21)-1)));
     refreshEditor();return;
   }
+  if(action==='xv-clip'){
+    const r=ctx.report,m=r?.moments[Number(button.dataset.clip)];
+    if(m&&canBrowse(r)&&m.index<=r.watched)reviewAt(m.start,m,true);
+    return;
+  }
   if(action==='live-adjust'){
     const i=Number(button.dataset.plan);
     const p=structuredClone(ctx.report.payload.changes?.at(-1)?.[3]??ctx.view.coach.book.plans[i]);

@@ -1,3 +1,4 @@
+import {routeAt,pickMove} from './playbook.mjs';
 import {resolve,duty,shirt,routeCall} from './strategy.mjs';
 import {preferredFoot,approach as kickApproach,lineCall,linePlace,quickPair,restartOption,restartFault,specialistFor,scrumPack} from './set-play.mjs';
 import {strike,flightPoint} from './place-kick.mjs';
@@ -85,7 +86,93 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
   }
   let plan=null,canClear=false,ruckSpeed=0;
+  const calls=[0,0],lastMove=[0,0],handled=[null,null];
+  function endMove(reason){
+    if(!plan?.drill)return;
+    const r=plan.record;
+    if(reason)r.abort=reason;
+    else r.finished=true;
+    r.end=events.length;
+    plan.drill=null;
+  }
+  function startMove(c,t,entry,origin){
+    const {side,source}=entry;
+    const change=c.changes.findLast(([h,k])=>h<period||h===period&&k<=tick);
+    const request=change?.[4]&&handled[side]!==change?change[4]:0;
+    const m=pickMove(c,t,source,progress(origin.x,dir(side)),++calls[side],lastMove[side],request);
+    lastMove[side]=m?.id??0;
+    if(request){
+      entry.request=request;
+      if(!m){
+        entry.response=period!==change[0]||tick-change[1]>600?'Descartada · venció':'Pospuesta · origen o zona';
+        if(entry.response.startsWith('Descartada'))handled[side]=change;
+        return;
+      }
+      entry.response='Aceptada';handled[side]=change;
+    }
+    if(!m)return;
+    Object.assign(entry,{route:true,move:m.id,version:m.version,name:m.name,steps:[],startX:Math.round(origin.x*100)});
+    const group=own(side),actors=m.routes.map((_,i)=>group.find(p=>p.slot===9+i));
+    const required=new Set(m.actions.flatMap(a=>a[1]<4?[a[0],a[2]]:[a[0]]));
+    if([...required].some(n=>!actors[n-9])){entry.abort='Dorsal ausente';return}
+    const work=c.work?.[m.id],way=plan.way*m.side;
+    const delays=actors.map((p,i)=>{
+      const row=work?.players[p?.id],skill=row?.role===i+9?row.skill:0;
+      return Math.round((100-skill)*.025+(100-(work?.together??0))*.015+(p?.load??0)*2);
+    });
+    entry.delay=delays.reduce((a,b)=>a+b,0);
+    plan.drill={m,actors,delays,way,index:0,pending:null};
+  }
+  function stepDone(){
+    const d=plan.drill;
+    if(d.branch||++d.index===d.m.actions.length){endMove();return}
+    d.pending=null;d.target=null;d.step=null;d.since=tick;
+  }
+  function directMove(){
+    const d=plan.drill,{m,actors,delays,way}=d,r=plan.record;
+    const released=plan.released!=null,elapsed=released?(tick-plan.released)*dt:0;
+    const [actor,kind,to,at,tolerance,condition,alt,trigger,priority]=m.actions[d.index];
+    if(plan.broken||period!==r.period)return endMove('Fase desordenada');
+    if(!d.pending&&elapsed*10>at+tolerance)return endMove('Ventana vencida');
+    for(const [i,p] of actors.entries()){
+      if(!p||p.absent||p.offside||p.checked>tick||p.down>tick||plan.bound?.has(p)||(!released&&i===0))continue;
+      const spot=routeAt(m.routes[i],released?Math.max(0,elapsed+.55-delays[i]*dt):0);
+      const y=plan.mark.y+way*spot.x;
+      if(y<.5||y>69.5)continue;
+      if(p===carrier){d.lane=y;continue}
+      if(d.pending===p)continue;
+      send(p,pitch(plan.mark.x-plan.sign*spot.y,y),released?clamp(spot.pace/7,.35,1):.94);
+    }
+    if(!released||!carrier||d.pending||carrier.side!==r.side)return;
+    if(carrier!==actors[actor-9])return endMove('Otro portador');
+    if(!r.started)r.started=events.length;
+    if(d.step)return;
+    const node=routeAt(m.routes[actor-9],elapsed).node;
+    const readyAt=[elapsed*10>=at,tick>=(d.since??plan.released)+1,elapsed*10>=m.routes[actor-9][1]?.[4],node>0,tick>=(d.depart??plan.released)+2][trigger];
+    if(!readyAt||elapsed*10<at-4)return;
+    const primary=actors[to-9],secondary=actors[alt-9];
+    const free=q=>q&&!q.absent&&!q.offside&&q.down<=tick&&!plan.bound?.has(q)&&distance(q,carrier)<28;
+    const near=closest(defenders,carrier);
+    const pressure=near?distance(near,carrier):20;
+    const reading=(carrier.profile.vision+carrier.profile.decisions-20)*.06;
+    const allow=[true,pressure<=5+reading,pressure>=4-reading,ruckSpeed<=3,primary&&defenders.some(p=>distance(p,primary)<4)][condition];
+    if(kind<4&&(!free(primary)||!allow)&&!free(secondary)){
+      if(elapsed*10>=at+tolerance-2)endMove(allow?'Receptor no disponible':'Condición no cumplida');
+      return;
+    }
+    if(kind>=4&&!allow)return;
+    d.branch=kind<4&&(!free(primary)||!allow);
+    d.target=d.branch?secondary:primary;
+    d.kind=d.branch?0:kind;d.priority=priority;
+    d.step={actor,kind:d.kind,to:d.target?.slot??to,branch:!!d.branch,at:events.length};
+    r.steps.push(d.step);
+    if(kind===4||kind===5){
+      if(kind===4&&primary)d.feint=clamp(carrier.y+Math.sign(carrier.y-primary.y)*3,2,68);
+      d.step.kept=true;stepDone();
+    }
+  }
   function organise(side,origin,retain,source='RUCK'){
+    endMove(source==='RUCK'?'Tackle o ruck':source==='INTERCEPTION'?'Intercepción':source==='TURNOVER'?'Pérdida':'Nueva fase');
     if(coaching)prepareOrders(side,origin,source);
     const previous=retain?plan:null;
     plan=planPhase(own(side),own(1-side),origin,dir(side),tacticsOf(side),tick,retain?plan:null,v9,v10,
@@ -107,11 +194,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       for(const [p,r] of plan.roles){
         if(p.slot===9)continue;
         const j=t.duties[p.slot-1];
-        r.depth=clamp(r.depth+(t.depth-1)*2-j.support*.65,1.8,16);
+        r.depth=clamp(r.depth+[-2,0,2,-4,4][t.depth]-j.support*.65,1.8,16);
         r.y=clamp(r.y+(r.y-35)*(t.width-.5)*.33+Math.sign(r.y-origin.y)*j.space*.78,2,68);
         r.delay=Math.max(0,r.delay+Math.round((50-t.f[0])/40+(50-t.f[2])/55-j.support*.55));
       }
-      if(routeCall(t,source,progress(origin.x,dir(side)),ruckSpeed)){
+      if(coaching[side].book.library?.moves.length)startMove(coaching[side],t,entry,origin);
+      if(!entry.move&&routeCall(t,source,progress(origin.x,dir(side)),ruckSpeed)){
         const target=bySlot(side,shirt(t,'receiver')),dummy=bySlot(side,shirt(t,'decoy'));
         entry.route=true;
         if(target?.slot===shirt(t,'receiver')&&dummy?.slot===shirt(t,'decoy')&&target!==carrier&&
@@ -290,6 +378,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   }
   function beginSetup(kind,side,where,wait=22){
     if(coaching)prepareOrders(side,where,kind);
+    endMove('Pelota detenida');
     if(collective)plan=null;
     const from={...ball};
     if(intelligent)wait+=({SCRUM:70,LINEOUT:45,SCORE_RESTART:95,DEAD_BALL_RESTART:15}[kind]??0);
@@ -591,6 +680,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function attackTargets(side,reference,halves=false){
     if(collective&&plan?.side===side&&mode!=='LOOSE'&&flight?.kind!=='KICK'){
       shapeAttack(plan,carrier,reference,tick,tacticsOf(side),send);
+      if(plan.drill)directMove();
       if(plan.pattern){
         const {target,dummy,until}=plan.pattern,t=orders[side];
         if(plan.broken||tick>until||target.absent||target.offside||target.down>tick||plan.bound?.has(target)||
@@ -689,6 +779,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           const j=attack.duties[p.slot-1],dest=attack.duties[q.slot-1];
           preference=j.pass*.65+dest.space*.3+(attack.passing-1)*clamp((distance(p,q)-9)*.22,-1.3,1.3)
             +(j.free+attack.freedom-1)*clamp(window*.16,-.6,.6)+(plan.exit&&q.slot===shirt(attack,'kicker')?2:0);
+          const d=plan.drill;
+          if(d&&q.slot>=9){
+            if(d.step&&d.target===q&&!intercept&&d.kind<4&&offload===(d.kind===3))
+              preference+=2+d.priority+(d.kind===1&&distance(p,q)>10||d.kind===2&&depth>3?1:0);
+            else if(d.m.routes[q.slot-9][1]?.[3]===1)preference-=2;
+          }
           if(plan.pattern&&!intercept)preference+=q===plan.pattern.target?3+attack.f[5]*.035:q===plan.pattern.dummy?-2:0;
           else if(plan.record?.abort)preference+=attack.alternative===0?-2:attack.alternative===1&&distance(p,q)<8?2:q.slot===12?1:0;
         }
@@ -719,6 +815,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(!setPiece){
       carry();
       if(unit)plan.passers.add(p);
+    }
+    if(plan?.drill&&!setPiece){
+      const d=plan.drill;
+      if(!d.step||d.kind>=4||q!==d.target||offload!==(d.kind===3))endMove('Distribución libre');
+      else{
+        plan.record.sent=d.step.sent=events.length;
+        d.pending=q;d.depart=tick;
+      }
     }
     if(plan?.pattern&&!setPiece&&plan.pattern.target===q){
       plan.record.sent=events.length;plan.pattern=null;
@@ -784,7 +888,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const safeLanes=[7,19,35,51,63].map(y=>({y,space:closest(defenders,point(depth,y))}))
       .map(entry=>({y:entry.y,value:(entry.space?distance(entry.space,point(depth,entry.y)):17)-(waves?Math.max(0,Math.abs(entry.y-p.y)-20):0)}))
       .sort((a,b)=>b.value-a.value);
-    const lane=wish===7&&field>30&&gap>3?(p.y<35?62:8):kind==='BOX'?clamp(p.y+(p.y<35?1:-1)*(5+rand()*7),5,65):safeLanes[0].y;
+    const lane=plan?.drill?.kind===6&&plan.drill.target?plan.drill.target.y:wish===7&&field>30&&gap>3?(p.y<35?62:8):kind==='BOX'?clamp(p.y+(p.y<35?1:-1)*(5+rand()*7),5,65):safeLanes[0].y;
     const error=(rand()-.5)*(21-p.skill.kicking)*(1.03+Math.max(0,4-gap)*.22);
     const aim=touch?(waves&&tactical22?clamp(edge+(edge===0?-1:1)*1.4+error*.65,-6,76):edge+(edge===0?-1:1)*4):clamp(lane+error,3,67);
     const intent=contestable&&!touch?'CONTEST':field<=22?'EXIT':tactical22&&touch?'FIFTY_OPTION':kind==='BOX'?'CONTEST':'SPACE';
@@ -878,6 +982,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       }
     }
     if(unit&&tick>=ready)bestLane=chooseLane(plan,p,defenders,tick);
+    if(plan?.drill?.lane!=null)bestLane=mix(bestLane,plan.drill.feint??plan.drill.lane,.65);
     if(v9&&p.slot<=8&&!p.footwork&&age()>=1){
       const shoulder=closest(defenders.filter(d=>!d.offside&&d.down<=tick&&d.checked<=tick&&
         axisDir*(d.x-p.x)>.25&&Math.abs(d.y-p.y)<3.3),p);
@@ -1155,7 +1260,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         distributing:halfback||unit&&plan.passers.size===0&&[9,10].includes(p.slot),field,support:nearby,space:spaceHere,gap,score,remaining:(2-period)*2400+(HALF_MS-clock)/1000,
         load:p.load,pressure:Math.max(0,(7-gap)/7),pass:bestPass,canKick,collective,ruckSpeed,box:canKick&&recycled&&p.slot===9&&age()<13,
         grass:Math.max(0,5-deep),kicking:p.skill.kicking,tactic:coaching?{...attack,kickBias:clamp(attack.kickBias+
-          (attack.duties[p.slot-1].territorial?.24:0)+(p.slot===shirt(attack,'kicker')?.16:0)+(attack.f[3]-50)*.001,0,1)}:attack,vision:p.profile.vision,decision:p.profile.decisions},rand());
+          (plan?.drill?.kind===6?.5:0)+(attack.duties[p.slot-1].territorial?.24:0)+(p.slot===shirt(attack,'kicker')?.16:0)+(attack.f[3]-50)*.001,0,1)}:attack,vision:p.profile.vision,decision:p.profile.decisions},rand());
       if(advantage&&bestPass&&bestPass.value>1&&p.profile.vision>=10&&gap<5){
         explain('PASS','ADVANTAGE',{target:bestPass.q.id});launchPass(p,bestPass.q,bestPass.shape,false,false,bestPass.to);return;
       }
@@ -1747,6 +1852,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(v12&&kickInfo.kickStyle==='TERRITORY')kickInfo.spinType='TUMBLE';
     emit(type,side,{actorId:p.id,kind,...(wind?{weather:wind}:{}),...(intent?{intent}:{}),...(kickInfo?{kickStyle:kickInfo.kickStyle,spinType:kickInfo.spinType}:{}),from,to:exit,land,bounce,airMs:ticks*TICK_MS,eligible,
       metersDelta:axis(exit.x-from.x),line:offside.map(q=>({id:q.id,x:axis(q.x),retreating:!!q.retreat}))},[p],from);
+    if(plan?.drill?.kind===6){plan.drill.step.kicked=events.length-1;stepDone()}
+    endMove('Patada libre');
     if(collective)plan=null;
     lastTouch=side;
     const grubber3d=v11&&intent==='GRUBBER'?createBall3D({
@@ -2087,6 +2194,13 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         f.call.scrappyBall=true;
       }
       emit('RECEPTION',receiver.side,{receiverId:receiver.id,from:f.kicker.id,...(v11&&f.call?.scrappyBall?{scrappy:true}:{})},[receiver],ball,receiver.side);
+      if(plan?.drill?.pending){
+        if(plan.drill.pending===receiver){
+          plan.drill.step.received=events.length-1;
+          plan.record.delivered=true;
+          stepDone();
+        }else endMove('Recepción distinta');
+      }
       if(plan?.record?.sent!=null&&events[plan.record.sent]?.payload.targetId===receiver.id&&
         events.at(-2)===events[plan.record.sent])plan.record.delivered=true;
       open(receiver,{newPossession:f.orig!==receiver.side,source:f.source});
@@ -2791,5 +2905,6 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(v13&&!abort&&events.at(-1)?.type!==(period===1?'PERIOD_END':'MATCH_END'))return {events,track,reason:'EXTRA_TIME_GUARD'};
     if(abort)return {events,track,reason:'ACTUAL_MINUTES_LIMIT:'+abort};
   }
+  endMove('Final');
   return {events,track,phases,reason:null};
 }

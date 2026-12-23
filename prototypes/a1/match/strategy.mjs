@@ -1,3 +1,4 @@
+import {validLibrary} from './playbook.mjs';
 // XV coaching v1. All orders are JSON data. The older match path never imports
 // a default plan into an existing input, even when reopening an archived tape.
 import {clamp} from './spatial-laws.mjs';
@@ -9,7 +10,7 @@ export const groups={
     mentality:['Mentalidad','Muy conservadora','Conservadora','Equilibrada','Ambiciosa','Muy ambiciosa'],
     shape:['Forwards','1-3-3-1','2-4-2','1-3-2-2','2-2-3-1'],
     width:['Amplitud','Muy cerrada','Cerrada','Media','Abierta','Muy abierta'],
-    depth:['Profundidad','Plana','Media','Profunda'],pace:['Ritmo','Pausado','Medio','Alto'],
+    depth:['Profundidad','Plana','Media','Profunda','Muy plana','Muy profunda'],pace:['Ritmo','Pausado','Medio','Alto'],
     release:['Salida de ruck','Paciente','Normal','Inmediata'],carry:['Distribución','Backs','Mixta','Forwards'],
     offload:['Descarga','Restringida','Selectiva','Frecuente'],freedom:['Improvisación','Estructura','Mixta','Libre'],
     clean:['Limpieza','Mínima','Según disputa','Doble'],direction:['Canal','Lectura','Abierto','Ciego','Alternar','Centro'],
@@ -75,13 +76,13 @@ function validPlan(p){
       list(p.jobs,15,(r,i)=>list(r,7,(n,j)=>num(n,j?3:roleNames(i).length)));
 }
 export function validBook(b){
-  return b?.v===1&&Object.keys(b).length===5&&num(b.specialty,7)&&num(b.active,3)&&list(b.rules,9,n=>num(n,4))&&
+  return b?.v===1&&(Object.hasOwn(b,'library')?Object.keys(b).length===6&&validLibrary(b.library):Object.keys(b).length===5)&&num(b.specialty,7)&&num(b.active,3)&&list(b.rules,9,n=>num(n,4))&&
     list(b.plans,3,validPlan);
 }
 export function validChanges(changes){
   let last=-1;
   return Array.isArray(changes)&&changes.length<=24&&changes.every(c=>{
-    if(!Array.isArray(c)||!(c.length===3||c.length===4&&validPlan(c[3]))||!c.slice(0,3).every(Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
+    if(!Array.isArray(c)||!(c.length===3||(c.length===4||c.length===5&&num(c[4],1000000))&&validPlan(c[3]))||!c.slice(0,3).every(Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
     const at=c[0]*100000+c[1];
     if(at<=last)return false;
     last=at;return true;

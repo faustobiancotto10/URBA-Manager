@@ -1,3 +1,4 @@
+import {transfer,rehearse} from '../match/playbook.mjs';
 import {penaltyPlanAllowed} from '../match/penalty.mjs';
 import {validBook,trained,validChanges,modules} from '../match/strategy.mjs';
 import {CONSOLIDATED,isSpatialModel} from '../match/spatial-laws.mjs';
@@ -137,7 +138,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       if(book!==null&&!validBook(book))return reject('MANAGER_TACTICS');
       if(eq(book,s.coach?.book??null))return reject('NO_DOMAIN_CHANGE');
       const {coach,...prior}=s;
-      next={...prior,revision:s.revision+1,...(book?{coach:{book,practice:trained(coach,book)}}:{})};
+      next={...prior,revision:s.revision+1,...(book?{coach:{book,practice:trained(coach,book),...transfer(coach,book)}}:{})};
     }else if(c.type==='TRAIN'){
       const {day,plan}=c.payload;
       let plans;
@@ -163,6 +164,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
           recent[1].some(p=>p.playerId===id)&&next.players[id].trainingMinutes>s.players[id].trainingMinutes).length/15;
         const rate=.18+.045*continuity+(study===coach.book.specialty?.035:0);
         row[study]=Math.min(100,row[study]+Math.round(attendance/squad.length*rate));
+        if(study===5)rehearse(coach,squad,s.players,day,rate);
         next={...next,coach};
       }
     }else if(c.type==='RIVALS'&&exact(c.payload,['round'])){
@@ -424,16 +426,41 @@ export async function openCareer(name,{signal}={}){
         reason:event.payload.reason??null,move:event.payload.move??null,fifty:event.payload.fifty===true,gap:event.payload.gap??null}]
     }));
   }
-  async function previewMatch(id,payload){
+  async function previewMatch(id,payload,trial=null){
     const {envelope:b}=await checked(id);
     const {edition:e,cycle:s}=b.state,teamId=managedTeam(b.state);
     const {fixtureId,selection,tactic,phaseModel,penalty,redCardMode}=payload;
     ok(teamId&&typeof fixtureId==='string'&&typeof tactic==='string'&&own(TACTICS,tactic),'MANAGER_TACTICS');
     const manager={teamId,selection,tactics:TACTICS[tactic],changes:payload.changes??[],phaseModel,penalty,...(redCardMode?{redCardMode}:{})};
-    const p=preparePlayerFixture(s,e,fixtureId,manager);
+    const projected=trial?{...s,coach:{book:trial.book,practice:trained(s.coach,trial.book),...transfer(s.coach,trial.book)}}:s;
+    const p=preparePlayerFixture(projected,e,fixtureId,manager);
     if(p.status!=='READY')throw Error(p.reason??p.status);
-    const result=await simulateMatch(p.match,{capture:true,continuous:true});
+    const input=trial?structuredClone(p.match):p.match;
+    if(trial){
+      ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
+      input.seed=trial.seed.toString(16).padStart(32,'0');
+      const other=input.coaching[Number(input.pins.homeTeamId===teamId)];
+      for(const plan of other.book.plans)plan.system=trial.system;
+    }
+    const result=await simulateMatch(input,{capture:true,continuous:true});
     if(result.status!=='COMPLETED')throw Error('MATCH_INTERRUPTED');
+    if(trial){
+      const side=Number(input.pins.awayTeamId===teamId);
+      const clips=result.phases.filter(p=>p.move&&p.side===side&&p.started!=null).map(p=>{
+        const samples=[];
+        for(const segment of result.segments){
+          if(segment.period!==p.period)continue;
+          const start=segment.startMs??segment.samples[0][6];
+          for(const [i,row] of segment.samples.entries()){
+            const tick=Math.round((start+i*segment.sampleMs)/200);
+            if(tick>=p.tick-2&&tick<=p.tick+65&&row[0]<=(p.end??p.at+8)+1&&samples.at(-1)?.tick!==tick)
+              samples.push({tick,row});
+          }
+        }
+        return {...p,samples:samples.map(x=>x.row)};
+      }).filter(p=>p.samples.length>1);
+      return {clips,log:result.logHash,side};
+    }
     const frames=projectFrames(result.events);
     const teams=p.match.input.teams.map(({teamId:tid,starters,bench,plannedSubstitutions})=>({teamId:tid,starters,bench,plannedSubstitutions}));
     return {segments:result.segments,live:true,payload:snapshot(payload),

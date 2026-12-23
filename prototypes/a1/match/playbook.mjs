@@ -1,0 +1,121 @@
+// Compiler 1. Units: metres relative to gain line and open side, tenths of a
+// second for windows. Sequences are acyclic; branches exit to open play.
+export const origins=['Libre','Ruck','Scrum','Lineout','Penal rápido','Recuperación'];
+export const kinds=['Pase','Salteo','Por detrás','Offload','Amague','Conservar','Patada'];
+export const jobs=['Recibir','Señuelo','Apoyo','Amplitud','Perseguir','Interior'];
+export const triggers=['Reloj','Al recibir','Al iniciar ruta','Al llegar al nodo','Tras el pase'];
+export const conditions=['Disponible','Bajo presión','Con espacio','Pelota rápida','Defensa cerrada'];
+const inRange=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
+const list=(a,min,max)=>Array.isArray(a)&&inRange(a.length,min,max);
+const label=(s,min,max)=>typeof s==='string'&&s.trim().length>=min&&s.length<=max&&/^[\p{L}\p{N} ._()·-]*$/u.test(s);
+const exact=(o,keys)=>o&&Object.keys(o).sort().join(' ')===keys;
+export const emptyLibrary=()=>({v:1,next:1,focus:0,moves:[],history:[]});
+export function template(i,id,plan=0){
+  const routes=[[0,1],[6,4],[-9,5],[12,6],[18,8],[30,10],[23,12]].map(([x,y],n)=>
+    [[x,y,5,n===0||n===6?2:n===2||n===5?3:0,0,0],[x+(n?2:0),y-6,5,n===0||n===6?2:n===2||n===5?3:0,n?5:0,0]]);
+  const step=(from,to,at)=>[from,0,to,at,32,0,0,from===9?0:1,2];
+  const actions=i?[step(9,10,0),step(10,i===2?13:12,7)]:[];
+  if(i===1){
+    routes[3][1]=[19,-1,6,0,4,0];routes[4][1]=[11,2,6,0,8,0];actions.push(step(12,13,14));
+  }
+  if(i===2){
+    routes[3][1]=[11,-3,7,1,0,0];actions[1]=[10,1,13,6,33,2,12,1,2];
+  }
+  if(i===3){
+    routes[1].splice(1,1,[8,7,8,2,0,0],[17,7,9,0,0,0],[20,1,7,0,0,0]);
+    routes[3][1]=[11,0,5,0,0,0];
+    actions.push(step(12,10,15));actions[2][8]=3;
+  }
+  return {id,version:1,name:['Nueva jugada','Cruce de centros','Salteo','Redoble'][i],tag:'',origin:1,
+    side:1,zone:0,plans:[0,1,2].map(n=>n===plan?2:0),archived:false,routes,actions};
+}
+export function issue(m){
+  if(!exact(m,'actions archived id name origin plans routes side tag version zone')||
+    !inRange(m.id,1,999999)||!inRange(m.version,1,999999)||!label(m.name,1,36)||!label(m.tag,0,18)||
+    !inRange(m.origin,0,5)||![1,-1].includes(m.side)||!inRange(m.zone,0,4)||typeof m.archived!=='boolean'||
+    !list(m.plans,3,3)||!m.plans.every(x=>inRange(x,0,3)))return 'Revisá nombre, etiqueta y contexto.';
+  if(!list(m.routes,7,7))return 'Faltan dorsales.';
+  for(const [i,r] of m.routes.entries()){
+    if(!list(r,1,28)||r.some((p,j)=>!list(p,6,6)||!p.every((x,k)=>inRange(x,[-34,-16,1,0,0,0][k],[34,18,9,5,60,1][k]))))
+      return 'Ruta inválida del '+(i+9);
+  }
+  if(!list(m.actions,1,12))return 'Agregá entre 1 y 12 acciones.';
+  let actor=9,last=-1;
+  for(const [i,a] of m.actions.entries()){
+    if(!list(a,9,9)||!a.every((x,k)=>inRange(x,[9,0,9,0,2,0,0,0,1][k],[15,6,15,160,60,4,15,4,3][k]))||
+      a[0]!==actor||a[2]===actor||a[3]<=last||a[6]&&(a[6]<9||a[6]===actor||a[6]===a[2]||a[1]>=4))
+      return 'Acción '+(i+1)+' · revisá portador, receptor y orden de salida.';
+    if(a[1]<4)actor=a[2];
+    if(a[1]>=5)actor=0;
+    last=a[3];
+  }
+  return '';
+}
+export function validLibrary(l){
+  return exact(l,'focus history moves next v')&&l.v===1&&inRange(l.next,1,1000000)&&list(l.moves,0,24)&&list(l.history,0,48)&&
+    new Set(l.moves.map(m=>m?.id)).size===l.moves.length&&l.moves.every(m=>!issue(m)&&m.id<l.next)&&
+    l.history.every(m=>!issue(m)&&l.moves.some(n=>n.id===m.id&&n.version>m.version))&&
+    (l.focus===0||l.moves.some(m=>m.id===l.focus&&!m.archived));
+}
+export function routeAt(route,time){
+  let [x,y]=route[0],t=time;
+  for(let i=1;i<route.length;i++){
+    const [a,b,pace,job,wait]=route[i],duration=Math.hypot(a-x,b-y)/pace;
+    t-=wait/10;
+    if(t<duration){
+      const k=Math.max(0,t/duration);
+      return {x:x+(a-x)*k,y:y+(b-y)*k,pace:t<0?2:pace,job,node:i-1};
+    }
+    t-=duration;x=a;y=b;
+  }
+  return {x,y,pace:route.at(-1)[2],job:route.at(-1)[3],node:route.length-1};
+}
+export function common(old,m){
+  if(!old)return 0;
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const geometry=m.routes.filter((r,i)=>same(r,old.routes[i])).length/7;
+  const links=m.actions.filter((a,i)=>same(a,old.actions[i])).length/Math.max(old.actions.length,m.actions.length);
+  return Math.round(40*geometry+50*links+10*Number(m.origin===old.origin));
+}
+export function transfer(coach,b){
+  if(!b.library)return {};
+  const work={};
+  for(const m of b.library.moves){
+    const prev=coach?.work?.[m.id];
+    if(!prev)continue;
+    const scale=common(coach.book.library.moves.find(x=>x.id===m.id),m)/100;
+    const row=structuredClone(prev);
+    row.version=m.version;row.together=Math.round(row.together*scale);
+    for(const p of Object.values(row.players))p.skill=Math.round(p.skill*scale);
+    work[m.id]=row;
+  }
+  return {work};
+}
+export function rehearse(coach,squad,prior,day,rate){
+  const b=coach.book,m=b.library?.moves.find(x=>x.id===b.library.focus);
+  if(!m||!m.plans[b.active]||m.archived)return;
+  const work=coach.work??={},row=work[m.id]??={version:m.version,players:{},together:0,sessions:0,minutes:0};
+  const group=[];
+  for(const p of squad){
+    if(!inRange(p.position,9,15))continue;
+    const id=p.playerId,minutes=p.trainingMinutes-prior[id].trainingMinutes;
+    const r=row.players[id]??={role:p.position,minutes:0,skill:0,sessions:0};
+    r.last=minutes;r.day=day;
+    if(!minutes)continue;
+    r.sessions++;r.minutes+=minutes;
+    r.skill=Math.min(100,r.skill+Math.round(rate*minutes*(1-r.skill/125)));
+    group.push(p);
+  }
+  const involved=new Set(m.actions.flatMap(a=>[a[0],a[2],a[6]]).filter(Boolean));
+  const minutes=Math.min(...Array.from(involved,n=>Math.max(0,...group.filter(p=>p.position===n).map(p=>row.players[p.playerId].last))));
+  if(minutes){row.together=Math.min(100,row.together+Math.round(minutes*rate));row.sessions++;row.minutes+=minutes}
+}
+export function pickMove(coach,t,source,field,sequence,last,request){
+  const origin=['','RUCK','SCRUM','LINEOUT','QUICK_TAP','TURNOVER'].indexOf(source==='HIGH_BALL'||source==='INTERCEPTION'?'TURNOVER':source);
+  const zone=field<=22?1:field<43?2:field>=78?4:3;
+  const pool=coach.book.library.moves.filter(m=>!m.archived&&m.plans[t.index]&&(!m.zone||m.zone===zone)&&(!m.origin||origin===m.origin));
+  if(request)return pool.find(m=>m.id===request);
+  if(sequence%4===0)return;
+  const bag=pool.flatMap(m=>m.id===last?[]:Array(m.plans[t.index]).fill(m));
+  return bag[sequence%bag.length];
+}

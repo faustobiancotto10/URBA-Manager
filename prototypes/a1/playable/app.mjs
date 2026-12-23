@@ -1,3 +1,5 @@
+import {openBoard} from './board.mjs';
+import {adjust,resetCoach,sideline} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
 import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
@@ -45,7 +47,7 @@ const ctx={
   replayMode:'director',replaySpeed:1,replayCamera:'auto',shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,officialRound:1,officialClub:null
 };
 const smallScreen=matchMedia('(max-width: 1079px)');
-const portrait=matchMedia('(orientation: portrait) and (max-width: 1024px)');
+
 const quality=getPref('urba-graphics');
 ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
 ctx.autoTries=getPref('urba-try-replays')!=='off';
@@ -71,7 +73,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['COACH','NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -107,14 +109,10 @@ async function enterFullscreen(){
   try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
 }
 function orient(){
-  app.inert=portrait.matches||ctx.busy;
-  if(portrait.matches&&ctx.report?.running){
-    stopReplay();
-    render();
-  }
+  app.inert=ctx.busy||!!document.querySelector('.back-board');
   resizePitch();
 }
-portrait.addEventListener('change',orient);
+window.addEventListener('resize',orient);
 smallScreen.addEventListener('change',()=>{
   ctx.compact=smallScreen.matches;
   ctx.menu=null;
@@ -144,7 +142,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')screenMode(false);
 });
 for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(type,()=>{if(cinema)reveal()});
-// Reconcile the gate on return from another tab or the back-forward cache.
+// Preserve the match position across app switching and back-forward cache.
 let suspended;
 function suspend(){
   if(ctx.report?.running){
@@ -187,6 +185,7 @@ function showMinute(minute){
   }
   app.querySelector('.youth-log p').hidden=!!last;
   app.querySelector('#youth-score').textContent=last?.dataset.score??'0 – 0';
+  app.querySelector('.youth-halves').hidden=minute!==70;
   app.querySelector('#review-clock').textContent=minute+'′';
   if(minute===70)pauseReview();
   app.querySelector('[data-action=review-play]').textContent=reviewTimer?'Pausa':minute===70?'Repetir':'Seguir';
@@ -264,7 +263,7 @@ async function task(label,fn,focus) {
   catch(error){message('Error: '+friendly(error),'error')}
   finally{
     ctx.busy=false;
-    app.inert=portrait.matches;
+    app.inert=ctx.busy||!!document.querySelector('.back-board');
     render(focus);
   }
 }
@@ -322,7 +321,10 @@ function updateCareer(view) {
     ctx.academyLevel='M19';
     ctx.academySquad='A';
   }
+  const reset=!ctx.coachDraft||ctx.view?.universeId!==view.universeId||
+    JSON.stringify(ctx.view?.coach?.book)!==JSON.stringify(view.coach?.book);
   ctx.view=view;
+  if(reset)resetCoach(ctx);
   ctx.club=view.managedTeamId;
   if(ctx.lineup){
     const ids=new Set([...ctx.lineup.starters,...ctx.lineup.bench]);
@@ -357,7 +359,7 @@ async function init(create,selected) {
       view=await game.create({edition,seed,constraints:[],managedTeamId:ctx.teamChoice});
       setPref(stamp(id),String(Date.now()));
     }
-    updateCareer(view);
+    updateCareer(view);resetCoach(ctx);
     if(!ctx.club){
       const previous=getPref(legacyPref+id);
       ctx.teamChoice=view.clubs.some(c=>c.teamId===previous)?previous:view.clubs[0].teamId;
@@ -627,6 +629,13 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   displayedCue=sample.index;
   const boardIndex=instant?.resume.seen??sample.index;
   const possession=report.frames[boardIndex]?.teamId;
+  if(report.live&&report.sidePanel==='plan'&&!instant){
+    const status=app.querySelector('#sideline');
+    if(status){
+      const text=sideline(ctx,report,boardIndex);
+      if(status.textContent!==text)status.textContent=text;
+    }
+  }
   for(const side of app.querySelectorAll('[data-side]')){
     side.classList.toggle('on-ball',side.dataset.side===possession);
     side.setAttribute('aria-label',side.title+(side.dataset.side===possession?' en posesión':''));
@@ -835,11 +844,11 @@ async function playLive(f) {
   window.scrollTo(0,0);
 }
 
-async function applyLiveSub(benchIndex,minute) {
+async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request=0) {
   const r=ctx.report;
   if(!r?.live||!ctx.lineup||ctx.busy||benchLocked(r)||r.selected===r.endIndex)return;
   const benchId=ctx.lineup.bench[benchIndex];
-  if(!benchId)return;
+  if(order===null?!benchId:!ctx.view.coach)return;
   const wasRunning=r.running;
   const atHalf=r.selected===r.halfIndex;
   const period=r.segment.period;
@@ -847,6 +856,17 @@ async function applyLiveSub(benchIndex,minute) {
   const curSec=prior+r.elapsed;
   const watched=r.watched;
   stopReplay();
+  let payload;
+  const previousMinutes=ctx.lineup.minutes;
+  if(order!==null){
+    payload=structuredClone(r.payload);
+    const changes=payload.changes??=[];
+    const at=atHalf?0:Math.floor((r.motion?motionAt(r.motion,r.elapsed).playMs:0)/200)+1;
+    const half=atHalf?2:period,prev=changes.at(-1);
+    if(prev&&prev[0]===half&&prev[1]>=at)changes.pop();
+    if(changes.length>=24){message('Se alcanzaron las 24 órdenes del partido.','warn');if(wasRunning)startReplay();return}
+    changes.push(request===-1?[half,at,order,null]:request?[half,at,order,adjustment,request]:adjustment?[half,at,order,adjustment]:[half,at,order]);
+  }else{
   const ownTeam=r.teams.find(t=>t.teamId===ctx.club);
   const minutesMap={};
   for(const id of ctx.lineup.bench)minutesMap[id]=0;
@@ -859,10 +879,20 @@ async function applyLiveSub(benchIndex,minute) {
   }
   minutesMap[benchId]=minute;
   ctx.lineup.minutes=minutesMap;
-  saveDraft();
-  const payload=buildMatchPayload(r.f,true);
+  payload=buildMatchPayload(r.f,true);
+  if(r.payload.changes)payload.changes=r.payload.changes;
+  ctx.lineup.minutes=previousMinutes;
+  }
   await task('Aplicando cambio en el banco',async()=>{
     const report=await game.previewMatch(ctx.view.universeId,payload);
+    if(order!==null){
+      const seen=Math.max(r.seen??0,r.watched??0);
+      if(JSON.stringify(report.frames.slice(0,seen+1))!==JSON.stringify(r.frames.slice(0,seen+1)))
+        throw Error('La orden afectaría una jugada ya vista.');
+    }else{
+      ctx.lineup.minutes=Object.fromEntries(ctx.lineup.bench.map((id,i)=>[id,payload.selection.minutes[i]]));
+      saveDraft();
+    }
     const next=buildReportState(r.f,report,true,{live:true,payload,sidePanel:r.sidePanel});
     next.watched=Math.min(watched,next.frames.length-1);
     next.lastReplay=r.lastReplay;
@@ -875,7 +905,7 @@ async function applyLiveSub(benchIndex,minute) {
       next.elapsed=pos.elapsed;
       if(next.motion)next.seen=motionAt(next.motion,next.elapsed).index;
     }
-    message(minute>0?`Cambio programado (${playerName(benchId)} desde ${minute}'). Se aplicará en la próxima interrupción válida.`:`Cambio cancelado para ${playerName(benchId)}.`,'ok');
+    message(request===-1?'Reglas automáticas desde la próxima fase.':order!==null?'Plan '+'ABC'[order]+' solicitado para la próxima fase.':minute>0?`Cambio programado (${playerName(benchId)} desde ${minute}'). Se aplicará en la próxima interrupción válida.`:`Cambio cancelado para ${playerName(benchId)}.`,'ok');
   });
   if(wasRunning&&ctx.report?.motion)startReplay();
 }
@@ -917,7 +947,7 @@ async function saveTraining(rest) {
     return;
   }
   const plan=rest?null:{focus:ctx.focus,minutes};
-  if(await execute(command('TRAIN',{day,plan})))ctx.trainingDay=0;
+  if(await execute(command('TRAIN',{day,plan,...(plan&&ctx.view.coach?{study:ctx.study}:{})})))ctx.trainingDay=0;
 }
 
 async function advance() {
@@ -962,9 +992,31 @@ app.addEventListener('input',event=>{
   const input=event.target;
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
 });
+function refreshEditor(id){
+  const top=app.querySelector('.xv-editor')?.parentElement.scrollTop??0;
+  render(id?'#'+id:null);
+  const pane=app.querySelector('.xv-editor')?.parentElement;
+  if(pane)pane.scrollTop=top;
+}
 app.addEventListener('change',event=>{
   const input=event.target;
+  if(input.dataset.filterDrill){
+    const panel=input.closest('.drill-list');
+    const filters=Array.from(panel.querySelectorAll('[data-filter-drill]'));
+    let count=0;
+    for(const item of panel.querySelectorAll('[data-shirt]')){
+      item.hidden=filters.some(f=>f.value&&!item.dataset[f.dataset.filterDrill].split(' ').includes(f.value));
+      if(!item.hidden)count++;
+    }
+    panel.querySelector('[data-sample]').textContent=count+' secuencias'+(count<5?' · muestra chica':'');
+    return;
+  }
 
+  if(input.dataset.coach){
+    adjust(ctx,input.dataset.coach,Number(input.value));
+    if(input.dataset.coach!=='study')refreshEditor(input.id);
+    return;
+  }
   if(input.id==='graphics-quality'){
     ctx.quality=input.value;
     setPref('urba-graphics',ctx.quality);
@@ -1051,6 +1103,66 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='coach-reset'){resetCoach(ctx);render();return}
+  if(action==='coach-save'||action==='coach-clear'){
+    if(ctx.pending||ctx.blocked)return;
+    if(action==='coach-clear'&&!confirm('¿Borrar los tres planes y su familiaridad? Los partidos confirmados se conservan.'))return;
+    await execute(command('COACH',{book:action==='coach-save'?ctx.coachDraft:null}));
+    return;
+  }
+  if(action==='line-add'||action==='line-delete'){
+    adjust(ctx,action,Number(button.dataset.index));refreshEditor();return;
+  }
+  if(action==='cancel-order'){await applyLiveSub(null,0,ctx.view.coach.book.active,null,-1);return}
+  if(action==='board'){
+    if(ctx.blocked||ctx.pending)return;
+    openBoard(ctx,b=>execute(command('COACH',{book:b})),(book,seed,system)=>{
+      const f=status(ctx).own;
+      if(!f)throw Error('Abrí la siguiente fecha para ensayar.');
+      const payload=ctx.lineup?.fixtureId===f.fixtureId?buildMatchPayload(f,true):
+        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:CONSOLIDATED,penalty:ctx.penalty};
+      return game.previewMatch(ctx.view.universeId,payload,{book,seed,system});
+    },playerName);
+    return;
+  }
+  if(action==='live-call'){
+    const i=Number(button.dataset.plan);
+    const p=ctx.report.payload.changes?.at(-1)?.[3]??ctx.view.coach.book.plans[i];
+    await applyLiveSub(null,0,i,p,Number(button.dataset.move));return;
+  }
+  if(action==='drill-clip'){
+    const r=ctx.report,p=r?.phases[Number(button.dataset.phase)];
+    if(p?.move&&canBrowse(r)){
+      const start=replayPosition(r.timeline,p.period,Math.max(0,p.tick*.2-1));
+      const end=replayPosition(r.timeline,p.period,(r.frames[p.end]?.tick??p.tick+45)*.2+1);
+      reviewAt(start,{title:p.name,index:p.at,period:p.period,start,end},true);
+    }
+    return;
+  }
+  if(action==='chalk'){
+    const svg=button.querySelector('svg'),box=svg.getBoundingClientRect();
+    const pos=new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    if(!box.width||!event.detail)return;
+    adjust(ctx,'distance',Math.max(0,Math.min(4,Math.round((pos.x-48)/46)-1)));
+    adjust(ctx,'start',Math.max(0,Math.min(3,Math.round((pos.y-68)/21)-1)));
+    refreshEditor();return;
+  }
+  if(action==='xv-clip'){
+    const r=ctx.report,m=r?.moments[Number(button.dataset.clip)];
+    if(m&&canBrowse(r)&&m.index<=r.watched)reviewAt(m.start,m,true);
+    return;
+  }
+  if(action==='live-adjust'){
+    const i=Number(button.dataset.plan);
+    const p=structuredClone(ctx.report.payload.changes?.at(-1)?.[3]??ctx.view.coach.book.plans[i]);
+    for(const el of app.querySelectorAll('[data-during]')){
+      const key=el.dataset.during.slice(7);
+      if(key.startsWith('role'))p.jobs[Number(key.slice(4))][0]=Number(el.value);
+      else p[key]=Number(el.value);
+    }
+    await applyLiveSub(null,0,i,p);return;
+  }
+  if(action==='live-plan'){await applyLiveSub(null,0,Number(button.dataset.plan));return}
   if(action==='more-scout'){moreScouts(button);return}
   if(action==='pane'){
     const {group,index}=button.dataset;

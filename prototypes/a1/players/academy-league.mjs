@@ -1,5 +1,5 @@
 import {seasonDays} from '../competition/catalog.mjs';
-import {academyReservePlayers} from './academy.mjs';
+import {academyReservePlayers,youthRound,cutoffRound} from './academy.mjs';
 
 import {urbaRating,youthDepth} from '../competition/urba-ratings.mjs';
 
@@ -67,7 +67,20 @@ function reserveScore(seed,round,letter,team,other,home,power){
   return score;
 }
 
-function leagueSchedule(edition,teams,letter){
+function leagueSchedule(edition,teams,level,letter,cutoff){
+  const draws=edition.fixtures;
+  const old=cutoff?historicalDraw(edition,teams,letter).filter(f=>f.round<=cutoff):[];
+  const entered=new Set(teams);
+  for(let round=cutoff+1;round<=edition.roundCount;round++){
+    const source=youthRound(edition,level,round,cutoff);
+    for(const f of draws){
+      if(f.round===source&&entered.has(f.homeTeamId)&&entered.has(f.awayTeamId))
+        old.push({round,homeTeamId:f.homeTeamId,awayTeamId:f.awayTeamId});
+    }
+  }
+  return old;
+}
+function historicalDraw(edition,teams,letter){
   if(letter==='A')return edition.fixtures;
   const circle=[...teams];
   if(circle.length%2)circle.push(null);
@@ -112,7 +125,7 @@ export function academyLeague(state,edition,teamId,level,group,top14){
     const power=level==='M19'?new Map(enrolled.map(id=>[id,strengths(state,edition,id,letter)])):null;
     const training=[];
     const tableOnly=level!=='M19'||letter!=='A';
-    for(const {round,homeTeamId:home,awayTeamId:away} of leagueSchedule(edition,enrolled,letter)){
+    for(const {round,homeTeamId:home,awayTeamId:away} of leagueSchedule(edition,enrolled,level,letter,cutoffRound(state,edition))){
       const day=days[round-1];
       const own=home===teamId||away===teamId;
       const prior=own&&letter==='A'?group.results.find(row=>row.round===round):null;

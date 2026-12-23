@@ -1,5 +1,5 @@
 import {deriveStream} from '../deterministic.ts';
-import {seasonDays,isRatedTop14} from '../competition/catalog.mjs';
+import {seasonDays,isRatedTop14,isTop14} from '../competition/catalog.mjs';
 
 export const ACADEMY_LEVELS=['M15','M16','M17','M19'];
 import {urbaRating} from '../competition/urba-ratings.mjs';
@@ -47,10 +47,24 @@ const eligible=player=>player.age>=18&&player.appearances>=2;
 const graduated=(group,id)=>Object.values(group.seniorSlots).includes(id);
 const currentRound=(state,edition)=>seasonDays(edition).findIndex(day=>day+1>state.day)+1;
 
+// One draw per age. Permute only unplayed dates within each leg so a
+// migrating career retains its recorded opponents, local dates and scores.
+export function youthRound(edition,level,round,cutoff=0){
+  if(!isTop14(edition)||level==='M19'||round<=cutoff||!round)return round;
+  const leg=edition.roundCount/2;
+  const start=Math.max(cutoff,round<=leg?0:leg);
+  const count=(round<=leg?leg:2*leg)-start;
+  return start+1+(round-start-1+{M15:7,M16:4,M17:1}[level])%count;
+}
+export function cutoffRound(state,edition){
+  return state.alignedAt?.through??Math.max(seasonDays(edition).filter(day=>day<=state.day).length,...Object.values(state.youthGroups??{}).map(g=>g.results?.at(-1)?.round??0));
+}
+
 export function academyReadModel(state,edition,teamId,level='M19'){
   if(!teamId)return null;
   const group=academy(state,edition,teamId,level),round=currentRound(state,edition);
-  const fixture=edition.fixtures.find(row=>row.round===round&&[row.homeTeamId,row.awayTeamId].includes(teamId));
+  const source=state.alignedAt||!state.revision?youthRound(edition,level,round,cutoffRound(state,edition)):round;
+  const fixture=edition.fixtures.find(row=>row.round===source&&[row.homeTeamId,row.awayTeamId].includes(teamId));
   const opponent=fixture&&(fixture.homeTeamId===teamId?fixture.awayTeamId:fixture.homeTeamId);
   const day=state.day;
   return {

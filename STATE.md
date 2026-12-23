@@ -1,4 +1,16 @@
-# Estado actual — 2026-12-22
+# Estado actual · 23 de diciembre de 2026
+
+[PR #43](https://github.com/faustobiancotto10/URBA-Manager/pull/43) integra el trabajo de #42 y extiende la pizarra a los siete backs. Rama de trabajo `corcho/tactica-v3-cancha`, destino jugable `corcho/playable-consolidation`. Partió de 90cd73e40a48, sobre la publicación 79e6ac1a8c38. Verificar en GitHub Actions el último SHA de ese PR y el despliegue de Pages antes de informar el estado público.
+
+Abrir Táctica → Sistema → Módulo → Pizarra → Pizarra de backs. La biblioteca, planes, entrenamiento y clips son propios de la carrera. El calendario usa una sola localía y rival por edad. Al abrir en vertical, la superficie del juego se presenta de costado directamente. El menú utiliza la cancha aportada y la revisión se encuentra en la etiqueta urba-build del documento.
+
+Evidencia, alcance y pendientes en [Táctica XV](docs/TACTICA-XV.md) y [rendimiento](PERFORMANCE.md). Próxima tarea de balance relevante, aislar por qué el redoble vuelve tan poco y por qué, en estas semillas, el adelanto temporal de una combinación muy entrenada puede reducir las recepciones. No compensar con pases forzados.
+
+## Registro previo
+
+2026-12-23 · [PR #42](https://github.com/faustobiancotto10/URBA-Manager/pull/42) en validación. Ya están motor, carrera, editor, banco y análisis. Evidencia en docs/validacion/xv-*.jsonl. Consultar el último avance de docs/TACTICA-XV.md antes de continuar.
+
+2026-12-23 · Sistema táctico XV en corcho/sistema-tactico-xv. Retomar desde [estado y pruebas](docs/TACTICA-XV.md) y el último commit de esa rama.
 
 2026-12-23 · Cierre del PR #41 sobre bcd2a6030983. Se completaron las 27 vacantes con referencias de Primera. Hay 322 nombres distintos y nueve puestos provisionales, detallados en [Planteles](docs/TOP14-PLANTELES.md). Los cambios de puesto corresponden a la edición de carreras nuevas, previa a su primera publicación. Se conservan las ediciones guardadas de Pages.
 

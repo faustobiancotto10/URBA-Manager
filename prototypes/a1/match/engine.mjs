@@ -2,6 +2,7 @@
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {validateSportSelection,validateSportLog,STRICT_SPORT_PROFILE,BREAKAWAY_PHASE_MODEL,enhancedPhases,opensRunningLane} from '../sport-validation.mjs';
 import {isSpatialModel} from './spatial-laws.mjs';
+import {validBook,validChanges} from './strategy.mjs';
 import {simulateSpatial} from './spatial.mjs';
 import {continuousTrack,significantSequences} from './highlights.mjs';
 import {ENGINE_VERSION,RNG_VERSION} from "./versions.mjs";
@@ -21,10 +22,13 @@ function validateConfig(input,tactics){
   assert(tactics&&Object.keys(tactics).length===2,'MATCH_TACTICS');
   for(const t of input.teams){const x=tactics[t.teamId];assert(x&&Object.keys(x).length===tacticKeys.length&&tacticKeys.every(k=>finite(x[k],0,1)),'MATCH_TACTICS')}
 }
-export async function simulateMatch({input,pins,resultRevision,seed,tactics,engineVersion=ENGINE_VERSION,rngVersion=RNG_VERSION},options={}){
+export async function simulateMatch({input,pins,resultRevision,seed,tactics,coaching,engineVersion=ENGINE_VERSION,rngVersion=RNG_VERSION},options={}){
   // Snapshot all caller data before awaiting. Canonical domain rejects non-JSON.
-  const snapshot=JSON.parse(canonicalJSON({input,pins,resultRevision,seed,tactics,engineVersion,rngVersion}));
-  ({input,pins,resultRevision,seed,tactics,engineVersion,rngVersion}=snapshot);
+  const snapshot=JSON.parse(canonicalJSON({input,pins,resultRevision,seed,tactics,engineVersion,rngVersion,...(coaching!==undefined?{coaching}:{})}));
+  ({input,pins,resultRevision,seed,tactics,coaching,engineVersion,rngVersion}=snapshot);
+  if(coaching!==undefined)assert(input.phaseModel==='rugby-spatial-v13'&&Array.isArray(coaching)&&coaching.length===2&&coaching.every(c=>
+    validBook(c?.book)&&validChanges(c.changes)&&Array.isArray(c.practice)&&c.practice.length===3&&c.practice.every(row=>
+      Array.isArray(row)&&row.length===7&&row.every(n=>Number.isInteger(n)&&n>=0&&n<=100))),'MATCH_TACTICS');
   assert(engineVersion===ENGINE_VERSION&&rngVersion===RNG_VERSION,'MATCH_VERSION');
   assert(Number.isSafeInteger(resultRevision)&&resultRevision>=1,'MATCH_REVISION');
   const {players,rosters,nominalShortfalls}=validateSportSelection(input,pins);validateConfig(input,tactics);
@@ -34,13 +38,14 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,engi
   if(isSpatialModel(input.phaseModel)){
     const rnd=await deriveStream(seed,rngVersion,input.universeId,'match',input.fixtureId,String(resultRevision),input.phaseModel);
     const simulated=nominalShortfalls.length?{events:[],track:null,reason:'NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(',')}:
-      simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,rand:()=>rnd()/4294967296,capture:options.capture===true,trace:options.trace});
+      simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,coaching,rand:()=>rnd()/4294967296,capture:options.capture===true,trace:options.trace});
     const {events,track,reason}=simulated;
     const checked=validateSportLog(input,pins,scope,events);
     const status=checked.status;
     const result={...scope,engineVersion,rngVersion,inputHash,status,score:checked.score,
       stats:status==='COMPLETED'?summarize(events,pins):null,minutesPlayed:checked.minutesPlayed,
       diagnostics:reason?[reason]:checked.diagnostics,events,logHash:await canonicalHash(events)};
+    if(coaching)result.phases=simulated.phases??[];
     if(track&&options.capture&&status==='COMPLETED'){
       const clips=significantSequences(events,pins.homeTeamId);
       if(options.continuous){

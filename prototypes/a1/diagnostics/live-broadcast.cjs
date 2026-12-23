@@ -34,6 +34,14 @@ async function run(){
     assert.equal(await page.locator('.team-grades').count(),14);
     await click('input[value=urba-san-cirano-first]');
     await action('create');
+    if(process.argv.includes('--coach')){
+      await click('[data-tab="Táctica"]');
+      await click('[data-group=lineup][data-index="3"]');
+      await page.selectOption('#xv-chapter','5');
+      await page.selectOption('#xv-origin','4');
+      await action('coach-save');
+      assert.ok(await page.locator('[data-action=coach-clear]').count());
+    }
     await click('[data-tab=Entrenamiento]');
     await action('train');
     await action('skip-training');
@@ -73,6 +81,12 @@ async function run(){
       speed.value='8';
       speed.dispatchEvent(new Event('change',{bubbles:true}));
     });
+    if(process.argv.includes('--coach')){
+      await page.evaluate(()=>advance(8));
+      await page.evaluate(()=>{document.querySelector('#xv-during-width').value='4'});
+      await action('live-adjust');
+      assert.match(await page.locator('.xv-live+small').textContent(),/Última orden · A/);
+    }
     let reviews=0,returns=0,half=0;
     for(let i=0;i<60;i++){
       const state=await page.evaluate(()=>advance());
@@ -80,6 +94,10 @@ async function run(){
       if(state.phase){
         if(state.phase.includes('Final'))break;
         half++;
+        if(process.argv.includes('--coach')){
+          await click('[data-action=live-plan][data-plan="1"]');
+          assert.ok(await page.locator('.xv-live+small').textContent().then(text=>text.includes('Última orden · B')));
+        }
         await action('replay-toggle');
       }else if(state.mode==='review'){
         reviews++;
@@ -108,6 +126,14 @@ async function run(){
     assert.equal(archive.mode,'archive');
     assert.equal(archive.score,final.score);
     assert.equal(archive.seek,true);
+    if(process.argv.includes('--coach')){
+      assert.equal(await page.locator('.xv-heat').count(),2);
+      assert.ok((await page.locator('.xv-analysis').last().textContent()).includes('Banco'));
+      await action('xv-clip');
+      assert.equal((await page.evaluate(()=>board())).mode,'review');
+      await action('review-back');
+      assert.equal((await page.evaluate(()=>board())).score,final.score);
+    }
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({reviews,returns,final,archive}));
   }finally{

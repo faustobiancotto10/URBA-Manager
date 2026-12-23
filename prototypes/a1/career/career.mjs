@@ -203,7 +203,11 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       if(isTop14(e)&&f.round!==seasonDays(e).findIndex(day=>day+1>s.day)+1)return reject('PENDING_WEEK_CLOSURE');
       let manager;
       if(!exact(c.payload,['fixtureId'])){
-        const {changes,...regular}=c.payload;
+        // Pin the release algorithm in new commands. Historical PLAY entries
+        // and archived tapes keep their original inputs and decisions.
+        const {changes,execution,...regular}=c.payload;
+        if(own(c.payload,'execution')&&(execution!==3||phaseModel!==CONSOLIDATED||s.coach?.book.library?.v!==2))
+          return reject('MANAGER_TACTICS');
         if(own(c.payload,'changes')&&(!s.coach||phaseModel!==CONSOLIDATED||!validChanges(changes)))return reject('MANAGER_TACTICS');
         const enhanced=exact(regular,['fixtureId','selection','tactic','phaseModel','penalty'])||
           exact(regular,['fixtureId','selection','tactic','phaseModel','penalty','redCardMode']);
@@ -214,7 +218,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
         if(enhanced){
           if(!(enhancedPhases(phaseModel)||isSpatialModel(phaseModel))||!penaltyPlanAllowed(phaseModel,penalty))return reject('MANAGER_TACTICS');
           if(redCardMode!==undefined&&!['PERMANENT','RED_20_MIN'].includes(redCardMode))return reject('MANAGER_TACTICS');
-          Object.assign(manager,{phaseModel,penalty,changes:changes??[],...(redCardMode?{redCardMode}:{})});
+          Object.assign(manager,{phaseModel,penalty,execution,changes:changes??[],...(redCardMode?{redCardMode}:{})});
         }
       }
       const p=preparePlayerFixture(s,e,fixtureId,manager);
@@ -460,6 +464,7 @@ export async function openCareer(name,{signal}={}){
     const {fixtureId,selection,tactic,phaseModel,penalty,redCardMode}=payload;
     ok(teamId&&typeof fixtureId==='string'&&typeof tactic==='string'&&own(TACTICS,tactic),'MANAGER_TACTICS');
     const manager={teamId,selection,tactics:TACTICS[tactic],changes:payload.changes??[],phaseModel,penalty,...(redCardMode?{redCardMode}:{})};
+    if(payload.execution===3||trial?.book?.library?.v===2)manager.execution=3;
     let projected=s;
     if(trial){
       ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');

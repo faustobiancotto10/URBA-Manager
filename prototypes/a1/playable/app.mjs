@@ -805,6 +805,7 @@ function buildMatchPayload(f,manual){
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
     payload.phaseModel=CONSOLIDATED;
+    if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=3;
     payload.penalty=ctx.penalty;
     if(ctx.redCardMode==='RED_20_MIN')payload.redCardMode='RED_20_MIN';
   }

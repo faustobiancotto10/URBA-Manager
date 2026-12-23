@@ -140,6 +140,17 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const coordinated=c.book.library.v===2;
     plan.drill={m,actors,delays,way,index:0,pending:null,coordinated,work,level:0};
     if(coordinated)entry.compiler=2;
+    if(coordinated&&c.execution===3){
+      entry.compiler=3;
+      const involved=actors.filter(p=>p&&required.has(p.slot));
+      const familiarity=involved.reduce((n,p)=>n+(work?.players[p.id]?.skill??0),0)/involved.length;
+      const handling=involved.reduce((n,p)=>n+p.skill.passing+p.profile.decisions,0)/(2*involved.length);
+      const practice=((work?.together??0)+familiarity)/2;
+      // A trained group commits to the sequence more often. Success is
+      // never rolled here: each pass, catch and tackle is still simulated.
+      const fluency=clamp(practice/32,0,1)*clamp((handling-5)/6,0,1);
+      plan.drill.trained=fluency>=1||fluency>0&&rand()<fluency;
+    }
   }
   function stepDone(){
     const d=plan.drill;
@@ -152,8 +163,37 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }else if(d.branch||++d.index===d.m.actions.length){endMove();return}
     d.pending=null;d.target=null;d.step=null;d.since=tick;
   }
+  // Project the actual catch using the same inertia, run speed and flight
+  // duration as launchPass. Never move the receiver or change the ball.
+  function passingPoint(p,q,sign){
+    const d=plan.drill;
+    if(d.returnSide&&d.returnTo===q.slot&&d.returnSide*(q.y-p.y)<1.2)return;
+    const wrap=d.m.actions[d.index+2]?.[2]===q.slot&&d.m.actions[d.index+1]?.[0]===q.slot;
+    // The centre cuts in as the passer rounds the back. Start that angle
+    // during the flight, leaving the defence free to close the channel.
+    const pivot=d.m.actions[d.index+1]?.[2]===p.slot;
+    const outside=Math.sign(q.y-p.y)||d.way;
+    const through=wrap?pitch(q.x+sign*.4,q.y+d.way*4):
+      pivot?pitch(q.x+sign*1.4,q.y-outside*3.2):pitch(q.x+sign*5,q.y+q.vy*.35);
+    const runner={...q};
+    const ticks=d=>Math.max(2,Math.ceil(clamp(d/(16+p.skill.passing*.37),.24,.95)/dt));
+    for(let i=1;i<=5;i++){
+      moveAthlete(runner,through,.78*(1-q.load*.29));
+      if(i<2)continue;
+      const depth=sign*(p.x-runner.x);
+      if(depth<-.65||depth>10.5)continue;
+      const aim=pitch(p.x-sign*Math.max(.32,depth),runner.y);
+      if(ticks(distance(p,aim))===i&&passIsLegal(spot(p),spot(aim),sign,p.skill.passing-.05))
+        return {aim,through};
+    }
+  }
   function directMove(){
     const d=plan.drill,{m,actors,delays,way}=d,r=plan.record;
+    const trained=d.trained;
+    if(trained&&d.grounded&&d.grounded.down<=tick&&plan.released!=null&&!d.grounded.offside){
+      plan.bound?.delete(d.grounded);
+      d.grounded=null;
+    }
     const released=plan.released!=null,elapsed=released?(tick-(d.released??plan.released))*dt:0;
     const [actor,kind,to,at,tolerance,condition,alt,trigger,priority]=m.actions[d.index];
     if(d.actors.some(p=>p&&p.absent))return endMove('Cambio o tarjeta');
@@ -176,6 +216,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       }
       const spot=routeAt(path,phaseTime);
       let y=plan.mark.y+way*spot.x;
+      if(trained){
+        // Scale the running lines together near touch so the 10, 12 and
+        // 13 do not stack up against the same boundary on the short side.
+        const room=way*spot.x>0?69-plan.mark.y:plan.mark.y-1;
+        y=clamp(plan.mark.y+way*spot.x*clamp(room/19,.45,1),1,69);
+      }
       if(y<.5||y>69.5)continue;
       if(p===carrier){d.lane=y;continue}
       if(d.pending===p)continue;
@@ -183,7 +229,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const loop=d.coordinated&&released&&d.depart!=null&&
         (d.pending?m.actions[d.index+1]?.[2]===p.slot&&actor===p.slot:
           p.slot===to&&m.actions[d.index-1]?.[0]===to);
-      if(loop){
+      if(loop&&!trained){
         const pivot=d.pending??carrier;
         if(pivot){
           // Round the back of the actual receiver. The runner still needs
@@ -199,7 +245,29 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         const behind=plan.sign*(carrier.x-x);
         if(behind<depth)x=carrier.x-plan.sign*depth;
       }
-      send(p,pitch(x,y),loop?1:released?clamp(spot.pace/7,.35,1):.94);
+      if(trained&&!loop){
+        // Stay staggered behind the link until the preceding ball is away.
+        const next=m.actions[d.index+1];
+        const ref=d.pending?flight?.land:carrier;
+        if(ref&&d.pending&&next?.[2]===p.slot&&m.actions[d.index+2]?.[2]===d.pending.slot){
+          // Keep the inside centre close enough for the pivot to loop around.
+          y=clamp(ref.y+clamp(y-ref.y,-4,4),1,69);
+        }
+        if((!released||!d.index&&!d.pending)&&m.actions.some(a=>a[2]===p.slot))x=plan.mark.x-plan.sign*Math.max(path[0][1],(p.slot===to?6.5:8.5)+(m.side===-1?1.5:0));
+        if(ref&&(d.pending?next?.[2]:to)===p.slot){
+          const depth=clamp(1.4+Math.abs(ref.y-y)*.20,1.9,5);
+          if(plan.sign*(ref.x-x)<depth)x=ref.x-plan.sign*depth;
+        }
+      }
+      if(trained&&loop){
+        const pivot=d.pending??carrier;
+        if(pivot){
+          const ref=d.pending&&flight?flight.land:pivot;
+          y=clamp(ref.y+(d.returnSide||way)*4.2,1,69);
+          x=ref.x-plan.sign*2;
+        }
+      }
+      send(p,pitch(x,y),loop?1:released?clamp(spot.pace/7,.35,1):.94,trained&&loop?1.4:trained&&!released?1.22:1);
     }
     if(!released||!carrier||d.pending||carrier.side!==r.side)return;
     if(carrier!==actors[actor-9]){
@@ -215,11 +283,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(d.step)return;
     const node=routeAt(m.routes[actor-9],elapsed).node;
     const readyAt=[elapsed*10>=at,tick>=(d.since??plan.released)+1,elapsed*10>=m.routes[actor-9][1]?.[4],node>0,tick>=(d.depart??plan.released)+2][trigger];
-    if(!readyAt||elapsed*10<at-4)return;
+    // A returning runner can be read early inside the selected window.
+    const early=trained&&d.returnSide&&d.returnTo===to&&trigger===1?Math.min(4,tolerance/4):0;
+    if(!readyAt||elapsed*10<at-4-early)return;
     if(d.coordinated&&d.index>0&&d.since!=null&&tick===d.since)return;
     const primary=actors[to-9],secondary=actors[alt-9];
     const free=q=>q&&!q.absent&&!q.offside&&q.down<=tick&&!plan.bound?.has(q)&&distance(q,carrier)<28&&
-      (!d.coordinated||q.checked<=tick&&Math.abs(q.y-carrier.y)>=1.2&&leadPass(carrier,q,plan.sign,plan.roles.get(q)));
+      (!d.coordinated||q.checked<=tick&&Math.abs(q.y-carrier.y)>=1.2&&
+        (trained&&kind<3?passingPoint(carrier,q,plan.sign):leadPass(carrier,q,plan.sign,plan.roles.get(q))));
     const near=closest(defenders,carrier);
     const pressure=near?distance(near,carrier):20;
     const reading=(carrier.profile.vision+carrier.profile.decisions-20)*.06;
@@ -1156,7 +1227,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     if(intelligent){
       if(p.footwork&&tick>p.footwork.until)p.footwork=null;
-      if(!clear&&!p.power&&!p.footwork&&!crossing&&tick>=ready&&(!collective||!halfback&&gap<(v11?10:v10?(p.profile.stars===5?10:6.8):v8?4.15:waves?4.35:3.8)&&Math.hypot(p.vx,p.vy)>2))intelligentMove(p,defender,gap,bestLane,best);
+      if(!(plan?.drill?.trained&&plan.drill.m.actions[plan.drill.index][1]<3)&&!clear&&!p.power&&!p.footwork&&!crossing&&tick>=ready&&(!collective||!halfback&&gap<(v11?10:v10?(p.profile.stars===5?10:6.8):v8?4.15:waves?4.35:3.8)&&Math.hypot(p.vx,p.vy)>2))intelligentMove(p,defender,gap,bestLane,best);
       if(p.footwork){
         const {move,started,lane,turn}=p.footwork;
         const t=tick-started;
@@ -1276,6 +1347,32 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     if(gap<(intelligent&&range<18?1.82:1.55)&&tick>openAt&&(!halfback||age()>=4)){
       collision(p,defender);return;
+    }
+    const drill=plan?.drill;
+    if(drill?.trained&&!p.footwork){
+      const [actor,kind]=drill.m.actions[drill.index];
+      if(kind<3&&actor===p.slot&&!(clear&&range<8)){
+        const q=drill.target;
+        const pass=q&&!q.absent&&!q.offside&&q.down<=tick&&q.checked<=tick&&!plan.bound.has(q)&&passingPoint(p,q,axisDir);
+        if(pass&&age()>=1){
+          explain('PASS','PLAYBOOK',{target:q.id});
+          launchPass(p,q,'WIDE',false,false,pass.aim);
+          flight.through=pass.through;
+          send(q,pass.through,.78);
+          drill.returnSide=0;
+          if(!drill.branch&&drill.m.actions[drill.index+1]?.[2]===p.slot){
+            drill.returnSide=Math.sign(pass.aim.y-p.y)||drill.way;
+            drill.returnTo=p.slot;
+            send(p,pitch(pass.aim.x-axisDir*2,pass.aim.y+drill.returnSide*4.2),1,1.4);
+          }
+          return;
+        }
+        if(gap>2.3||age()<2){
+          const returning=drill.m.actions[drill.index-1]?.[0]===drill.m.actions[drill.index][2];
+          send(p,pitch(p.x+axisDir*1.6,returning?p.y-(drill.returnSide||drill.way)*2:drill.lane??p.y),returning?.82:.48);
+          return;
+        }
+      }
     }
     if(clear&&v13&&audit&&(age()===1||age()%5===0))explain('CARRY',readNow.run.goal?'OPEN_GOAL':'OPEN_LANE');
     const rehearsed=plan?.drill?.coordinated&&plan.drill.step&&plan.drill.kind<3&&
@@ -1675,7 +1772,15 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       // Commit the closest cleaner and a second if the other side contests.
       // Once bound, they cannot simultaneously be first receiver or tackler.
       if(!contest.bound){
-        if(orders[side]?.cleaning){
+        if(plan.drill?.trained){
+          // Keep the distributor and receivers free when another support
+          // can reach the gate. Never unbind a player clearing the ruck.
+          const drill=plan.drill;
+          drill.grounded=p;
+          const needs=new Set(drill.m.actions.flatMap(a=>[a[0],a[2]]));
+          const cost=a=>distance(a,mark)+(needs.has(a.slot)?5:0)-(orders[side].jobs[a.slot-1][3]-1)*1.25;
+          friendly.sort((a,b)=>cost(a)-cost(b));
+        }else if(orders[side]?.cleaning){
           const cost=a=>distance(a,mark)-(orders[side].jobs[a.slot-1][3]-1)*1.25;
           friendly.sort((a,b)=>cost(a)-cost(b));
         }
@@ -2115,7 +2220,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         const through=loop?pitch(f.land.x+dir(f.side)*3.7,loop.inside):
           pitch(f.land.x+dir(f.side)*5.4,f.land.y+f.receiver.vy*.38);
         const distributor=waves&&plan.roles.get(f.receiver)?.job==='pivot'&&tacticsOf(f.side).width>.46;
-        send(f.receiver,through,distributor?.62:.98);
+        if(f.through)send(f.receiver,f.through,.78);
+        else send(f.receiver,through,distributor?.62:.98);
       }else send(f.receiver,f.land,.98);
     }
     const bounce=f.bounce||f.loose;

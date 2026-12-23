@@ -37,8 +37,9 @@ import {createCareerInitial,createVerifier,transition,MANIFEST} from './career/c
 import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
 import {TOP14_SQUADS} from './competition/top14-squads.mjs';
 import {seasonDays} from './competition/catalog.mjs';
+import {emptyLibrary,template} from './match/playbook.mjs';
 import {CONSOLIDATED} from './match/spatial-laws.mjs';
-test('Top 14 saves, trains and replays the actual instructions independently of later edits',async()=>{
+for(const board of [false,true])test('Top 14 saves, trains and replays actual instructions independently of later edits · '+(board?'board':'legacy'),async()=>{
  const universeId='coaching-xv',managedTeamId='urba-san-cirano-first';
  const options={edition:{universeId,mode:TOP14_SQUADS},managedTeamId,seed:'00112233445566778899aabbccddeeff',constraints:[]};
  let save=await initialEnvelope(MANIFEST,universeId,await createCareerInitial(options));
@@ -50,6 +51,7 @@ test('Top 14 saves, trains and replays the actual instructions independently of 
    if(accepted)save=(await prepareNext(save,request,decision,MANIFEST)).envelope;
  }
  const b=book();b.plans[0].origin=4;
+ if(board)b.library={...emptyLibrary(),moves:[template(3,1)],next:2,focus:1};
  await step('COACH',{book:b});
  await step('TRAIN',{day:seasonDays(e)[0]-4,plan:{focus:'SKILLS',minutes:55},study:5});
  assert.ok(save.state.cycle.coach.practice[0][5]>0);
@@ -58,11 +60,17 @@ test('Top 14 saves, trains and replays the actual instructions independently of 
  const play={fixtureId:f.fixtureId,tactic:'balanced',penalty:'AUTO',phaseModel:CONSOLIDATED,
   selection:{starters:ids.slice(0,15),bench:ids.slice(15),launcher:10},changes:[[2,0,2]]};
  await step('PLAY',{...play,changes:[[1,9,1],[1,8,0]]},false);
+ await step('PLAY',{...play,execution:4},false);
+ if(board)play.execution=3;
  await step('PLAY',play);
  await step('COACH',{book:null});
  const loaded=await createVerifier()(JSON.parse(JSON.stringify(save)));
  const {phases}=loaded.envelope.state.cycle.confirmed[f.fixtureId];
  const own=phases.filter(p=>p.side===Number(f.awayTeamId===managedTeamId));
+ if(board){
+   assert.ok(own.some(p=>p.compiler===3));
+   assert.deepEqual(loaded.envelope.state.cycle.confirmed[f.fixtureId],save.state.cycle.confirmed[f.fixtureId]);
+ }
  assert.ok(own.some(p=>p.period===1&&p.route)&&own.some(p=>p.period===2&&p.reason==='Banco'));
  assert.ok(own.every(p=>p.index===(p.period===1?0:2)));
 });

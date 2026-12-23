@@ -1,3 +1,4 @@
+import {prepareChoices} from './choices.mjs';
 import {curve,lengthOf,template,issue,routeAt,origins,kinds,jobs,conditions,triggers,common,emptyLibrary,validLibrary} from '../match/playbook.mjs';
 const copy=structuredClone,limit=(n,a,b)=>Math.max(a,Math.min(b,n));
 const btn=(id,label,on=false,off=false)=>`<button type="button" data-do="${id}" class="${on?'primary':''}" ${off?'disabled':''}>${label}</button>`;
@@ -228,6 +229,7 @@ export function openBoard(ctx,save,simulate,playerName){
         ${btn('rate',rate[speed]+'×')}</footer></main>
       <section class="bside"><nav>${['Rutas','Pelota','Plan','Mis jugadas','Ensayo'].slice(0,trail.length?2:5).map((v,i)=>btn('tab'+i,v,tab===i)).join('')}</nav>
       <aside>${trail.length?'<p>Variante '+trail.length+' · después de recibir el '+first()+' · tiempo desde la recepción</p>':''}${panel()}</aside><small class="bhint"></small></section>`;
+    prepareChoices(modal);
     modal.querySelector('aside').scrollTop=scroll;
     modal.querySelector('.bhint').textContent=notice||warning||(prev?'Conservás '+common(prev,combined())+'% del aprendizaje.':'Asignación inicial · plan '+'ABC'[plan]);
     modal.inert=busy;

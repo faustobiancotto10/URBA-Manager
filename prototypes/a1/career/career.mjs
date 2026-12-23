@@ -11,7 +11,7 @@ import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayer
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
 import {openPersistence} from '../persistence/indexeddb.mjs';
-import {ACADEMY_LEVELS,academyReservePlayers,academyReadModel,settleM19,playAcademyMatch,promoteAcademyPlayer,recruitM15} from '../players/academy.mjs';
+import {cutoffRound,ACADEMY_LEVELS,academyReservePlayers,academyReadModel,settleM19,playAcademyMatch,promoteAcademyPlayer,recruitM15} from '../players/academy.mjs';
 import {enhancedPhases} from '../sport-validation.mjs';
 import {financeAction,financeReadModel,settleFinances} from '../club/finances.mjs';
 function eq(a,b){
@@ -92,14 +92,16 @@ async function startNextSeason(s,e,teamId,log){
 export async function transition(base,input){
   return transitionSnapshot(snapshot(base),snapshot(input));
 }
-async function transitionSnapshot(b,c,capture,modern=true){
+async function transitionSnapshot(b,c,capture,modern=true,align=true){
   // The archive is immutable and only NEXT_SEASON reads it. Do not pass
   // years of results through every daily player snapshot and clone.
   const {edition:e,cycle,journal}=b.state;
   const {history,...current}=cycle;
   const original=history&&c.type!=='NEXT_SEASON'?current:cycle;
   const teamId=managedTeam(b.state);
-  const s=modern?await settleM19(original,e,teamId):original;
+  const currentWeek=align&&isTop14(e)&&!original.alignedAt?
+    {...original,alignedAt:{revision:b.revision+1,through:cutoffRound(original,e)}}:original;
+  const s=modern?await settleM19(currentWeek,e,teamId):currentWeek;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null,edition=e;
   let claimedTeam=b.state.managedTeamId;
@@ -216,6 +218,7 @@ async function transitionSnapshot(b,c,capture,modern=true){
     // reproduce their original results, including manual M19 selections.
     if(!next.academyFrom)next={...next,academyFrom:next.revision,academyAfter:original.day};
   }
+  if(s.alignedAt)next={...next,alignedAt:edition===e?s.alignedAt:{revision:s.alignedAt.revision,through:0}};
   if(original!==cycle)next={...next,history};
   const state={...b.state,edition,cycle:next,journal:[...journal,c]};
   if(claimedTeam)state.managedTeamId=claimedTeam;
@@ -296,7 +299,7 @@ function domainVerifier(){
       // Replay and journal entries already belong to this verifier. Avoid
       // serializing the growing log again for each accepted command.
       const modern=state.cycle.academyFrom<=replay.revision+1;
-      const d=await transitionSnapshot(replay,c,undefined,modern);
+      const d=await transitionSnapshot(replay,c,undefined,modern,state.cycle.alignedAt?.revision<=replay.revision+1);
       ok(d.accepted,'CAREER_REPLAY_REJECTED');
       replay={revision:replay.revision+1,state:d.state,log:d.appendEvents.length?[...replay.log,...d.appendEvents]:replay.log};
     }
@@ -313,7 +316,8 @@ async function model({envelope:b,totals}){
   const teamId=managedTeam(b.state);
   // Recover even a finished legacy season on read without rewriting any
   // signed history. The next accepted command persists the exact projection.
-  const s=await settleM19(cycle,e,teamId);
+  const settled=await settleM19(cycle,e,teamId);
+  const s=settled.alignedAt?settled:{...settled,alignedAt:{through:cutoffRound(settled,e)}};
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e))])):null;
   const finances=teamId?financeReadModel(s,b.simDate):null;
   const appearances={};

@@ -1,4 +1,4 @@
-import {connectCareer,serveCareer} from './career-runner.mjs';
+import {connectCareer} from './career-runner.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
@@ -6,12 +6,9 @@ import {shell, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacti
 import {benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
-// The Pages IIFE and its worker share the same versioned, cached URL.
-// Local development serves the module graph directly.
-if(typeof document==='undefined')serveCareer();
-else start(document.currentScript?.src||new URL('./app.mjs',document.baseURI));
-
-function start(workerURL){
+// Pages gives both entries the same revision suffix.
+const workerURL=new URL(import.meta.url);
+workerURL.pathname=workerURL.pathname.replace(/\/app\./,'/worker.');
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
 const db='urba-playable-v1';
@@ -85,7 +82,7 @@ function saveAttempt(command) {
 // Keep the native fullscreen target alive across half-time and replay rebuilds.
 let cinema=false,hideControls;
 function resizePitch(){
-  if(ctx.report?.motion&&drawPitch&&!app.inert&&!document.hidden){drawPitch.invalidate();paintReplay()}
+  if(ctx.report?.motion&&drawPitch&&!document.hidden){drawPitch.invalidate();paintReplay()}
 }
 function reveal(){
   document.body.classList.remove('controls-hidden');
@@ -225,7 +222,7 @@ function render(focus) {
     scoutObserver.observe(more);
   }
   if(ctx.report?.motion){
-    drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality);
+    drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality,resizePitch);
     displayedCue=null;
     paintReplay();
   }
@@ -1203,4 +1200,3 @@ window.addEventListener('beforeunload',event=>{
 orient();
 render();
 listSlots().then(()=>{if(!ctx.busy&&!ctx.view)render();}).catch(()=>message('No se pudieron leer las partidas de este navegador.'));
-}

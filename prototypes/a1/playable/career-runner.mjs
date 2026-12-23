@@ -1,4 +1,7 @@
-import {openCareer} from '../career/career.mjs';
+async function openLocal(db){
+  const {openCareer}=await import('../career/career.mjs');
+  return openCareer(db);
+}
 
 const methods=['slots','read','create','execute','remove','selection','previewMatch','matchReport'];
 
@@ -33,7 +36,7 @@ export function unpackReport(value){
   return value;
 }
 
-export function serveCareer(){
+export function serveCareer(openCareer){
   let game;
   self.onmessage=async({data:{id,method,args}})=>{
     try{
@@ -50,7 +53,7 @@ export function serveCareer(){
 }
 
 export async function connectCareer(db,url){
-  if(typeof Worker!=='function')return openCareer(db);
+  if(typeof Worker!=='function')return openLocal(db);
   let worker,serial=0,fallback;
   const pending=new Map();
   function fail(){
@@ -62,7 +65,7 @@ export async function connectCareer(db,url){
   function call(method,args){
     // A command may have committed before a worker crash. Never auto-replay
     // an in-flight write. Let the existing pending-command UI resolve it.
-    if(!worker)return (fallback??=openCareer(db)).then(game=>game[method](...args));
+    if(!worker)return (fallback??=openLocal(db)).then(game=>game[method](...args));
     return new Promise((resolve,reject)=>{
       const id=++serial;
       pending.set(id,{resolve,reject});
@@ -87,6 +90,6 @@ export async function connectCareer(db,url){
     return Object.fromEntries(methods.map(method=>[method,(...args)=>call(method,args)]));
   }catch{
     fail();
-    return openCareer(db);
+    return openLocal(db);
   }finally{clearTimeout(timer)}
 }

@@ -263,7 +263,7 @@ export function rasterProfile(mode){
   };
 }
 const budgets=new WeakMap();
-export function bindPitch(root,report,playerName,quality='auto'){
+export function bindPitch(root,report,playerName,quality='auto',onResize){
   const canvas=root.querySelector('.match-canvas');
   const c=canvas?.getContext('2d',{alpha:false});
   if(!c)return null;
@@ -271,7 +271,12 @@ export function bindPitch(root,report,playerName,quality='auto'){
   const profile=budgets.get(report);
   let W,H,density,dirty=true,dpr;
   const invalidate=()=>{dirty=true};
-  const observer=typeof ResizeObserver==='function'?new ResizeObserver(invalidate):null;
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{
+    invalidate();
+    // Mobile WebKit can settle the viewport after window.resize, when a
+    // paused match has no animation callback to pick up the new geometry.
+    if(canvas.isConnected&&!report.running)onResize?.();
+  }):null;
   observer?.observe(canvas);
   function fit(){
     const ratioNow=window.devicePixelRatio||1;

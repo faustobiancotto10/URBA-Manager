@@ -22,7 +22,7 @@ const served=new Set([
   '/competition/catalog.mjs','/competition/urba-ratings.mjs','/competition/urba-results-2024-26.mjs',
   '/competition/rules.mjs',
   '/competition/top14-data.mjs',
-  '/match/engine.mjs',
+  '/match/versions.mjs','/match/engine.mjs',
   '/players/cycle.mjs',
   '/players/academy.mjs','/players/academy-league.mjs',
   '/club/finances.mjs',

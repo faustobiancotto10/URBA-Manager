@@ -1,5 +1,5 @@
 import {canonicalJSON} from '../deterministic.ts';
-import {ENGINE_VERSION,RNG_VERSION} from '../match/engine.mjs';
+import {ENGINE_VERSION,RNG_VERSION} from '../match/versions.mjs';
 import {STRICT_SPORT_PROFILE} from '../sport-validation.mjs';
 import {realClubs,officialRounds} from './top14-data.mjs';
 import {urbaRating} from './urba-ratings.mjs';

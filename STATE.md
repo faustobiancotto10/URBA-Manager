@@ -1,4 +1,6 @@
 # Estado actual — 2026-12-22
+2026-12-22 · PR #40 en corcho/performance-mobile sobre f23d54368665. Lote final exacto 100/100, 371.953 eventos, cuatro cintas. Carrera rápida de veinte temporadas con igualdad de checksums en años 1, 5, 10 y 20. Ver PERFORMANCE.md. La apertura en frío y el guardado monolítico siguen siendo cuellos de botella. Se requiere verificar la CI del candidato, el deploy y el identificador urba-build.
+
 2026-12-22 · Optimización en corcho/performance-mobile. Base del PR 39 y Pages verificada f23d54368665. Diagnósticos en prototypes/a1/diagnostics/perf-*. Ver PERFORMANCE.md antes de integrar.
 
 Continuación de PR #39 desde 658b52eb36ab en corcho/horizontal-m19-cierre. Antes de integrar, Pages servía bb13174be42a. La prueba de giro fallida en Actions 51151987478 ya pasó localmente con la pestaña activa. Recorrido en Chromium, 15 secciones y 7 tamaños, y tres carreras completas con fecha 1 de 2028. En Juveniles → M19 → A → Partido se pueden consultar todas las actas detalladas de la temporada y reproducir los tantos. Verificar la CI del último commit y la etiqueta urba-build del merge en Pages.

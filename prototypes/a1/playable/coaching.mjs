@@ -78,9 +78,18 @@ export function editor(ctx,squad,name,scout){
 export function liveOrders(ctx,r){
   if(!ctx.view.coach||!r.live||r.review||r.selected===r.endIndex)return '';
   const b=ctx.view.coach.book;
+  const last=r.payload.changes?.at(-1),index=last?.[2]??b.active,p=last?.[3]??b.plans[index];
+  const field=(key,name,opts,val)=>pick('during-'+key,name,opts,val).replace('data-coach','data-during');
+  const fields=Object.entries(groups).filter(([k])=>k!=='Pizarra').map(([title,items])=>
+    `<details><summary>${title}</summary>${Object.entries(items).map(([k,[label,...opts]])=>field(k,label,opts,p[k])).join('')}</details>`).join('');
+  const jobs=p.jobs.map(([role],i)=>field('role'+i,'N.º '+(i+1),roleNames(i),role)).join('');
   return `<p>Orden para la próxima fase. Tiene prioridad sobre las reglas situacionales.</p>
     <div class="xv-live">${b.plans.map((p,i)=>`<button data-action="live-plan" data-plan="${i}">${letters[i]} · ${styles[p.style]}</button>`).join('')}</div>
-    <small>${r.payload.changes?.length?'Última orden · '+letters[r.payload.changes.at(-1)[2]]:'Plan base '+letters[b.active]+' · lectura situacional'}</small>`;
+    <small>${r.payload.changes?.length?'Última orden · '+letters[r.payload.changes.at(-1)[2]]:'Plan base '+letters[b.active]+' · lectura situacional'}</small>
+    <details class="xv-direct"><summary>Ajustar ${letters[index]} para este partido</summary>${fields}
+      <details><summary>Roles del XV</summary>${jobs}</details>
+      <button data-action="live-adjust" data-plan="${index}">Aplicar ajustes</button>
+    </details>`;
 }
 
 export function opponentReport(ctx,f){

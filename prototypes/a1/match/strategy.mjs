@@ -28,6 +28,7 @@ export const groups={
   Formaciones:{
     scrum:['Scrum','Estabilidad','Presión','Salida rápida','Sale el 8','Sale el 9'],
     line:['Lineout','Lectura','Cinco','Siete'],target:['Lanzamiento','Lectura','Adelante','Medio','Atrás'],
+    lift:['Levantadores','Lectura','Primera línea','Tercera línea'],maulExit:['Salida del maul','Lectura','Medio scrum','Apertura'],
     jumper:['Saltador','Lectura','4','5','6','7','8'],maul:['Maul','Lectura','Abrir rápido','Empujar','Continuar'],
     contest:['Line rival','Lectura','Saltar','Esperar abajo']
   },
@@ -61,23 +62,26 @@ const presets=[{}, {width:4,pace:2,carry:0,passing:2,offload:2,release:2,kicks:0
  {scrum:1,maul:3,target:2,foot:3,carry:2,clean:2},{}];
 export function preset(style=0){
   const base=Object.fromEntries(Object.entries(settings).map(([k,v])=>[k,v.length===4?1:0]));
-  return {...base,style,mentality:2,width:2,line:0,receiver:1,decoy:5,distance:1,start:1,
+  return {...base,style,mentality:2,width:2,line:0,lift:0,maulExit:0,contest:0,receiver:1,decoy:5,distance:1,start:1,
     jobs:Array.from({length:15},()=>[0,1,1,1,1,1,1]),...presets[style]};
 }
 export const book=()=>({v:1,active:0,plans:[preset(),preset(3),preset(1)],rules:contexts.map(()=>0)});
 const num=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
 const list=(a,n,fn)=>Array.isArray(a)&&a.length===n&&a.every(fn);
-export function validBook(b){
-  return b?.v===1&&Object.keys(b).length===4&&num(b.active,3)&&list(b.rules,9,n=>num(n,4))&&
-    list(b.plans,3,p=>p&&num(p.style,8)&&Object.keys(p).length===Object.keys(settings).length+2&&
+function validPlan(p){
+  return p&&num(p.style,8)&&Object.keys(p).length===Object.keys(settings).length+2&&
       Object.entries(settings).every(([k,v])=>num(p[k],v.length-1))&&
       (!p.origin||shirt(p,'receiver')!==shirt(p,'decoy'))&&
-      list(p.jobs,15,(r,i)=>list(r,7,(n,j)=>num(n,j?3:roleNames(i).length))));
+      list(p.jobs,15,(r,i)=>list(r,7,(n,j)=>num(n,j?3:roleNames(i).length)));
+}
+export function validBook(b){
+  return b?.v===1&&Object.keys(b).length===4&&num(b.active,3)&&list(b.rules,9,n=>num(n,4))&&
+    list(b.plans,3,validPlan);
 }
 export function validChanges(changes){
   let last=-1;
   return Array.isArray(changes)&&changes.length<=24&&changes.every(c=>{
-    if(!list(c,3,Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
+    if(!Array.isArray(c)||!(c.length===3||c.length===4&&validPlan(c[3]))||!c.slice(0,3).every(Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
     const at=c[0]*100000+c[1];
     if(at<=last)return false;
     last=at;return true;
@@ -112,7 +116,8 @@ export function resolve(coach,base,{period,tick,field,margin,left,numbers,source
   const zone=field<=22?0:field<43?1:field>=78?3:2;
   const trigger=[numbers<0?7:numbers>0?6:-1,left<600&&margin!==0?(margin>0?4:5):-1,transition?8:-1,zone].find(i=>b.rules[i]);
   const index=live?.[2]??(trigger==null?b.active:b.rules[trigger]-1);
-  const p=b.plans[index],f=practice[index],risk=p.mentality-2;
+  const p=live?.[3]??b.plans[index],risk=p.mentality-2;
+  const f=live?.[3]?trained(coach,{plans:[...b.plans.slice(0,index),p]})[index]:practice[index];
   const blend=(key,v)=>clamp(base[key]*.25+v*.75,.03,.97);
   return {...p,index,f,reason:live?'Banco':contexts[trigger]??'Base',
     carryBias:blend('carryBias',.5+(p.carry-1)*.41+(p.direction===4?.12:0)),

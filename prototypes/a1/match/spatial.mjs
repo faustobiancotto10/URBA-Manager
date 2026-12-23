@@ -721,7 +721,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       if(unit)plan.passers.add(p);
     }
     if(plan?.pattern&&!setPiece&&plan.pattern.target===q){
-      plan.record.delivered=true;plan.pattern=null;
+      plan.record.sent=events.length;plan.pattern=null;
     }
     const type=setPiece?'SET_PIECE_FEED':offload?'OFFLOAD':'PASS';
     const link=waves&&!setPiece?connection(plan,p,q,to,defenders.filter(d=>!d.offside&&d.checked<=tick&&d.down<=tick)).name:null;
@@ -770,13 +770,14 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const sign=dir(p.side),field=progress(p.x,sign);
     const wish=orders[p.side]?.foot;
     if(p.slot===9&&(wish===1||wish===4&&field<70))kind='BOX';
+    const contestable=wish===4&&kind!=='BOX'&&field<70;
     if(wish===2)kind='TERRITORY';
     const tactical22=wish===8&&allowed5022&&field>=30&&field<50&&p.skill.kicking>=10&&gap>3|| (waves?kind!=='BOX'&&allowed5022&&cornerRead(p,sign,defenders,gap,tacticsOf(p.side),tick):field>=33&&field<50&&allowed5022&&p.skill.kicking>=10);
     const exitValue=v12?clamp((canClear?.67:.18)+.16*(gap<4)+tacticsOf(p.side).kickBias*.15-
       Math.abs(weather().y)*.025,.08,.95):collective&&!canClear?.28:.67;
     const touch=kind!=='BOX'&&(wish===3&&canClear||field<22&&rand()<exitValue||tactical22&&(waves||rand()<.57));
     const edge=p.y>35?70:0;
-    const kickDistance=kind==='BOX'?14+p.skill.kicking*.52:18+p.skill.kicking*1.34;
+    const kickDistance=contestable?16+p.skill.kicking*.4:kind==='BOX'?14+p.skill.kicking*.52:18+p.skill.kicking*1.34;
     const spread=waves&&tactical22?clamp(22-p.skill.kicking+p.load*8+Math.max(0,5-gap),3,16):0;
     const aimX=tactical22&&touch?(waves?83+(rand()-.5)*spread:81+rand()*9):field+kickDistance+(rand()-.5)*12;
     const depth=into(p.side,clamp(aimX,8,98));
@@ -786,7 +787,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const lane=wish===7&&field>30&&gap>3?(p.y<35?62:8):kind==='BOX'?clamp(p.y+(p.y<35?1:-1)*(5+rand()*7),5,65):safeLanes[0].y;
     const error=(rand()-.5)*(21-p.skill.kicking)*(1.03+Math.max(0,4-gap)*.22);
     const aim=touch?(waves&&tactical22?clamp(edge+(edge===0?-1:1)*1.4+error*.65,-6,76):edge+(edge===0?-1:1)*4):clamp(lane+error,3,67);
-    const intent=field<=22?'EXIT':tactical22&&touch?'FIFTY_OPTION':kind==='BOX'?'CONTEST':'SPACE';
+    const intent=contestable&&!touch?'CONTEST':field<=22?'EXIT':tactical22&&touch?'FIFTY_OPTION':kind==='BOX'?'CONTEST':'SPACE';
     launchKick(p,kind==='BOX'?'BOX':'TERRITORY',point(depth,aim),intent);
   }
 
@@ -1725,7 +1726,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     const from=spot(p),side=p.side,sign=dir(side),edge=to.y<=0?0:to.y>=70?70:null;
     const distanceToLand=distance(from,to);
-    const duration=v12&&intent==='CHIP'?clamp(1.85+distanceToLand*.025+(rand()-.5)*.65,2,2.75):
+    const duration=coaching&&kind==='TERRITORY'&&intent==='CONTEST'?3.95:v12&&intent==='CHIP'?clamp(1.85+distanceToLand*.025+(rand()-.5)*.65,2,2.75):
       v12&&kind==='RESTART'?intent==='DEEP'?3.15:intent==='HANG'?4.15:3.65:
       intent==='CHIP'||intent==='GRUBBER'?2:laws?clamp(kind==='BOX'?3.45+distanceToLand*.03:kind==='RESTART'?3.7:
       1.46+distanceToLand/(18+p.skill.kicking*.32)+p.load*.3,2,4.45):
@@ -2086,6 +2087,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         f.call.scrappyBall=true;
       }
       emit('RECEPTION',receiver.side,{receiverId:receiver.id,from:f.kicker.id,...(v11&&f.call?.scrappyBall?{scrappy:true}:{})},[receiver],ball,receiver.side);
+      if(plan?.record?.sent!=null&&events[plan.record.sent]?.payload.targetId===receiver.id&&
+        events.at(-2)===events[plan.record.sent])plan.record.delivered=true;
       open(receiver,{newPossession:f.orig!==receiver.side,source:f.source});
       if(f.quick){
         canClear=progress(restart.lineX,dir(receiver.side))<=22;
@@ -2216,7 +2219,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const x=p.x-dir(a.side)*1.06;
       send(a,pitch(x,p.y+(i?-.68:.68)),.47);
     });
-    send(nine,pitch(p.x-sign*3,p.y+(p.y<35?3:-3)),.9);
+    const outletPlayer=orders[side]?.maulExit===2?bySlot(side,10):nine;
+    const width=orders[side]?.maulExit===2?8:3;
+    send(outletPlayer,pitch(p.x-sign*(orders[side]?.maulExit===1?2.5:width),p.y+(p.y<35?width:-width)),.9);
     ball={...spot(p),z:1};
     if(p.x===into(side,100)){scoreTry(p);return;}
     contest.stopped=pace<.12?contest.stopped+1:0;
@@ -2226,11 +2231,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     // he is late, the carrier peels off and remains live.
     carry();
     if(waves)form[side].drive=.55*form[side].drive+.45*distanceWon;
-    const outlet=leadPass(p,nine,sign,plan.roles.get(nine));
+    const outlet=outletPlayer!==p&&leadPass(p,outletPlayer,sign,plan.roles.get(outletPlayer));
     for(const a of [...bind,...resist])a.checked=tick+4;
     contest=null;
     organise(side,p,false,'MAUL');plan.released=tick;
-    if(outlet)launchPass(p,nine,'MAUL_EXIT',false,false,outlet.to);
+    if(outlet)launchPass(p,outletPlayer,'MAUL_EXIT',false,false,outlet.to);
     else open(p);
   }
 

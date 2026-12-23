@@ -839,7 +839,7 @@ async function playLive(f) {
   window.scrollTo(0,0);
 }
 
-async function applyLiveSub(benchIndex,minute,order=null) {
+async function applyLiveSub(benchIndex,minute,order=null,adjustment=null) {
   const r=ctx.report;
   if(!r?.live||!ctx.lineup||ctx.busy||benchLocked(r)||r.selected===r.endIndex)return;
   const benchId=ctx.lineup.bench[benchIndex];
@@ -860,7 +860,7 @@ async function applyLiveSub(benchIndex,minute,order=null) {
     const half=atHalf?2:period,prev=changes.at(-1);
     if(prev&&prev[0]===half&&prev[1]>=at)changes.pop();
     if(changes.length>=24){message('Se alcanzaron las 24 órdenes del partido.','warn');if(wasRunning)startReplay();return}
-    changes.push([half,at,order]);
+    changes.push(adjustment?[half,at,order,adjustment]:[half,at,order]);
   }else{
   const ownTeam=r.teams.find(t=>t.teamId===ctx.club);
   const minutesMap={};
@@ -1100,6 +1100,16 @@ app.addEventListener('click',async event=>{
     adjust(ctx,'distance',Math.max(0,Math.min(4,Math.round(((event.clientX-box.left)*330/box.width-48)/46)-1)));
     adjust(ctx,'start',Math.max(0,Math.min(3,Math.round(((event.clientY-box.top)*175/box.height-68)/21)-1)));
     refreshEditor();return;
+  }
+  if(action==='live-adjust'){
+    const i=Number(button.dataset.plan);
+    const p=structuredClone(ctx.report.payload.changes?.at(-1)?.[3]??ctx.view.coach.book.plans[i]);
+    for(const el of app.querySelectorAll('[data-during]')){
+      const key=el.dataset.during.slice(7);
+      if(key.startsWith('role'))p.jobs[Number(key.slice(4))][0]=Number(el.value);
+      else p[key]=Number(el.value);
+    }
+    await applyLiveSub(null,0,i,p);return;
   }
   if(action==='live-plan'){await applyLiveSub(null,0,Number(button.dataset.plan));return}
   if(action==='more-scout'){moreScouts(button);return}

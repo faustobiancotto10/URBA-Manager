@@ -860,3 +860,4 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
 .xv-pitch{background:#125147;padding:0;display:block;border:1px solid #8bd5bf}
 .xv-pitch svg{width:100%;height:auto;display:block}
 .xv-live{display:grid;gap:4px;margin:6px 0}
+.xv-direct summary{padding:9px 0;color:var(--mint);cursor:pointer}.xv-direct select{max-width:100%;width:100%}.xv-direct label{margin-bottom:8px}

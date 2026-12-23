@@ -30,3 +30,7 @@ COACH guarda tres planes o los desactiva. TRAIN admite un foco táctico por sesi
 ## Avance 4 · Interfaz y banco
 
 Táctica → Sistema → Activar planes. Cada plan tiene una jugada editable. El plan base recibe el módulo elegido en Entrenamiento. El panel Plan del vivo permite pedir A/B/C. El panel Rival separa observaciones, lectura y consejo. En Chromium 852×393, diagnostics/live-broadcast.cjs --coach activó una ruta de ruck, entrenó, cambió a B al descanso y guardó 64–14 con 12 repeticiones, sin rebobinado. La serie avanzada ya completó 50 pares, 14.421 pases y 1.710 patadas del local expansivo frente a 8.054 y 2.471 del territorial. Quedan analítica, ajustes individuales en vivo, validación final y CI.
+
+## Avance 5 · Ajustes en juego
+
+Las órdenes admiten un cuarto valor opcional, el plan ajustado solo para el partido. El banco revisa que coincidan los eventos vistos. Se agregaron levantadores, salida de maul, patada a disputar de backs y distinción pase enviado / recibido. Seis pruebas de estrategia pasaron. El diagnóstico ampliado cambió amplitud en juego y plan en el entretiempo, confirmó 53–32 en el archivo y 13 repeticiones. Las series del avance 4 son intermedias. Recalcular con la versión final.

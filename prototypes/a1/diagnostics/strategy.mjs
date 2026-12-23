@@ -19,5 +19,5 @@ for(let i=start;i<count;i+=step){
  assert.ok(r.phases.filter(p=>p.side===1&&p.period===2).every(p=>p.index===1));
  const countType=(...ts)=>events.filter(e=>ts.includes(e.type)).length;
  console.log(JSON.stringify({i,style,log:r.logHash,score:r.score,passes:countType('PASS'),kicks:countType('KICK','BOX_KICK'),phases:phases.length,
-  calls:phases.filter(p=>p.route).length,served:phases.filter(p=>p.delivered).length}));
+  calls:phases.filter(p=>p.route).length,sent:phases.filter(p=>p.sent!=null).length,served:phases.filter(p=>p.delivered).length}));
 }

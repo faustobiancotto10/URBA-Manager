@@ -81,6 +81,12 @@ async function run(){
       speed.value='8';
       speed.dispatchEvent(new Event('change',{bubbles:true}));
     });
+    if(process.argv.includes('--coach')){
+      await page.evaluate(()=>advance(8));
+      await page.evaluate(()=>{document.querySelector('#xv-during-width').value='4'});
+      await action('live-adjust');
+      assert.match(await page.locator('.xv-live+small').textContent(),/Última orden · A/);
+    }
     let reviews=0,returns=0,half=0;
     for(let i=0;i<60;i++){
       const state=await page.evaluate(()=>advance());

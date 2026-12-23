@@ -26,6 +26,14 @@ export function lineCall(attack,defence,mark,sign,tactic,rand,opponent){
   const a=pack(attack),d=pack(defence);
   if(!hook||Math.min(a.length,d.length)<3)return null;
   const count=Math.min(a.length,d.length,tactic.line?3+2*tactic.line:!deep&&rand()<tactic.width*.48?5:7);
+  if(tactic.jobs){
+    // Keep the called jumper between two lifters, including a short lineout.
+    const requested=a.find(p=>p.slot===tactic.jumper+3&&tactic.jumper);
+    if(requested){
+      a.splice(a.indexOf(requested),1);
+      a.splice(tactic.target===1?1:tactic.target===3?count-2:Math.floor(count/2),0,requested);
+    }
+  }
   const groups=[a.slice(0,count),d.slice(0,count)];
   const options=groups[0].slice(1,-1).map((p,i)=>{
     const length=(i+1)/(count-1);
@@ -36,6 +44,15 @@ export function lineCall(attack,defence,mark,sign,tactic,rand,opponent){
   });
   const index=options.sort((a,b)=>b.value-a.value)[0].index;
   const contest=rand()<clamp((opponent?.contest===1?.84:opponent?.contest===2?.16:deep?.29:.75)+(groups[1][index].profile.decisions-11)*.025,.15,.9);
+  if(tactic.lift){
+    const available=a.filter(p=>p!==groups[0][index]).sort((u,v)=>{
+      const score=p=>Number(tactic.lift===1?p.slot<4:p.slot>=6)*4+p.skill.carry*.12-p.load;
+      return score(v)-score(u);
+    });
+    const selected=groups[0][index];
+    groups[0]=available.slice(2,count-1);
+    groups[0].splice(index-1,0,available[0],selected,available[1]);
+  }
   const jumpers=groups.map(g=>g[index]),lifters=groups.map(g=>[g[index-1],g[index+1]]);
   const quality=i=>(jumpers[i].build.height-1)*2+jumpers[i].profile.balance*.035+
     lifters[i].reduce((sum,p)=>sum+p.skill.carry*.016-p.load*.12,0);

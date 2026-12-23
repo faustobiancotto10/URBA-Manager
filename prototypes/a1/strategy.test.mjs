@@ -66,3 +66,28 @@ test('Top 14 saves, trains and replays the actual instructions independently of 
  assert.ok(own.some(p=>p.period===1&&p.route)&&own.some(p=>p.period===2&&p.reason==='Banco'));
  assert.ok(own.every(p=>p.index===(p.period===1?0:2)));
 });
+
+test('sideline edits only change the selected plan after the order, including roles',()=>{
+ const coach={book:book(),practice:freshPractice(),changes:[]};
+ const p=preset(3);p.jobs[8][0]=2;p.depth=2;
+ coach.changes=[[1,83,0,p]];
+ assert.ok(validChanges(coach.changes));
+ assert.deepEqual(resolve(coach,base,state),resolve({...coach,changes:[]},base,state));
+ const now=resolve(coach,base,{...state,tick:83});
+ assert.equal(now.depth,2);assert.ok(duty(now,9).territorial);
+ assert.equal(coach.book.plans[0].depth,1);
+ assert.ok(!validChanges([[1,83,0,{...p,lift:99}]]));
+});
+
+import {lineCall} from './match/set-play.mjs';
+test('a five-man line can call the 8 with props and fall back when unavailable',()=>{
+ const pack=Array.from({length:8},(_,i)=>({slot:i+1,build:{height:1},load:0,
+   skill:{carry:10,passing:10},profile:{balance:10,decisions:10}}));
+ const t={...preset(),line:1,lift:1,jumper:5,target:2,f:freshPractice()[0]};
+ const call=a=>lineCall(a,structuredClone(pack),{x:60,y:0},1,t,()=>.5);
+ const selection=call(pack);
+ assert.equal(selection.jumpers[0].slot,8);
+ assert.deepEqual(selection.lifters[0].map(p=>p.slot),[1,3]);
+ assert.equal(new Set(selection.groups[0]).size,5);
+ assert.notEqual(call(pack.slice(0,7)).jumpers[0].slot,8);
+});

@@ -401,7 +401,7 @@ export async function openCareer(name,{signal}={}){
         ...(event.payload.counter?{counter:true}:{}),
         ...(event.payload.lane?{lane:event.payload.lane}:{}),
         ...(event.payload.combination?{combination:event.payload.combination}:{}),
-        kind:event.payload.kind??null,pattern:event.payload.pattern??null,outcome:event.payload.outcome??null,
+        line:event.payload.line?.target??null,feed:event.payload.feedTeamId??null,kind:event.payload.kind??null,pattern:event.payload.pattern??null,outcome:event.payload.outcome??null,
         choice:event.payload.choice??null,success:event.payload.success??null,meters:event.payload.metersDelta??null,
         defenderId:event.payload.defenderId??null,airMs:event.payload.airMs??null,intent:event.payload.intent??null,impact:event.payload.impact??null,
         position:event.payload.position??null,carrierId:event.payload.carrierId??null,contenderId:event.payload.contenderId??null,

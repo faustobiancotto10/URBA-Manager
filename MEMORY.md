@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+En móviles la lista de un select del sistema queda fuera de la rotación CSS. Llamar prepareChoices después de dibujar secciones con selectores. Probar CHROME_BIN=/ruta/al/navegador node diagnostics/mobile-choices.cjs desde prototypes/a1 con Playwright disponible. San Cirano, dorsal 3, Aznar por Paz, verificado en Chromium 143 y WebKitGTK 2.54.3. Los gestos del sistema solo siguen la orientación nativa. No confundir el acceso web de inicio con la app en ios/.
+
 2026-12-23 · PLAY fija ejecución 4 en partidos dirigidos con jugadas v2. Mantener ejecución 3 y ausencia de campo para carreras previas. La pinza usa la matriz inicial, el zoom del navegador se comprueba por separado. El evento fullscreenchange puede llegar tarde tras cerrar la cancha. Ver docs/CIERRE-TACTICA.md.
 
 Para la pizarra, mantener el campo execution en PLAY, preview y los datos fijados del encuentro. Su ausencia reproduce partidos anteriores. Ver docs/CIERRE-TACTICA.md y diagnostics/execution.mjs.

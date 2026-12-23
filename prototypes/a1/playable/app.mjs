@@ -1,3 +1,4 @@
+import {choiceTarget,installChoices,prepareChoices,showChoices} from './choices.mjs';
 import {openBoard} from './board.mjs';
 import {adjust,resetCoach,sideline} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
@@ -13,6 +14,7 @@ import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 const workerURL=new URL(import.meta.url);
 workerURL.pathname=workerURL.pathname.replace(/\/app\./,'/worker.');
 const app=document.querySelector('#app');
+installChoices(document.getElementById('game-frame'));
 const feedback=document.querySelector('#feedback');
 const db='urba-playable-v1';
 const last='urba-playable-last';
@@ -92,7 +94,7 @@ function reveal(){
   document.body.classList.remove('controls-hidden');
   clearTimeout(hideControls);
   if(cinema&&ctx.report?.running)hideControls=setTimeout(()=>{
-    if(ctx.report?.running&&!document.activeElement?.matches('.clip-controls select'))
+    if(ctx.report?.running&&!document.activeElement?.matches('.clip-controls select,.clip-controls urba-choice,.choice-sheet button'))
       document.body.classList.add('controls-hidden');
   },3500);
 }
@@ -250,7 +252,8 @@ function render(focus) {
     paintReplay();
   }
   if(ctx.report)updateScreen();
-  if(focus)app.querySelector(focus)?.focus({preventScroll:true});
+  prepareChoices(app);
+  if(focus)choiceTarget(app.querySelector(focus))?.focus({preventScroll:true});
 }
 
 function message(text,tone='') {
@@ -675,7 +678,11 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
       const team=ctx.view.clubs.find(c=>c.teamId===cue.team);
       select.add(new Option(cue.title+(team?' · '+team.name:''),String(i)));
     }
-    select.disabled=select.options.length===1;
+    const disabled=select.options.length===1;
+    if(select.disabled!==disabled){
+      select.disabled=disabled;
+      prepareChoices(select.parentElement);
+    }
   }
   const {score,title}=replayCue(report,boardIndex);
   if(report.windIndex!==sample.index){
@@ -1280,7 +1287,8 @@ app.addEventListener('click',async event=>{
     if(!ctx.lineup){const f=status(ctx).own;if(f)await selectFixture(f.fixtureId)}
     if(ctx.panels.lineup){ctx.panels.lineup=0;render()}
     const select=app.querySelector('[data-slot="'+slot+'"]');
-    select?.scrollIntoView({block:'nearest'});select?.focus();
+    select?.scrollIntoView({block:'nearest'});
+    if(!showChoices(select))select?.focus();
     return;
   }
   if(action==='train-preset'){

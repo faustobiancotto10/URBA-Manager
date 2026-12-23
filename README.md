@@ -6,9 +6,11 @@ Simulador de gestión de rugby argentino centrado en URBA. Corcho es el único a
 
 [URBA Rugby Manager en GitHub Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/).
 
-Girá el teléfono y elegí **Nueva partida** o **Continuar partida**. Usá el menú de la izquierda para abrir las secciones. **Continuar** te lleva al entrenamiento, la previa o el cierre de fecha. Las carreras se guardan en ese navegador y se pueden elegir desde **Cargar partida**.
+El juego se abre en horizontal. Elegí **Nueva partida** o **Continuar partida**. Usá el menú de la izquierda para abrir las secciones. **Continuar** te lleva al entrenamiento, la previa o el cierre de fecha. Las carreras se guardan en ese navegador y se pueden elegir desde **Cargar partida**.
 
 La M19 A juega automáticamente al llegar a su fecha. En **Juveniles → M19 → A** podés elegir el trabajo semanal y simular el encuentro antes, consultar los tantos, revisar el plantel y subir jugadores. Después de la última fecha del Top 14 podés iniciar una temporada con calendario generado. [Ver capturas, pruebas y compatibilidad](docs/HORIZONTAL-M19.md).
+
+En iPhone los selectores del juego siguen la orientación de la cancha. Safari usa la orientación del sistema para los gestos. Para una ventana exclusiva en horizontal está el [proyecto de iPhone para Xcode](ios/README.md).
 
 ## Ejecutar localmente
 

@@ -1,5 +1,7 @@
 # Estado actual · 23 de diciembre de 2026
 
+iPhone · Desde 4e635b3, rama corcho/ios-horizontal. El selector táctil vive en #game-frame y conserva el control del formulario. Ver [proyecto iOS](ios/README.md). La app de iPhone requiere firma para instalarse y almacena las carreras por separado. Verificar la compilación y la orientación de los gestos en el dispositivo antes de afirmar que están validados.
+
 PR 45 · Ejecución 4 para las nuevas llamadas de Primera, escala de pizarra y orientación del dispositivo. Ver [resultados y pasos](docs/CIERRE-TACTICA.md). Rama corcho/pizarra-ejecucion. Consultar CI y Pages para el estado de publicación.
 
 Pizarra entrenada · [ejecución 3, resultados y reproducción](docs/CIERRE-TACTICA.md). Rama corcho/pizarra-ejecucion sobre PR 44.

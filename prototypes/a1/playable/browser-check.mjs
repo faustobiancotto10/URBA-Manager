@@ -298,6 +298,19 @@ try {
   await plan(t);await plan(t,true);
   await t.go('Calendario');assert.match(await text(t,'#app'),/Belgrano Athletic/);
   await t.action('selection');
+  // The OS picker cannot follow a CSS-rotated surface. Check San Cirano's
+  // third jersey through the same in-frame dialog a touch user sees.
+  await t.c.call('Page.bringToFront');
+  await t.c.call('Emulation.setDeviceMetricsOverride',{width:393,height:852,deviceScaleFactor:2,mobile:true});
+  await t.wait("!!document.querySelector('urba-choice [data-slot=\"2\"]')");
+  await t.click('[data-action=position][data-position="3"]');
+  assert.match(await text(t,'#game-frame .choice-sheet'),/Aznar/);
+  assert.match(await text(t,'.choice-options'),/Leandro Paz/);
+  await t.c.call('Emulation.setDeviceMetricsOverride',{width:852,height:393,deviceScaleFactor:2,mobile:true});
+  await t.wait("innerWidth===852 && document.querySelector('.choice-sheet').getBoundingClientRect().bottom<=393");
+  await t.click('.choice-head button');
+  assert.equal(await t.evaluate("document.querySelector('.choice-overlay')"),null);
+  await t.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
   const vice=await t.evaluate("document.querySelector('#vice').value");
   await t.fill('#captain',vice);
   assert.equal(await t.evaluate("document.querySelector('#captain').value"),vice);

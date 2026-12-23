@@ -87,6 +87,8 @@ const server=createServer((req,res)=>{
       }
       requestAnimationFrame(tick);
     }));
+    // A try may have been scored within the five-second sampling window.
+    if(await page.locator('[data-action=review-back]').count())await act('review-back');
     await act('replay-end');m.score=await page.locator('#final-score').textContent();
     await tab('Calendario');await act('simulate-rival');await act('close');
     m.heapAfter=await heap();

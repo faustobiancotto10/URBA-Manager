@@ -739,13 +739,13 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
   body:not(.cinema) .replay-score>span>b{display:none}
   body:not(.cinema) .replay-score small{display:block;font:700 17px var(--display)}
   #sanctions{font-size:11px;max-width:100px;overflow:auto;white-space:nowrap}
-  .replay-layout #replay-mode{width:108px}
+  .replay-layout #replay-mode{width:124px}
   .replay-layout #replay-speed{width:53px}
 }
 @media(max-width:770px){
   .match-menu button,.more-replay summary,body:not(.cinema) .clip-controls :is(button,select){font-size:11px;padding:3px 5px}
-  .replay-layout #replay-mode{width:80px}
-  .replay-layout #replay-speed{width:43px}
+  .replay-layout #replay-mode{width:109px}
+  .replay-layout #replay-speed{width:49px}
   body:not(.cinema) .clip-controls{gap:3px}
   body:not(.cinema) .replay-score .real-crest{width:23px;height:26px}
   body:not(.cinema) .replay-score small{font-size:14px}

@@ -149,3 +149,9 @@ node diagnostics/perf-compare.mjs
 `perf-compare.mjs` valida las muestras almacenadas y calcula las medianas. Para evaluar una repetición independiente, pasar el directorio de los nuevos JSONL como argumento. Concatenar las cuatro salidas de XV por versión. Conservar los nombres de archivo de `docs/perf`.
 
 La suite de proyecto usa Node 22.16.0, npm 10.9.2, npm ci y npm run check. Ejecutar además los browser-check.mjs de playable, persistence, integration y career. La prueba de compatibilidad carga el primer guardado del sitio anterior con el mismo origen y motor de navegador, recorre los cuatro perfiles, los 299 jugadores rivales, el informe, el giro y los eventos pagehide/pageshow, vuelve a M19 y entrena. Los eventos de ciclo de vida inyectados no equivalen a que iOS elimine un proceso por presión de memoria.
+
+## Edición de planteles y repetición de tries · PR #41
+
+Los tiempos históricos de #40 siguen correspondiendo a su edición del catálogo. La nueva edición modifica los jugadores iniciales y su fuerza. Para comparar resultados deportivos de #40 conservar la misma edición, familia de motor, planteles, tácticas y semilla. Los tiempos del reloj virtual de las pruebas de repetición no sirven para comparar FPS.
+
+Con Playwright disponible como en el diagnóstico del paquete, ejecutar `node diagnostics/live-broadcast.cjs` desde `prototypes/a1`. El caso de control de San Cirano comprueba que el partido dirigido transcurre sin retroceso libre, conserva el marcador y el reloj durante cada repetición, permite omitir una y retoma el vivo en las demás. Con Node 22.16.0 y Chromium 143 se observaron 10 repeticiones, una omitida, 9 regresos automáticos y el mismo 56–12 al abrir el archivo confirmado. El diagnóstico habitual de rendimiento termina su muestreo antes de cerrar una eventual repetición para saltar al final.

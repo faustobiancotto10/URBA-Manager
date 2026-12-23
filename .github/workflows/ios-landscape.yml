@@ -1,0 +1,23 @@
+name: URBA iPhone landscape
+on:
+  pull_request:
+    branches: [corcho/playable-consolidation]
+    paths: ['ios/**', '.github/workflows/ios-landscape.yml']
+permissions:
+  contents: read
+jobs:
+  simulator:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify the iPhone application
+        run: |
+          xcodebuild -project ios/URBA.xcodeproj -target URBA -configuration Debug \
+            -sdk iphonesimulator SYMROOT="$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/build/Debug-iphonesimulator/URBA.app"
+          test -x "$app/URBA"
+          python3 ios/verify.py "$app/Info.plist"

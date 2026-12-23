@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+2026-12-23 · PLAY fija ejecución 4 en partidos dirigidos con jugadas v2. Mantener ejecución 3 y ausencia de campo para carreras previas. La pinza usa la matriz inicial, el zoom del navegador se comprueba por separado. El evento fullscreenchange puede llegar tarde tras cerrar la cancha. Ver docs/CIERRE-TACTICA.md.
+
+Para la pizarra, mantener el campo execution en PLAY, preview y los datos fijados del encuentro. Su ausencia reproduce partidos anteriores. Ver docs/CIERRE-TACTICA.md y diagnostics/execution.mjs.
+
 2026-12-23 · El libro v2 se crea en una carrera nueva al guardar el sistema o al confirmar la pizarra en una anterior. No actualizar comandos ya registrados. Validar las dos generaciones con COMPILER=1 y COMPILER=2 en diagnostics/moves.mjs. El ensayo usa familiaridad individual y del pack sin escribir en el diario. Informes y validaciones en [cierre de táctica](docs/CIERRE-TACTICA.md).
 
 2026-12-23 · El diario reconstruye el sorteo anterior hasta la revisión sellada por `cycle.alignedAt`. La A determina rival, sede y día de cada edad. Una letra sin rival descansa. `diagnostics/upgrade.mjs` acepta la ruta al directorio prototypes/a1 extraído de 90cd73e40a48. Probado con dos fechas de SIC, San Cirano y Newman, con 468 cruces previos idénticos.

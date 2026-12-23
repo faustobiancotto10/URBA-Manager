@@ -340,7 +340,12 @@ try {
       await t.action('cinema');
       await t.wait("document.body.classList.contains('cinema')");
       if(mode==='native')await t.wait("!!document.fullscreenElement");
-      else assert.equal(await t.evaluate("!!document.fullscreenElement"),false);
+      else {
+        assert.equal(await t.evaluate("!!document.fullscreenElement"),false);
+        // A late fullscreenchange from the previous native exit must not
+        // collapse the new CSS session.
+        assert.ok(await t.evaluate("document.dispatchEvent(new Event('fullscreenchange'));document.body.classList.contains('cinema')"));
+      }
       for(const [width,height] of [[390,844],[844,390],[390,844]]){
         await t.c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
         await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+Math.max(width,height)/Math.min(width,height)+")<.03");

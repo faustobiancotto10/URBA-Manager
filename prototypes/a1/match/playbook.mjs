@@ -196,11 +196,22 @@ export function rehearse(coach,squad,prior,day,rate,minutesFor,stamp=day){
   const minutes=Math.min(...Array.from(involved,n=>Math.max(0,...group.filter(p=>p.position===n).map(p=>row.players[p.playerId].last))));
   if(minutes){row.together=Math.min(100,row.together+Math.round(minutes*rate));row.sessions++;row.minutes+=minutes}
 }
-export function pickMove(coach,t,source,field,sequence,last,request){
+export function pickMove(coach,t,source,field,sequence,last,request,random){
   const origin=['','RUCK','SCRUM','LINEOUT','QUICK_TAP','TURNOVER'].indexOf(source==='HIGH_BALL'||source==='INTERCEPTION'?'TURNOVER':source);
   const zone=field<=22?1:field<43?2:field>=78?4:3;
   const pool=coach.book.library.moves.filter(m=>!m.archived&&m.plans[t.index]&&(!m.zone||m.zone===zone)&&(!m.origin||origin===m.origin));
   if(request)return pool.find(m=>m.id===request);
+  if(!pool.length)return;
+  if(coach.execution===4){
+    // One eligible combination may repeat. The coach sets how much room
+    // to leave for open play. Use the match RNG, never the display clock.
+    const weight=m=>m.plans[t.index]*(m.id===last&&pool.length>1?.5:1);
+    const chance=[0,.45,.76,.94][Math.max(...pool.map(m=>m.plans[t.index]))];
+    const draw=random();
+    if(draw>=chance)return;
+    let at=draw/chance*pool.reduce((s,m)=>s+weight(m),0);
+    return pool.find(m=>(at-=weight(m))<0)??pool.at(-1);
+  }
   if(sequence%4===0)return;
   const bag=pool.flatMap(m=>m.id===last?[]:Array(m.plans[t.index]).fill(m));
   return bag[sequence%bag.length];

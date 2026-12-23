@@ -78,6 +78,11 @@ export function openBoard(ctx,save,simulate,playerName){
   let raw=null,smooth=1,undo=[],redo=[],dirty=false,busy=false,notice='',trial=null,clip=0,seed=704,system=0;
   let view=[-37,-19,74,40],gesture=null,anchor=null;
   const pointers=new Map();
+  function resetPointers(){
+    if(gesture){m=gesture.before;gesture=null;raw=null}
+    anchor=null;
+    pointers.clear();
+  }
   const modal=document.createElement('section'),app=document.querySelector('#app');
   modal.className='back-board';modal.role='dialog';modal.setAttribute('aria-label','Pizarra de backs');
   app.inert=true;document.querySelector('#game-frame').append(modal);
@@ -210,6 +215,7 @@ export function openBoard(ctx,save,simulate,playerName){
     }).join('')}`;
   }
   function draw(){
+    resetPointers();
     node=limit(node,0,selected().length-1);act=limit(act,0,Math.max(0,m.actions.length-1));
     const scroll=modal.querySelector('aside')?.scrollTop??0;
     const problem=issue(m,first()),prev=old(),warning=problem||ideal(m,0,first()).warning;
@@ -389,7 +395,7 @@ export function openBoard(ctx,save,simulate,playerName){
   modal.onpointerdown=e=>{
     if(!e.target.closest('svg')||trial||raf)return;
     modal.setPointerCapture(e.pointerId);pointers.set(e.pointerId,point(e));
-    if(pointers.size===2){
+    if(pointers.size===2&&!anchor){
       if(gesture?.before)m=gesture.before;
       raw=gesture=null;anchor={view:[...view],matrix:modal.querySelector('svg').getScreenCTM().inverse(),p:pinch()};return;
     }
@@ -409,7 +415,11 @@ export function openBoard(ctx,save,simulate,playerName){
     pointers.set(e.pointerId,p);
     if(anchor&&pointers.size===2){
       const [x,y,d]=pinch(),[cx,cy,start]=anchor.p,[u,v,w,h]=anchor.view;
-      const z=limit(w*start/d,24,90)/w;
+      // Ignore tremor and very close contacts. Preserve the initial
+      // distance, so a small movement never compounds between frames.
+      if(!anchor.active&&Math.abs(start-d)<Math.max(1.5,start*.06)&&Math.hypot(x-cx,y-cy)<1.5)return;
+      anchor.active=true;
+      const z=start<3?1:limit(w*start/d,24,90)/w;
       view=[limit(cx-(x-u)*z,-48,30),limit(cy-(y-v)*z,-30,14),w*z,h*z];paint();return;
     }
     if(!gesture)return;
@@ -421,11 +431,11 @@ export function openBoard(ctx,save,simulate,playerName){
     }
     paint();
   };
-  modal.onpointerup=modal.onpointercancel=e=>{
+  modal.onpointerup=modal.onpointercancel=modal.onlostpointercapture=e=>{
     if(!pointers.delete(e.pointerId))return;
-    if(!pointers.size)anchor=null;
+    if(anchor){resetPointers();paint();return}
     if(gesture){
-      if(e.type==='pointercancel'){m=gesture.before;raw=null}
+      if(e.type!=='pointerup'){m=gesture.before;raw=null}
       else if(tool!==1&&JSON.stringify(m)!==JSON.stringify(gesture.before)){undo.push(gesture.before);if(undo.length>60)undo.shift();redo=[];draft()}
       else if(raw?.length===1)raw=null;
       gesture=null;

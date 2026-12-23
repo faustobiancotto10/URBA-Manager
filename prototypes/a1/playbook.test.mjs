@@ -116,3 +116,26 @@ test('missing weeks reduce familiarity once, preserving historical minutes and v
   assert.deepEqual([row.together,row.players.a.skill,row.pairs.ab.skill,row.minutes],[57,76,38,200]);
   c.book.library.v=1;maintain(c,359);assert.equal(row.together,57);
 });
+
+test('v4 respects the active plan, the single repeated move and explicit compatible orders',()=>{
+  const coach={book:system(),execution:4},t={index:0};
+  const [move,other,off]=coach.book.library.moves;
+  off.archived=true;
+  other.plans[0]=0;
+  const pick=(roll,request=0)=>pickMove(coach,t,'RUCK',45,4,move.id,request,()=>roll);
+  for(const [priority,expected] of [0,45,76,94].entries()){
+    move.plans[0]=priority;
+    assert.equal(Array.from({length:100},(_,n)=>pick(n/100)).filter(Boolean).length,expected);
+  }
+  assert.equal(pick(.99,move.id),move);
+  assert.equal(pick(.01,off.id),undefined);
+  assert.equal(pick(.01,other.id),undefined);
+  move.zone=4;
+  assert.equal(pick(.01,move.id),undefined);
+  move.zone=0;
+  other.plans[0]=3;
+  assert.equal(pick(.05),move);
+  assert.equal(pick(.5),other);
+  coach.execution=3;
+  assert.equal(pick(.05),undefined);
+});

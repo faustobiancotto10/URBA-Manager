@@ -5,6 +5,19 @@ const boundaries=new Set(['PERIOD_END','MATCH_END','RESTART','SUBSTITUTION','STO
 const buildup=new Set(['PASS','OFFLOAD','CARRY','EVASION','TACKLE','RUCK','PENALTY_DECISION','BOX_KICK']);
 const limits={break:2,steal:2};
 
+// Keep fractional refresh intervals instead of starting a new 33 ms wait
+// after each late callback. Never schedule catch-up draws after a long gap.
+export function batteryFrameGate(start){
+  const period=1000/30;
+  let next=start+period;
+  return now=>{
+    if(now+1<next)return false;
+    next+=period;
+    if(next<=now+1)next=now+period;
+    return true;
+  };
+}
+
 export function matchClock(frame){
   const seconds=Math.floor(Math.min(2400000,frame.clockMs)/1000)+(frame.period-1)*2400;
   return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {packReport,unpackReport} from './playable/career-runner.mjs';
 import {trackedMotion,motionAt} from './playable/match-motion.mjs';
+import {batteryFrameGate} from './playable/replay.mjs';
 import {rasterProfile} from './playable/pitch.mjs';
 import {makeEdition,validateEdition,seasonDays,TOP14_RATED} from './competition/catalog.mjs';
 
@@ -42,4 +43,17 @@ test('edition memo cannot be poisoned through exported dates or mutable copies',
   validateEdition(copy);
   copy.fixtures[0].localDate='2027-12-01';
   assert.throws(()=>validateEdition(copy),/CATALOG_MISMATCH/);
+});
+
+test('battery pacing keeps its deadline despite fractional refresh, without a burst after suspension',()=>{
+  for(const refresh of [30,50,55,60,90,120,144]){
+    const draw=batteryFrameGate(0);
+    let frames=0;
+    for(let i=1;i<=refresh*10;i++)if(draw(i*1000/refresh))frames++;
+    assert.equal(frames,300,'refresh '+refresh);
+    assert.equal(draw(30000),true);
+    assert.equal(draw(30001),false);
+    assert.equal(draw(30016),false);
+    assert.equal(draw(30034),true);
+  }
 });

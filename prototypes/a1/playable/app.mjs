@@ -3,7 +3,7 @@ import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {shell, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
-import {benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
+import {batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
@@ -675,10 +675,11 @@ function startReplay(){
   report.running=true;
   replayButton();
   let last=performance.now();
+  const drawDue=ctx.quality==='battery'?batteryFrameGate(last):null;
   const tick=now=>{
     if(ctx.report!==report||ctx.busy||!report.running){stopReplay();return;}
     if(document.hidden){suspend();return}
-    if(ctx.quality==='battery'&&now-last<1000/30-1){
+    if(drawDue&&!drawDue(now)){
       replayFrame=requestAnimationFrame(tick);return;
     }
     const elapsed=Math.max(0,Math.min(.16,(now-last)/1000));

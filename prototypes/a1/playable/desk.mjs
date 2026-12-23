@@ -224,7 +224,6 @@ function welcome(ctx) {
         ${page('load','folder','Cargar partida',!ctx.slots.length)}
         ${page('settings','settings','Configuración')}
       </div>
-      <span class="version">XV13 &nbsp; / &nbsp; ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Desarrollo local')}</span>
     </div>
     <div class="start-dialog" ${active==='main'?'hidden':''}>
       ${btn(ctx,'‹ Volver','entry','data-view="main"','back-entry')}
@@ -383,7 +382,7 @@ function academyPage(ctx) {
     <span class="muted">El ingresante ocupa el puesto del jugador de menor nivel. La reputación y la escuela mejoran su nivel.</span></div>`:'';
   const groupName=level+' '+letter;
   const leagueTable=`<div class="tablewrap"><table><thead><tr><th>Equipo</th><th>PJ</th><th>PG</th><th>PE</th><th>PP</th><th>PF</th><th>PC</th><th>Dif.</th><th>Bonus</th><th>Pts</th></tr></thead><tbody>
-    ${table.map(row=>`<tr data-youth-team="${esc(row.teamId)}" class="${row.teamId===ctx.club?'my-row':''}"><td>${crest(row.teamId,'tiny')} ${esc(teamName(ctx,row.teamId))} ${letter}</td><td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td><td>${row.pointsFor}</td><td>${row.pointsAgainst}</td><td>${row.difference}</td><td>${row.bonus}</td><td><b>${row.points}</b></td></tr>`).join('')}</tbody></table></div>`;
+    ${table.map(row=>`<tr data-youth-team="${esc(row.teamId)}" class="${row.teamId===ctx.club?'my-row':''}"><td title="${esc(teamName(ctx,row.teamId))} ${letter}" aria-label="${esc(teamName(ctx,row.teamId))} ${letter}">${crest(row.teamId,'tiny')}</td><td>${row.played}</td><td>${row.won}</td><td>${row.drawn}</td><td>${row.lost}</td><td>${row.pointsFor}</td><td>${row.pointsAgainst}</td><td>${row.difference}</td><td>${row.bonus}</td><td><b>${row.points}</b></td></tr>`).join('')}</tbody></table></div>`;
   const path=level==='M19'?'':section('Rumbo de '+level,`
     <div class="actions academy-tabs" aria-label="Rumbo formativo">${Object.entries(youthPaths).map(([id,item])=>
       btn(ctx,esc(item.label),'academy-path',`data-path="${id}" aria-pressed="${program===id}" ${ctx.blocked||program===id?'disabled':''}`,program===id?'primary':'subtle')).join('')}</div>
@@ -393,9 +392,12 @@ function academyPage(ctx) {
     <div class="section-tools academy-tabs" aria-label="Equipos de ${level}">${Object.keys(squads).map(id=>
       btn(ctx,id,'academy-squad',`data-squad="${id}" aria-pressed="${letter===id}"`,letter===id?'primary':'subtle')).join('')}</div>`;
   const upcoming=fixtures.find(f=>mine(f,ctx.club)&&f.homeScore===undefined);
-  const ownSchedule=fixtures.filter(f=>mine(f,ctx.club)).map(f=>`<tr><td>${f.round}</td><td>${date(f.localDate)}</td>
+  const ownSchedule=ctx.view.matchDays.map((_,i)=>{
+    const f=fixtures.find(f=>f.round===i+1&&mine(f,ctx.club));
+    if(!f)return `<tr><td>${i+1}</td><td colspan="4">Fecha libre</td></tr>`;
+    return `<tr><td>${f.round}</td><td>${date(f.localDate)}</td>
     <td>${esc(teamName(ctx,opp(f,ctx.club)))}</td><td>${f.homeTeamId===ctx.club?'Local':'Visitante'}</td>
-    <td>${f.homeScore===undefined?'Pendiente':f.homeScore+' – '+f.awayScore}</td></tr>`).join('');
+    <td>${f.homeScore===undefined?'Pendiente':f.homeScore+' – '+f.awayScore}</td></tr>`}).join('');
   const last=results.at(-1);
   const review=managed?academyReview(ctx,results):'';
   const detail=last?.actions?`<div class="youth-recent"><small>${last.automatic?'Automático':'Manual'} · F${last.round}</small>
@@ -920,6 +922,17 @@ export function matchCounts(report,index){
     `<p><b>${values[k][0]}</b>${name}<b>${values[k][1]}</b></p>`).join('');
 }
 
+function scoreSheet(ctx,report,cue,finished){
+  const {homeTeamId:h,awayTeamId:a}=report.f;
+  const first=replayScores(report,report.timeline[report.halfIndex].frameIndex);
+  const row=(label,home,away)=>`<div class="split-score"><b>${home}</b><small>${label}</small><b>${away}</b></div>`;
+  return `<div class="replay-checkpoint match-result">
+    <div class="score-sheet"><div class="team-sheet">${crest(h,'large')}<strong>${esc(displayNames[h.slice(5,-6)]??teamName(ctx,h))}</strong></div>
+    <div><div ${finished?'id="final-score"':''}>${finished?'Final':'Entretiempo'} ${cue.score[h]} : ${cue.score[a]}</div>
+    ${row('1.er tiempo',first[h],first[a])}${finished?row('2.º tiempo',cue.score[h]-first[h],cue.score[a]-first[a]):''}</div>
+    <div class="team-sheet">${crest(a,'large')}<strong>${esc(displayNames[a.slice(5,-6)]??teamName(ctx,a))}</strong></div></div></div>`;
+}
+
 function reportView(ctx) {
   const report=ctx.report,{f,stats,segment,motion,selected}=report;
   const finished=selected===report.endIndex;
@@ -975,7 +988,7 @@ function reportView(ctx) {
       <span class="broadcast-label">${modeLabel}</span>
       <div id="replay-try" class="replay-try" role="status" hidden></div></div>
       <b id="phase-title" class="replay-action">${segment.fast||cue.title==='Try'?'':esc(cue.title)}</b>`
-      :`<p class="replay-checkpoint"${finished?' id="final-score"':''}>${finished?'Final '+cue.score[f.homeTeamId]+' : '+cue.score[f.awayTeamId]:segment.checkpoint}</p>`}
+      :scoreSheet(ctx,report,cue,finished)}
     ${controls}</section>
     <div class="match-drawer">
       <div data-info="bench">${liveBenchPanel(ctx,report,finished)}</div>

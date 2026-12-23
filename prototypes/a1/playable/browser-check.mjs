@@ -171,10 +171,10 @@ try {
   await a.c.call('Page.bringToFront');
   await a.wait("document.visibilityState==='visible'");
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:360,height:800,deviceScaleFactor:1,mobile:true});
-  await a.wait("document.querySelector('#app').inert && document.querySelector('#rotate-screen').offsetHeight>0");
-  assert.match(await text(a,'#rotate-screen'),/Girá tu dispositivo para jugar/);
+  await a.wait("!document.querySelector('#app').inert&&document.querySelector('#app').clientWidth===800");
+  assert.equal(await a.evaluate('!!document.querySelector("#rotate-screen")'),false);
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:800,height:360,deviceScaleFactor:1,mobile:true});
-  await a.wait("!document.querySelector('#app').inert && !document.querySelector('#rotate-screen').offsetHeight");
+  await a.wait("!document.querySelector('#app').inert && innerWidth===800");
   await a.click('[data-action=menu]');await a.go('Plantel');
   assert.ok(await a.evaluate('document.documentElement.scrollWidth<=innerWidth'));
   await a.c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
@@ -343,7 +343,7 @@ try {
       else assert.equal(await t.evaluate("!!document.fullscreenElement"),false);
       for(const [width,height] of [[390,844],[844,390],[390,844]]){
         await t.c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
-        await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+width/height+")<.03");
+        await t.wait("Math.abs(document.querySelector('.match-canvas').width/document.querySelector('.match-canvas').height-"+Math.max(width,height)/Math.min(width,height)+")<.03");
         assert.equal(await text(t,'#replay-clock'),paused);
       }
       await t.action('cinema');

@@ -46,7 +46,7 @@ const ctx={
   replayMode:'director',replaySpeed:1,replayCamera:'auto',shortlist:[],scoutTeam:'',scoutPosition:'',onlyShortlist:false,officialRound:1,officialClub:null
 };
 const smallScreen=matchMedia('(max-width: 1079px)');
-const portrait=matchMedia('(orientation: portrait) and (max-width: 1024px)');
+
 const quality=getPref('urba-graphics');
 ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
 ctx.autoTries=getPref('urba-try-replays')!=='off';
@@ -108,14 +108,10 @@ async function enterFullscreen(){
   try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
 }
 function orient(){
-  app.inert=portrait.matches||ctx.busy;
-  if(portrait.matches&&ctx.report?.running){
-    stopReplay();
-    render();
-  }
+  app.inert=ctx.busy;
   resizePitch();
 }
-portrait.addEventListener('change',orient);
+window.addEventListener('resize',orient);
 smallScreen.addEventListener('change',()=>{
   ctx.compact=smallScreen.matches;
   ctx.menu=null;
@@ -265,7 +261,7 @@ async function task(label,fn,focus) {
   catch(error){message('Error: '+friendly(error),'error')}
   finally{
     ctx.busy=false;
-    app.inert=portrait.matches;
+    app.inert=ctx.busy;
     render(focus);
   }
 }

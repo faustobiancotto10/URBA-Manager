@@ -282,7 +282,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const ratioNow=window.devicePixelRatio||1;
     if(observer&&!dirty&&dpr===ratioNow)return;
     dpr=ratioNow;dirty=false;
-    const box=canvas.getBoundingClientRect();
+    const box={width:canvas.clientWidth,height:canvas.clientHeight};
     const w=Math.max(1,box.width),h=Math.max(1,box.height);
     const ratio=w/h;
     // One uniform projection, independent of physical resolution and orientation.

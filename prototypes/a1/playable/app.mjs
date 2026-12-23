@@ -84,7 +84,7 @@ function saveAttempt(command) {
 }
 
 // Keep the native fullscreen target alive across half-time and replay rebuilds.
-let cinema=false,hideControls;
+let cinema=false,cinemaNative=false,hideControls;
 function resizePitch(){
   if(ctx.report?.motion&&drawPitch&&!document.hidden){drawPitch.invalidate();paintReplay()}
 }
@@ -104,9 +104,25 @@ function updateScreen(){
   b.setAttribute('aria-pressed',String(cinema));
   reveal();
 }
+// CSS only rotates our drawing surface. Prefer a real landscape viewport
+// where the host offers one, so system gestures follow the screen edges.
+async function landscape(){
+  try{await screen.orientation?.lock?.('landscape')}catch{/* Native rotation or the portrait frame stays available. */}
+}
 async function enterFullscreen(){
   await document.documentElement.requestFullscreen();
-  try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
+  if(document.fullscreenElement)await landscape();
+}
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(installed)void landscape();
+else if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock){
+  // Only the first real menu tap has activation. Respect a subsequent exit.
+  app.addEventListener('click',function startLandscape(event){
+    if(!event.isTrusted||!event.target.closest('.entry-link'))return;
+    app.removeEventListener('click',startLandscape);
+    if(document.fullscreenEnabled&&!document.fullscreenElement)enterFullscreen().catch(()=>landscape());
+    else void landscape();
+  },true);
 }
 function orient(){
   app.inert=ctx.busy||!!document.querySelector('.back-board');
@@ -123,17 +139,23 @@ smallScreen.addEventListener('change',()=>{
 });
 async function screenMode(on){
   cinema=on;
+  const exit=cinemaNative;
+  cinemaNative=false;
   document.body.classList.toggle('cinema',on);
   updateScreen();
   resizePitch();
   try{
-    if(on&&document.fullscreenEnabled&&!document.fullscreenElement)await enterFullscreen();
-    else if(!on&&document.fullscreenElement)await document.exitFullscreen();
+    if(on&&document.fullscreenEnabled&&!document.fullscreenElement){
+      await document.documentElement.requestFullscreen();
+      if(!cinema&&document.fullscreenElement)await document.exitFullscreen();
+      else if(document.fullscreenElement){cinemaNative=true;await landscape()}
+    }else if(!on&&exit&&document.fullscreenElement)await document.exitFullscreen();
   }catch{/* iOS and embedded views retain the CSS viewport. */}
   resizePitch();
 }
 document.addEventListener('fullscreenchange',()=>{
-  if(!document.fullscreenElement&&cinema)screenMode(false);
+  // A delayed exit from the previous session must not close CSS cinema.
+  if(!document.fullscreenElement&&cinemaNative)screenMode(false);
   else resizePitch();
 });
 document.addEventListener('keydown',e=>{
@@ -805,7 +827,7 @@ function buildMatchPayload(f,manual){
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
     payload.phaseModel=CONSOLIDATED;
-    if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=3;
+    if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=4;
     payload.penalty=ctx.penalty;
     if(ctx.redCardMode==='RED_20_MIN')payload.redCardMode='RED_20_MIN';
   }
@@ -1126,6 +1148,7 @@ app.addEventListener('click',async event=>{
   if(action==='cancel-order'){await applyLiveSub(null,0,ctx.view.coach.book.active,null,-1);return}
   if(action==='board'){
     if(ctx.blocked||ctx.pending)return;
+    if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
     openBoard(ctx,b=>execute(command('COACH',{book:b})),(book,seed,system)=>{
       const f=status(ctx).own;
       if(!f)throw Error('Abrí la siguiente fecha para ensayar.');

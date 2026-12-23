@@ -109,7 +109,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const {side,source}=entry;
     const change=c.changes.findLast(([h,k])=>h<period||h===period&&k<=tick);
     const request=change?.[4]&&handled[side]!==change?change[4]:0;
-    const m=pickMove(c,t,source,progress(origin.x,dir(side)),++calls[side],lastMove[side],request);
+    const m=pickMove(c,t,source,progress(origin.x,dir(side)),++calls[side],lastMove[side],request,rand);
     lastMove[side]=m?.id??0;
     if(request){
       entry.request=request;
@@ -140,6 +140,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const coordinated=c.book.library.v===2;
     plan.drill={m,actors,delays,way,index:0,pending:null,coordinated,work,level:0};
     if(coordinated)entry.compiler=2;
+    if(coordinated&&c.execution===4){
+      entry.compiler=4;
+      // All selected moves get the formation and passing lanes. V3 only
+      // organised trained calls. In V4 each link has its own timing.
+      plan.drill.committed=true;
+    }
     if(coordinated&&c.execution===3){
       entry.compiler=3;
       const involved=actors.filter(p=>p&&required.has(p.slot));
@@ -149,7 +155,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       // A trained group commits to the sequence more often. Success is
       // never rolled here: each pass, catch and tackle is still simulated.
       const fluency=clamp(practice/32,0,1)*clamp((handling-5)/6,0,1);
-      plan.drill.trained=fluency>=1||fluency>0&&rand()<fluency;
+      plan.drill.committed=fluency>=1||fluency>0&&rand()<fluency;
     }
   }
   function stepDone(){
@@ -162,6 +168,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       d.depart=null;d.lane=null;d.kind=null;
     }else if(d.branch||++d.index===d.m.actions.length){endMove();return}
     d.pending=null;d.target=null;d.step=null;d.since=tick;
+    d.readAt=null;d.uncertainty=0;
   }
   // Project the actual catch using the same inertia, run speed and flight
   // duration as launchPass. Never move the receiver or change the ball.
@@ -189,8 +196,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   }
   function directMove(){
     const d=plan.drill,{m,actors,delays,way}=d,r=plan.record;
-    const trained=d.trained;
-    if(trained&&d.grounded&&d.grounded.down<=tick&&plan.released!=null&&!d.grounded.offside){
+    const committed=d.committed;
+    if(committed&&d.grounded&&d.grounded.down<=tick&&plan.released!=null&&!d.grounded.offside){
       plan.bound?.delete(d.grounded);
       d.grounded=null;
     }
@@ -216,7 +223,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       }
       const spot=routeAt(path,phaseTime);
       let y=plan.mark.y+way*spot.x;
-      if(trained){
+      if(committed){
         // Scale the running lines together near touch so the 10, 12 and
         // 13 do not stack up against the same boundary on the short side.
         const room=way*spot.x>0?69-plan.mark.y:plan.mark.y-1;
@@ -229,7 +236,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const loop=d.coordinated&&released&&d.depart!=null&&
         (d.pending?m.actions[d.index+1]?.[2]===p.slot&&actor===p.slot:
           p.slot===to&&m.actions[d.index-1]?.[0]===to);
-      if(loop&&!trained){
+      if(loop&&!committed){
         const pivot=d.pending??carrier;
         if(pivot){
           // Round the back of the actual receiver. The runner still needs
@@ -245,7 +252,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         const behind=plan.sign*(carrier.x-x);
         if(behind<depth)x=carrier.x-plan.sign*depth;
       }
-      if(trained&&!loop){
+      if(committed&&!loop){
         // Stay staggered behind the link until the preceding ball is away.
         const next=m.actions[d.index+1];
         const ref=d.pending?flight?.land:carrier;
@@ -259,7 +266,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           if(plan.sign*(ref.x-x)<depth)x=ref.x-plan.sign*depth;
         }
       }
-      if(trained&&loop){
+      if(committed&&loop){
         const pivot=d.pending??carrier;
         if(pivot){
           const ref=d.pending&&flight?flight.land:pivot;
@@ -267,7 +274,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           x=ref.x-plan.sign*2;
         }
       }
-      send(p,pitch(x,y),loop?1:released?clamp(spot.pace/7,.35,1):.94,trained&&loop?1.4:trained&&!released?1.22:1);
+      send(p,pitch(x,y),loop?1:released?clamp(spot.pace/7,.35,1):.94,committed&&loop?1.4:committed&&!released?1.22:1);
     }
     if(!released||!carrier||d.pending||carrier.side!==r.side)return;
     if(carrier!==actors[actor-9]){
@@ -284,13 +291,32 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const node=routeAt(m.routes[actor-9],elapsed).node;
     const readyAt=[elapsed*10>=at,tick>=(d.since??plan.released)+1,elapsed*10>=m.routes[actor-9][1]?.[4],node>0,tick>=(d.depart??plan.released)+2][trigger];
     // A returning runner can be read early inside the selected window.
-    const early=trained&&d.returnSide&&d.returnTo===to&&trigger===1?Math.min(4,tolerance/4):0;
+    const early=committed&&d.returnSide&&d.returnTo===to&&trigger===1?Math.min(4,tolerance/4):0;
     if(!readyAt||elapsed*10<at-4-early)return;
     if(d.coordinated&&d.index>0&&d.since!=null&&tick===d.since)return;
     const primary=actors[to-9],secondary=actors[alt-9];
+    if(r.compiler===4&&kind<3&&primary){
+      // Read once per link, including a new fork. A late release can cost
+      // the window, invite a tackle or change which receiver is available.
+      if(d.readAt==null){
+        const familiarity=p=>{
+          const row=d.work?.players[p.id];
+          return row?.role===p.slot?row.skill:0;
+        };
+        const pair=d.work?.pairs?joint(d.work.pairs,carrier.id,primary.id):d.work?.together??0;
+        const practice=(familiarity(carrier)+familiarity(primary)+2*pair)/4;
+        const handling=(carrier.skill.passing+carrier.profile.decisions+primary.skill.passing)/3;
+        const hesitation=clamp(1.2-(handling-10)*.08-practice*.042+carrier.load*.35,0,1.8);
+        // Less time training together leaves uncertainty about the lead.
+        // The normal pressure, handling, fatigue and wind model still applies.
+        d.uncertainty=clamp(1-practice/36,0,1)*clamp((19-handling)*.1,.15,1);
+        d.readAt=tick+Math.floor(hesitation+rand());
+      }
+      if(tick<d.readAt)return;
+    }
     const free=q=>q&&!q.absent&&!q.offside&&q.down<=tick&&!plan.bound?.has(q)&&distance(q,carrier)<28&&
       (!d.coordinated||q.checked<=tick&&Math.abs(q.y-carrier.y)>=1.2&&
-        (trained&&kind<3?passingPoint(carrier,q,plan.sign):leadPass(carrier,q,plan.sign,plan.roles.get(q))));
+        (committed&&kind<3?passingPoint(carrier,q,plan.sign):leadPass(carrier,q,plan.sign,plan.roles.get(q))));
     const near=closest(defenders,carrier);
     const pressure=near?distance(near,carrier):20;
     const reading=(carrier.profile.vision+carrier.profile.decisions-20)*.06;
@@ -1023,7 +1049,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(v12&&!setPiece){
       const pressure=Math.max(0,3.8-Math.min(10,...defenders.filter(d=>!d.offside&&d.down<=tick).map(d=>distance(d,p))));
       const difficulty=pressure*.31+Number(offload)*.8+Number(!!meta?.errant)*1.2+frames*.12+p.load;
-      const spread=Math.max(0,difficulty-(p.skill.passing+p.profile.decisions)*.036);
+      const uncertainty=plan?.drill?.pending===q?plan.drill.uncertainty??0:0;
+      const spread=Math.max(0,difficulty+uncertainty-(p.skill.passing+p.profile.decisions)*.036);
       const error=spread*(rand()+rand()+rand()-1.5);
       const sign=dir(p.side);
       released=spot(point(clamp(to.x+sign*error,0,100),to.y));
@@ -1227,7 +1254,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     if(intelligent){
       if(p.footwork&&tick>p.footwork.until)p.footwork=null;
-      if(!(plan?.drill?.trained&&plan.drill.m.actions[plan.drill.index][1]<3)&&!clear&&!p.power&&!p.footwork&&!crossing&&tick>=ready&&(!collective||!halfback&&gap<(v11?10:v10?(p.profile.stars===5?10:6.8):v8?4.15:waves?4.35:3.8)&&Math.hypot(p.vx,p.vy)>2))intelligentMove(p,defender,gap,bestLane,best);
+      if(!(plan?.drill?.committed&&plan.drill.m.actions[plan.drill.index][1]<3)&&!clear&&!p.power&&!p.footwork&&!crossing&&tick>=ready&&(!collective||!halfback&&gap<(v11?10:v10?(p.profile.stars===5?10:6.8):v8?4.15:waves?4.35:3.8)&&Math.hypot(p.vx,p.vy)>2))intelligentMove(p,defender,gap,bestLane,best);
       if(p.footwork){
         const {move,started,lane,turn}=p.footwork;
         const t=tick-started;
@@ -1349,7 +1376,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       collision(p,defender);return;
     }
     const drill=plan?.drill;
-    if(drill?.trained&&!p.footwork){
+    if(drill?.committed&&!p.footwork){
       const [actor,kind]=drill.m.actions[drill.index];
       if(kind<3&&actor===p.slot&&!(clear&&range<8)){
         const q=drill.target;
@@ -1772,7 +1799,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       // Commit the closest cleaner and a second if the other side contests.
       // Once bound, they cannot simultaneously be first receiver or tackler.
       if(!contest.bound){
-        if(plan.drill?.trained){
+        if(plan.drill?.committed){
           // Keep the distributor and receivers free when another support
           // can reach the gate. Never unbind a player clearing the ruck.
           const drill=plan.drill;

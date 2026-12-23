@@ -10,7 +10,7 @@ for(const i of process.env.ONLY?[+process.env.ONLY]:[1,2,3]){
  b.library={...emptyLibrary(),moves:[move],next:2,focus:1};
  m.coaching=[b,book()].map(book=>({book,changes:[],practice:freshPractice()}));
  const c=m.coaching[0];
- if(v===3)c.execution=3;
+ if([3,4].includes(v))c.execution=v;
  c.work={1:{together:level,players:Object.fromEntries(m.input.teams.flatMap(t=>t.starters.map((p,n)=>[p.playerId,{skill:level,role:n+1}])))}};
  if(process.env.SESSIONS){
    delete c.work;
@@ -32,5 +32,5 @@ for(const i of process.env.ONLY?[+process.env.ONLY]:[1,2,3]){
      assert.equal(r.events[a.received].payload.receiverId,r.events[a.sent].payload.targetId);
    }
  }
- console.log(JSON.stringify({i,v,level:c.work[1].together,seed,side,fixture,calls:calls.length,starts:starts.length,finished:ends.length,primary:ends.filter(p=>!p.steps.some(a=>a.branch)).length,causes}));
+ console.log(JSON.stringify({i,v,level:c.work[1].together,seed,side,fixture,eligible:r.phases.filter(p=>p.side===0&&p.index===0&&p.source==="RUCK").length,calls:calls.length,starts:starts.length,finished:ends.length,primary:ends.filter(p=>!p.steps.some(a=>a.branch)).length,causes}));
 }

@@ -310,7 +310,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
  }
  if(s.coach&&manager?.phaseModel===CONSOLIDATED){
   m.coaching=[m.pins.homeTeamId,m.pins.awayTeamId].map(id=>id===manager.teamId?
-   {...s.coach,changes:manager.changes??[],...(manager.execution===3?{execution:3}:{})}:
+   {...s.coach,changes:manager.changes??[],...([3,4].includes(manager.execution)?{execution:manager.execution}:{})}:
    {...opposition(m.tactics[id],Object.values(n.players).filter(p=>p.teamId===id),f.round),
      ...(s.coach.book.library?{scouting:m.tactics[id].defensivePressure>.5?40:60}:{})});
  }

@@ -313,14 +313,14 @@ export function analysis(r,archive,playerLabel=id=>id){
      const started=seq.filter(p=>p.started!=null);
      const controls=[['period','Tiempo','1T','2T'],['plan','Plan','A','B','C'],['zone','Zona','22 propios','Propio','Medio','22 rival'],['shirt','Dorsal',9,10,11,12,13,14,15]];
      const filter=controls.map(([k,label,...opts])=>`<select aria-label="${label}" data-filter-drill="${k}"><option value="">${label}</option>${opts.map((v,j)=>`<option value="${k==='shirt'?v:j}">${v}</option>`).join('')}</select>`).join('');
-     return `<details class="drill-list"><summary>${seq[0].name} · v${seq[0].version} · ${seq.filter(p=>p.finished).length}/${started.length} completas</summary>
+     return `<details class="drill-list"><summary>${seq[0].name} · v${seq[0].version} · ${started.filter(p=>p.finished&&!p.entry).length}/${started.length} completas</summary>
        <p>${seq.length} llamadas · ${started.length} inicios · ${steps.filter(s=>s.branch).length} variantes. Pases previstos ${steps.filter(a=>a.kind<4).length}, enviados ${sent}, recibidos ${steps.filter(a=>a.received!=null).length}.</p>
        <div class="xv-grid">${filter}</div><small data-sample>${seq.length} secuencias</small>
        ${seq.map(p=>{
          const end=p.end??p.at;
          const plays=frames.slice(p.at,end).map(f=>f.events[0].type);
          const metres=Math.round(((frames[end-1]?.x??p.startX)-p.startX)*(side===p.period-1?1:-1)/100);
-         const label=clock(p)+' · '+(p.abort?interruption(p.abort)+' · '+p.abort:'Completa')+' · '+metres+' m'+(plays.includes('LINE_BREAK')?' · quiebre':'')+(plays.includes('TURNOVER')?' · pérdida':'')+(p.steps.some(s=>s.branch)?' · variante':'');
+         const label=clock(p)+' · '+(p.abort?interruption(p.abort)+' · '+p.abort:p.entry?'Desde el '+p.entry:p.finished?'Completa':'Interrumpida')+' · '+metres+' m'+(plays.includes('LINE_BREAK')?' · quiebre':'')+(plays.includes('TURNOVER')?' · pérdida':'')+(p.steps.some(s=>s.branch)?' · variante':'');
          const x=side===p.period-1?p.startX:10000-p.startX;
          const zone=x<=2200?0:x<4300?1:x>=7800?3:2;
          const filterKeys=`data-period="${p.period-1}" data-plan="${p.index}" data-zone="${zone}" data-shirt="${p.steps.flatMap(a=>[a.actor,a.to]).join(' ')}"`;

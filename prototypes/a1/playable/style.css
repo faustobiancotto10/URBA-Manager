@@ -884,6 +884,10 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
 .back-board nav{gap:2px}
 .back-board label{display:grid;color:#aad0e9;font-size:12px;margin-bottom:4px}
 .back-board input,.back-board select{width:100%;min-width:0;color:white}
+/* Keep the module picker and the board at the same focus scale on iOS. */
+.xv-editor .xv-grid select,.xv-editor .xv-grid input,.back-board :is(input:not([type=range]),select){font-size:16px}
+.back-board{touch-action:manipulation;overflow:hidden}
+.back-board .bcols>*{min-width:0}
 .back-board small{display:block;font-size:12px;line-height:1.2;color:#b6d7ef}
 .back-board .bhint{padding:6px;background:#183855;color:#d4ff87}
 .bfield{min-height:0;position:relative;overflow:hidden;background:repeating-linear-gradient(#105445 0 10%,#115949 10% 20%);border:1px solid #438474}

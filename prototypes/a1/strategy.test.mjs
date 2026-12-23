@@ -39,7 +39,7 @@ import {TOP14_SQUADS} from './competition/top14-squads.mjs';
 import {seasonDays} from './competition/catalog.mjs';
 import {emptyLibrary,template} from './match/playbook.mjs';
 import {CONSOLIDATED} from './match/spatial-laws.mjs';
-for(const board of [false,true])test('Top 14 saves, trains and replays actual instructions independently of later edits · '+(board?'board':'legacy'),async()=>{
+for(const board of [0,3,4])test('Top 14 saves, trains and replays actual instructions independently of later edits · '+(board?'board '+board:'legacy'),async()=>{
  const universeId='coaching-xv',managedTeamId='urba-san-cirano-first';
  const options={edition:{universeId,mode:TOP14_SQUADS},managedTeamId,seed:'00112233445566778899aabbccddeeff',constraints:[]};
  let save=await initialEnvelope(MANIFEST,universeId,await createCareerInitial(options));
@@ -60,15 +60,15 @@ for(const board of [false,true])test('Top 14 saves, trains and replays actual in
  const play={fixtureId:f.fixtureId,tactic:'balanced',penalty:'AUTO',phaseModel:CONSOLIDATED,
   selection:{starters:ids.slice(0,15),bench:ids.slice(15),launcher:10},changes:[[2,0,2]]};
  await step('PLAY',{...play,changes:[[1,9,1],[1,8,0]]},false);
- await step('PLAY',{...play,execution:4},false);
- if(board)play.execution=3;
+ await step('PLAY',{...play,execution:99},false);
+ if(board)play.execution=board;
  await step('PLAY',play);
  await step('COACH',{book:null});
  const loaded=await createVerifier()(JSON.parse(JSON.stringify(save)));
  const {phases}=loaded.envelope.state.cycle.confirmed[f.fixtureId];
  const own=phases.filter(p=>p.side===Number(f.awayTeamId===managedTeamId));
  if(board){
-   assert.ok(own.some(p=>p.compiler===3));
+   assert.ok(own.some(p=>p.compiler===board));
    assert.deepEqual(loaded.envelope.state.cycle.confirmed[f.fixtureId],save.state.cycle.confirmed[f.fixtureId]);
  }
  assert.ok(own.some(p=>p.period===1&&p.route)&&own.some(p=>p.period===2&&p.reason==='Banco'));

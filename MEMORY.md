@@ -239,3 +239,5 @@ Una identidad portable y un único escritor activo; persistir contexto y estado 
 - En Top 14, la fecha lógica deriva del día real del fixture. No se debe forzar una progresión semanal continua: el fixture publicado incluye recesos. La repetición táctica reconstruye apoyo y dibujo desde eventos confirmados, sin atribuir el movimiento ilustrativo a datos reales.
 
 V11 · Para navegar por grabaciones usar el tick local de cada mitad. El reloj de juego se puede detener y dos segmentos comparten una muestra. Mantener la cinta fuera del estado canónico y contrastar las huellas de entrada y log antes de reutilizarla.
+
+2026-12-22 · Perfil de carrera en Node 24.24. La serialización canónica y structuredClone dominan el ciclo rápido. El historial de años ya cerrados solo se consulta en NEXT_SEASON y en la proyección. La identidad en caché de un calendario solo es válida para las ediciones inmutables construidas por el catálogo. Volver a validar todo objeto deserializado. Comparar con diagnostics/perf-career.mjs, separado del coste de IndexedDB.

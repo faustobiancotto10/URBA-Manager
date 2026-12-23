@@ -92,7 +92,11 @@ export async function transition(base,input){
   return transitionSnapshot(snapshot(base),snapshot(input));
 }
 async function transitionSnapshot(b,c,capture,modern=true){
-  const {edition:e,cycle:original,journal}=b.state;
+  // The archive is immutable and only NEXT_SEASON reads it. Do not pass
+  // years of results through every daily player snapshot and clone.
+  const {edition:e,cycle,journal}=b.state;
+  const {history,...current}=cycle;
+  const original=history&&c.type!=='NEXT_SEASON'?current:cycle;
   const teamId=managedTeam(b.state);
   const s=modern?await settleM19(original,e,teamId):original;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
@@ -187,6 +191,7 @@ async function transitionSnapshot(b,c,capture,modern=true){
     // reproduce their original results, including manual M19 selections.
     if(!next.academyFrom)next={...next,academyFrom:next.revision,academyAfter:original.day};
   }
+  if(original!==cycle)next={...next,history};
   const state={...b.state,edition,cycle:next,journal:[...journal,c]};
   if(claimedTeam)state.managedTeamId=claimedTeam;
   return {accepted:true,state,simDate:dateFor(edition,next.day),appendEvents:events,cursors:{commands:next.revision,fixtureEvents:b.log.length+events.length},resultRef};

@@ -1,7 +1,7 @@
 import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
 import {CONSOLIDATED,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
-import {TOP14_RATED,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
+import {TOP14_RATED,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
 import {confirmFixture,initialState} from '../integration/confirm.mjs';
 
@@ -32,21 +32,26 @@ const windowDate=(edition,day)=>{const t=new Date(edition.startDate+'T00:00:00Z'
 const group=(p,g)=>g==='ALL'||(g==='FORWARDS'&&p.position<=8)||(g==='BACKS'&&p.position>=9);
 const scope=(s,e)=>{
  ok(s.version===VERSION&&s.universeId===e.universeId&&s.editionId===e.editionId&&s.stageId===e.stageId&&s.catalogVersion===e.catalogVersion,'PLAYER_SCOPE');
- ok(s.catalogIdentity===canonicalJSON(e)&&typeof s.catalogHash==='string'&&/^[0-9a-f]{64}$/.test(s.catalogHash),'PLAYER_CATALOG_PIN');
+ ok(s.catalogIdentity===editionIdentity(e)&&typeof s.catalogHash==='string'&&/^[0-9a-f]{64}$/.test(s.catalogHash),'PLAYER_CATALOG_PIN');
  ok(values(s).length===e.clubs.length*23,'PLAYER_CATALOG');
 };
 const fixturePin=(s,e,f)=>({catalogHash:s.catalogHash,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,fixtureId:f.fixtureId,windowId:f.fixtureId+'-window',localDate:f.localDate,localTime:f.localTime,timezone:f.timezone,scheduleRevision:f.scheduleRevision,resultRevision:f.resultRevision,round:f.round});
 const unresolvedBefore=(s,e,day)=>e.fixtures.filter(f=>fixtureDay(e,f)<day&&!own(s.confirmed,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId)&&!own(s.rivalResults??{},f.fixtureId));
 const receiptKey=(kind,id)=>kind+':'+id;
 function prior(s,key,digest){const p=s.receipts[key];if(!p)return null;ok(p.requestHash===digest,'PLAYER_IDEMPOTENCY_CONFLICT');return p}
-function advance(s,day,e){
+function advance(s,day,e,projection=false){
  ok(integer(day,0,366)&&day>=s.day,'PLAYER_CLOCK');
  ok(unresolvedBefore(s,e,day).length===0,'PENDING_FIXTURES');
  for(const matchDay of seasonDays(e)){
   const previous=matchDay+1;
   if(previous<day)ok(own(s.receipts,'rest:'+previous),'PENDING_WEEK_CLOSURE');
  }
- const n=copy(s), elapsed=day-s.day;n.day=day;
+ // Projections only read non-player data. Mutating transitions can share
+ // immutable past records but must own every collection they append to.
+ const n=projection?{...s,players:copy(s.players)}:Object.isFrozen(s)&&deepFrozen(s)?
+  {...s,players:copy(s.players),receipts:{...s.receipts},confirmed:{...s.confirmed},
+   closedFixtures:{...s.closedFixtures},...(s.rivalResults?{rivalResults:{...s.rivalResults}}:{})}:copy(s);
+ const elapsed=day-s.day;n.day=day;
  if(elapsed)for(const p of values(n)){
   for(const d of DOMAINS){p.fatigue[d]=unit(p.fatigue[d]*Math.pow(d==='CONTACT'?.72:d==='RUNNING'?.62:.58,elapsed));p.fitness[d]=unit(p.fitness[d]-(.0008*elapsed))}
  }
@@ -56,7 +61,7 @@ function complete(n,key,digest,summary){n.revision++;n.receipts[key]={requestHas
 export async function createPlayerCycle(edition,{seed='00112233445566778899aabbccddeeff',constraints=[]}={}){
  const e=validateEdition(edition);ok(typeof seed==='string'&&/^[0-9a-f]{32}$/.test(seed),'PLAYER_SEED');
  constraints=capture(constraints);ok(Array.isArray(constraints),'LIFE_CONSTRAINTS');
- const catalogIdentity=canonicalJSON(e),catalogHash=await canonicalHash(e),players={};
+ const catalogIdentity=editionIdentity(e),catalogHash=await canonicalHash(e),players={};
  for(const c of e.clubs)for(const [i,p] of c.players.entries()){
   const rng=await deriveStream(seed,RNG,e.universeId,'players',p.playerId,e.editionId,'initial-v1');
   const potential=Object.fromEntries(ATTRS.map(k=>[k,skill(p.attributes[k]+1+4*rng()/4294967296)]));
@@ -129,7 +134,7 @@ export async function restDay(s,edition,day,dispositions=[]){
  ok(Array.isArray(dispositions),'FIXTURE_DISPOSITIONS');
  const key=receiptKey('rest',String(day)),digest=await canonicalHash({universeId:s.universeId,editionId:s.editionId,stageId:s.stageId,catalogHash:s.catalogHash,day,dispositions});
  if(prior(s,key,digest))return s;
- const pending=unresolvedBefore(s,e,day),n=copy(s),seen=new Set();
+ const pending=unresolvedBefore(s,e,day),n={...s,closedFixtures:{...s.closedFixtures}},seen=new Set();
  for(const x of dispositions){
   ok(exact(x,['fixtureId','status','reason'])&&['BLOCKED','INTERRUPTED','NOT_PLAYED'].includes(x.status)&&typeof x.reason==='string'&&x.reason.trim().length>0&&x.reason.length<=500&&!seen.has(x.fixtureId),'FIXTURE_DISPOSITION');
   const f=pending.find(f=>f.fixtureId===x.fixtureId);
@@ -164,14 +169,19 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   !own(s.rivalResults,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId));
  ok(fixtures.length>0,'RIVAL_ROUND');
  const next=advance(s,day,e);
+ const squads=new Map();
+ for(const p of values(s)){
+  if(!squads.has(p.teamId))squads.set(p.teamId,[]);
+  squads.get(p.teamId).push(p);
+ }
  for(const f of fixtures){
   const random=await deriveStream(s.seed,RNG,s.universeId,'top14',f.fixtureId,'regular','rivals-v1');
   const roll=()=>random()/4294967296;
   const teams=[f.homeTeamId,f.awayTeamId];
   const tries={},score={};
   for(const [index,id] of teams.entries()){
-   const squad=values(s).filter(p=>p.teamId===id);
-   const attack=squad.reduce((sum,p)=>sum+effective(p).carry+effective(p).passing,0)/(squad.length*2);
+   const squad=squads.get(id);
+   const attack=squad.reduce((sum,p)=>{const a=effective(p);return sum+a.carry+a.passing},0)/(squad.length*2);
    const opportunity=Math.max(.16,Math.min(.55,.34+(attack-12)*.037+(index===0?.035:0)));
    let scored=0,converted=0,goals=0;
    for(let i=0;i<11;i++)if(roll()<opportunity){scored++;if(roll()<.68)converted++;}
@@ -213,7 +223,7 @@ function selectedRoster(players, selection,modern) {
 export function preparePlayerFixture(s,edition,fixtureId,manager){
  const e=validateEdition(edition);scope(s,e);const f=e.fixtures.find(x=>x.fixtureId===fixtureId);ok(f,'UNKNOWN_FIXTURE');
  ok(!own(s.confirmed,fixtureId)&&!own(s.rivalResults??{},fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
- const n=advance(s,fixtureDay(e,f),e),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
+ const n=advance(s,fixtureDay(e,f),e,true),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
  const pin=fixturePin(s,e,f);m.input.catalogPin=pin;m.pins.catalogPin={...pin};
  if(manager?.phaseModel){
   m.input.phaseModel=manager.phaseModel;m.pins.phaseModel=manager.phaseModel;

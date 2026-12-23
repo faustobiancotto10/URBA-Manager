@@ -29,7 +29,11 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
     if(room>=14&&(swing<1.55||numbers<2))way=same;
     else if(room<11)way=-same;
   }
-  const room=sideWidth(mark.y,way),wide=tactic.width>.65&&room>25;
+  if(tactic.jobs){
+    const choice=[way,open,-open,previous?-previous.way:open,open][tactic.direction];
+    if(sideWidth(mark.y,choice)>=12&&assess(choice)>-3)way=choice;
+  }
+  const room=sideWidth(mark.y,way),wide=tactic.jobs?tactic.shape===1:tactic.width>.65&&room>25;
   const roles=new Map();
   const assign=(p,job,y,depth,delay=0,angle=0)=>p&&roles.set(p,{job,y:clamp(y,2.5,67.5),depth,delay,angle});
   const lane=n=>mark.y+way*n;
@@ -44,9 +48,13 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
         y:lane(mid+offset*3.45),depth:(delay?6.5:4.6)+Math.abs(offset)*1.25,delay,angle:-offset*way*1.15});
     }
   }
-  if(wide)pod(first+1,4,0);
+  if(tactic.shape>=2){
+    const extra=tactic.shape===2;
+    pod(first,extra?3:2,0);pod(second,extra?2:3,5);
+    for(const y of extra?[5,60,66]:[4,10,65])channels.push({job:'edge',y,depth:7,delay:7,angle:0});
+  }else if(wide)pod(first+1,4,0);
   else {pod(first,3,0);pod(second,3,5);}
-  for(const y of wide?[4,10,60,66]:[5,65])channels.push({job:'edge',y,depth:7,delay:7,angle:0});
+  if(!(tactic.shape>=2))for(const y of wide?[4,10,60,66]:[5,65])channels.push({job:'edge',y,depth:7,delay:7,angle:0});
   channels.sort((a,b)=>a.y-b.y);
   pack.forEach((p,i)=>roles.set(p,channels[Math.round(i*7/Math.max(1,pack.length-1))]));
   const backs=attack.filter(p=>p.slot>8);
@@ -99,7 +107,7 @@ export function planPhase(attack,defence,mark,sign,tactic,tick,previous,tempo=fa
       r.y=lane((way===open?1:-1)*(5+i*5));r.depth=5.5+i*.9;r.angle=open*2;
     });
   }
-  return {launcher,phasePlay,tempo,way,roles,mark:{x:mark.x,y:mark.y},shape:wide?'2-4-2':'1-3-3-1',sign,
+  return {launcher,phasePlay,tempo,way,roles,mark:{x:mark.x,y:mark.y},shape:tactic.jobs?['1-3-3-1','2-4-2','1-3-2-2','2-2-3-1'][tactic.shape]:wide?'2-4-2':'1-3-3-1',sign,
     front:mark.x,released:null,readAt:tick,press:null,cover:null,defence:new Map()};
 }
 
@@ -150,7 +158,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   const left=plan.tempo?overload(-1):0,right=plan.tempo?overload(1):0;
   const fold=right>left&&right>0?1:left>0?-1:0;
   const safety=plan.launcher?[15,14,11,13,9].map(n=>ready.find(p=>p.slot===n)).find(Boolean):null;
-  const deep=ready.filter(p=>p===safety||p.slot===15||p.slot===plan.deepWing||!fold&&plan.routes&&p.slot===9&&remaining>9);
+  const deep=plan.backCount?ready.filter(p=>[15,plan.deepWing,plan.deepWing===11?14:11].slice(0,plan.backCount).includes(p.slot)):ready.filter(p=>p===safety||p.slot===15||p.slot===plan.deepWing||!fold&&plan.routes&&p.slot===9&&remaining>9);
   const line=ready.filter(p=>!deep.includes(p)).sort(byChannel);
   const threats=attack.filter(p=>available(p,tick)&&sign*(p.x-ref.x)<2&&Math.abs(p.x-ref.x)<15).sort(byChannel);
   const roles=new Map();
@@ -293,6 +301,17 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       x=mark.x+sign*(lineDepth+Math.abs(offset)*(2.2-readyToRush*2));
       if(depth<0)x=ref.x+sign*4;
       y+=offset*(1-pressure)*1.4;
+    }
+    if(tactic.jobs&&!guard){
+      const j=tactic.duties[p.slot-1];
+      if(role?.job==='line'&&p!==plan.press&&p!==plan.cover){
+        y+=(y-35)*(tactic.span-1)*.11;
+        if(tactic.system===2)y+=Math.sign(y-lane)*2;
+        if(tactic.system===3)x+=sign*1.8;
+        if(tactic.ten&&runner?.slot===10&&Math.abs(y-lane)<8)x-=sign*1.4;
+      }
+      if(broken&&p===plan.cover)y+=Math.sign(y-35)*(tactic.cover-1)*2;
+      pace=clamp(pace+j.press*.035,.48,1.05);
     }
     send(p,pitch(x,y),pace*(.84+.16*read));
   }

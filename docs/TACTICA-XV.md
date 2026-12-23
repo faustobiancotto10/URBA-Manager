@@ -18,3 +18,7 @@ Referencia de control en Chromium con la semilla de diagnostics/live-broadcast.c
 ## Avance 1 · Contrato
 
 match/strategy.mjs y strategy.test.mjs definen tres planes, selección situacional, prácticas, roles y órdenes de banco por período y tick. Aún falta conectarlos al motor, diario e interfaz. La ruta sin libro debe seguir siendo idéntica. La referencia de 100 partidos se obtiene con diagnostics/perf-xv.mjs en la base 79e6ac1.
+
+## Avance 2 · Simulación
+
+Se conectaron las órdenes al XV consolidado, incluidas las formas de ataque, persecución, lecturas por fase, alternativas de pizarra y registro de entregas. Ejecutar node diagnostics/strategy.mjs 0 1 100 desde prototypes/a1. Primer par completado antes del ajuste de persecución. Falta comprobar la serie completa e integrar la carrera y la pantalla.

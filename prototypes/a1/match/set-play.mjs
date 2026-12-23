@@ -19,21 +19,23 @@ export function approach(where,sign,foot,id=null){
   return {back:offset(backLen,backWide),through:offset(1.9,.92)};
 }
 
-export function lineCall(attack,defence,mark,sign,tactic,rand){
+export function lineCall(attack,defence,mark,sign,tactic,rand,opponent){
   const deep=progress(mark.x,sign)>81;
   const hook=attack.find(p=>p.slot===2)??attack.find(p=>p.slot<=8);
   const pack=side=>side.filter(p=>p.slot<=8&&p.slot!==2&&p!==hook).sort((a,b)=>a.slot-b.slot);
   const a=pack(attack),d=pack(defence);
   if(!hook||Math.min(a.length,d.length)<3)return null;
-  const count=Math.min(a.length,d.length,!deep&&rand()<tactic.width*.48?5:7);
+  const count=Math.min(a.length,d.length,tactic.line?3+2*tactic.line:!deep&&rand()<tactic.width*.48?5:7);
   const groups=[a.slice(0,count),d.slice(0,count)];
   const options=groups[0].slice(1,-1).map((p,i)=>{
     const length=(i+1)/(count-1);
     const quality=(p.build.height-1)*2.5+(p.profile.balance-10)*.032-p.load*.22;
-    return {index:i+1,value:quality+length*((deep?-.42:tactic.width-.32)+(hook.skill.passing-12)*.05)+rand()*.85};
+    const preferred=tactic.target&&i+1===[0,1,Math.floor((count-1)/2),count-2][tactic.target];
+    const called=tactic.jumper&&p.slot===tactic.jumper+3;
+    return {index:i+1,value:quality+(called?1.1:0)+(preferred?.88:0)+length*((deep?-.42:tactic.width-.32)+(hook.skill.passing-12)*.05)+rand()*.85};
   });
   const index=options.sort((a,b)=>b.value-a.value)[0].index;
-  const contest=rand()<clamp((deep?.29:.75)+(groups[1][index].profile.decisions-11)*.025,.15,.9);
+  const contest=rand()<clamp((opponent?.contest===1?.84:opponent?.contest===2?.16:deep?.29:.75)+(groups[1][index].profile.decisions-11)*.025,.15,.9);
   const jumpers=groups.map(g=>g[index]),lifters=groups.map(g=>[g[index-1],g[index+1]]);
   const quality=i=>(jumpers[i].build.height-1)*2+jumpers[i].profile.balance*.035+
     lifters[i].reduce((sum,p)=>sum+p.skill.carry*.016-p.load*.12,0);
@@ -41,7 +43,7 @@ export function lineCall(attack,defence,mark,sign,tactic,rand){
   const target=index===1?'FRONT':index===count-2?'BACK':'MIDDLE';
   const move=deep?'DRIVE':target==='FRONT'?'SHIFT_FRONT':target==='BACK'?'SHIFT_BACK':'PEEL';
   return {hook,groups,jumpers,lifters,contest,count,index,target,move,
-    notStraight:clamp(error*.58+(target==='BACK'?.018:0),.012,.11),
+    notStraight:clamp(error*.58+(tactic.jobs?(50-tactic.f[4])*.0005:0)+(target==='BACK'?.018:0),.012,.11),
     scrappy:contest?clamp(.12+error*.85,.045,.25):.03,
     steal:contest?clamp(.09+error+(quality(1)-quality(0))*.19,.025,.38):0};
 }

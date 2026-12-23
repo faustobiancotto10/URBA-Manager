@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+2026-12-22 · Mantener `TOP14` y `TOP14_RATED` al reconstruir carreras viejas. `TOP14_SQUADS` usa el sufijo `-xNN` para separar el orden de la convocatoria del puesto, el ID viejo y el número que recibe quien entra desde el banco. La primera línea de reserva cubre 2, 1 y 3. La figura pertenece al jugador. No trasladarla a quien ocupa su lugar al promover juveniles. Para auditar la procedencia y los campos de cada plaza consultar [TOP14-PLANTELES](docs/TOP14-PLANTELES.md).
+
+Para repetir una jugada se usa el tiempo de simulación de cada período y se preservan el índice, el tiempo fraccional y los eventos vistos. El reloj deportivo puede estar detenido. Mantener bloqueados cambios, confirmación y navegación libre durante el clip, y reiniciar `done` al volver a reproducirlo. La edición inicial de una partida guardada determina la convocatoria. No sobrescribirla al cargar.
+
 2026-12-22 · En Ahorro conservar el vencimiento de cada dibujo a 30 Hz y descartar atrasos grandes. Esperar 33 ms desde el último dibujo degradó WebKit a 22,6 dibujos/s. El partido no usa ese reloj para simular. Ejecutar `SAMPLE_FRAMES=1` en los dos navegadores y `node diagnostics/perf-compare.mjs` al cambiar el visor.
 
 2026-12-22 · En las pruebas con CDP esperar que la ventana vuelva a horizontal y el juego deje de estar inerte antes de iniciar el segundo tiempo. Un clic sintético puede entrar antes que el evento de orientación. Contar dibujos con `data-action` de la cancha. `data-ball` no cambia durante el sorteo y las reuniones. Usar Locator.waitFor para que el diagnóstico no retenga nodos ocultos. Para comparar el motor, fijar la versión de JavaScript además de semilla y entradas. Ya en #39 se observó una diferencia de punto flotante entre Chromium y WebKit.

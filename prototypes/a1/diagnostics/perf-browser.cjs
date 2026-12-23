@@ -16,7 +16,8 @@ const server=createServer((req,res)=>{
     await new Promise(r=>server.listen(0,'127.0.0.1',r));
     const page=await browser.newPage({viewport:{width:874,height:402},deviceScaleFactor:2,hasTouch:true});
     page.setDefaultTimeout(180000);
-    const errors=[];
+    const errors=[],workers=[];
+    page.on('worker',worker=>workers.push(worker.url().split('/').pop()));
     page.on('pageerror',e=>errors.push(String(e)));
     await page.route('https://urba.org.ar/**',r=>r.abort());
     await page.addInitScript(()=>{
@@ -33,7 +34,8 @@ const server=createServer((req,res)=>{
     const heap=async()=>{await cdp.send('HeapProfiler.collectGarbage');return (await cdp.send('Runtime.getHeapUsage')).usedSize};
     const m={browser:browser.version()}, timings={};
     const url=process.argv[3]||'http://127.0.0.1:'+server.address().port+'/index.html';
-    await page.goto(url);
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+    await page.waitForLoadState('load');
     await page.waitForFunction(()=>window.ready);
     Object.assign(m,await page.evaluate(()=>({menu:Math.round(ready),load:Math.round(performance.getEntriesByType('navigation')[0].loadEventEnd),
       resources:performance.getEntriesByType('resource').map(r=>[r.name.split('/').pop(),r.encodedBodySize]).filter(x=>x[1])})));
@@ -53,17 +55,21 @@ const server=createServer((req,res)=>{
         const t=performance.now();
         document.querySelector('[data-tab="'+name+'"]').click();
         const handler=performance.now()-t;
+        while(document.querySelector('#app').getAttribute('aria-busy')==='true')await new Promise(requestAnimationFrame);
         await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
         samples.push([name,+handler.toFixed(1),Math.round(performance.now()-t)]);
       }
       return samples;
     });
     m.heapStart=await heap();
+    m.workers=workers.slice();
+    if(process.env.EXPECT_WORKER)assert.equal(workers.length,1);
     await tab('Entrenamiento');await act('train');await act('skip-training');
     await tab('Calendario');await act('selection');await act('play');
     await page.waitForSelector('#replay-score',{state:'attached'});
     assert.equal(await page.locator('.match-canvas').getAttribute('data-players'),'30');
     m.heapMatch=await heap();
+    m.workerHeap=await Promise.all(page.workers().map(w=>w.evaluate(()=>performance.memory?.usedJSHeapSize??null)));
     m.frames=await page.evaluate(()=>new Promise(resolve=>{
       let prev,start,delta=[];
       function tick(t){

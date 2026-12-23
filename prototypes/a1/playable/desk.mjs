@@ -177,6 +177,7 @@ function savedGames(ctx){
 
 function settings(ctx){
   return section('Preferencias',`<div class="settings-list">
+    <label>Calidad gráfica<select id="graphics-quality">${[['auto','Automático'],['battery','Ahorro de batería · 30 FPS'],['balanced','Equilibrado'],['high','Alta calidad']].map(([k,v])=>`<option value="${k}" ${ctx.quality===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Ritmo de partido<select id="default-speed">${[1,2,4,8].map(v=>`<option value="${v}" ${ctx.replaySpeed===v?'selected':''}>${v}×</option>`).join('')}</select></label>
     <label>Cámara<select id="default-camera">${[['auto','Jugada'],['close','Cercana'],['full','Cancha entera']].map(([k,v])=>`<option value="${k}" ${ctx.replayCamera===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
@@ -610,6 +611,7 @@ function scouting(ctx) {
     (!ctx.scoutTeam||p.teamId===ctx.scoutTeam)&&(!ctx.scoutPosition||p.position===Number(ctx.scoutPosition))&&
     (!ctx.onlyShortlist||ctx.shortlist.includes(p.playerId)));
   const observed=ctx.view.clubs.filter(club=>club.teamId!==ctx.club);
+  ctx.scoutResults=candidates;
   return section('Seguimiento de jugadores',`
     <div class="section-tools">
       <label>Club <select id="scout-team"><option value="">Todos</option>${observed.map(c=>`<option value="${esc(c.teamId)}" ${c.teamId===ctx.scoutTeam?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
@@ -617,9 +619,13 @@ function scouting(ctx) {
       <label><input id="scout-shortlist" type="checkbox" ${ctx.onlyShortlist?'checked':''}> Solo seguidos (${ctx.shortlist.length})</label>
     </div>
     ${candidates.length?`<div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Club</th><th>Puesto</th><th>Edad</th><th>Min. jugados</th><th>Seguimiento</th></tr></thead><tbody>
-    ${candidates.map(p=>`<tr><td>${btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')}${badge(ctx,p.playerId)} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+(documentedPlayers[p.playerId]?'Real · 2026':'Ficticio')+'</small>':''}</td>
-    <td>${esc(teamName(ctx,p.teamId))}</td><td>${positions[p.position]}</td><td>${documentedPlayers[p.playerId]?'—':p.age}</td><td>${Math.round(p.matchMinutes)}</td><td>${scoutButton(ctx,p)}</td></tr>`).join('')}
-    </tbody></table></div>`:'<p class="muted">No hay jugadores que coincidan con estos filtros.</p>'}`);
+    ${scoutRows(ctx,candidates.slice(0,40))}
+    </tbody></table>${candidates.length>40?btn(ctx,'Ver más jugadores · 40 de '+candidates.length,'more-scout','','subtle'):''}</div>`:'<p class="muted">No hay jugadores que coincidan con estos filtros.</p>'}`);
+}
+
+export function scoutRows(ctx,players){
+  return players.map(p=>`<tr><td>${btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')}${badge(ctx,p.playerId)} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+(documentedPlayers[p.playerId]?'Real · 2026':'Ficticio')+'</small>':''}</td>
+    <td>${esc(teamName(ctx,p.teamId))}</td><td>${positions[p.position]}</td><td>${documentedPlayers[p.playerId]?'—':p.age}</td><td>${Math.round(p.matchMinutes)}</td><td>${scoutButton(ctx,p)}</td></tr>`).join('');
 }
 
 function attendance(ctx,days) {

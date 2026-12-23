@@ -1,4 +1,12 @@
-# Estado actual — 2026-12-22
+# Estado actual · 23 de diciembre de 2026
+
+[PR #43](https://github.com/faustobiancotto10/URBA-Manager/pull/43) integra el trabajo de #42 y extiende la pizarra a los siete backs. Rama de trabajo `corcho/tactica-v3-cancha`, destino jugable `corcho/playable-consolidation`. Partió de 90cd73e40a48, sobre la publicación 79e6ac1a8c38. Verificar en GitHub Actions el último SHA de ese PR y el despliegue de Pages antes de informar el estado público.
+
+Abrir Táctica → Sistema → Módulo → Pizarra → Pizarra de backs. La biblioteca, planes, entrenamiento y clips son propios de la carrera. El calendario usa una sola localía y rival por edad. Al abrir en vertical, la superficie del juego se presenta de costado directamente. El menú utiliza la cancha aportada y la revisión se encuentra en la etiqueta urba-build del documento.
+
+Evidencia, alcance y pendientes en [Táctica XV](docs/TACTICA-XV.md) y [rendimiento](PERFORMANCE.md). Próxima tarea de balance relevante, aislar por qué el redoble vuelve tan poco y por qué, en estas semillas, el adelanto temporal de una combinación muy entrenada puede reducir las recepciones. No compensar con pases forzados.
+
+## Registro previo
 
 2026-12-23 · [PR #42](https://github.com/faustobiancotto10/URBA-Manager/pull/42) en validación. Ya están motor, carrera, editor, banco y análisis. Evidencia en docs/validacion/xv-*.jsonl. Consultar el último avance de docs/TACTICA-XV.md antes de continuar.
 

@@ -1,5 +1,18 @@
 # Rendimiento móvil y estabilidad de URBA Manager
 
+## PR 43 · control de equivalencia con cinta íntegra
+
+Comparación con 90cd73e40a48, sin libro táctico. Node 22.16.0, dos procesos por versión simultáneos, seis cruces y cuatro estilos. En `prototypes/a1`, usar `NODE_OPTIONS=--experimental-strip-types ALL_TAPES=1 node diagnostics/perf-xv.mjs 0 1 100`. En la base aplicar el mismo diagnóstico de esta rama para capturar todos los partidos. [100 pares ordenados por i](docs/validacion/cancha-xv.jsonl). La columna control corresponde a la base.
+
+| Medición | Base | Candidato | Cambio |
+|---|---:|---:|---:|
+| Mediana por partido con captura | 2368,5 ms | 2398,5 ms | +1,27 % |
+| Mediana de CPU por partido | 2616 ms | 2681,5 ms | +2,50 % |
+| Eventos | 368957 | 368957 | 0 |
+| Marcador, log, informe y cinta coincidentes | 100 | 100 | 0 |
+
+Las duraciones son de procesos en competencia en el mismo entorno y no prueban mejora ni degradación sistemática. La comparación válida aquí es la igualdad deportiva y visual. Los 100 hashes de cinta incluyen todas las muestras. La pizarra ensaya en el trabajador de carrera cuando está disponible, extrae solo ventanas con inicio y mantiene una cinta de ensayo por editor. El RAF de ensayo se cancela al pausar, editar, ocultar o salir. La prueba de navegador registró 82 secuencias de ensayo y un partido con 15 repeticiones, 14 retornos automáticos y uno manual. Reloj virtual para los retornos, sin deducción de FPS físicos.
+
 Base jugable y publicada al iniciar la auditoría `f23d54368665`, integración de [#39](https://github.com/faustobiancotto10/URBA-Manager/pull/39). Cambios en [#40](https://github.com/faustobiancotto10/URBA-Manager/pull/40). Mediciones en Linux virtualizado. La primera serie y las pruebas de motor usaron Intel Xeon Platinum 8573C. El cierre del PR y los ensayos de guardado usaron AMD EPYC 9V74. Se comparan corridas con el mismo equipo dentro de cada serie. Los tiempos fluctúan y no representan un teléfono físico.
 
 ## Comparación del paquete final

@@ -1,4 +1,44 @@
-# Sistema táctico XV · continuidad
+# Táctica XV · PR 43
+
+## Manejo
+
+En Primera abrir **Táctica → Sistema → Módulo → Pizarra → Pizarra de backs**. Mis jugadas permite empezar desde cero, cruce, salteo o redoble. Mover dorsales con Inicio. Seleccionar una camiseta, Trazar, revisar la corrección y Aceptar. En Nodos, ajustar los metros de cada punto. La profundidad positiva se mide hacia atrás. El botón Simple cambia a Avanzado sin borrar datos. En Pase tocar el receptor. En Pelota revisar la cadena, ventanas y segunda opción. La acción del señuelo se distingue por amarillo discontinuo.
+
+En Plan elegir zona y prioridad por A/B/C. Guardar confirma el sistema completo de esa carrera. En Entrenamiento elegir Jugadas con el plan que contiene la combinación como base. Para cambiar el foco, seleccionarlo en el módulo Pizarra y guardar el sistema. En Ensayo elegir semilla y defensa. La ejecución usa el XV disponible de la próxima fecha y funciona sin confirmar resultados. El campo ideal no tiene defensa. Las flechas representan intención. En vivo usar Plan para una llamada u orden y en el archivo abrir Datos para revisar los clips.
+
+## Matriz de evidencia
+
+| Requisito | Implementación y comprobación | Estado y límites |
+|---|---|---|
+| Identidad, estilos, ataque, defensa, roles y transiciones | match/strategy, collective, spatial, strategy.test, series de 50 pares del PR 42 | Tres planes y prioridad situacional. Cinco profundidades. Encaje orientativo y conflictos de distribución y ancho. Pendiente matriz sensible e insensible por cada ajuste individual. |
+| Formación, reinicios y pie | chooseLine, lineCall, restartRead, test de opciones en playbook.test, ensayo en Chromium | Hasta cinco opciones por plan según zona, lanzador, largo, levantadores, salto y movimiento. El gráfico es una intención. La disponibilidad manda en cancha. Falta calibración por especialista. |
+| Trazado, pelota y tiempos | playable/board, match/playbook, playbook.test y diagnostics/board.cjs | Siete rutas, pinza y arrastre SVG, coordenadas, corrección, nodos, deshacer, rehacer y pista por jugador. 28 nodos por dorsal y 12 acciones. Borrador local recuperable si es válido. Faltan pruebas de pinza en hardware y personalización de curvas por tangentes. |
+| Ejecución y desvíos | match/spatial, diagnostics/moves.mjs, [15 ejecuciones](validacion/cancha-jugadas.jsonl) | Las rutas generan objetivos para la locomoción. Solo se encadena tras recepción real. El desvío al segundo receptor vuelve al juego abierto. Quedan pendientes árboles de varias alternativas anidadas y trayectorias específicas por rama. El offload requiere oportunidad de contacto. |
+| Biblioteca y persistencia | validLibrary, COACH, TRAIN, PLAY, pruebas de recarga y restauración del diario | Compilador 1, 24 definiciones, 48 versiones previas en la biblioteca, copia inmutable en el partido. Los libros anteriores conservan la llamada rápida. |
+| Práctica | rehearse, common, transfer, playbook.test, diagnostics/board.cjs | Minutos reales por jugador y puesto, práctica de módulos, continuidad y conservación proporcional. Un módulo por sesión. La coordinación estima trabajo conjunto por puesto. Pendiente llevar pares individuales, decaimiento por inactividad y reparto entre varios módulos dentro de una sesión. |
+| IA y banco | observe, resolve, sideline, liveOrders, diagnostics/live-broadcast.cjs --coach | Adaptación rival tras 40 o 60 acciones observables con el sistema ampliado. La elección de ventana es heurística. Órdenes, cancelación, avisos y guardas del tramo visto. No hay predicción de éxito. |
+| Informe | analysis, replayPosition y prueba de filtro y retorno de clip | Filtros de combinaciones por tiempo, plan, zona y dorsal. Metros hasta cierre, intentos, envíos, recepciones, variantes y cortes. Falta etiquetar automáticamente errores de lectura frente a errores técnicos y medir separación de cada pod. xP queda pendiente por falta de calibración. |
+| Móvil y juveniles | playable/browser-check, aligned.test, diagnostics/academy-season.mjs --squads, diagnostics/upgrade.mjs | Chromium 138 emulado desde 667×375 hasta 1920×1080, toque en vertical y regreso, partido de costado con viewport 393×852. Sin iPhone o iPad físicos. Tres temporadas 2027 completas, 78 partidos M19 A y apertura de 2028. |
+| Regresión | [PERFORMANCE.md](../PERFORMANCE.md), diagnostics/perf-xv.mjs | 100/100 marcadores, logs, informes, destacados y cintas idénticos sin activar las nuevas órdenes. |
+
+## Resultados con oposición
+
+Node 22.16 con `NODE_OPTIONS=--experimental-strip-types node diagnostics/moves.mjs`. Cada fila es un partido de referencia con su propio cruce. Se repitió el mismo caso, se reflejó la geometría, se cambió el aprendizaje y se probó blitz por separado. Mismo caso y semilla reprodujeron el registro. El espejo alteró los tres partidos. Estos números miden el juego y no representan tasas reales de URBA.
+
+| Jugada | Llamadas | Inicios | Envíos | Recibidos | Completas | Variantes |
+|---|---:|---:|---:|---:|---:|---:|
+| Cruce | 123 | 108 | 92 | 88 | 5 | 0 |
+| Salteo | 137 | 119 | 120 | 120 | 43 | 41 |
+| Redoble | 81 | 71 | 66 | 63 | 1 | 0 |
+
+El total completo incluye cierres por la segunda opción. En los escenarios entrenados bajó el retraso programado y se completaron 3, 3 y 0 respectivamente. Revisar tiempos de apoyo, defensa cerrada y el descuento al jugador que ya pasó. Mantener la detección de pase adelantado y el rechazo de líneas ocupadas.
+
+Con Playwright y CHROME_BIN en el entorno de pruebas ejecutar `node diagnostics/board.cjs`. Crea Doble salida desde cero, dibuja una ruta, toca Aceptar en vertical, prueba deshacer y rehacer, agrega dos pases con variante, asigna A/B, configura line y reinicio, ensaya ante defensa mixta, guarda, entrena 60 min, recarga y dirige. Resultado local Belgrano 71–35 San Cirano, parciales 32–0 y 39–35. Consultó un clip archivado y volvió al mismo marcador. La prueba intercepta descargas de escudos. Los escudos se verificaron por separado con las imágenes de los enlaces del juego.
+
+Para migración extraer la revisión `90cd73e40a48` en otro directorio y ejecutar `node diagnostics/upgrade.mjs /ruta/anterior/prototypes/a1`. SIC 172 cruces, San Cirano 126 y Newman 170 sin cambios en dos fechas. Las fechas jugadas conservan el calendario anterior, las siguientes comparten rivales. Durante la transición puede repetirse una pareja de reservas que ya se enfrentó en el sorteo anterior. La temporada nueva elimina ese desfase.
+
+## Bitácora histórica del PR 42
+
 
 Rama corcho/sistema-tactico-xv sobre 79e6ac1a8c38, jugable del PR 41. Ver TACTICA-PROYECTO.txt para la extracción del PDF del usuario. Usar el último HEAD remoto de esta rama y git log, consultar este archivo antes de editar. No reiniciar sobre main.
 

@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+2026-12-23 · El diario reconstruye el sorteo anterior hasta la revisión sellada por `cycle.alignedAt`. La A determina rival, sede y día de cada edad. Una letra sin rival descansa. `diagnostics/upgrade.mjs` acepta la ruta al directorio prototypes/a1 extraído de 90cd73e40a48. Probado con dos fechas de SIC, San Cirano y Newman, con 468 cruces previos idénticos.
+
+2026-12-23 · En la pizarra usar metros y décimas enteras. La animación de ensayo usa una cinta local o los fotogramas del XV. Mantener el filtrado de recepciones por actor y la confirmación del prefijo ya visto. El registro de tiempo vivo usa tick de 200 ms por período. La profundidad predeterminada debe seguir en índice 1 aunque aumenten las opciones. Repetir `diagnostics/board.cjs` y `ALL_TAPES=1 node diagnostics/perf-xv.mjs 0 1 100` al tocar el motor.
+
 2026-12-23 · Sistema táctico XV. Comparar determinismo dentro del mismo runtime (Node 22.16), con las mismas semillas. Los envíos al saltador consumen la introducción incluso si se le cae. Conservar la rama sin libro para los diarios anteriores y fijar las órdenes usadas en cada encuentro.
 
 2026-12-23 · El selector de Primera admite un suplente por puesto. Comprobar ocho coberturas distintas y primera línea 2/1/3 con squads.test.mjs. El dorsal del banco por sí solo no acredita un puesto. Consultar F19 a F26 en docs/TOP14-PLANTELES.md para los agregados del PR #41.

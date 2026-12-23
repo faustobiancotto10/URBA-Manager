@@ -1,4 +1,4 @@
-import {openCareer} from '../career/career.mjs';
+import {connectCareer,serveCareer} from './career-runner.mjs';
 import {TOP14_RATED,realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
@@ -6,6 +6,12 @@ import {shell, matchCounts, liveBenchPanel, playerName, status, tacticLabels, pe
 import {benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringTry} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
+// The Pages IIFE and its worker share the same versioned, cached URL.
+// Local development serves the module graph directly.
+if(typeof document==='undefined')serveCareer();
+else start(document.currentScript?.src||new URL('./app.mjs',document.baseURI));
+
+function start(workerURL){
 const app=document.querySelector('#app');
 const feedback=document.querySelector('#feedback');
 const db='urba-playable-v1';
@@ -47,7 +53,11 @@ document.body.classList.toggle('reduced',ctx.reduced);
 const cameraPref=getPref('urba-camera'),speedPref=Number(getPref('urba-speed'));
 if(['auto','close','full'].includes(cameraPref))ctx.replayCamera=cameraPref;
 if([1,2,4,8].includes(speedPref))ctx.replaySpeed=speedPref;
-let game;
+let game,opening;
+async function connect(){
+  opening??=connectCareer(db,workerURL);
+  try{game=await opening}finally{opening=null}
+}
 let replayFrame;
 let drawPitch;
 let displayedCue;
@@ -96,7 +106,7 @@ async function enterFullscreen(){
   try{await screen.orientation?.lock?.('landscape')}catch{/* Safari uses the orientation media query. */}
 }
 function orient(){
-  app.inert=portrait.matches;
+  app.inert=portrait.matches||ctx.busy;
   if(portrait.matches&&ctx.report?.running){
     stopReplay();
     render();
@@ -167,6 +177,7 @@ app.addEventListener('input',event=>{
 });
 function render(focus) {
   pauseReview();
+  drawPitch=null;
   if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
@@ -198,12 +209,20 @@ function friendly(error) {
 async function task(label,fn,focus) {
   if(ctx.busy)return;
   ctx.busy=true;
-  render();
+  app.setAttribute('aria-busy','true');
+  app.inert=true;
+  pauseReview();
+  const bar=document.createElement('div');
+  bar.className='save-progress';
+  bar.setAttribute('role','progressbar');
+  bar.setAttribute('aria-label',label);
+  app.append(bar);
   message(label+'…','loading');
   try{return await fn()}
   catch(error){message('Error: '+friendly(error),'error')}
   finally{
     ctx.busy=false;
+    app.inert=portrait.matches;
     render(focus);
   }
 }
@@ -272,7 +291,7 @@ function updateCareer(view) {
 
 const stamp=id=>'urba-playable-saved:'+id;
 async function listSlots(){
-  game??=await openCareer(db);
+  if(!game)await connect();
   const slots=await game.slots();
   ctx.slots=slots.map(s=>({...s,current:s.id===getPref(last),saved:Number(getPref(stamp(s.id)))||0}))
     .sort((a,b)=>b.saved-a.saved);
@@ -284,7 +303,7 @@ async function init(create,selected) {
     return;
   }
   await task(create?'Creando partida':'Cargando partida',async()=>{
-    game??=await openCareer(db);
+    if(!game)await connect();
     let view;
     try{view=await game.read(id)}
     catch(error){if(error.message!=='UNIVERSE_NOT_FOUND')throw error}
@@ -1129,3 +1148,4 @@ window.addEventListener('beforeunload',event=>{
 orient();
 render();
 listSlots().then(()=>{if(!ctx.busy&&!ctx.view)render();}).catch(()=>message('No se pudieron leer las partidas de este navegador.'));
+}

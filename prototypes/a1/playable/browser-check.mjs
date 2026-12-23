@@ -183,6 +183,9 @@ try {
   await a.c.call('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
  });
  await check('native write abort and exact retry without duplicate command',async()=>{
+  // Exercise the no-Worker fallback in this tab so fault injection reaches
+  // the native put. The other tabs continue to use the worker.
+  await b.c.call('Page.addScriptToEvaluateOnNewDocument',{source:'window.Worker=undefined'});
   await b.action('leave');await openLegacyCareer(b,'recovery');await b.go('Entrenamiento');
   await b.evaluate(`(()=>{const put=IDBObjectStore.prototype.put;window.attemptIds=[];let first=true;IDBObjectStore.prototype.put=function(value,...rest){const req=put.call(this,value,...rest);if(this.name==='universes'){window.attemptIds.push(value.receipts.at(-1).commandId);if(first){first=false;req.addEventListener('success',()=>req.source.transaction.abort(),{once:true})}}return req};window.restorePut=()=>{IDBObjectStore.prototype.put=put};return true})()`);
   try{

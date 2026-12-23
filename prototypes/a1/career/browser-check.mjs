@@ -236,6 +236,18 @@ try{
    assert.ok(!JSON.stringify(m).includes('potential'));assert.ok(!JSON.stringify(m).includes('00112233445566778899aabbccddeeff'));
    assert.deepEqual(await model(b,'u'),m);
  });
+ await check('fresh Top 14 slot matches a cold replay and cannot overwrite another career',async()=>{
+   const opts="({edition:{universeId:'fresh-top',mode:(await import('/competition/catalog.mjs')).TOP14_RATED},managedTeamId:'urba-san-cirano-first',seed:'00112233445566778899aabbccddeeff',constraints:[]})";
+   const create="(async()=>store.create("+opts+"))()";
+   const fresh=await a(create);
+   assert.equal(fresh.revision,0);
+   assert.deepEqual(fresh,await model(b,'fresh-top'));
+   const original=await raw(b,'fresh-top');
+   await assert.rejects(a(create),/ConstraintError/);
+   assert.deepEqual(await raw(b,'fresh-top'),original);
+   assert.deepEqual(await model(a,'fresh-top'),fresh);
+   assert.equal((await model(a,'u')).revision,0);
+ });
  await check('same command race across tabs with shared snapshot and one receipt',async()=>{
    const base=await raw(a,'u');
    const {outcomes}=await race(a,b,'t1','t1',"train('u','t1',0,1)","train('u','t1',0,1)",base);

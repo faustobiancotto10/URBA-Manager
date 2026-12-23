@@ -304,8 +304,15 @@ async function model({envelope:b,totals}){
 // Public API: local career store, narrow UI projection. The adapter remains
 // private; test fault injection is separate from the command payload.
 export async function openCareer(name,{signal}={}){
-  const store=await openPersistence(name,MANIFEST,{signal}),verify=domainVerifier();
-  let latest,lastTape;
+  const store=await openPersistence(name,MANIFEST,{signal});
+  let latest,lastTape,verify=domainVerifier();
+  // Only a committed local write can supply this envelope. Cold reads and
+  // concurrent changes must still replay the journal through validated().
+  function committed(envelope){
+    const {edition,cycle}=envelope.state;
+    latest={envelope,totals:aggregates(edition,cycle,envelope.log)};
+    return latest;
+  }
   const validated=async stored=>{
     // The adapter verifies the stored bytes on every read. Reuse the domain
     // replay and aggregates only for the same verified snapshot.
@@ -321,7 +328,11 @@ export async function openCareer(name,{signal}={}){
     const initial=await createCareerInitial(options);
     const stored=await store.create(initial.state.edition.universeId,initial);
     lastTape=null;
-    return model(await validated(stored));
+    // The initial state came from createCareerInitial on this connection.
+    // Release any cached prefix from the previous slot and reuse the sealed
+    // genesis instead of generating every player and calendar a second time.
+    verify=domainVerifier();
+    return model(committed(stored));
   }
   async function read(id){return model(await checked(id))}
   async function selection(id,fixtureId){
@@ -426,8 +437,7 @@ export async function openCareer(name,{signal}={}){
       // This connection just verified the prefix and produced the suffix.
       // Rebuild and check exposure from the sealed log without simulating it
       // again. Another tab or a cold load still requires domain verification.
-      const {edition,cycle}=envelope.state;
-      latest={envelope,totals:aggregates(edition,cycle,envelope.log)};
+      committed(envelope);
       if(tape&&outcome.kind==='COMMITTED'){
         lastTape=tape;
         await store.putReplay(tape);

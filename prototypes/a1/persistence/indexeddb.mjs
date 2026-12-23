@@ -234,6 +234,8 @@ export async function openPersistence(name,expectedManifest,{signal}={}){
     await transaction(db,'readwrite',(store,finish)=>{
       const req=store.add(e,id);req.onsuccess=()=>finish(true);
     });
+    // Release any previous slot only after a successful insert.
+    current=immutable(e);
     return snapshot(e);
   }
   async function execute(input,decide,fault='NONE'){

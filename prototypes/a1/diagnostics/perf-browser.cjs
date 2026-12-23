@@ -49,6 +49,12 @@ const server=createServer((req,res)=>{
     const tab=name=>click('[data-tab="'+name+'"]');
     await click('input[value="urba-san-cirano-first"]');
     await act('create');
+    if(process.env.CREATE_ONLY){
+      assert.match(await page.locator('#app').innerText(),/Fecha 1/);
+      assert.deepEqual(errors,[]);
+      console.log(JSON.stringify({browser:m.browser,create:timings.create,workers:workers.length}));
+      return;
+    }
     m.navigation=await page.evaluate(async()=>{
       const samples=[];
       for(let i=0;i<3;i++)for(const name of ['Plantel','Táctica','Calendario','Competencias','Captación','Juveniles','Staff','Instalaciones','Finanzas','Club','Centro de datos','Inicio']){

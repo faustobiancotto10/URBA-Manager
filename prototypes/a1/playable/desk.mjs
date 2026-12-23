@@ -203,6 +203,7 @@ function settings(ctx){
     <label>Ritmo de partido<select id="default-speed">${[1,2,4,8].map(v=>`<option value="${v}" ${ctx.replaySpeed===v?'selected':''}>${v}×</option>`).join('')}</select></label>
     <label>Cámara<select id="default-camera">${[['auto','Jugada'],['close','Cercana'],['full','Cancha entera']].map(([k,v])=>`<option value="${k}" ${ctx.replayCamera===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Repetir tries automáticamente<input type="checkbox" id="auto-tries" ${ctx.autoTries?'checked':''}></label>
+    <label class="locked-side">Invertir horizontal con rotación bloqueada<input type="checkbox" id="reverse-landscape" ${ctx.reverseLandscape?'checked':''}></label>
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
     ${document.fullscreenEnabled?btn(ctx,icon('screen')+(document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'),'fullscreen','','subtle'):''}
     ${ctx.view?btn(ctx,icon('save')+' Verificar guardado','save-local',ctx.blocked?'disabled':'','subtle')+btn(ctx,icon('exit')+' Cambiar partida','leave','','subtle'):''}

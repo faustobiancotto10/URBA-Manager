@@ -50,6 +50,8 @@ const ctx={
 };
 const smallScreen=matchMedia('(max-width: 1079px)');
 
+ctx.reverseLandscape=getPref('urba-reverse-landscape')==='1';
+document.body.classList.toggle('reverse-landscape',ctx.reverseLandscape);
 const quality=getPref('urba-graphics');
 ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
 ctx.autoTries=getPref('urba-try-replays')!=='off';
@@ -117,12 +119,12 @@ async function enterFullscreen(){
 }
 const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(installed)void landscape();
-else if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock){
+if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock){
   // Only the first real menu tap has activation. Respect a subsequent exit.
   app.addEventListener('click',function startLandscape(event){
     if(!event.isTrusted||!event.target.closest('.entry-link'))return;
     app.removeEventListener('click',startLandscape);
-    if(document.fullscreenEnabled&&!document.fullscreenElement)enterFullscreen().catch(()=>landscape());
+    if(!installed&&document.fullscreenEnabled&&!document.fullscreenElement)enterFullscreen().catch(()=>landscape());
     else void landscape();
   },true);
 }
@@ -179,9 +181,10 @@ function suspend(){
   if(review)showMinute(Number(review.value));
   clearTimeout(hideControls);
 }
-function resume(){
+function resume(event){
   if(document.hidden)return;
   orient();
+  if((event?.type!=='pageshow'||event.persisted)&&(installed||document.fullscreenElement)&&matchMedia('(orientation:portrait)').matches)void landscape();
   const previous=suspended;
   suspended=null;
   if(previous&&previous===ctx.report&&!ctx.busy&&!app.inert)startReplay();
@@ -1064,6 +1067,12 @@ app.addEventListener('change',event=>{
   }
   if(input.id==='default-speed'){ctx.replaySpeed=Number(input.value);setPref('urba-speed',input.value)}
   if(input.id==='default-camera'){ctx.replayCamera=input.value;setPref('urba-camera',input.value)}
+  if(input.id==='reverse-landscape'){
+    ctx.reverseLandscape=input.checked;
+    document.body.classList.toggle('reverse-landscape',input.checked);
+    if(!setPref('urba-reverse-landscape',input.checked?'1':'0'))message('El giro solo se aplicará a esta sesión.','warn');
+    return;
+  }
   if(input.id==='reduce-motion'){
     ctx.reduced=input.checked;setPref('urba-reduce',ctx.reduced?'1':'0');
     document.body.classList.toggle('reduced',ctx.reduced);

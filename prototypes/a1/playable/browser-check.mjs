@@ -436,6 +436,13 @@ try {
   await t.action('rewind');assert.equal(await text(t,'.broadcast-label'),'ARCHIVO');
   await t.action('replay-toggle');await t.action('replay-end');
   assert.equal(await text(t,'#replay-clock'),'80:00');
+  await t.go('Táctica');
+  assert.match(await text(t,'.field-board'),/XV de referencia/);
+  assert.equal(await t.evaluate("document.querySelectorAll('button.pitch-player').length"),15);
+  assert.equal(await t.evaluate("document.querySelectorAll('[data-slot]').length"),0);
+  await t.click('[data-group=lineup][data-index="3"]');
+  await t.click('[data-action=position][data-position="10"]');
+  assert.match(await text(t,'.role-head'),/Sánchez/);
   await t.go('Calendario');await t.action('simulate-rival');
   assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');

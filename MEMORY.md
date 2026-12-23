@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+Táctica · `inspectSlot` es el índice del jugador mostrado en XV. `job` es la camiseta en el editor de roles, también desde cero. No mezclar referencia entre fechas con la convocatoria de `game.selection`. Los roles se guardan para cada camiseta en cada plan. El reemplazo hereda el rol. Ver `playable/browser-check.mjs` y `diagnostics/mobile-choices.cjs` para el flujo táctil de San Cirano, los dos giros, el guardado del 10 y la pizarra. La preferencia local `urba-reverse-landscape` solo afecta al marco CSS cuando el sistema mantiene vertical la pantalla.
+
 En móviles la lista de un select del sistema queda fuera de la rotación CSS. Llamar prepareChoices después de dibujar secciones con selectores. Probar CHROME_BIN=/ruta/al/navegador node diagnostics/mobile-choices.cjs desde prototypes/a1 con Playwright disponible. San Cirano, dorsal 3, Aznar por Paz, verificado en Chromium 143 y WebKitGTK 2.54.3. Los gestos del sistema solo siguen la orientación nativa. No confundir el acceso web de inicio con la app en ios/.
 
 2026-12-23 · PLAY fija ejecución 4 en partidos dirigidos con jugadas v2. Mantener ejecución 3 y ausencia de campo para carreras previas. La pinza usa la matriz inicial, el zoom del navegador se comprueba por separado. El evento fullscreenchange puede llegar tarde tras cerrar la cancha. Ver docs/CIERRE-TACTICA.md.

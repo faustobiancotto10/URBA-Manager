@@ -82,7 +82,32 @@ final class GameController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         spinner.stopAnimating()
+        #if URBA_SIMULATOR_CHECK && targetEnvironment(simulator)
+        verifyViewport()
+        #endif
     }
+
+    #if URBA_SIMULATOR_CHECK && targetEnvironment(simulator)
+    private func verifyViewport() {
+        let script = """
+        Boolean(document.querySelector('#universe') && innerWidth > innerHeight &&
+                getComputedStyle(document.querySelector('#game-frame')).transform === 'none')
+        """
+        web.evaluateJavaScript(script) { [weak self] value, _ in
+            guard let self = self else { return }
+            let frame = self.web.bounds
+            let safe = self.web.safeAreaInsets
+            if self.view.window?.windowScene?.interfaceOrientation.isLandscape == true,
+               frame.width > frame.height, safe.bottom > 0, value as? Bool == true {
+                let report = "Landscape \(frame.size), safe insets \(safe)"
+                let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                try? report.write(to: url.appendingPathComponent("viewport.txt"), atomically: true, encoding: .utf8)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.verifyViewport() }
+            }
+        }
+    }
+    #endif
 
     private func failed(_ error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }

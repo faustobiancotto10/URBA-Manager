@@ -17,7 +17,34 @@ jobs:
       - name: Build and verify the iPhone application
         run: |
           xcodebuild -project ios/URBA.xcodeproj -target URBA -configuration Debug \
-            -sdk iphonesimulator SYMROOT="$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+            -sdk iphonesimulator SYMROOT="$RUNNER_TEMP/build" SWIFT_ACTIVE_COMPILATION_CONDITIONS=URBA_SIMULATOR_CHECK CODE_SIGNING_ALLOWED=NO build
           app="$RUNNER_TEMP/build/Debug-iphonesimulator/URBA.app"
           test -x "$app/URBA"
           python3 ios/verify.py "$app/Info.plist"
+      - name: Launch on iPhone and check the native scene and the Pages menu
+        run: |
+          set -eu
+          phone="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for key in sorted(devices, reverse=True)
+                     if "SimRuntime.iOS-" in key for d in devices[key]
+                     if d["name"].startswith("iPhone") and "SE" not in d["name"]))')"
+          app="$RUNNER_TEMP/build/Debug-iphonesimulator/URBA.app"
+          xcrun simctl bootstatus "$phone" -b
+          codesign --force --sign - "$app"
+          xcrun simctl install "$phone" "$app"
+          xcrun simctl launch "$phone" com.urbamanager.mobile
+          data="$(xcrun simctl get_app_container "$phone" com.urbamanager.mobile data)"
+          for attempt in {1..60}; do
+            if test -s "$data/Documents/viewport.txt"; then break; fi
+            sleep 2
+          done
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/iphone.png"
+          cat "$data/Documents/viewport.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: urba-iphone-simulator
+          path: ${{ runner.temp }}/iphone.png
+          retention-days: 3

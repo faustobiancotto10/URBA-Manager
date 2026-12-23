@@ -34,6 +34,14 @@ async function run(){
     assert.equal(await page.locator('.team-grades').count(),14);
     await click('input[value=urba-san-cirano-first]');
     await action('create');
+    if(process.argv.includes('--coach')){
+      await click('[data-tab="Táctica"]');
+      await click('[data-group=lineup][data-index="3"]');
+      await page.selectOption('#xv-chapter','5');
+      await page.selectOption('#xv-origin','4');
+      await action('coach-save');
+      assert.ok(await page.locator('[data-action=coach-clear]').count());
+    }
     await click('[data-tab=Entrenamiento]');
     await action('train');
     await action('skip-training');
@@ -80,6 +88,10 @@ async function run(){
       if(state.phase){
         if(state.phase.includes('Final'))break;
         half++;
+        if(process.argv.includes('--coach')){
+          await click('[data-action=live-plan][data-plan="1"]');
+          assert.ok(await page.locator('.xv-live+small').textContent().then(text=>text.includes('Última orden · B')));
+        }
         await action('replay-toggle');
       }else if(state.mode==='review'){
         reviews++;

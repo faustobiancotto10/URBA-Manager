@@ -26,3 +26,7 @@ Se conectaron las órdenes al XV consolidado, incluidas las formas de ataque, pe
 ## Avance 3 · Diario y reproducción
 
 COACH guarda tres planes o los desactiva. TRAIN admite un foco táctico por sesión y calcula los minutos efectivos. PLAY conserva las órdenes por período y tick, el plan rival y las decisiones. El test de carrera con San Cirano verificó el diario al borrar el libro después del partido. En la primera comparación sin libro coincidieron los 100 registros y las cuatro cintas de perf-xv. La serie avanzada detectó dos fallos. Se restringió el box kick al 9 y se consume el derecho de lanzamiento al validar el envío de lineout, incluso si el saltador pierde la recepción (caso 14). Corregido el origen del tap. Repetir las dos series en el cierre. Siguiente paso, interfaz y prueba del banco en navegador.
+
+## Avance 4 · Interfaz y banco
+
+Táctica → Sistema → Activar planes. Cada plan tiene una jugada editable. El plan base recibe el módulo elegido en Entrenamiento. El panel Plan del vivo permite pedir A/B/C. El panel Rival separa observaciones, lectura y consejo. En Chromium 852×393, diagnostics/live-broadcast.cjs --coach activó una ruta de ruck, entrenó, cambió a B al descanso y guardó 64–14 con 12 repeticiones, sin rebobinado. La serie avanzada ya completó 50 pares, 14.421 pases y 1.710 patadas del local expansivo frente a 8.054 y 2.471 del territorial. Quedan analítica, ajustes individuales en vivo, validación final y CI.

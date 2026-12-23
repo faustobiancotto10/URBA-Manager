@@ -313,13 +313,27 @@ async function model({envelope:b,totals}){
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e))])):null;
   const finances=teamId?financeReadModel(s,b.simDate):null;
   const appearances={};
+  const observations={};
+  if(s.coach)for(const ev of b.log){
+    if(!own(s.confirmed,ev.fixtureId))continue;
+    const id=ev.payload.feedTeamId??ev.teamId;
+    if(!id)continue;
+    const o=observations[id]??={passes:0,kicks:0,subs:0,rucks:0,ms:0,line:[0,0],scrum:[0,0]};
+    if(ev.type==="PASS")o.passes++;
+    if(ev.type==="KICK"||ev.type==="BOX_KICK")o.kicks++;
+    if(ev.type==="SUBSTITUTION")o.subs++;
+    if(ev.type==="RUCK"&&ev.payload.recycleMs>0){o.rucks++;o.ms+=ev.payload.recycleMs;}
+    if(ev.type==="SCRUM"||ev.type==="LINEOUT"){
+      const pair=ev.type==="SCRUM"?o.scrum:o.line;pair[1]++;if(id===ev.teamId)pair[0]++;
+    }
+  }
   for(const [fixtureId,act] of Object.entries(s.confirmed)){
     const round=e.fixtures.find(f=>f.fixtureId===fixtureId).round;
     for(const [id,row] of Object.entries(act.exposure)){
       if(row.ms>0)(appearances[id]??=[]).push({fixtureId,round,minutes:Math.round(row.ms/60000),contacts:row.contactActions,runs:row.runningActions});
     }
   }
-  return snapshot({universeId:b.universeId,appearances,coach:s.coach??null,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
+  return snapshot({universeId:b.universeId,appearances,observations,coach:s.coach??null,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 
 // Public API: local career store, narrow UI projection. The adapter remains

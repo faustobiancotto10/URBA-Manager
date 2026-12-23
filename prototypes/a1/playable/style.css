@@ -848,3 +848,15 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
  .broadcast-label{top:5px;right:5px;font-size:10px}
  .clip-source{font-size:13px;margin-inline:2px}
 }
+.tactics-board .pane-switch button{padding-inline:2px;font-size:clamp(12px,1.1vw,17px)}
+.xv-editor{padding:0 4px 16px}
+.xv-editor .actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.xv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 14px}
+.xv-grid .field,.xv-grid select,.xv-grid progress,.xv-pitch{margin:0;width:100%;min-width:0}
+.xv-grid select,.xv-live button{min-height:36px;padding:5px;font-size:14px}
+.xv-grid progress{accent-color:var(--mint);display:block}
+.xv-full{grid-column:1/-1}
+.xv-editor small,.xv-live+small{color:#b7cee7;line-height:1.3}
+.xv-pitch{background:#125147;padding:0;display:block;border:1px solid #8bd5bf}
+.xv-pitch svg{width:100%;height:auto;display:block}
+.xv-live{display:grid;gap:4px;margin:6px 0}

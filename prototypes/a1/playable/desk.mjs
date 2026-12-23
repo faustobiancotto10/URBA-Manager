@@ -1,3 +1,4 @@
+import {editor,lesson,liveOrders,opponentReport} from './coaching.mjs';
 import {styleOf} from '../players/rugby-profile.mjs';
 import {urbaForm,urbaRating} from '../competition/urba-ratings.mjs';
 import {squads,squadPlayers} from '../competition/top14-squads.mjs';
@@ -604,7 +605,7 @@ function tactics(ctx) {
   const trainingPending=status(ctx).training.length>0;
   const plan=`      <div class="tactic-meta"><span class="pill-tag">Identidad del club · ${clubStyle}</span>${f?`<span class="pill-tag">Fecha ${f.round} · ${f.homeTeamId===ctx.club?'Local':'Visitante'}</span>`:''}</div>
       <div class="plan-grid">
-        <div class="field"><label for="tactic-preset">Plan de juego</label><select id="tactic-preset" ${ctx.busy?'disabled':''}>${Object.entries(tacticLabels).map(([id,[name]])=>`<option value="${id}" ${ctx.tactic===id?'selected':''}>${name}</option>`).join('')}</select><small class="muted">${choice[1]}</small></div>
+        <div class="field"><label for="tactic-preset">${ctx.view.coach?"Base del sistema · 25%":"Plan de juego"}</label><select id="tactic-preset" ${ctx.busy?'disabled':''}>${Object.entries(tacticLabels).map(([id,[name]])=>`<option value="${id}" ${ctx.tactic===id?'selected':''}>${name}</option>`).join('')}</select><small class="muted">${choice[1]}</small></div>
         ${lineup?`<div class="field"><label for="launcher">Lanzador principal</label><select id="launcher" ${ctx.busy?'disabled':''}>${[10,12,13,15].map(n=>`<option value="${n}" ${(lineup.launcher??10)===n?'selected':''}>${n} · ${esc(playerName(lineup.starters[n-1]))}</option>`).join('')}</select><small class="muted">Se ofrece detrás del primer trío. Si está lejos o en el ruck, lo releva otro back.</small></div>`:''}
         ${lineup?['captain','vice'].map(role=>`<div class="field"><label for="${role}">${role==='captain'?'Capitán':'Vicecapitán'}</label><select id="${role}" ${ctx.busy?'disabled':''}>${lineup.starters.map((id,i)=>`<option value="${esc(id)}" ${lineup[role]===id?'selected':''}>${i+1} · ${esc(playerName(id))}</option>`).join('')}</select></div>`).join(''):''}
         <div class="field"><label for="penalty-choice">Plan ante penales</label><select id="penalty-choice" ${ctx.busy?'disabled':''}>${Object.entries(penaltyLabels).map(([id,name])=>`<option value="${id}" ${ctx.penalty===id?'selected':''}>${name}</option>`).join('')}</select></div>
@@ -629,7 +630,7 @@ function tactics(ctx) {
     <section class="field-board">${pitch(ctx)}${launch}</section>
     <section class="panel">${panes(ctx,'lineup',[
       ['XV titular',lineup?`<div class="lineup" id="lineup">${players}</div>`:'<p class="muted">Cargá el XV sugerido para revisar titulares, banco y plan táctico de la fecha.</p>'],
-      ['Suplentes',bench||'Sin partido pendiente.'],['Plan',plan]
+      ['Suplentes',bench||'Sin partido pendiente.'],['Plan',plan],...(ctx.view.mode==='TOP14'?[['Sistema',editor(ctx,squad,id=>esc(playerName(id)),opponentReport(ctx,f))]]:[])
     ])}</section>
   </div>`;
 }
@@ -687,7 +688,7 @@ function training(ctx) {
   }).join('');
   return `<div class="planning"><div class="week">${week}</div><div class="two-up">${section('Plan de entrenamiento',days.length?`
    <div class="plan-grid">
-     <div class="field"><label for="training-day">Próxima sesión</label><select id="training-day" ${ctx.busy?'disabled':''}>${days.map(d=>`<option value="${d}" ${d===ctx.trainingDay?'selected':''}>${d%7===1?'Martes':'Jueves'}</option>`).join('')}</select></div>
+     ${lesson(ctx)}<div class="field"><label for="training-day">Próxima sesión</label><select id="training-day" ${ctx.busy?'disabled':''}>${days.map(d=>`<option value="${d}" ${d===ctx.trainingDay?'selected':''}>${d%7===1?'Martes':'Jueves'}</option>`).join('')}</select></div>
      <div class="field"><label for="training-focus">Enfoque</label><select id="training-focus" ${ctx.busy?'disabled':''}>${Object.entries(focusLabels).map(([id,name])=>`<option value="${id}" ${ctx.focus===id?'selected':''}>${name}</option>`).join('')}</select></div>
    </div>
    <div class="field"><label for="minutes">Duración en minutos</label>
@@ -960,7 +961,7 @@ function reportView(ctx) {
   const side=id=>`<span data-side="${esc(id)}" title="${esc(teamName(ctx,id))}">${crest(id)} <b>${esc(teamName(ctx,id))}</b><small>${esc(clubMedia[id]?.short??teamName(ctx,id).slice(0,6))}</small></span>`;
   const tactic=tacticLabels[report.tactic??report.payload?.tactic]??tacticLabels.balanced;
   const team=report.teams?.find(t=>t.teamId===ctx.club);
-  const plan=section('Plan · '+esc(tactic[0]),`<p>${esc(tactic[1])}</p>
+  const plan=section('Plan · '+esc(tactic[0]),`${liveOrders(ctx,report)}<p>${esc(tactic[1])}</p>
     ${team?.starters?.map((p,i)=>`<p><b>${i+1}</b> · ${esc(playerName(p.playerId??p))}</p>`).join('')??''}`);
   return `<div class="replay-layout" data-mode="${mode}" data-panel="${panel??''}"><section class="panel replay-view">
     <header class="replay-score">

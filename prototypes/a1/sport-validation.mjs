@@ -33,14 +33,17 @@ export function validateSportSelection(input,pins){
     ok(id(p.playerId)&&!players.has(p.playerId)&&p.universeId===universeId&&p.fixtureId===fixtureId&&p.windowId===windowId&&tids.includes(p.teamId),'SNAPSHOT_SCOPE');
     ok(int(p.snapshotRevision,0,Number.MAX_SAFE_INTEGER)&&Object.hasOwn(pins.snapshotRevisions,p.playerId)&&pins.snapshotRevisions[p.playerId]===p.snapshotRevision,'SNAPSHOT_NOT_PINNED');
     ok(positions(p.eligiblePositions)&&Array.isArray(p.frontRowEligibility)&&new Set(p.frontRowEligibility).size===p.frontRowEligibility.length&&Array.from(p.frontRowEligibility).every(n=>int(n,1,3)&&p.eligiblePositions.includes(n)),'POSITION_DATA');
-    ok(['AVAILABLE','PARTIAL'].includes(p.availability)&&typeof p.allowedMinutes==='number'&&Number.isFinite(p.allowedMinutes)&&p.allowedMinutes>0&&p.allowedMinutes<=100,'PLAYER_UNAVAILABLE');
+    const medical=p.availability==='UNAVAILABLE'&&p.allowedMinutes===0&&p.reasonCodes?.[0]==='INJURY'&&
+      teams.some(t=>t.teamId===p.teamId&&t.medicalAbsences?.includes(p.playerId));
+    ok(medical||['AVAILABLE','PARTIAL'].includes(p.availability)&&typeof p.allowedMinutes==='number'&&Number.isFinite(p.allowedMinutes)&&p.allowedMinutes>0&&p.allowedMinutes<=100,'PLAYER_UNAVAILABLE');
     players.set(p.playerId,p);
   }
   for(const t of teams){
     ok(t.fixtureId===fixtureId&&t.windowId===windowId&&int(t.selectionRevision,0,Number.MAX_SAFE_INTEGER)&&Object.hasOwn(pins.selectionRevisions,t.teamId)&&pins.selectionRevisions[t.teamId]===t.selectionRevision,'SELECTION_NOT_PINNED');
-    ok(Array.isArray(t.starters)&&t.starters.length===15&&Array.isArray(t.bench)&&t.bench.length===8&&Array.isArray(t.plannedSubstitutions)&&t.plannedSubstitutions.length<=8,'ROSTER_SIZE');
+    ok(Array.isArray(t.starters)&&t.starters.length===15&&Array.isArray(t.bench)&&Array.isArray(t.medicalAbsences??[])&&t.bench.length+(t.medicalAbsences?.length??0)===8&&Array.isArray(t.plannedSubstitutions)&&t.plannedSubstitutions.length<=8,'ROSTER_SIZE');
     const active=new Map(), bench=new Map(), usedPositions=new Set();
     const get=pid=>{const p=players.get(pid);ok(p&&p.teamId===t.teamId&&!selected.has(pid),'DUPLICATE_OR_FOREIGN');selected.add(pid);return p};
+    for(const id of t.medicalAbsences??[])ok(get(id).allowedMinutes===0,'MEDICAL_RESERVE');
     for(const s of t.starters){const p=get(s.playerId);ok(int(s.position,1,15)&&!usedPositions.has(s.position)&&eligible(p,s.position),'STARTER_POSITION');usedPositions.add(s.position);active.set(s.playerId,s.position)}
     for(const b of t.bench){const p=get(b.playerId);ok(positions(b.eligiblePositions)&&b.eligiblePositions.every(n=>eligible(p,n)),'BENCH_POSITION');bench.set(b.playerId,new Set(b.eligiblePositions))}
     rosters.set(t.teamId,{active:new Map(active),bench:new Map(bench),plan:t.plannedSubstitutions,index:0});

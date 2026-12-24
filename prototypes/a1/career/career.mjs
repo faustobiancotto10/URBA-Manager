@@ -73,6 +73,11 @@ async function startNextSeason(s,e,teamId,log){
   const players=Object.fromEntries(Object.entries(s.players).map(([id,p])=>[id,{
     ...p,age:p.age+1,matchMs:0,trainingMinutes:0,attendedSessions:0,fatigue:{CONTACT:0,RUNNING:0,MENTAL:0}
   }]));
+  for(const p of Object.values(players))if(p.injury){
+    const days=(Date.parse(p.injury.returnDate)-Date.parse(dateFor(edition,0)))/86400000;
+    if(days>0)p.injury={...p.injury,until:days};
+    else delete p.injury;
+  }
   const graduates=s.academy?.seniorSlots??{};
   const retained=academyReadModel(s,e,teamId).players.filter(p=>!p.promoted&&p.age<19);
   const youth=academyReservePlayers(fresh,edition,teamId,'M19').map(incoming=>{
@@ -205,7 +210,8 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       if(!exact(c.payload,['fixtureId'])){
         // Pin the release algorithm in new commands. Historical PLAY entries
         // and archived tapes keep their original inputs and decisions.
-        const {changes,execution,...regular}=c.payload;
+        const {changes,execution,medical,...regular}=c.payload;
+        if(own(c.payload,'medical')&&(medical!==1||phaseModel!==CONSOLIDATED||!isTop14(e)))return reject('MANAGER_TACTICS');
         if(own(c.payload,'execution')&&(![3,4,5].includes(execution)||phaseModel!==CONSOLIDATED||s.coach?.book.library?.v!==2))
           return reject('MANAGER_TACTICS');
         if(own(c.payload,'changes')&&(!s.coach||phaseModel!==CONSOLIDATED||!validChanges(changes)))return reject('MANAGER_TACTICS');
@@ -218,7 +224,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
         if(enhanced){
           if(!(enhancedPhases(phaseModel)||isSpatialModel(phaseModel))||!penaltyPlanAllowed(phaseModel,penalty))return reject('MANAGER_TACTICS');
           if(redCardMode!==undefined&&!['PERMANENT','RED_20_MIN'].includes(redCardMode))return reject('MANAGER_TACTICS');
-          Object.assign(manager,{phaseModel,penalty,execution,changes:changes??[],...(redCardMode?{redCardMode}:{})});
+          Object.assign(manager,{phaseModel,penalty,execution,medical,changes:changes??[],...(redCardMode?{redCardMode}:{})});
         }
       }
       const p=preparePlayerFixture(s,e,fixtureId,manager);
@@ -433,6 +439,7 @@ export async function openCareer(name,{signal}={}){
         ...(event.payload.uncontested?{uncontested:true}:{}),
         ...(event.payload.leaders?{leaders:event.payload.leaders}:{}),
         ...(event.payload.toss?{toss:event.payload.toss}:{}),
+        ...(event.payload.injury?{injury:event.payload.injury}:{}),
         ...(event.payload.celebration?{celebration:event.payload.celebration}:{}),
         ...(event.payload.finish?{finish:event.payload.finish}:{}),
         ...(event.payload.forward?{forward:true}:{}),
@@ -464,6 +471,7 @@ export async function openCareer(name,{signal}={}){
     const {fixtureId,selection,tactic,phaseModel,penalty,redCardMode}=payload;
     ok(teamId&&typeof fixtureId==='string'&&typeof tactic==='string'&&own(TACTICS,tactic),'MANAGER_TACTICS');
     const manager={teamId,selection,tactics:TACTICS[tactic],changes:payload.changes??[],phaseModel,penalty,...(redCardMode?{redCardMode}:{})};
+    if(!trial&&payload.medical===1)manager.medical=1;
     if(trial?.book?.library?.v===2)manager.execution=5;
     else if([3,4,5].includes(payload.execution))manager.execution=payload.execution;
     let projected=s;
@@ -507,7 +515,15 @@ export async function openCareer(name,{signal}={}){
       return {clips,log:result.logHash,side};
     }
     const frames=projectFrames(result.events);
-    const teams=p.match.input.teams.map(({teamId:tid,starters,bench,plannedSubstitutions})=>({teamId:tid,starters,bench,plannedSubstitutions}));
+    // Show the original substitution instructions. Medical exits are only
+    // revealed by the event at the stoppage, never by the pre-match bench.
+    const teams=p.match.input.teams.map(({teamId:tid,starters,bench,plannedSubstitutions})=>({
+      teamId:tid,starters,bench,plannedSubstitutions:plannedSubstitutions.flatMap(change=>{
+        if(!change.injury)return [change];
+        const {outPlayerId,inPlayerId,priorMinute:m}=change;
+        return m?[{outPlayerId,inPlayerId,period:m<40?1:2,notBeforeClockMs:m%40*60000}]:[];
+      })
+    }));
     return {segments:result.segments,live:true,payload:snapshot(payload),
       ...snapshot({frames,teams,phases:result.phases??[],coaching:p.match.coaching??null,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
         stats:summarize(result.events,p.match.pins),score:result.score,logHash:result.logHash,inputHash:result.inputHash})};

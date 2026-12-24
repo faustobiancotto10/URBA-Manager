@@ -129,6 +129,7 @@ export function promoteAcademyPlayer(state,edition,teamId,{prospectId,replacesId
     attributes:{...prospect.attributes},potential:Object.fromEntries(attributes.map(key=>[key,Math.min(20,prospect.attributes[key]+5)])),
     job:'STUDENT',blockedTrainingDays:[1],fatigue:{CONTACT:0,RUNNING:0,MENTAL:0},fitness:{CONTACT:.65,RUNNING:.65,MENTAL:.65},
     trainingMinutes:0,matchMs:0,attendedSessions:0};
+  delete players[prospectId].injury;
   return {...state,revision:state.revision+1,players,academy:{...group,seniorSlots:{...group.seniorSlots,[replacesId]:prospectId}}};
 }
 

@@ -6,7 +6,7 @@ import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
-import {shell, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
+import {shell, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame} from './replay.mjs';
 import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 
@@ -260,7 +260,13 @@ function moreScouts(button){
   else button.textContent='Ver más jugadores · '+body.rows.length+' de '+candidates.length;
 }
 
+// The shell is replaced on every view update. Preserve both rail layouts,
+// including the selected section across a hidden match or a resized menu.
+const navOffsets=new Map();
+function railMode(nav){return nav.closest('.rail')?'rail':'expanded'}
 function render(focus) {
+  const previous=app.querySelector('#sidebar nav');
+  if(previous?.clientHeight)navOffsets.set(railMode(previous),previous.scrollTop);
   pauseReview();
   scoutObserver?.disconnect();
   ctx.scoutResults=null;
@@ -270,6 +276,16 @@ function render(focus) {
   if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
+  const rail=app.querySelector('#sidebar nav');
+  if(rail?.clientHeight){
+    rail.scrollTop=navOffsets.get(railMode(rail))??0;
+    const current=rail.querySelector('[aria-current=page]');
+    if(current&&(!previous||ctx.tab!==previous.querySelector('[aria-current=page]')?.dataset.tab||
+       railMode(rail)!==railMode(previous)||previous.closest('.shell')?.classList.contains('watching')||focus==='[aria-current="page"]')){
+      const y=current.offsetTop;
+      rail.scrollTop=Math.max(y+current.offsetHeight-rail.clientHeight,Math.min(y,rail.scrollTop));
+    }
+  }
   if(ctx.scoutResults?.length>40&&typeof IntersectionObserver==='function'){
     const more=app.querySelector('[data-action="more-scout"]');
     scoutObserver=new IntersectionObserver(entries=>{
@@ -385,7 +401,7 @@ function updateCareer(view) {
   if(ctx.lineup){
     const ids=new Set([...ctx.lineup.starters,...ctx.lineup.bench]);
     if(!view.fixtures.some(f=>f.fixtureId===ctx.lineup.fixtureId&&f.status==='PENDING')||
-      !view.players.filter(p=>p.teamId===ctx.club).every(p=>ids.has(p.playerId)))ctx.lineup=null;
+      !view.players.filter(p=>p.teamId===ctx.club).every(p=>ids.has(p.playerId)||p.injury))ctx.lineup=null;
   }
 }
 
@@ -529,9 +545,9 @@ async function selectFixture(fixtureId) {
     const bench=own.bench.map(p=>p.playerId);
     const draft=readDraft();
     const squad=ctx.view.players.filter(p=>p.teamId===ctx.club);
-    if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===8){
+    if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===bench.length){
       const ids=new Set([...draft.starters,...draft.bench]);
-      if(ids.size===23&&squad.every(p=>ids.has(p.playerId))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
+      if(ids.size===15+bench.length&&[...starters,...bench].every(id=>ids.has(id))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
         ctx.lineup={...leadership(draft.starters,draft),fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
         message('XV cargado.','ok');
         return;
@@ -583,6 +599,8 @@ function setReplaySegment(index,continuous=false){
   const first=report.motion?.samples[0].index??segment.frameIndex;
   if(!continuous)report.seen=segment.checkpoint?first:first-1;
   if(segment.checkpoint){
+    const last=report.timeline[index-1];
+    if(last?.samples)report.currentDots=trackedMotion(last).samples.at(-1).dots;
     report.watched=Math.max(report.watched,first);
     watchLive(report);
   }
@@ -621,15 +639,13 @@ function syncLiveBench(report,now){
   }
   if(locked)return;
   const currentMin=Math.min(79,Math.max(1,Math.ceil(now/60000)));
-  if(report._benchFrame!==report.seen&&
+  if(report.sidePanel!=='bench')return;
+  if(report._benchMin!==currentMin||report._benchFrame!==report.seen&&
       report.frames.slice((report._benchFrame??-1)+1,report.seen+1).some(row=>
         row.events[0].type==='SUBSTITUTION'&&row.events[0].teamId===ctx.club)){
+    const drawer=card.closest('.match-drawer'),scroll=drawer.scrollTop;
     card.outerHTML=liveBenchPanel(ctx,report,false);
-  }else if(report._benchMin!==currentMin){
-    for(const btn of card.querySelectorAll('button[data-action="live-sub"]')){
-      btn.dataset.minute=String(currentMin);
-      if(btn.textContent.startsWith('Hacer cambio'))btn.textContent="Hacer cambio ("+currentMin+"')";
-    }
+    drawer.scrollTop=scroll;
   }
   report._benchMin=currentMin;
   report._benchFrame=report.seen;
@@ -656,7 +672,9 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     return (c.home?'L':'V')+c.number+' '+badge;
   }).join(' · ');
   const sanctions=app.querySelector('#sanctions');
-  if(sanctions.textContent!==cardText)sanctions.textContent=cardText;
+  const advantage=sample.official?.advantage;
+  const notice=advantage?(cardText?cardText+' · ':'')+'Ventaja de '+(advantage==='SCRUM'?'scrum':'penal'):cardText;
+  if(sanctions.textContent!==notice)sanctions.textContent=notice;
   const pace=app.querySelector('#replay-pace');
   const slow=instant&&sample.playMs/1000>=instant.slowFrom;
   const paceLabel=slow?'Cámara lenta':!scene&&!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
@@ -666,15 +684,33 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     if(label.textContent!==text)label.textContent=text;
   }
   if(pace.textContent!==paceLabel)pace.textContent=paceLabel;
+  report.currentDots=sample.dots;
+  report.currentTime=now;
+  const carrier=app.querySelector('#phase-title');
+  const name=scene?scene.label:ballLabel(report,sample);
+  if(carrier.textContent!==name)carrier.textContent=name;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
   if(!teamId){if(!banner.hidden)banner.hidden=true;}
   else if(banner.hidden){
     const own=teamId===report.managedTeamId;
     banner.dataset.tone=own?'own':'rival';
-    banner.textContent=own?'¡TRY!':'Try rival';
+    const scoreEvent=report.frames[report.celebration.index].events[0];
+    const scorer=scoreEvent.actorIds[0];
+    banner.textContent=scoreEvent.kind==='PENALTY_TRY'?'TRY PENAL':own?'¡TRY!':'TRY RIVAL';
+    if(scorer&&scoreEvent.kind!=='PENALTY_TRY'){
+      const label=document.createElement('span');
+      label.textContent=playerName(scorer);
+      banner.append(label);
+    }
     banner.hidden=false;
   }
+  const alert=app.querySelector('#injury-alert');
+  const medical=report.medicalNotice;
+  if(!report.review&&medical&&performance.now()<medical.expires){
+    if(alert.textContent!==medical.text)alert.textContent=medical.text;
+    alert.hidden=false;
+  }else alert.hidden=true;
   watchLive(report);
   syncLiveBench(report,now);
   if(scene){
@@ -716,7 +752,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
       prepareChoices(select.parentElement);
     }
   }
-  const {score,title}=replayCue(report,boardIndex);
+  const {score}=replayCue(report,boardIndex);
   if(report.windIndex!==sample.index){
     report.windIndex=sample.index;
     let i=sample.index;
@@ -728,9 +764,6 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
       label.textContent='Viento '+arrow+' '+Math.round(3.6*Math.hypot(w.x,w.y))+' km/h';
     }
   }
-  app.querySelector('#phase-title').textContent=instant?'':sample.official?.signal==='ADVANTAGE'?
-    'Ventaja de '+(sample.official.advantage==='SCRUM'?'scrum':'penal'):
-    !report.review&&report.segment.fast&&ctx.replayMode==='director'||title==='Try'?'':title;
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
 }
 
@@ -837,8 +870,15 @@ function startReplay(){
       }
     }
     // A single accelerated frame can cross more than one event.
+    const previousSeen=report.seen;
     const tryIndex=review?null:scoringFrame(report.frames,report.seen,sample.index);
     report.seen=Math.max(report.seen,sample.index);
+    if(!review){
+      for(let i=Math.max(0,previousSeen+1);i<=sample.index;i++){
+        const event=report.frames[i].events[0];
+        if(event.injury)report.medicalNotice={text:'✚ '+playerName(event.actorIds[0])+' · '+event.injury.kind+' · '+injuryLength(event.injury),expires:performance.now()+4500};
+      }
+    }
     if(tryIndex!==null)report.celebration={index:tryIndex,teamId:report.frames[tryIndex].events[0].teamId,remaining:1.1};
     paintReplay(sample);
     if(done&&review.automatic){leaveReview();return;}
@@ -866,6 +906,7 @@ function buildMatchPayload(f,manual){
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
     payload.phaseModel=CONSOLIDATED;
+    if(ctx.view.mode==='TOP14')payload.medical=1;
     if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=5;
     payload.penalty=ctx.penalty;
     if(ctx.redCardMode==='RED_20_MIN')payload.redCardMode='RED_20_MIN';
@@ -952,11 +993,12 @@ async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request
   }
   await task('Aplicando cambio en el banco',async()=>{
     const report=await game.previewMatch(ctx.view.universeId,payload);
-    if(order!==null){
+    {
       const seen=Math.max(r.seen??0,r.watched??0);
       if(JSON.stringify(report.frames.slice(0,seen+1))!==JSON.stringify(r.frames.slice(0,seen+1)))
         throw Error('La orden afectaría una jugada ya vista.');
-    }else{
+    }
+    if(order===null){
       ctx.lineup.minutes=Object.fromEntries(ctx.lineup.bench.map((id,i)=>[id,payload.selection.minutes[i]]));
       saveDraft();
     }
@@ -1138,6 +1180,7 @@ app.addEventListener('change',event=>{
     }
     return;
   }
+  if(input.id==='fixture-round'){ctx.calendarRound=Number(input.value);ctx.allDates=false;render('#fixture-round');return}
   if(input.id==='columns'){ctx.columns=input.value;ctx.sortBy='position';ctx.reverse=false;render('#columns')}
   if(input.id==='position'){ctx.filter=input.value;render('#position')}
   if(input.id==='official-club'){ctx.officialClub=input.value===''?null:Number(input.value);render('#official-club')}
@@ -1272,6 +1315,7 @@ app.addEventListener('click',async event=>{
     const box=app.querySelector('.replay-layout');
     const next=button.dataset.panel===box.dataset.panel?'':button.dataset.panel;
     ctx.report.sidePanel=box.dataset.panel=next;
+    if(next==='bench')ctx.report._benchMin=null;
     for(const item of box.querySelectorAll('[data-action="match-panel"]'))
       item.setAttribute('aria-pressed',String(item.dataset.panel===next));
     displayedCue=null;resizePitch();return;

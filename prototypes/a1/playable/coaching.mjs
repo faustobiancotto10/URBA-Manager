@@ -61,7 +61,7 @@ const roleSkill=role=>/Territorial/.test(role)?'kicking':/organizador|Director|C
 const skillName={kicking:'Pie',passing:'Pase',ruck:'Ruck',defense:'Defensa',carry:'Carrera'};
 function jobs(ctx,p,squad,name){
   const i=ctx.job,j=p.jobs[i],opts=roleNames(i),skill=roleSkill(opts[j[0]]);
-  const xv=Array.from({length:15},(_,k)=>squad.find(q=>q.playerId===ctx.lineup?.starters[k])??squad.find(q=>q.position===k+1));
+  const xv=Array.from({length:15},(_,k)=>squad.find(q=>q.playerId===ctx.lineup?.starters[k])??squad.find(q=>q.position===k+1&&!q.injury));
   const starters=xv[i],technical=starters?.attributes[skill]??0;
   const support=starters?.attributes[skill==='passing'?'kicking':'passing']??0;
   const rating=Math.round((technical*3+support)/4);

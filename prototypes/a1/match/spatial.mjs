@@ -715,7 +715,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           }
         }
         if(v13)players[players.indexOf(out)]=next;
-        emit('SUBSTITUTION',side,{outPlayerId:out.id,inPlayerId:next.id,position:slot},[out,next],ball,null);
+        emit('SUBSTITUTION',side,{outPlayerId:out.id,inPlayerId:next.id,position:slot,...(s.injury?{injury:s.injury}:{})},[out,next],ball,null);
         if(!v13)players[players.indexOf(out)]=next;
         r.active.delete(out.id);r.active.set(next.id,slot);r.bench.delete(next.id);r.index++;
       }

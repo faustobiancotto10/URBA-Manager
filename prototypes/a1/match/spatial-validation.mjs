@@ -424,7 +424,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           break;
         }
         const s=roster?.plan[roster.index];
-        ok(before===null&&after===null&&s&&due(s,e)&&position===p.position&&s.outPlayerId===p.outPlayerId&&
+        ok(before===null&&after===null&&s&&s.injury?.kind===p.injury?.kind&&s.injury?.days===p.injury?.days&&due(s,e)&&position===p.position&&s.outPlayerId===p.outPlayerId&&
           s.inPlayerId===p.inPlayerId&&roster.bench.get(p.inPlayerId)?.has(position)&&actors.length===2&&
           actors[0]===p.outPlayerId&&actors[1]===p.inPlayerId,'SUBSTITUTION');
         roster.active.delete(p.outPlayerId);roster.bench.delete(p.inPlayerId);roster.active.set(p.inPlayerId,position);roster.index++;

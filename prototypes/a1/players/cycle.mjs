@@ -55,6 +55,7 @@ function advance(s,day,e,projection=false){
    closedFixtures:{...s.closedFixtures},...(s.rivalResults?{rivalResults:{...s.rivalResults}}:{})}:copy(s);
  const elapsed=day-s.day;n.day=day;
  if(elapsed)for(const p of values(n)){
+  if(p.injury?.until<=day)delete p.injury;
   for(const d of DOMAINS){p.fatigue[d]=unit(p.fatigue[d]*Math.pow(d==='CONTACT'?.72:d==='RUNNING'?.62:.58,elapsed));p.fitness[d]=unit(p.fitness[d]-(.0008*elapsed))}
  }
  return n;
@@ -78,8 +79,9 @@ export async function createPlayerCycle(edition,{seed='00112233445566778899aabbc
  return freeze({...(isTop14(e)?{rivalResults:{}}:{}),version:VERSION,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,catalogVersion:e.catalogVersion,catalogIdentity,catalogHash,seed,day:0,revision:0,players,constraints,receipts:{},confirmed:{},closedFixtures:{}});
 }
 function constraint(s,p,day){return s.constraints.find(x=>x.playerId===p.playerId&&x.day===day)}
-function trainingCap(s,p,day){const x=constraint(s,p,day);return x?x.allowedMinutes:p.blockedTrainingDays.includes(day%7)?0:100}
+function trainingCap(s,p,day){if(p.injury?.until>day)return 0;const x=constraint(s,p,day);return x?x.allowedMinutes:p.blockedTrainingDays.includes(day%7)?0:100}
 function availability(s,p,day){
+ if(p.injury?.until>day)return {availability:'UNAVAILABLE',allowedMinutes:0,reasonCodes:['INJURY']};
  const x=constraint(s,p,day);const cap=x?x.allowedMinutes:100;
  return {availability:cap===0?'UNAVAILABLE':cap<100?'PARTIAL':'AVAILABLE',allowedMinutes:cap,reasonCodes:x?[x.kind]:[]};
 }
@@ -154,7 +156,7 @@ export function teamTrainingAvailability(s,edition,teamId){
  return [nextMatch-4,nextMatch-2].filter(day=>day>s.day).map(day=>({
   day, players:roster.map(player=>{
    const allowedMinutes=trainingCap(s,player,day);
-   const reason=constraint(s,player,day)?.kind??(allowedMinutes===0&&player.job==='STUDENT'?'STUDY':allowedMinutes===0?'WORK':null);
+   const reason=player.injury?.until>day?'INJURY':constraint(s,player,day)?.kind??(allowedMinutes===0&&player.job==='STUDENT'?'STUDY':allowedMinutes===0?'WORK':null);
    return {playerId:player.playerId,position:player.position,allowedMinutes,reason};
   })
  }));
@@ -182,7 +184,7 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   const teams=[f.homeTeamId,f.awayTeamId];
   const tries={},score={};
   for(const [index,id] of teams.entries()){
-   const squad=squads.get(id);
+   const squad=squads.get(id).filter(p=>!(p.injury?.until>day));
    const attack=squad.reduce((sum,p)=>{const a=effective(p);return sum+a.carry+a.passing},0)/(squad.length*2);
    const opportunity=Math.max(.16,Math.min(.55,.34+(attack-12)*.037+(index===0?.035:0)));
    let scored=0,converted=0,goals=0;
@@ -200,7 +202,7 @@ export async function playRivalRound(s,edition,round,managedTeamId){
 export function playerReadModel(s){
  return freeze(values(s).map(p=>({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
   attributes:Object.fromEntries(ATTRS.map(k=>[k,Math.round(p.attributes[k])])),fitness:{...p.fitness},fatigue:{...p.fatigue},
-  rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000})));
+  ...(p.injury?{injury:{...p.injury,remaining:p.injury.until-s.day}}:{}),rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000})));
 }
 function effective(p){
  const f=p.fatigue,fit=p.fitness,weight={carry:[.55,.35,.10],defense:[.5,.4,.1],ruck:[.65,.25,.1],passing:[.1,.2,.7],kicking:[.1,.45,.45],goalKicking:[.05,.25,.7]};
@@ -211,15 +213,44 @@ function selectedRoster(players, selection,modern) {
  if (!selection) return null;
  const {starters, bench} = selection;
  if(modern&&own(selection,'minutes')){
-  ok(Array.isArray(selection.minutes)&&selection.minutes.length===8&&
+  ok(Array.isArray(selection.minutes)&&selection.minutes.length===players.length-15&&
     selection.minutes.every(x=>Number.isInteger(x)&&x>=0&&x<=79),'MANAGER_LINEUP');
  }
- ok((exact(selection,['starters','bench'])||modern&&exact(selection,['starters','bench','minutes']))&&Array.isArray(starters)&&starters.length===15&&Array.isArray(bench)&&bench.length===8,'MANAGER_LINEUP');
+ ok((exact(selection,['starters','bench'])||modern&&exact(selection,['starters','bench','minutes']))&&Array.isArray(starters)&&starters.length===15&&Array.isArray(bench)&&bench.length===players.length-15,'MANAGER_LINEUP');
  const ids = [...starters,...bench];
- ok(new Set(ids).size===23&&players.every(p=>ids.includes(p.playerId)),'MANAGER_LINEUP');
+ ok(new Set(ids).size===players.length&&players.every(p=>ids.includes(p.playerId)),'MANAGER_LINEUP');
  const byId = new Map(players.map(p=>[p.playerId,p]));
  ok(starters.every((id,i)=>byId.get(id).position===i+1),'MANAGER_POSITION');
  return {starters,bench,minutes:selection.minutes};
+}
+
+// Independent of match RNG and coaching changes. An earlier substitution
+// cancels the risk. Only an actual, validated exit can create an absence.
+function medicalChange(state,fixture,team,changes){
+ const roll=key=>{
+  let h=2166136261;
+  for(const c of [state.seed,state.universeId,state.editionId,fixture.fixtureId,team.teamId,key].join('/'))
+   h=Math.imul(h^c.charCodeAt(0),16777619);
+  h=Math.imul(h^(h>>>16),0x7feb352d);
+  h=Math.imul(h^(h>>>15),0x846ca68b);
+  return ((h^(h>>>16))>>>0)/4294967296;
+ };
+ const cover=team.bench.slice().sort((a,b)=>a.eligiblePositions[0]-b.eligiblePositions[0]);
+ if(!cover.length)return;
+ const reserve=cover[Math.floor(roll('slot')*cover.length)];
+ const id=team.starters[reserve.eligiblePositions[0]-1].playerId;
+ const p=state.players[id];
+ if(roll('risk')>=.085+.08*p.fatigue.CONTACT+.06*p.fatigue.RUNNING)return;
+ const minute=10+Math.floor(roll('time')*58);
+ const prior=changes.find(c=>c.outPlayerId===id);
+ if(prior&&(prior.period-1)*40+prior.notBeforeClockMs/60000<=minute)return;
+ const severity=roll('severity'),span=roll('days');
+ const [kind,days]=severity<.45?['Golpe',1]:severity<.78?['Contractura',3+Math.floor(span*4)]:
+  severity<.96?['Desgarro',14+Math.floor(span*22)]:['Lesión ligamentaria',60+Math.floor(span*61)];
+ const change={outPlayerId:id,inPlayerId:reserve.playerId,period:minute<40?1:2,notBeforeClockMs:minute%40*60000,
+  injury:{kind,days},priorMinute:prior?(prior.period-1)*40+prior.notBeforeClockMs/60000:0};
+ if(prior)changes.splice(changes.indexOf(prior),1);
+ changes.push(change);
 }
 
 export function preparePlayerFixture(s,edition,fixtureId,manager){
@@ -251,9 +282,10 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
    const id=seniorId(slot.playerId),p=n.players[id];
    ok(p?.teamId===team.teamId&&p.position===slot.position&&p.origin===(id===slot.playerId?'SYNTHETIC_ADULT':'ACADEMY_GRADUATE'),'PLAYER_CATALOG');
    const a=availability(n,p,n.day);
-   if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
+   if(p.injury)(team.medicalAbsences??=[]).push(id);
+   else if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
    return p;
-  });
+  }).filter(p=>!p.injury);
   const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection,duelsModel(manager.phaseModel)):null;
   if (team.teamId===manager?.teamId&&manager.tactics) m.tactics[team.teamId]={...manager.tactics};
   if(blocked.length)continue;
@@ -288,13 +320,15 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
     }
    }
   }
-  ok(bench.length===8,'ROSTER_OR_FRONT_ROW_SHORTFALL');
+  ok(bench.length===ps.length-15,'ROSTER_OR_FRONT_ROW_SHORTFALL');
   if(manual)bench.sort((a,b)=>manual.bench.indexOf(a.playerId)-manual.bench.indexOf(b.playerId));
   else if(e.catalogVersion===TOP14_SQUADS){
    const slots=ps.map(p=>p.playerId);
    bench.sort((a,b)=>slots.indexOf(a.playerId)-slots.indexOf(b.playerId));
   }
-  team.starters=starters;team.bench=bench;team.plannedSubstitutions=changes.sort((a,b)=>a.period-b.period||a.notBeforeClockMs-b.notBeforeClockMs||(a.outPlayerId<b.outPlayerId?-1:1));
+  team.starters=starters;team.bench=bench;
+  if(manager?.medical===1&&isTop14(e)&&manager.phaseModel===CONSOLIDATED)medicalChange(n,f,team,changes);
+  team.plannedSubstitutions=changes.sort((a,b)=>a.period-b.period||a.notBeforeClockMs-b.notBeforeClockMs||(a.outPlayerId<b.outPlayerId?-1:1));
   team.selectionRevision=rev;m.pins.selectionRevisions[team.teamId]=rev;
  }
  if(blocked.length)return freeze({status:'BLOCKED',fixtureId,reason:'ROSTER_UNAVAILABLE',blocked});
@@ -354,6 +388,12 @@ export async function applyPlayerMatch(s,edition,match,result,manager){
   const load=vector(contact,running,mental);
   for(const k of DOMAINS){p.fatigue[k]=unit(p.fatigue[k]+.40*load[k]);p.fitness[k]=unit(p.fitness[k]+.004*load[k])}
   p.matchMs+=x.ms;
+ }
+ for(const event of result.events){
+  const {injury,outPlayerId}=event.payload;
+  if(event.type==='SUBSTITUTION'&&injury&&ms[outPlayerId]>0){
+   n.players[outPlayerId].injury={...injury,until:n.day+injury.days,returnDate:windowDate(e,n.day+injury.days)};
+  }
  }
  n.confirmed[fixtureId]={...(match.coaching?{coaching:match.coaching,phases:result.phases}:{}),resultRevision:match.resultRevision,logHash:result.logHash,inputHash:result.inputHash,day:prepared.day,pinned:pinned(match),exposure:exp};
  return complete(n,key,digest,{fixtureId,resultRevision:match.resultRevision,logHash:result.logHash,totalMs:Object.values(ms).reduce((a,b)=>a+b,0)});

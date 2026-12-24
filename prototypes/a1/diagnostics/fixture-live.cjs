@@ -1,0 +1,65 @@
+// Optional Chromium smoke test. Same local environment as mobile-choices.cjs.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+async function test(){
+  const {makeServer}=await import('../playable/server.mjs');
+  const server=makeServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const url=process.env.URBA_URL||'http://127.0.0.1:'+server.address().port+'/';
+  const proxy=url.startsWith('https')&&process.env.HTTPS_PROXY?{server:process.env.HTTPS_PROXY}:undefined;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox'],proxy});
+  try{
+    const page=await browser.newPage({viewport:{width:852,height:393},hasTouch:true,isMobile:true,ignoreHTTPSErrors:true});
+    const errors=[];
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+    await page.route('https://urba.org.ar/**',r=>r.abort());
+    const tap=s=>page.locator(s).first().tap({timeout:20000});
+    const action=a=>tap('[data-action="'+a+'"]');
+    const tab=t=>tap('.sidebar [data-tab="'+t+'"]');
+    const shot=key=>page.screenshot({path:'/tmp/'+key+'.png'});
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+    await tap('[data-view=new][data-action=entry]');
+    await tap('input[value=urba-san-cirano-first]');
+    await action('create');
+    await tab('Calendario');
+    await shot('calendar');
+    const count=()=>page.locator('.game-row').count();
+    assert.equal(await count(),7);
+    await tap('.round-step [data-round="2"]');
+    assert.equal(await page.locator('#fixture-round').inputValue(),'2');
+    await action('all-dates');
+    assert.equal(await count(),182);
+    await action('all-dates');
+    const rail=page.locator('.sidebar nav');
+    const old=await rail.evaluate(el=>el.scrollTop=el.scrollHeight);
+    const offset=()=>rail.evaluate(el=>el.scrollTop);
+    const pos=await offset();
+    assert.ok(old>pos&&pos>0);
+    await tab('Configuración');
+    assert.equal(await offset(),pos);
+    await shot('rail');
+    console.log('PASS fixture and rail');
+    await tab('Entrenamiento');
+    await action('train');
+    await action('skip-training');
+    await tab('Táctica');
+    await action('play-live');
+    await page.waitForSelector('#replay-clock',{timeout:60000});
+    await page.waitForFunction(()=>/^\d+ · \S/.test(document.querySelector('#phase-title')?.textContent));
+    if(await page.locator('[data-action=replay-toggle]').innerText()==='Pausar')await action('replay-toggle');
+    await shot('score');
+    await tap('[data-panel=bench][data-action=match-panel]');
+    const pair=page.locator('.compare-pair').first();
+    assert.equal(await pair.locator('meter').count(),2);
+    assert.equal((await pair.innerText()).match(/Valoración/g)?.length,2);
+    await shot('bench');
+    await action('live-sub');
+    await page.getByText('Cambio programado',{exact:false}).first().waitFor({timeout:45000});
+    await action('replay-half');
+    await page.waitForSelector('.replay-checkpoint');
+    assert.match(await page.locator('.match-drawer').textContent(),/Cambios realizados/);
+    assert.deepEqual(errors,[]);
+    console.log('PASS ball carrier, player comparison and live substitution');
+  }finally{await browser.close();server.close()}
+}
+test().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,5 +1,7 @@
 # Estado actual · 23 de diciembre de 2026
 
+Apertura horizontal · Rama `corcho/ajuste-ventana-ios` sobre 7e0c293. El marco se ajusta al alto visible al iniciar, girar y reanudar. Menú compacto según el espacio útil descontando las áreas seguras. Comprobado en Chromium 143 y WebKitGTK 2.54.3 con un alto visible de 334 sobre 393 simulado y con redimensionamientos reales del navegador. No se probó en iPhone físico. Si iOS reserva una banda por fuera de la ventana web, el juego no puede ocupar esa superficie. Ver [WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512).
+
 Pizarra · En scrum y lineout propios, el ensayo y los partidos nuevos con biblioteca v2 preparan a los dorsales 10–15 según el dibujo antes de la salida. Se ajusta el espacio cerca del touch y del ingoal. El semiataque sigue desde posiciones vivas. Rama corcho/pizarra-fijas sobre a3834b1.
 
 Táctica por jugador · Rama `corcho/tactica-por-jugador` sobre f72b9cf. En XV titular, tocar la camiseta o el nombre abre valoración y 14 atributos. Cambiar abre el recambio. En Táctica, tocar la camiseta abre el rol y las seis instrucciones del plan en edición. Entre fechas se muestra un XV de referencia sin habilitar cambios ni lanzar partidos. La pizarra está en Táctica → Instrucciones. Se conserva el motor y el formato de la carrera.

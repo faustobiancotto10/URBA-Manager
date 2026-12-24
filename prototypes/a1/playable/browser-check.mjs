@@ -130,6 +130,37 @@ try {
   assert.doesNotMatch(await text(a,'#app'),/potential|journal|catalogHash|exposureMs/i);
   await a.action('profile-back');
  });
+ await check('restored landscape menu follows the visible height without clipping the fourth action',async()=>{
+  const t=await tab();
+  await t.c.call('Page.bringToFront');
+  await t.c.call('Emulation.setDeviceMetricsOverride',{width:852,height:393,deviceScaleFactor:2,mobile:true});
+  await t.wait("innerWidth===852 && document.querySelectorAll('.entry-link').length===4");
+  // Model the shortened viewport and safe area, not iOS itself.
+  await t.evaluate(`(()=>{
+    const s=document.querySelector('#game-frame').style;
+    s.setProperty('--bottom','21px');
+    s.setProperty('--left','59px');
+    s.setProperty('--right','59px');
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    Object.defineProperty(visualViewport,'height',{value:334,configurable:true});
+    return true;
+  })()`);
+  for(const height of [334,280,393]){
+   if(height!==334)await t.evaluate(`(()=>{
+     delete visualViewport.height;
+     if(${height}!==393)Object.defineProperty(visualViewport,'height',{value:${height},configurable:true});
+     visualViewport.dispatchEvent(new Event('resize'));
+     return true;
+   })()`);
+   await t.wait("document.querySelector('#app').clientHeight==="+height);
+   assert.ok(await t.evaluate(`[...document.querySelectorAll('.entry-link')].every(b=>{
+     const r=b.getBoundingClientRect();
+     return r.top>=0&&r.bottom<=visualViewport.height-21&&r.left>=59&&r.right<=innerWidth-59&&r.height>=40;
+   })`));
+  }
+  await t.click('.entry-link[data-view=settings]');
+  assert.ok(await t.evaluate("document.querySelector('#graphics-quality').offsetHeight>0"));
+ });
  const b=await tab();await load(b,'demo');
  await check('one training form, automatic rivals and stale revision in second tab',async()=>{
   await a.go('Entrenamiento');await b.go('Entrenamiento');

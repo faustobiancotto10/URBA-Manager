@@ -14,7 +14,8 @@ import {CONSOLIDATED} from '../match/spatial-laws.mjs';
 const workerURL=new URL(import.meta.url);
 workerURL.pathname=workerURL.pathname.replace(/\/app\./,'/worker.');
 const app=document.querySelector('#app');
-installChoices(document.getElementById('game-frame'));
+const frame=document.getElementById('game-frame');
+installChoices(frame);
 const feedback=document.querySelector('#feedback');
 const db='urba-playable-v1';
 const last='urba-playable-last';
@@ -128,11 +129,34 @@ if(matchMedia('(pointer:coarse)').matches&&screen.orientation?.lock){
     else void landscape();
   },true);
 }
+// A restored iPhone web app can expose less space than 100dvh. Use the
+// visible rectangle at normal zoom. Let the browser handle pinch zoom.
+function fitFrame(){
+  const visible=window.visualViewport;
+  if(document.hidden||(visible&&Math.abs(visible.scale-1)>.01))return;
+  const width=Math.min(innerWidth,visible?.width||innerWidth);
+  const height=Math.min(innerHeight,visible?.height||innerHeight);
+  if(width<=0||height<=0)return;
+  frame.style.setProperty('--view-width',width+'px');
+  frame.style.setProperty('--view-height',height+'px');
+}
+let settleFrame,layoutFrame;
 function orient(){
   app.inert=ctx.busy||!!document.querySelector('.back-board');
+  fitFrame();
   resizePitch();
 }
-window.addEventListener('resize',orient);
+function queueFit(){
+  if(layoutFrame||document.hidden)return;
+  layoutFrame=requestAnimationFrame(()=>{layoutFrame=0;orient()});
+}
+function settleViewport(){
+  // WebKit can finish rotating after pageshow, without another resize.
+  orient();
+  queueFit();
+  clearTimeout(settleFrame);
+  settleFrame=setTimeout(queueFit,350);
+}
 smallScreen.addEventListener('change',()=>{
   ctx.compact=smallScreen.matches;
   ctx.menu=null;
@@ -171,6 +195,9 @@ for(const type of ['pointerdown','pointermove','focusin'])app.addEventListener(t
 // Preserve the match position across app switching and back-forward cache.
 let suspended;
 function suspend(){
+  cancelAnimationFrame(layoutFrame);
+  layoutFrame=0;
+  clearTimeout(settleFrame);
   if(ctx.report?.running){
     suspended=ctx.report;
     stopReplay();
@@ -183,7 +210,7 @@ function suspend(){
 }
 function resume(event){
   if(document.hidden)return;
-  orient();
+  settleViewport();
   if((event?.type!=='pageshow'||event.persisted)&&(installed||document.fullscreenElement)&&matchMedia('(orientation:portrait)').matches)void landscape();
   const previous=suspended;
   suspended=null;
@@ -192,8 +219,9 @@ function resume(event){
 window.addEventListener('pagehide',suspend);
 window.addEventListener('pageshow',resume);
 document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
-window.addEventListener('resize',orient);
-window.visualViewport?.addEventListener('resize',resizePitch);
+window.addEventListener('resize',queueFit);
+window.visualViewport?.addEventListener('resize',queueFit);
+matchMedia('(orientation:portrait)').addEventListener('change',settleViewport);
 
 let reviewTimer;
 function pauseReview(){

@@ -439,6 +439,8 @@ try {
         fast||=document.querySelector('#replay-pace')?.textContent==='Cámara rápida';
         normal||=document.querySelector('#replay-pace')?.textContent==='';
         const banner=document.querySelector('#replay-try:not([hidden])');
+        if(banner&&!banner.textContent.includes('TRY PENAL')&&!banner.querySelector('span')?.textContent.trim())
+          throw Error('Try without scorer');
         if(banner&&!tries.includes(banner.dataset.tone))tries.push(banner.dataset.tone);
       }
       return {late,fast,normal,tries,clock:document.querySelector('#replay-clock').textContent};

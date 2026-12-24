@@ -1,4 +1,10 @@
-# Estado actual · 23 de diciembre de 2026
+# Estado actual · 24 de diciembre de 2026
+
+Staff y entrenamientos · Rama `corcho/staff-microciclo` desde `74642b3`. En Top 14, Staff gestiona equipo, delegación, duplas juveniles, búsqueda e historial. Entrenamiento conserva Sesión rápida e incorpora Semana y Progreso y salud. Los turnos usan días previos a cada fecha, con tres horarios de 18 a 20 y hasta 24 bloques por semana. La planificación juvenil opera por edad. No hay agendas separadas por letra. Perfiles, valores en ARS, cargas y disponibilidad son parámetros de simulación y requieren balance con partidas largas.
+
+Verificación desde `prototypes/a1` con Node 22.16 · `npm run check` y `node playable/browser-check.mjs`. `node diagnostics/staff-week.cjs` requiere Playwright y CHROME_BIN, acepta URBA_URL. Prueba a 852 × 393 con carrera descartable, contrato, delegación, edición, plantilla, recarga, partido y cierre. En `staff.test.mjs` se separan la prueba deportiva con una jugada y un partido completo de las dos transiciones anuales que aíslan el calendario sin disputar encuentros. Revisar en iPhone físico y ajustar el equilibrio antes de ampliar el catálogo.
+
+## Entrega del 23 de diciembre
 
 Calendario y partido · Rama `corcho/fixture-partido-lesiones` sobre 91536c2. Calendario navega las fechas con flechas y selector, agrupa por día, conserva la vista anual y enlaza al XV o informe cuando están disponibles. La barra recuerda su posición. Cambios en vivo compara valoración y energía por puesto. Marcador con portador o pateador y autor al apoyar. Datos lista los tries en los cortes.
 

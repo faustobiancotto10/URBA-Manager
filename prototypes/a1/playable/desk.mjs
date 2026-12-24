@@ -32,6 +32,7 @@ export const redCardLabels={
 const academyFocuses={SKILLS:'Pase y patadas',DEFENSE:'Defensa y tackle',CONTACT:'Contacto y ruck'};
 const surnamePool = ['Quiroga','Almada','Aguirre','Ríos','Paz','Funes','Salvatierra','Roldán','Costa','Ibarra','Crespo','Acosta','Pereyra','Correa','Núñez','Beltrán','Montes','Ferrer','Roca','Bravo','Ponce','Olmedo','Aranda'];
 
+import {staffScreen,trainingScreen} from './camp.mjs';
 export function playerName(id) {
   if(squadPlayers[id]?.name)return squadPlayers[id].name;
   if(documentedPlayers[id])return documentedPlayers[id].name;
@@ -120,7 +121,8 @@ export function status(ctx) {
   const future=view.fixtures.find(f=>f.status==='PENDING'&&mine(f,club));
   const pending=finished?[]:current.filter(f=>f.status==='PENDING');
   const own=pending.find(f=>mine(f,club));
-  const training=finished?[]:[matchDay-4,matchDay-2].filter(day=>day>view.day);
+  const plan=view.staff?.week;
+  const training=finished?[]:plan?Array.from({length:4-plan.done},(_,i)=>plan.start+plan.done+i+1):[matchDay-4,matchDay-2].filter(day=>day>view.day);
   return {finished,round,current,future,pending,own,training,closeDay:matchDay+1};
 }
 
@@ -271,6 +273,9 @@ function news(ctx){
   const last=youth.results.at(-1);
   const finances=view.finances;
   const notes=view.players.filter(p=>p.teamId===club&&p.injury).map(p=>['pulse','Baja · '+playerName(p.playerId),playerStatus(p),'Plantel']);
+  const staff=view.staff,lastWeek=staff?.history.at(-1);
+  if(staff?.requests.length)notes.push(['people','Continuidad juvenil',staff.requests.length+' solicitudes','Staff']);
+  if(lastWeek)notes.push(['pulse','Informe F'+lastWeek.round,lastWeek.reports.reduce((s,r)=>s+r.sessions.length,0)+' bloques · '+lastWeek.notes.length+' tareas y alertas','Entrenamiento']);
   if(info.training.length)notes.push(['pulse','Entrenamiento',info.training.length+' sesiones pendientes','Entrenamiento']);
   if(info.own)notes.push(['target','Próximo rival',teamName(ctx,opp(info.own,club))+' · '+date(info.own.localDate),'Táctica']);
   if(last)notes.push(['flag','M19 A · Fecha '+last.round,teamName(ctx,last.opponent)+' · '+last.score+' – '+last.against,'Juveniles']);
@@ -428,6 +433,7 @@ const signed=value=>(value>0?'+':'')+value;
 const signedMoney=value=>(value>0?'+':'')+money(value);
 
 function staffPage(ctx){
+  if(ctx.view.staff)return staffScreen(ctx);
   const roles=[
     ['Entrenador de Primera','Define el XV, el plan y las consignas para cada partido.','Táctica'],
     ['Preparación física','Organiza la carga semanal y la recuperación del Plantel Superior.','Entrenamiento'],
@@ -459,13 +465,16 @@ function financePage(ctx){
   const ledger=f.ledger.length?`<div class="tablewrap"><table><thead><tr><th>Mes</th><th>Movimiento</th><th>Importe</th><th>Saldo</th></tr></thead><tbody>
     ${[...f.ledger].reverse().map(row=>`<tr><td>${esc(row.month)}</td><td>${row.action==='MONTH'
       ?`Cierre mensual · cuotas ${money(row.dues)}, patrocinio ${money(row.sponsor)}, gastos ${money(row.costs)}`
-      :esc(financeOptions[row.action].label)}</td><td>${money(row.amount)}</td><td>${money(row.balance)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hubo movimientos.</p>';
+      :esc(row.label??financeOptions[row.action].label)}</td><td>${money(row.amount)}</td><td>${money(row.balance)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hubo movimientos.</p>';
   const income=f.monthly.dues+f.monthly.sponsor,scale=Math.max(income,f.monthly.costs,1);
   const bar=(name,value)=>`<div class="cash-line">${name} <b>${money(value)}</b><meter value="${value}" min="0" max="${scale}"></meter></div>`;
   return `<div class="two-up treasury">${section('Caja del club',`<b class="balance">${money(f.cash)}</b>
     <div class="metrics">${label('Reputación',f.reputation+'/100')}${label('Flujo próximo mes',signedMoney(f.monthly.net))}</div>
     ${bar('Cuotas',f.monthly.dues)}${bar('Patrocinio',f.monthly.sponsor)}${bar('Gastos',f.monthly.costs)}
-    <small>Presupuesto mensual simulado en pesos argentinos</small>`)}
+    <small>Presupuesto mensual simulado en pesos argentinos</small>
+    ${ctx.view.staff?`<h3>Personal · Directiva</h3><p>${f.cash+f.monthly.net<0?'Alerta de déficit':'Objetivo de caja positivo'} · ${money(f.cash+f.monthly.net)}</p>
+    ${ctx.view.staff.people.filter(p=>p.active&&p.term).map(p=>`<p>${esc(p.name)} · ${money(p.fee)} / ${p.term===1?'mes':'sesión'}</p>`).join('')}
+    ${nav(ctx,'Revisar acuerdos','Staff')}`:''}`)}
     <section class="panel">${panes(ctx,'finance',[
       ['Decisiones',choices||'<p class="muted">Sin decisiones disponibles este mes.</p>'],
       ['Movimientos',ledger],['Formación',`<p>Escuela de rugby <b>${f.school?'Abierta':'Cerrada'}</b></p><p>Bonificación de nivel en los ingresos de M15 <b>+${f.intakeBonus}</b></p>${nav(ctx,'Ver Juveniles','Juveniles')}`]
@@ -711,7 +720,10 @@ function attendance(ctx,days) {
     ${limited.length?`<ul class="agenda">${limited.map(p=>`<li>${icon('clock')}<span>${esc(playerName(p.playerId))} · ${p.reason==='STUDY'?'Estudio':p.reason==='WORK'?'Trabajo':p.reason==='INJURY'?'Lesión':'Disponibilidad'}</span><small>${p.allowedMinutes?p.allowedMinutes+' min':'Ausente'}</small></li>`).join('')}</ul>`:'<p class="muted">Todos los convocados pueden completar la sesión.</p>'}`;
 }
 
-function training(ctx) {
+function training(ctx){
+  return ctx.view.staff?trainingScreen(ctx,quickTraining,playerName):quickTraining(ctx);
+}
+function quickTraining(ctx) {
   const days=status(ctx).training;
   const squad=ctx.view.players.filter(p=>p.teamId===ctx.club);
   const info=status(ctx),match=ctx.view.matchDays[info.round-1];

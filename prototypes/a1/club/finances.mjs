@@ -47,8 +47,16 @@ export function settleFinances(state,fromDate,toDate){
     const totals=monthly(f);
     f=record({...f,month},{month,action:'MONTH',amount:totals.net,dues:totals.dues,sponsor:totals.sponsor,costs:totals.costs},
       f.reputation+(f.school?1:0)+(f.cash+totals.net<0?-2:0));
+    for(const p of state.staff?.people??[]){
+      if(p.active&&p.term===1&&p.end>index&&monthIndex(p.start.slice(0,7))<index)
+        f=record(f,{month,action:'STAFF',label:'Honorarios · '+p.name,amount:-p.fee});
+    }
   }
   return f===state.finances?state:{...state,finances:f};
+}
+export function charge(f,date,label,amount){
+  if(amount>f.cash)throw Error('FINANCE_CASH');
+  return record(f,{month:monthOf(date),date,label,action:'STAFF',amount:-amount});
 }
 export function financeAction(state,date,action){
   const current=settleFinances(state,date,date);
@@ -65,8 +73,12 @@ export function financeAction(state,date,action){
 }
 export function financeReadModel(state,date){
   const current=settleFinances(state,date,date).finances;
+  const forecast=monthly(current);
+  const index=monthIndex(current.month)+1;
+  const wages=state.staff?.people.filter(p=>p.active&&p.term===1&&p.end>index).reduce((n,p)=>n+p.fee,0)??0;
+  forecast.costs+=wages;forecast.net-=wages;
   return {
-    cash:current.cash,reputation:current.reputation,school:current.school,facilities:current.facilities,month:current.month,monthly:monthly(current),
+    cash:current.cash,reputation:current.reputation,school:current.school,facilities:current.facilities,month:current.month,monthly:forecast,
     intakeBonus:Math.floor(current.reputation/25)+(current.school?2:0),
     ledger:current.ledger,
     choices:Object.entries(financeOptions).filter(([action])=>available(current,action)).map(([action,option])=>({

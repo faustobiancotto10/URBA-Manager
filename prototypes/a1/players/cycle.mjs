@@ -41,7 +41,7 @@ const fixturePin=(s,e,f)=>({catalogHash:s.catalogHash,universeId:e.universeId,ed
 const unresolvedBefore=(s,e,day)=>e.fixtures.filter(f=>fixtureDay(e,f)<day&&!own(s.confirmed,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId)&&!own(s.rivalResults??{},f.fixtureId));
 const receiptKey=(kind,id)=>kind+':'+id;
 function prior(s,key,digest){const p=s.receipts[key];if(!p)return null;ok(p.requestHash===digest,'PLAYER_IDEMPOTENCY_CONFLICT');return p}
-function advance(s,day,e,projection=false){
+export function advance(s,day,e,projection=false){
  ok(integer(day,0,366)&&day>=s.day,'PLAYER_CLOCK');
  ok(unresolvedBefore(s,e,day).length===0,'PENDING_FIXTURES');
  for(const matchDay of seasonDays(e)){
@@ -79,7 +79,7 @@ export async function createPlayerCycle(edition,{seed='00112233445566778899aabbc
  return freeze({...(isTop14(e)?{rivalResults:{}}:{}),version:VERSION,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,catalogVersion:e.catalogVersion,catalogIdentity,catalogHash,seed,day:0,revision:0,players,constraints,receipts:{},confirmed:{},closedFixtures:{}});
 }
 function constraint(s,p,day){return s.constraints.find(x=>x.playerId===p.playerId&&x.day===day)}
-function trainingCap(s,p,day){if(p.injury?.until>day)return 0;const x=constraint(s,p,day);return x?x.allowedMinutes:p.blockedTrainingDays.includes(day%7)?0:100}
+export function trainingCap(s,p,day){if(p.injury?.until>day)return 0;const x=constraint(s,p,day);return x?x.allowedMinutes:p.blockedTrainingDays.includes(day%7)?0:100}
 function availability(s,p,day){
  if(p.injury?.until>day)return {availability:'UNAVAILABLE',allowedMinutes:0,reasonCodes:['INJURY']};
  const x=constraint(s,p,day);const cap=x?x.allowedMinutes:100;

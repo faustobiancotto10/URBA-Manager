@@ -1,3 +1,4 @@
+import {campClick,campChange} from './camp.mjs';
 import {choiceTarget,installChoices,prepareChoices} from './choices.mjs';
 import {openBoard} from './board.mjs';
 import {adjust,resetCoach,sideline} from './coaching.mjs';
@@ -24,6 +25,11 @@ const legacyPref='urba-playable-pref:';
 const defaultTeam=realTeamId(10);
 const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const errorLabels={
+  STAFF_INVALID:'Revisá el grupo, los responsables y los bloques de la semana',
+  STAFF_DATE:'Terminá primero los días pendientes del plan semanal',
+  STAFF_OVERLAP:'Hay jugadores citados dos veces en un turno',
+  STAFF_CONFLICT:'Revisá las horas, los grupos y el presupuesto antes de confirmar',
+  STAFF_MOVE:'Elegí una jugada del plan activo',
   STALE_SLOT:'La partida cambió en otra pestaña. Actualizá la lista antes de eliminarla.',
   MANAGER_SCOPE:'La acción queda fuera del club que dirigís',
   MANAGER_POSITION:'Revisá el puesto de cada titular',
@@ -78,7 +84,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['COACH','NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['STAFF','SESSION_DAY','COACH','NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -387,6 +393,8 @@ function saveDraft() {
 }
 
 function updateCareer(view) {
+  if(ctx.view?.universeId!==view.universeId||ctx.view?.season!==view.season||ctx.view?.week!==view.week)ctx.camp={};
+  else if(view.agenda?.done!==ctx.view?.agenda?.done)delete ctx.camp.draft;
   if(ctx.view?.universeId!==view.universeId||ctx.view?.season!==view.season){
     ctx.reviewRound=null;
     ctx.panels.youth=0;
@@ -1062,6 +1070,15 @@ async function saveTraining(rest) {
   if(await execute(command('TRAIN',{day,plan,...(plan&&ctx.view.coach?{study}:{})})))ctx.trainingDay=0;
 }
 
+async function runDay(){
+  const w=ctx.view.staff?.week;
+  if(!w||w.done>=4||ctx.pending||ctx.blocked)return;
+  if(ctx.camp.draft?.dirty||ctx.camp.draft?.edit){message('Confirmá o descartá los cambios de la semana.','warn');return}
+  if(await execute(command('SESSION_DAY',{start:w.start,day:w.done+1}))){
+    const report=ctx.view.staff.week.reports.at(-1);
+    message(report.alerts[0]??(report.sessions.length+' bloques · '+report.sessions.reduce((n,r)=>n+r.absent.length,0)+' ausencias'),report.alerts.length?'warn':'ok');
+  }
+}
 async function advance() {
   if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de continuar.');return}
   const info=status(ctx);
@@ -1073,7 +1090,14 @@ async function advance() {
     }
     return;
   }
+  if(ctx.camp?.draft?.dirty||ctx.camp?.draft?.edit){
+    ctx.camp.trainingTab=1;toTab('Entrenamiento');message('Confirmá el borrador o descartalo antes de avanzar.','warn');return;
+  }
   if(info.training.length){
+    if(ctx.view.staff?.week){await runDay();return}
+    if(ctx.tab==='Entrenamiento'&&ctx.camp?.trainingTab){
+      ctx.camp.trainingTab=1;render();message('Confirmá la semana o elegí Sesión rápida.','warn');return;
+    }
     if(ctx.tab==='Entrenamiento'&&!ctx.report)await saveTraining(false);
     else toTab('Entrenamiento');
     return;
@@ -1112,6 +1136,7 @@ function refreshEditor(id){
 }
 app.addEventListener('change',event=>{
   const input=event.target;
+  if(input.dataset.camp){campChange(ctx,input,render);return}
   if(input.dataset.filterDrill){
     const panel=input.closest('.drill-list');
     const filters=Array.from(panel.querySelectorAll('[data-filter-drill]'));
@@ -1223,6 +1248,11 @@ app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
+  if(action==='camp'){
+    if(ctx.pending||ctx.blocked)return;
+    await campClick(ctx,button,{render,message,toTab,run:runDay,save:x=>execute(command('STAFF',x))});
+    return;
+  }
   if(action==='coach-reset'){resetCoach(ctx);render();return}
   if(action==='coach-save'||action==='coach-clear'){
     if(ctx.pending||ctx.blocked)return;

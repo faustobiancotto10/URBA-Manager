@@ -173,8 +173,8 @@ export function maintain(coach,day){
     row.decayed=missed;
   }
 }
-export function rehearse(coach,squad,prior,day,rate,minutesFor,stamp=day){
-  const b=coach.book,m=b.library?.moves.find(x=>x.id===b.library.focus);
+export function rehearse(coach,squad,prior,day,rate,minutesFor,stamp=day,moveId){
+  const b=coach.book,m=b.library?.moves.find(x=>x.id===(moveId??b.library.focus));
   if(!m||!m.plans[b.active]||m.archived)return;
   const work=coach.work??={},row=work[m.id]??={version:m.version,players:{},together:0,sessions:0,minutes:0};
   const group=[];

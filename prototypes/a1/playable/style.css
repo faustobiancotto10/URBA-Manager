@@ -348,7 +348,6 @@ body.cinema{overflow:hidden;background:#061727;overscroll-behavior:none}
 }
 html,body,#app{height:100%;min-width:0;overflow:hidden}
 body{font:14px/1.36 system-ui,sans-serif;background:#070e1f;overscroll-behavior:none;-webkit-text-size-adjust:100%}
-#app{height:100dvmin}
 [hidden]{display:none!important}
 button,select,input,.panel,.club-option,.unit-group,.preparation{border-radius:5px}
 button,select,summary,label{touch-action:manipulation}
@@ -385,6 +384,19 @@ h2{font-size:21px;margin-bottom:10px}
 .entry-link{justify-content:flex-start;gap:14px;background:#102644e8;border:1px solid #3b5472;
   padding-inline:5%;text-transform:uppercase;min-height:clamp(40px,7vmin,74px);font-size:clamp(18px,2vmax,28px);border-radius:3px}
 .entry-link svg:last-child{margin-left:auto}
+/* Size the menu from the space left after safe areas and browser bars. */
+.start-screen[data-view=main]{container:welcome / size}
+@container welcome (max-height:300px){
+  .title-lockup{margin-bottom:12px}
+  .title-lockup .brand{font-size:42px}
+  .title-lockup>span{display:none}
+}
+@container welcome (max-height:248px) and (min-width:470px){
+  .splash-menu{width:min(100%,560px)}
+  .main-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .entry-link{gap:7px;padding-inline:8px}
+  .entry-link:last-child:nth-child(odd){grid-column:1/-1}
+}
 .start-screen:not([data-view=main]):before{background:#071225ad;backdrop-filter:blur(7px)}
 .start-dialog,.legacy .entry-form{position:relative;width:min(960px,100%);max-height:100%;margin:auto;padding:clamp(12px,2vmax,26px);background:#0a1931f5;border:1px solid #355374;border-top:3px solid var(--blue);overflow:auto}
 .start-dialog .back-entry{float:right;min-height:32px;padding:4px 12px}
@@ -850,16 +862,18 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
 .xv-direct summary{padding:9px 0;color:var(--mint);cursor:pointer}.xv-direct select{max-width:100%;width:100%}.xv-direct label{margin-bottom:8px}
 .xv-heat{width:100%;height:auto;display:block;background:#102c41;font-size:13px}.xv-analysis{padding-block:8px}.xv-analysis summary{cursor:pointer;padding-block:9px;color:var(--mint)}.xv-analysis button{width:100%;display:block;margin-block:4px}.xv-analysis p{font-size:14px;line-height:1.35}
 
-#game-frame{height:100%;width:100%;position:relative;overflow:hidden}
+#game-frame{
+  position:fixed;inset:0 auto auto 0;overflow:hidden;
+  width:var(--view-width,100vw);height:var(--view-height,100vh)
+}
 @media(orientation:portrait){
- #game-frame{position:absolute;inset:0 auto auto 0;transform-origin:top left;transform:translateX(100vw) rotate(90deg);
-  width:100vh;width:100dvh;height:100vw;height:100dvw;
+ #game-frame{transform-origin:top left;transform:rotate(90deg) translateY(-100%);
+  width:var(--view-height,100vh);height:var(--view-width,100vw);
   --left:env(safe-area-inset-top,0px);--top:env(safe-area-inset-right,0px);--bottom:env(safe-area-inset-left,0px);--right:env(safe-area-inset-bottom,0px)}
  .reverse-landscape #game-frame{
-  transform:translateY(100vh) rotate(-90deg);transform:translateY(100dvh) rotate(-90deg);
+  transform:rotate(-90deg) translateX(-100%);
   --left:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-left,0px);
   --right:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-right,0px)}
- #app{height:100%}
 }
 @media(orientation:landscape){.settings-list .locked-side{display:none}}
 .youth-summary [data-youth-team] td:first-child,.youth-summary th:first-child{text-align:center;width:46px}

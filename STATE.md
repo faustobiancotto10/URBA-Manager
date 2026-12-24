@@ -1,5 +1,11 @@
 # Estado actual · 23 de diciembre de 2026
 
+Calendario y partido · Rama `corcho/fixture-partido-lesiones` sobre 91536c2. Calendario navega las fechas con flechas y selector, agrupa por día, conserva la vista anual y enlaza al XV o informe cuando están disponibles. La barra recuerda su posición. Cambios en vivo compara valoración y energía por puesto. Marcador con portador o pateador y autor al apoyar. Datos lista los tries en los cortes.
+
+Lesiones de Primera · Al simular o dirigir un partido detallado del Top 14, cada lado puede sufrir una baja en un puesto con relevo. Un golpe afecta solo ese partido, la contractura dura de 3 a 6 días, el desgarro de 14 a 35 y la lesión ligamentaria de 60 a 120. La salida se hace en una interrupción. La recuperación usa el calendario de la carrera. Las simulaciones abreviadas entre rivales descuentan bajas existentes sin generar nuevas. Juveniles conserva su sistema. Pendiente ampliar la cobertura a puestos sin relevo cuando el motor admita terminar con menos de XV por lesión.
+
+Pruebas · En prototypes/a1 ejecutar npm run check, node playable/browser-check.mjs y, con Playwright y CHROME_BIN, node diagnostics/fixture-live.cjs. Esta última acepta URBA_URL para probar el sitio publicado, usa una partida descartable de San Cirano en Chromium a 852 × 393 y corta imágenes externas para comprobar el respaldo de siglas.
+
 Apertura horizontal · Rama `corcho/ajuste-ventana-ios` sobre 7e0c293. El marco se ajusta al alto visible al iniciar, girar y reanudar. Menú compacto según el espacio útil descontando las áreas seguras. Comprobado en Chromium 143 y WebKitGTK 2.54.3 con un alto visible de 334 sobre 393 simulado y con redimensionamientos reales del navegador. No se probó en iPhone físico. Si iOS reserva una banda por fuera de la ventana web, el juego no puede ocupar esa superficie. Ver [WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512).
 
 Pizarra · En scrum y lineout propios, el ensayo y los partidos nuevos con biblioteca v2 preparan a los dorsales 10–15 según el dibujo antes de la salida. Se ajusta el espacio cerca del touch y del ingoal. El semiataque sigue desde posiciones vivas. Rama corcho/pizarra-fijas sobre a3834b1.

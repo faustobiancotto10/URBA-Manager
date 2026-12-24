@@ -56,3 +56,16 @@ test('New Top 14 career keeps an injury after reload, does not train or field th
  const loaded=await createVerifier()(JSON.parse(JSON.stringify(save)));
  assert.deepEqual(loaded.envelope.state.cycle.players[hurt],save.state.cycle.players[hurt]);
 });
+test('Fitness clearance is inclusive on match day and forecasting does not heal the saved squad',async()=>{
+ const {state:{edition:e,cycle:s}}=await setup(21);
+ const id=fixture(e,1).fixtureId,day=seasonDays(e)[0];
+ const hurt=teamId+'-x15';
+ for(const until of [day+1,day]){
+  const before=structuredClone(s);
+  before.players[hurt].injury={kind:'Contractura',days:until,until};
+  const team=own(preparePlayerFixture(before,e,id));
+  assert.equal(team.bench.length,until===day?8:7);
+  assert.equal(team.starters.some(p=>p.playerId===hurt),until===day);
+  assert.equal(before.players[hurt].injury.until,until);
+ }
+});

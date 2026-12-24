@@ -1,3 +1,4 @@
+import {youthQuality} from '../club/staff.mjs';
 import {deriveStream} from '../deterministic.ts';
 import {seasonDays,isRatedTop14,isTop14} from '../competition/catalog.mjs';
 
@@ -23,7 +24,7 @@ export function academyName(id){
   return firstNames[(index+shift+3*squad+15)%15]+' '+surnames[(index*7+shift+4*squad+15)%15];
 }
 
-function academy(state,edition,teamId,level='M19'){
+export function academy(state,edition,teamId,level='M19'){
   const existing=level==='M19'?state.academy:state.youthGroups?.[level];
   if(existing)return existing;
   const ceiling=Number(level.slice(1));
@@ -103,13 +104,14 @@ export async function playAcademyMatch(state,edition,teamId,{round,focus,level='
   };
   const average=squad.reduce((total,p)=>total+p.attributes.carry+p.attributes.passing,0)/Math.max(1,squad.length*2);
   const replacements=15-squad.length;
-  const score=outcome(.30+average*.011+(view.next.home?.035:0)+(focus==='CONTACT'?.035:0)-replacements*.012,focus==='SKILLS'?.69:.60);
+  const quality=youthQuality(state.staff,level);
+  const score=outcome(.30+quality*.025+average*.011+(view.next.home?.035:0)+(focus==='CONTACT'?.035:0)-replacements*.012,focus==='SKILLS'?.69:.60);
   const rival=isRatedTop14(edition)&&level==='M19'?urbaRating(view.next.opponent,level)*.019:0;
   const against=outcome(.38+rival+replacements*.012-(focus==='DEFENSE'?.047:0),.63);
   for(const player of squad){
     player.appearances++;
     for(const attribute of focuses[focus]){
-      const gain=.16+(rng()/4294967296)*.20;
+      const gain=(.16+(rng()/4294967296)*.20)*(1+.18*quality);
       player.attributes[attribute]=Math.min(18,Math.round((player.attributes[attribute]+gain)*100)/100);
     }
   }
@@ -178,7 +180,7 @@ async function playM19(state,edition,teamId,fixture,focus,automatic){
   const actions=[];
   function attack(players,defenders,own){
     const strength=(average(players,'carry')+average(players,'passing')+average(players,'ruck'))/3;
-    const chance=.38+.024*(strength-average(defenders,'defense'))+(own===home?.035:0)
+    const chance=.38+(own?youthQuality(state.staff,'M19')*.024:0)+.024*(strength-average(defenders,'defense'))+(own===home?.035:0)
       +(own&&focus==='CONTACT'?.04:0)-(!own&&focus==='DEFENSE'?.05:0)+(own?-1:1)*replacements*.012;
     const kicker=players.reduce((best,p)=>!best||p.attributes.goalKicking>best.attributes.goalKicking?p:best,null);
     const accuracy=Math.min(.92,.23+(kicker?.attributes.goalKicking??7)*.037+(own&&focus==='SKILLS'?.06:0));
@@ -207,7 +209,7 @@ async function playM19(state,edition,teamId,fixture,focus,automatic){
     player.tries=(player.tries??0)+scored;
     player.points=(player.points??0)+scored*5+actions.reduce((n,a)=>n+(a.own&&a.kicker===player.playerId?a.points%5:0),0);
     for(const key of focuses[focus]){
-      const gain=(.16+roll()*.20)*(1-fatigue*.5);
+      const gain=(.16+roll()*.20)*(1-fatigue*.5)*(1+.18*youthQuality(state.staff,'M19'));
       player.attributes[key]=Math.min(18,Math.round((player.attributes[key]+gain)*100)/100);
     }
   }

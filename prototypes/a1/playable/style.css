@@ -1052,3 +1052,47 @@ body:not(.cinema) #phase-title,.cinema #phase-title{background:linear-gradient(1
 td:nth-child(2)>.fixture-crest{justify-content:flex-end}
 .fixture-crest .tiny,.try-row .tiny{flex:none}
 .try-row b{color:var(--mint);font-variant-numeric:tabular-nums}
+
+/* Cuerpo técnico y semana editable */
+.camp{height:100%;min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px}
+.camp>.pane-switch{margin:0}
+.camp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);gap:var(--gap);min-height:0}
+.camp-grid>.panel{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
+.camp .panel h2,.camp .panel h3{margin:3px 0 6px}
+.camp-grid p{margin:7px 0;line-height:1.25}
+.camp-grid button{padding:5px 9px;min-height:36px;font-weight:650}
+.camp .camp-row{text-align:left;display:grid;gap:4px;width:100%;overflow-wrap:anywhere;border-radius:3px;border:0;border-bottom:1px solid #284159;border-left:3px solid transparent;background:#10253e;padding:9px}
+.camp-row b{font-size:1.05em;line-height:1.12}
+.camp-row small,.camp-days small{line-height:1.25;color:#aec4da}
+.camp-row[aria-pressed=true],.camp-grid .assigned{color:#ddff9c;background:#16414b;border-left-color:var(--mint)}
+.camp-line,.staff-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+.camp-line h2,.camp-line h3{flex:auto}
+.staff-badges span{background:#183b5d;padding:4px 6px;border-radius:3px}
+.staff-badges b,.camp-result b{color:var(--mint)}
+.camp-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.camp-grid label{display:grid;min-width:0;gap:3px;color:#a9c3d9;font-weight:650;flex:auto}
+.camp-grid select,.camp-grid urba-choice{max-width:100%;width:100%;min-width:0}
+.camp-grid select{padding:4px;min-height:35px;font-size:inherit}
+.camp-meters{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 12px}
+.camp-grid meter{width:100%;accent-color:var(--mint)}
+.camp-grid summary{cursor:pointer;background:#1c3855;padding:9px;margin:4px 0;font-weight:700}
+.camp-result{border-bottom:1px solid #284159;padding:7px 0}
+.camp-result meter{width:44%}
+.camp-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;position:sticky;top:0;z-index:1;background:#0c1b33}
+.camp-days button{padding:4px 0;text-align:center;display:grid;justify-items:center;gap:3px}
+.camp-days button[aria-pressed=true]{color:#091629;background:var(--mint)}
+.camp-days button[aria-pressed=true] small{color:inherit}
+.block-line{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,34px);align-items:stretch;gap:2px;margin:3px 0}
+.block-line>button:not(.camp-row){padding:1px;font-size:17px}
+@media(max-height:500px),(max-width:500px){
+ .camp>.pane-switch button{padding:3px;min-height:32px;font-size:14px}
+ .camp-grid{font-size:13px}
+ .camp-grid>.panel{padding:7px}
+ .camp-grid h2{font-size:18px}
+ .camp .camp-row{padding:6px}
+ .camp-grid button,.camp-grid select{min-height:32px}
+ .camp-grid button{font-size:12px}
+ .camp-days button small{font-size:10px}
+ .camp-grid .block-line{grid-template-columns:minmax(0,1fr) repeat(3,30px)}
+ .camp .planning .week button,.camp .planning .week>div{min-height:31px}
+}

@@ -1095,6 +1095,9 @@ async function advance() {
   }
   if(info.training.length){
     if(ctx.view.staff?.week){await runDay();return}
+    if(ctx.tab==='Entrenamiento'&&ctx.camp?.trainingTab){
+      ctx.camp.trainingTab=1;render();message('Confirmá la semana o elegí Sesión rápida.','warn');return;
+    }
     if(ctx.tab==='Entrenamiento'&&!ctx.report)await saveTraining(false);
     else toTab('Entrenamiento');
     return;

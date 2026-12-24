@@ -2,8 +2,8 @@ import {seasonDays} from '../competition/catalog.mjs';
 import {advance,trainingCap,makeTrainingWindow,applyTraining} from '../players/cycle.mjs';
 import {academy} from '../players/academy.mjs';
 import {rehearse,pairPractice,maintain} from '../match/playbook.mjs';
-import {settleFinances,charge} from './finances.mjs';
-import {initialStaff,check,log,month,available,competent,staffQuality,levels,jobs,roles,unassign,weeklyReview} from './staff.mjs';
+import {settleFinances,charge,financeReadModel} from './finances.mjs';
+import {initialStaff,check,log,month,available,competent,staffQuality,levels,jobs,roles,unassign,weeklyReview,vacancy,paidThisMonth,modes} from './staff.mjs';
 import {drills,units,playableMoves,proposal,forecast,validBlock,suggested,canLead} from './week.mjs';
 
 const dateAt=(e,d)=>new Date(Date.parse(e.startDate)+(d-5)*86400000).toISOString().slice(0,10);
@@ -54,7 +54,7 @@ export function automated(n,env){
  const rules=Object.entries(st.rules).filter(([,r])=>r.mode===2).map(([key])=>key);
  const auto=rules.includes('week');
  if(!auto&&!rules.some(k=>!['budget','search'].includes(k)))return;
- const priority=st.priority||env.advice[0];
+ const priority=env.advice[0]===4?4:st.priority??env.advice[0];
  const blocks=proposal(st,n.coach,priority).filter(b=>b.day>env.done);
  // Only replace the responsibilities delegated by the head coach.
  for(const b of blocks)if(!auto&&!rules.includes(drills[b.drill][1]))b.lead=-1;
@@ -71,12 +71,13 @@ export function staffAction(s,e,id,x){
  if(x.op==='join'){
   check(p&&(!available(p,date))&&[1,3,6,12].includes(x.duration));
   if(p.term){
-   check(n.finances.cash>=p.fee*(p.term===1?x.duration:1),'FINANCE_CASH');
-   if(p.term===1)spend('Honorarios · '+p.name,p.fee);
+   const paid=p.term===1&&paidThisMonth(n.finances.ledger,date,p);
+   check(n.finances.cash>=p.fee*(p.term===1?x.duration-Number(paid):1),'FINANCE_CASH');
+   if(p.term===1&&!paid)spend('Honorarios · '+p.name,p.fee);
    Object.assign(p,{start:date,end:month(date)+x.duration});
   }
   p.active=true;
-  for(const k of Object.keys(p.skills))if(k!=='youth'&&st.roles[k]==null)st.roles[k]=p.id;
+  for(const k of Object.keys(p.skills))if(k!=='youth'&&!(st.roles[k]>=0))st.roles[k]=p.id;
   note('Incorporación · '+p.name);
  }else if(x.op==='leave'){
   check(p?.active&&p.id!==0);
@@ -143,10 +144,16 @@ export function closeStaff(before,after,e,id,events){
  for(const [k,r] of Object.entries(st.rules)){
   if(!r.mode)continue;
   const p=st.people[r.id];
-  const reason=k==='health'?injured.length+' bajas vigentes':k==='budget'?'Caja · ARS '+n.finances.cash*100000:
-   k==='search'?(st.people.find(v=>!v.active&&!v.term)?.name??'Sin candidatos libres'):
-   k==='week'?reports.length+' días procesados':reports.flatMap(t=>t.sessions).filter(x=>x.lead===p.id&&drills[x.drill][1]===k).length+' bloques dirigidos';
-  notes.push(p.name+' · '+jobs[k][0]+' · '+reason);
+  const count=reports.flatMap(t=>t.sessions).filter(x=>x.lead===p.id&&drills[x.drill][1]===k).length;
+  let reason=count+' bloques dirigidos';
+  if(k==='budget'){
+   const balance=n.finances.cash+financeReadModel(n,date).monthly.net;
+   reason='Saldo previsto el mes próximo · ARS '+balance*100000+(balance<0?' · Revisá los gastos':'');
+  }else if(k==='search')reason=vacancy(st);
+  else if(k==='health')reason=injured.length+' bajas · '+(injured.length?'Altas previstas '+injured.map(v=>v.injury.returnDate).join(', '):'Sin restricciones médicas');
+  else if(k==='video')reason=(score[id]??0)+'–'+(score[rival]??0)+' · '+suggested(st,roster(n,id),n.coach,roster(n,rival))[1];
+  else if(k==='week')reason=reports.length+' días procesados';
+  notes.push(p.name+' · '+modes[r.mode]+' · '+jobs[k][0]+' · '+reason);
  }
  weeklyReview(st,(score[id]??0)>(score[rival]??0),round,date);
  st.history.push({round,season:e.season,date,reports,notes});
@@ -188,7 +195,7 @@ export async function sessionDay(s,e,id,x,rivals){
   const {b,people,lead,task,total}=row;
   const senior=b.level==='Primera',drill=row.missing?'plan':b.drill;
   const [,,,targets,load]=drills[drill];
-  const quality=lead?staffQuality(lead,task):.55;
+  const quality=lead?staffQuality(lead,task,b.drill,b.level):.55;
   const repeat=week.reports.flatMap(r=>r.sessions).concat(summary.sessions).filter(v=>v.drill===drill&&v.level===b.level).length;
   const qualityFactor=(.7+quality*.55)*(n.finances.facilities?1.1:1)/(1+.3*repeat);
   const minutes=new Map(people.map(p=>[p.id,p.mins]));

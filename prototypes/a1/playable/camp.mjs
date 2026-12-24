@@ -1,4 +1,4 @@
-import {jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month} from '../club/staff.mjs';
+import {jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month,vacancy,paidThisMonth} from '../club/staff.mjs';
 import {drills,days,shifts,units,proposal,forecast,playableMoves,canLead} from '../club/week.mjs';
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const ars=n=>'ARS '+(n*100000).toLocaleString('es-AR');
@@ -17,7 +17,7 @@ const bio=p=>`<h2>${p.name}</h2><p>${p.bond} · ${p.origin} · ${p.years} años 
  <div class="staff-badges">${Object.entries(p.skills).map(([r,v])=>`<span>${roles[r]} <b>${v}/20</b></span>`).join('')}</div>
  <p>${fee(p)} · ${capacity(p)/60} h semanales</p>`;
 function profile(p,st,v){
- const term=p.term&&p.active?' · hasta '+String((p.end-1)%12+1).padStart(2,'0')+'/'+Math.floor((p.end-1)/12):'';
+ const term=p.term&&p.active?' · desde '+p.start+' hasta '+String((p.end-1)%12+1).padStart(2,'0')+'/'+Math.floor((p.end-1)/12):'';
  const measures=[['Enseñanza',p.teaching],['Potencial',p.potential],['Reputación',p.reputation],
   ['Compromiso',p.commitment,100],['Satisfacción',p.satisfaction,100]];
  return bio(p)+`<p class="muted">${p.motive}${term}</p>
@@ -33,10 +33,11 @@ function people(ctx,st,v,browse){
   '<h3>Entrenador principal · Vos</h3><p class="muted">XV, táctica y pizarra</p>'+button('Preparación física','physical'))+
   list.map(q=>row(q.name,(browse?Object.keys(q.skills).map(r=>roles[r]).join(' · '):scope(st,q)||'Disponible')+' · '+fee(q),'person',q.id,q===p)).join('');
  if(!p)return split(left,'<p>Sin candidatos en esta especialidad.</p>');
+ const committed=p.fee*((ui.duration??3)-Number(paidThisMonth(v.finances.ledger,v.simDate,p)));
  if(browse)return split(left,bio(p)+`<div class="camp-line">${p.term?choose('Meses de acuerdo','duration',[1,3,6,12].map(m=>[m,m]),ui.duration??3):''}
-  ${button(p.term?'Aprobar contrato':'Sumar voluntario','join',p.id,'primary',p.fee*(p.term===1?(ui.duration??3):1)>v.finances.cash?'disabled':'')}</div>
-  <p>Caja · ${ars(v.finances.cash)}${p.term===1?' · Compromiso '+ars(p.fee*(ui.duration??3)):''}</p>
-  ${p.fee*(p.term===1?(ui.duration??3):1)>v.finances.cash?'<p class="medical">Caja insuficiente</p>':''}
+  ${button(p.term?'Aprobar contrato':'Sumar voluntario','join',p.id,'primary',(p.term===1?committed:p.fee)>v.finances.cash?'disabled':'')}</div>
+  <p>Caja · ${ars(v.finances.cash)}${p.term===1?' · Compromiso '+ars(committed):''}</p>
+  ${(p.term===1?committed:p.fee)>v.finances.cash?'<p class="medical">Caja insuficiente</p>':''}
   <details><summary>Trayectoria y potencial</summary>${profile(p,st,v)}</details>`);
  const fields=Object.entries(p.skills).filter(([k])=>!['board','youth'].includes(k));
  const assign=fields.map(([k])=>button(st.roles[k]===p.id?'✓ '+roles[k]:'Asignar '+roles[k],'role',k,st.roles[k]===p.id?'assigned':'','data-id="'+p.id+'"')).join('');
@@ -56,8 +57,7 @@ function tasks(ctx,st,v){
  const list=st.people.filter(p=>available(p,v.simDate)&&competent(p,key));
  const specialist=list.find(p=>jobs[key][2].some(k=>st.roles[k]===p.id))??list[0];
  const [priority,why]=v.agenda?.advice??[0,'Temporada terminada'];
- const need=st.people.find(p=>!p.active&&Object.keys(p.skills).some(k=>st.roles[k]==null||st.roles[k]<0));
- const idea=key==='budget'?'Próximo mes · '+ars(v.finances.monthly.net):key==='search'?'Candidato · '+(need?.name??'Puestos cubiertos'):
+ const idea=key==='budget'?'Próximo mes · '+ars(v.finances.monthly.net):key==='search'?vacancy(st):
   key==='health'?v.players.filter(p=>p.teamId===ctx.club&&p.injury).length+' bajas. Se respeta el alta médica.':priorities[priority]+' · '+why;
  return split(Object.entries(jobs).map(([k,j])=>row(j[0],modes[st.rules[k].mode]+' · '+(st.people[st.rules[k].id]?.name??'Vos'),'task',k,k===key)).join(''),
   `<h2>${job[0]} · ${job[1]}</h2><p>${job[3]}</p>
@@ -105,11 +105,13 @@ function report(rows,name,st){
 function progress(ctx,name){
  const {staff:st,players,coach}=ctx.view;
  const list=players.filter(p=>p.teamId===ctx.club).sort((a,b)=>Number(!!b.injury)-Number(!!a.injury));
- const history=st.history.slice().reverse().map((h,i)=>`<details ${i===0?'open':''}><summary>${h.season} · Fecha ${h.round}</summary>${report(h.reports,name,st)}
+ const page=Math.min(ctx.camp.reportPage??0,Math.max(0,Math.ceil(st.history.length/6)-1));
+ const pager=st.history.length>6?`<div class="camp-line">${button('Más recientes','reportPage',page-1,'',page?'':'disabled')}${button('Anteriores','reportPage',page+1,'',(page+1)*6>=st.history.length?'disabled':'')}</div>`:'';
+ const history=st.history.slice().reverse().slice(page*6,page*6+6).map((h,i)=>`<details ${i===0?'open':''}><summary>${h.season} · Fecha ${h.round}</summary>${report(h.reports,name,st)}
  ${h.notes.map(note=>'<p>'+esc(note)+'</p>').join('')}</details>`).join('');
  const moves=playableMoves(coach).map(m=>`<p>${esc(m.name)} · ${coach.work?.[m.id]?.together??0}% en conjunto</p>`).join('');
  return split('<h2>Semana en curso</h2>'+report(st.week?.reports??[],name,st)+moves+
-  '<h3>Semanas cerradas</h3>'+ (history||'<p>El informe se archiva al cerrar la fecha.</p>'),
+  '<h3>Semanas cerradas</h3>'+pager+(history||'<p>El informe se archiva al cerrar la fecha.</p>'),
   '<h2>Estado y carga · Primera</h2>'+list.map(p=>{
    const fatigue=Math.round(Object.values(p.fatigue).reduce((a,x)=>a+x,0)*100/3);
    return `<div class="camp-result"><b>${esc(name(p.playerId))}</b> · ${p.trainingMinutes} min
@@ -119,7 +121,7 @@ function progress(ctx,name){
 }
 function newDraft(v){
  const st=v.staff,env=v.agenda;
- const priority=st.priority||env.advice[0];
+ const priority=st.priority??env.advice[0];
  const blocks=structuredClone(st.week?.blocks??proposal(st,v.coach,priority)).filter(b=>b.day>env.done);
  return {priority,blocks,day:env.done+1,index:0,dirty:false};
 }
@@ -207,7 +209,11 @@ export function campChange(ctx,input,render){
    b.move=b.drill==='moves'?playableMoves(ctx.view.coach)[0]?.id??0:0;
    if(!canLead(ctx.view.staff.people[b.lead],b.drill,b.level))b.lead=-1;
   }
- }else if(key==='priority'){d.priority=Number(input.value);d.dirty=true}
+ }else if(key==='priority'){
+  d.priority=Number(input.value);
+  if(!d.dirty&&!ctx.view.staff.week)d.blocks=proposal(ctx.view.staff,ctx.view.coach,d.priority).filter(b=>b.day>ctx.view.agenda.done);
+  d.dirty=true;
+ }
  else if(['duration','template','filter'].includes(key))ui[key]=key==='filter'?input.value:Number(input.value);
  else return;
  render();
@@ -218,6 +224,9 @@ export async function campClick(ctx,el,{render,message,toTab,save,run}){
  const {op,value:v}=el.dataset,n=Number(v),ui=ctx.camp,view=ctx.view,st=view.staff,env=view.agenda,d=ui.draft;
  const get=k=>Number(document.querySelector('[data-camp="'+k+'"]').value);
  const persist=async x=>{
+  if(['rule','leave','quick'].includes(x.op)&&(d?.dirty||d?.edit)){
+   message('Confirmá o descartá el borrador de Entrenamiento antes de reasignar tareas.','warn');return;
+  }
   if(await save(x)){
    if(['rule','leave','plan','quick'].includes(x.op))delete ui.draft;
    if(x.op==='quick')ui.trainingTab=0;
@@ -226,11 +235,11 @@ export async function campClick(ctx,el,{render,message,toTab,save,run}){
    render();
   }
  };
- if(['staffTab','trainingTab','person','task','level'].includes(op)){
+ if(['staffTab','trainingTab','person','task','level','reportPage'].includes(op)){
   ui[op]=['task','level'].includes(op)?v:n;
   if(op==='trainingTab'&&ctx.tab!=='Entrenamiento'){toTab('Entrenamiento');return}
  }else if(op==='physical'){
-  ui.filter='pf';ui.person=st.roles.pf;ui.staffTab=ui.person==null?3:0;
+  ui.filter='pf';ui.person=st.roles.pf;ui.staffTab=ui.person>=0?0:3;
  }else if(op==='join'){
   const p=st.people[n],duration=ui.duration??3;
   if(p.term&&!confirm(p.name+' · '+fee(p)+' durante '+duration+' meses. ¿Aprobar?'))return;

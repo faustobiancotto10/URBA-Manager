@@ -5,7 +5,7 @@ import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope
 import {TOP14_SQUADS} from './competition/top14-squads.mjs';
 import {seasonDays} from './competition/catalog.mjs';
 import {settleFinances} from './club/finances.mjs';
-import {agenda,staffAction} from './club/microcycle.mjs';
+import {agenda,staffAction,sessionDay} from './club/microcycle.mjs';
 import {proposal} from './club/week.mjs';
 import {book} from './match/strategy.mjs';
 import {template,emptyLibrary} from './match/playbook.mjs';
@@ -32,6 +32,9 @@ test('Roles are shared, payroll per person has a fixed term, manual overrides su
  assert.equal(c.s.staff.roles.fw,c.s.staff.roles.line);
  assert.equal(c.s.finances.ledger.length,0);
  await c.staff({op:'join',id:7,duration:3});
+ await c.staff({op:'leave',id:7});
+ await c.staff({op:'join',id:7,duration:3});
+ assert.equal(c.s.finances.ledger.length,1);
  await c.staff({op:'role',id:7,key:'pf'});
  await c.staff({op:'rule',id:7,key:'gym',mode:2});
  const f=settleFinances(c.s,'2027-03-08','2027-06-08');
@@ -48,6 +51,21 @@ test('Roles are shared, payroll per person has a fixed term, manual overrides su
  assert.equal(c.s.staff.templates[0].blocks.find(b=>b.drill==='scrum').lead,3);
  await c.step('STAFF',{op:'plan',priority:0,blocks:[fw,fw]},'STAFF_OVERLAP');
  assert.throws(()=>staffAction({...c.s,finances:{...c.s.finances,cash:1}},c.e,id,{op:'join',id:15,duration:6}),/FINANCE_CASH/);
+});
+test('Injuries override attendance, parallel units cannot share one coach and past sessions stay locked',async()=>{
+ const c=await career();
+ const state=structuredClone(c.s);
+ const players=Object.values(state.players).filter(p=>p.teamId===id&&!p.blockedTrainingDays.includes(0));
+ const [absent,present]=players;
+ absent.injury={until:9,days:9,kind:'Golpe'};
+ const b={day:0,slot:0,level:'Primera',unit:'all',drill:'pass',lead:4,minutes:40,intensity:2,move:0};
+ const plan=blocks=>staffAction(state,c.e,id,{op:'plan',priority:0,blocks});
+ assert.throws(()=>plan([{...b,unit:'fw'},{...b,unit:'bk'}]),/STAFF_CONFLICT/);
+ const n=await sessionDay(plan([b]),c.e,id,{day:0,start:0});
+ assert.equal(n.players[absent.playerId].trainingMinutes,0);
+ assert.equal(n.players[present.playerId].trainingMinutes,40);
+ assert.ok(n.staff.week.reports[0].sessions[0].changes.passing>0);
+ assert.throws(()=>staffAction(n,c.e,id,{op:'plan',priority:0,blocks:[b]}),/STAFF_INVALID/);
 });
 test('Saved move, minutes, attendance and medical limits survive a full microcycle, match and reload',async()=>{
  const c=await career(),b=book();

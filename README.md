@@ -2,6 +2,12 @@
 
 Simulador de gestión de rugby argentino centrado en URBA. Corcho es el único agente, portable entre cuentas, modelos y plataformas.
 
+## Cuerpo técnico y semana del Top 14
+
+En **Staff → Buscar** podés sumar voluntarios o aprobar un contrato. En **Equipo** asigná cargos y en **Juveniles** armá las duplas. En **Delegar** elegí una tarea, un responsable y su autonomía. En asistido revisás la propuesta. En delegado se programa el trabajo y podés corregirlo antes de cada sesión.
+
+En **Entrenamiento → Semana** elegí la prioridad y tocá **Proponer**. Editá los bloques y confirmá la semana. Para ensayar una jugada, activala en el plan de la pizarra y elegila en un bloque de Primera. **Continuar** ejecuta un día por vez. Consultá ausencias, carga y cambios en **Progreso y salud**. Podés seguir usando **Sesión rápida** si no activaste un calendario semanal.
+
 ## Jugar
 
 [URBA Rugby Manager en GitHub Pages](https://faustobiancotto10.github.io/URBA-Manager/playable/).

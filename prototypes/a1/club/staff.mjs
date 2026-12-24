@@ -45,16 +45,23 @@ export function initialStaff(){
  return {version:1,people,roles:{board:0,cash:1,director:2,fw:3,bk:4,line:3,def:4},
   youth:{M19:[3,4],M17:[5,6],M16:[6,2],M15:[2,5]},requests:[],
   rules:Object.fromEntries(Object.keys(jobs).map(k=>[k,{mode:0,id:-1}])),
-  priority:0,templates:[],history:[],log:[],usage:{},week:null};
+  priority:null,templates:[],history:[],log:[],usage:{},week:null};
 }
 export function month(date){return +date.slice(0,4)*12+Number(date.slice(5,7))-1}
 export function available(p,date){return !!p?.active&&(!p.term||p.end>month(date))}
+export function paidThisMonth(ledger,date,p){
+ return ledger.some(r=>r.month===date.slice(0,7)&&r.action==='STAFF'&&r.label==='Honorarios · '+p.name);
+}
+export function vacancy(st){
+ const key=Object.keys(roles).find(k=>k!=='youth'&&!(st.roles[k]>=0)&&st.people.some(p=>!p.active&&p.skills[k]));
+ return key?roles[key]+' · '+st.people.filter(p=>!p.active&&p.skills[key]).sort((a,b)=>b.skills[key]-a.skills[key])[0].name:'Sin vacantes con candidatos';
+}
 export function capacity(p){return Math.max(60,p.hours*60-(p.satisfaction<50?120:0)-(p.conflict?120:0))}
 export function competent(p,key){
  return !!p&&jobs[key][2].some(r=>p.skills[r]);
 }
-export function staffQuality(p,key){
- const skill=Math.max(...jobs[key][2].map(r=>p.skills[r]??0));
+export function staffQuality(p,key,drill,level){
+ const skill=drill==='food'?p.skills.food:Math.max(level==='Primera'?0:p.skills.youth??0,...jobs[key][2].map(r=>p.skills[r]??0));
  return (.52*skill+.28*p.teaching+.2*p.commitment/5)/20;
 }
 export function youthQuality(staff,level){

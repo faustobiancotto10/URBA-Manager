@@ -1096,3 +1096,20 @@ td:nth-child(2)>.fixture-crest{justify-content:flex-end}
  .camp-grid .block-line{grid-template-columns:minmax(0,1fr) repeat(3,30px)}
  .camp .planning .week button,.camp .planning .week>div{min-height:31px}
 }
+
+.offer-grid{display:grid;grid-template-columns:.85fr 1fr 1fr;align-items:stretch;font-variant-numeric:tabular-nums;text-align:center}
+.offer-grid>*{padding:5px 3px;border-bottom:1px solid #284159;display:grid;align-items:center;overflow-wrap:anywhere}
+.offer-grid>:nth-child(3n+1){text-align:left;color:#aac7e1}
+.offer-grid>:nth-child(3n){background:#143448}
+.offer-grid small{color:#87cff7;font-weight:bold;text-transform:uppercase}
+.offer-grid strong:last-of-type,.offer-grid .gain{color:var(--mint)}
+.offer-grid .loss{color:#ffbc82}
+@media(max-height:480px){.offer-grid>*{padding:3px;font-size:12px}}
+
+
+.jump-prompt{position:absolute;inset:0;z-index:9999;background:#030c1cba;display:grid;place-items:center;padding:10px}
+.jump-prompt>.panel{width:min(380px,92%);padding:18px;border-top:3px solid var(--mint);box-shadow:0 12px 45px #010713bf}
+.jump-prompt h2{margin:0;font:700 22px var(--display)}
+.jump-prompt p{margin:8px 0 16px;color:#c0d5ec}
+.jump-prompt section>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.jump-prompt button{min-height:40px}

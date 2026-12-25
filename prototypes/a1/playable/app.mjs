@@ -27,6 +27,7 @@ const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const errorLabels={
   STAFF_INVALID:'Revisá el grupo, los responsables y los bloques de la semana',
   STAFF_DATE:'Terminá primero los días pendientes del plan semanal',
+  CAREER_REPLAY_MISMATCH:'No pudimos verificar la partida. El guardado sigue intacto. No borres los datos del juego.',
   STAFF_OVERLAP:'Hay jugadores citados dos veces en un turno',
   STAFF_CONFLICT:'Revisá las horas, los grupos y el presupuesto antes de confirmar',
   STAFF_MOVE:'Elegí una jugada del plan activo',
@@ -193,6 +194,10 @@ document.addEventListener('fullscreenchange',()=>{
   else resizePitch();
 });
 document.addEventListener('keydown',e=>{
+  if(app.querySelector('.jump-prompt')){
+    if(e.key==='Escape'){e.preventDefault();app.querySelector('[data-action="jump-cancel"]').click()}
+    return;
+  }
   if(!cinema)return;
   reveal();
   if(e.key==='Escape')screenMode(false);
@@ -322,7 +327,7 @@ function message(text,tone='') {
 }
 
 function friendly(error) {
-  return errorLabels[error?.message]??error?.message??String(error);
+  return errorLabels[error?.message?.replace(/^Error: /,'')]??error?.message??String(error);
 }
 
 async function task(label,fn,focus) {
@@ -585,7 +590,7 @@ async function showReport(fixtureId,replay=false) {
     const report=await game.matchReport(ctx.view.universeId,fixtureId);
     ctx.report=buildReportState(f,report,replay);
     setReplaySegment(0);
-    message(replay?'Guardado confirmado':'',replay?'ok':'');
+    message(report.replaySource==='events'?'Resumen según el acta original. La grabación exacta no está disponible.':replay?'Guardado confirmado':'',replay?'ok':'');
   });
   if(replay&&ctx.report?.f.fixtureId===fixtureId&&!matchMedia('(prefers-reduced-motion: reduce)').matches)startReplay();
   window.scrollTo(0,0);
@@ -776,6 +781,39 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     }
   }
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
+}
+
+function confirmJump(r,half,trigger){
+  const resume=r.running;
+  stopReplay();
+  replayButton();
+  const overlay=document.createElement('div');
+  overlay.className='jump-prompt';
+  overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="jump-title" class="panel">
+    <h2 id="jump-title">¿Saltar al ${half?'entretiempo':'final del partido'}?</h2>
+    <p>${r.live?'No podrás hacer cambios durante el tramo que saltees.':'La reproducción avanzará hasta ese momento.'}</p>
+    <div><button type="button" data-action="jump-cancel">Cancelar</button>
+    <button type="button" class="primary" data-action="jump-confirm">Saltar a ${half?'40:00':'80:00'}</button></div>
+  </section>`;
+  const behind=[...app.children].filter(el=>!el.inert);
+  for(const el of behind)el.inert=true;
+  app.append(overlay);
+  overlay.querySelector('button').focus({preventScroll:true});
+  overlay.addEventListener('click',event=>{
+    event.stopPropagation();
+    const action=event.target.closest('button')?.dataset.action;
+    if(!action&&event.target!==overlay)return;
+    overlay.remove();
+    for(const el of behind)el.inert=false;
+    if(ctx.report!==r)return;
+    if(action==='jump-confirm'){
+      setReplaySegment(half?r.halfIndex:r.endIndex);
+      render('[data-action="replay-toggle"]');
+    }else{
+      trigger.focus({preventScroll:true});
+      if(resume)startReplay();
+    }
+  });
 }
 
 function replayButton(){
@@ -1253,7 +1291,7 @@ app.addEventListener('click',async event=>{
   const action=button.dataset.action;
   if(action==='camp'){
     if(ctx.pending||ctx.blocked)return;
-    await campClick(ctx,button,{render,message,toTab,run:runDay,save:x=>execute(command('STAFF',x))});
+    await campClick(ctx,button,{render,message,toTab,run:runDay,save:x=>execute(command('STAFF',{...x,roster:2}))});
     return;
   }
   if(action==='coach-reset'){resetCoach(ctx);render();return}
@@ -1442,9 +1480,7 @@ app.addEventListener('click',async event=>{
   if(action==='replay-half'||action==='replay-end'){
     const r=ctx.report;
     if(!r||r.review||(action==='replay-half'&&r.selected>=r.halfIndex))return;
-    stopReplay();
-    setReplaySegment(action==='replay-half'?r.halfIndex:r.endIndex);
-    render('[data-action="replay-toggle"]');
+    if(!app.querySelector('.jump-prompt'))confirmJump(r,action==='replay-half',button);
     return;
   }
   if(action==='replay-toggle'){

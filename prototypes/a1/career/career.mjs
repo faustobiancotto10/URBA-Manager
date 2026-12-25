@@ -1,5 +1,5 @@
 import {agenda,staffAction,sessionDay,automated,closeStaff} from '../club/microcycle.mjs';
-import {initialStaff,rotateStaff} from '../club/staff.mjs';
+import {currentStaff,staffLabel,rotateStaff} from '../club/staff.mjs';
 import {allocation,share,pairPractice,maintain,transfer,rehearse} from '../match/playbook.mjs';
 import {penaltyPlanAllowed} from '../match/penalty.mjs';
 import {validBook,trained,validChanges} from '../match/strategy.mjs';
@@ -9,7 +9,7 @@ import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
 import {makeEdition,validateEdition,isTop14,seasonDays} from '../competition/catalog.mjs';
 import {award,DOCUMENTARY} from '../competition/rules.mjs';
-import {ENGINE_VERSION,RNG_VERSION,simulateMatch,summarize} from '../match/engine.mjs';
+import {ENGINE_VERSION,RNG_VERSION,simulateMatch,recordedSpatialResult,summarize} from '../match/engine.mjs';
 import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayerFixture,applyPlayerMatch,restDay,playerReadModel,teamTrainingAvailability,playRivalRound} from '../players/cycle.mjs';
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
@@ -100,7 +100,7 @@ async function startNextSeason(s,e,teamId,log){
 export async function transition(base,input){
   return transitionSnapshot(snapshot(base),snapshot(input));
 }
-async function transitionSnapshot(b,c,capture,modern=true,align=true){
+async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=null){
   // The archive is immutable and only NEXT_SEASON reads it. Do not pass
   // years of results through every daily player snapshot and clone.
   const {edition:e,cycle,journal}=b.state;
@@ -243,7 +243,18 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       }
       const p=preparePlayerFixture(s,e,fixtureId,manager);
       if(p.status!=='READY')return reject(p.reason);
-      const result=await simulateMatch(p.match,capture?{capture:true,continuous:true}:{});
+      let result;
+      if(archive&&isSpatialModel(p.match.input.phaseModel)){
+        const start=b.log.length,record=archive.state.cycle.confirmed[fixtureId];
+        let end=start;
+        while(archive.log[end]?.fixtureId===fixtureId)end++;
+        // Older seasons retain events and table history but drop coaching
+        // phases and receipts. The complete rebuilt career must still match.
+        try{
+          result=await recordedSpatialResult(p.match,archive.log.slice(start,end),record?.phases);
+          ok(result.status==='COMPLETED'&&(!record||record.logHash===result.logHash&&record.inputHash===result.inputHash),'CAREER_REPLAY_MISMATCH');
+        }catch{throw Error('CAREER_REPLAY_MISMATCH')}
+      }else result=await simulateMatch(p.match,capture?{capture:true,continuous:true}:{});
       if(result.segments){
         const {logHash,inputHash,segments}=result;
         capture({universeId:e.universeId,fixtureId,logHash,inputHash,segments});
@@ -353,7 +364,7 @@ function domainVerifier(){
       // Replay and journal entries already belong to this verifier. Avoid
       // serializing the growing log again for each accepted command.
       const modern=state.cycle.academyFrom<=replay.revision+1;
-      const d=await transitionSnapshot(replay,c,undefined,modern,state.cycle.alignedAt?.revision<=replay.revision+1);
+      const d=await transitionSnapshot(replay,c,undefined,modern,state.cycle.alignedAt?.revision<=replay.revision+1,b);
       ok(d.accepted,'CAREER_REPLAY_REJECTED');
       replay={revision:replay.revision+1,state:d.state,log:d.appendEvents.length?[...replay.log,...d.appendEvents]:replay.log};
     }
@@ -374,6 +385,7 @@ async function model({envelope:b,totals}){
   const s=settled.alignedAt?settled:{...settled,alignedAt:{through:cutoffRound(settled,e)}};
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e))])):null;
   const finances=teamId?financeReadModel(s,b.simDate):null;
+  if(finances)finances.ledger=finances.ledger.map(r=>r.action==='STAFF'?{...r,label:staffLabel(r.label)}:r);
   const appearances={};
   const observations={};
   if(s.coach)for(const ev of b.log){
@@ -403,7 +415,7 @@ async function model({envelope:b,totals}){
       if(row.ms>0)(appearances[id]??=[]).push({fixtureId,round,minutes:Math.round(row.ms/60000),contacts:row.contactActions,runs:row.runningActions});
     }
   }
-  const staffInfo=teamId&&isTop14(e)?{staff:s.staff??initialStaff(),agenda:agenda(s,e,teamId)}:{};
+  const staffInfo=teamId&&isTop14(e)?{staff:currentStaff(s.staff),agenda:agenda(s,e,teamId)}:{};
   return snapshot({...staffInfo,universeId:b.universeId,appearances,observations,coach:s.coach??null,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 
@@ -571,12 +583,14 @@ export async function openCareer(name,{signal}={}){
         replay=persisted;replaySource='indexeddb';
       }else{
         replay=await simulateMatch({...confirmed.pinned,seed:cycle.seed,tactics,...(confirmed.coaching?{coaching:confirmed.coaching}:{})},{capture:true,continuous:true});
-        ok(replay.logHash===confirmed.logHash&&replay.inputHash===confirmed.inputHash,'CAREER_REPLAY_DIVERGENCE');
-        await store.putReplay({universeId:id,fixtureId,inputHash:confirmed.inputHash,logHash:confirmed.logHash,segments:replay.segments});
+        if(replay.logHash!==confirmed.logHash||replay.inputHash!==confirmed.inputHash){
+          replaySource='events';
+          replay=null;
+        }else await store.putReplay({universeId:id,fixtureId,inputHash:confirmed.inputHash,logHash:confirmed.logHash,segments:replay.segments});
       }
       // Transfer ownership to the report. Persistent replays are detached
       // IDB reads and the next request will reload or reconstruct the tape.
-      segments=replay.segments;
+      segments=replay?.segments;
       lastTape=null;
     }
     return {...(segments?{segments}:{}),replaySource,...snapshot({frames,teams,phases:confirmed.phases??[],coaching:confirmed.coaching??null,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};

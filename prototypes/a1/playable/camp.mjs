@@ -1,4 +1,4 @@
-import {jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month,vacancy,paidThisMonth} from '../club/staff.mjs';
+import {jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month,vacancy,paidThisMonth,retainsDuties} from '../club/staff.mjs';
 import {drills,days,shifts,units,proposal,forecast,playableMoves,canLead} from '../club/week.mjs';
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const ars=n=>'ARS '+(n*100000).toLocaleString('es-AR');
@@ -25,25 +25,57 @@ function profile(p,st,v){
   <p>Continuidad estimada · ${p.term&&p.active?p.end-month(v.simDate)+' meses':p.satisfaction<45?'En riesgo':p.bond==='Padre'?'Ligada a la camada':'Estable'}</p>
   ${p.active?`<p>${st.usage[p.id]??0} / ${capacity(p)} min en cancha esta semana</p>`:''}`;
 }
-function people(ctx,st,v,browse){
- const ui=ctx.camp,filter=ui.filter??'all';
- const list=st.people.filter(p=>available(p,v.simDate)!==browse&&(!browse||filter==='all'||p.skills[filter]));
- const p=list.find(p=>p.id===ui.person)??list[0];
- const left=(browse?choose('Especialidad','filter',[['all','Todas'],...Object.entries(roles).slice(1)],filter):
-  '<h3>Entrenador principal · Vos</h3><p class="muted">XV, táctica y pizarra</p>'+button('Preparación física','physical'))+
-  list.map(q=>row(q.name,(browse?Object.keys(q.skills).map(r=>roles[r]).join(' · '):scope(st,q)||'Disponible')+' · '+fee(q),'person',q.id,q===p)).join('');
+function target(st,ui){
+ const key=ui.filter??'pf';
+ if(key==='youth'){
+  const level=ui.level??'M19',slot=ui.slot??0;
+  return {key,level,slot,out:st.youth[level][slot]};
+ }
+ return {key,out:st.roles[key]??-1};
+}
+function offers(ui,st,v){
+ const {key,level,slot,out}=target(st,ui);
+ const current=st.people[out],duration=ui.duration??3;
+ const list=st.people.filter(q=>q.skills[key]&&!available(q,v.simDate)&&q.id!==out&&
+  (!level||st.youth[level][1-slot]!==q.id)).sort((a,b)=>b.skills[key]-a.skills[key]||a.fee-b.fee);
+ const p=list.find(q=>q.id===ui.person)??list[0];
+ const left=choose('Especialidad','filter',Object.entries(roles).slice(1),key)+
+  (level?'<div class="camp-fields">'+choose('División','level',levels.map(l=>[l,l]),level)+
+   pick('Cargo','slot',['Entrenador','Asistente'],slot)+'</div>':'')+
+  list.map(q=>row(q.name+' · '+q.skills[key]+'/20',q.bond+' · '+fee(q),'person',q.id,q===p)).join('');
  if(!p)return split(left,'<p>Sin candidatos en esta especialidad.</p>');
- const committed=p.fee*((ui.duration??3)-Number(paidThisMonth(v.finances.ledger,v.simDate,p)));
- if(browse)return split(left,bio(p)+`<div class="camp-line">${p.term?choose('Meses de acuerdo','duration',[1,3,6,12].map(m=>[m,m]),ui.duration??3):''}
-  ${button(p.term?'Aprobar contrato':'Sumar voluntario','join',p.id,'primary',(p.term===1?committed:p.fee)>v.finances.cash?'disabled':'')}</div>
+ const committed=p.term===1?p.fee*(duration-Number(paidThisMonth(v.finances.ledger,v.simDate,p))):p.fee;
+ const keep=current&&retainsDuties(st,out,key,level,slot);
+ const measures=[['Nivel',q=>q.skills[key]],['Enseñanza',q=>q.teaching],['Potencial',q=>q.potential],
+  ['Horas / sem.',q=>capacity(q)/60],['Honorarios',fee]];
+ return split(left,`<div class="offer-grid">
+  <small>${level??roles[key]}</small><small>Actual</small><small>Candidato</small>
+  <span></span><strong>${current?.name??'Vacante'}</strong><strong>${p.name}</strong>
+  ${measures.map(([label,get])=>{
+   const a=current?get(current):'—',b=get(p);
+   return `<span>${label}</span><b>${a}</b><b class="${typeof b==='number'&&current?(b>a?'gain':b<a?'loss':''):''}">${b}</b>`;
+  }).join('')}</div>
+  <div class="camp-line">${p.term?choose('Meses de acuerdo','duration',[1,3,6,12].map(m=>[m,m]),duration):''}
+  ${button(current?'Reemplazar':p.term?'Aprobar contrato':'Sumar voluntario','join',p.id,'primary',committed>v.finances.cash?'disabled':'')}</div>
+  ${keep?'<p>'+current.name+' seguirá en sus otras funciones y conserva su acuerdo.</p>':''}
   <p>Caja · ${ars(v.finances.cash)}${p.term===1?' · Compromiso '+ars(committed):''}</p>
-  ${(p.term===1?committed:p.fee)>v.finances.cash?'<p class="medical">Caja insuficiente</p>':''}
+  ${committed>v.finances.cash?'<p class="medical">Caja insuficiente</p>':''}
   <details><summary>Trayectoria y potencial</summary>${profile(p,st,v)}</details>`);
+}
+function people(ctx,st,v,browse){
+ const ui=ctx.camp;
+ if(browse)return offers(ui,st,v);
+ const list=st.people.filter(q=>available(q,v.simDate));
+ const p=list.find(q=>q.id===ui.person)??list[0];
+ const left='<h3>Entrenador principal · Vos</h3><p class="muted">XV, táctica y pizarra</p>'+button('Preparación física','physical')+
+  list.map(q=>row(q.name,(scope(st,q)||'Disponible')+' · '+fee(q),'person',q.id,q===p)).join('');
+ const search=Object.keys(st.roles).filter(k=>k!=='board'&&st.roles[k]===p.id)
+  .map(k=>button('Buscar reemplazo · '+roles[k],'search',k,'primary')).join('');
  const fields=Object.entries(p.skills).filter(([k])=>!['board','youth'].includes(k));
  const assign=fields.map(([k])=>button(st.roles[k]===p.id?'✓ '+roles[k]:'Asignar '+roles[k],'role',k,st.roles[k]===p.id?'assigned':'','data-id="'+p.id+'"')).join('');
  const finances=`<p>Objetivo · caja positiva. Saldo previsto el mes siguiente <b>${ars(v.finances.cash+v.finances.monthly.net)}</b></p>${tab('Presupuesto e inversiones','Finanzas')}`;
  return split(left,`<h2>${p.name}</h2><p>${fee(p)} · ${scope(st,p)||'Sin cargo fijo'}</p>
-  ${!p.id?finances:`<div class="camp-line">${assign}${p.skills.youth?button('Asignar división','staffTab',2):''}</div>
+  ${!p.id?finances:`<div class="camp-line">${search}${assign}${p.skills.youth?button('Asignar división','staffTab',2):''}</div>
   <p class="muted">Tocá un cargo activo para liberarlo.</p>`}
   ${p.skills.cash?finances:''}
   ${p.skills.director?button('Propuestas juveniles','staffTab',2):''}
@@ -80,7 +112,7 @@ function academy(ctx,st,v){
  `<h2>${k} · Temporada ${v.season}</h2>
  ${st.requests.map(r=>`<p class="medical">${st.people[r.id].name} quiere seguir de ${r.from} a ${r.to}.</p><div class="camp-line">${['Seguir como asistente','Negociar permanencia','Buscar reemplazo'].map((x,i)=>button(x,'request',r.id,'','data-choice="'+['follow','stay','replace'][i]+'"')).join('')}</div>`).join('')}
  <div class="camp-fields">${choose('Entrenador','head',options(pool),ids[0])}${choose('Asistente','helper',options(pool),ids[1])}</div>
- <div class="camp-line">${button('Confirmar dupla','youth',k,'primary')}</div>
+ <div class="camp-line">${button('Confirmar dupla','youth',k,'primary')}${button('Buscar reemplazo','search','youth')}</div>
  <p>Propuesta de dirección · ${names(suggested)}</p>
  ${button('Aceptar dupla','suggest',k,'','data-ids="'+suggested.join(',')+'"')}
  <p class="muted">Un entrenador con más de cuatro años de ventaja acompaña al de menor experiencia.</p>
@@ -214,7 +246,7 @@ export function campChange(ctx,input,render){
   if(!d.dirty&&!ctx.view.staff.week)d.blocks=proposal(ctx.view.staff,ctx.view.coach,d.priority).filter(b=>b.day>ctx.view.agenda.done);
   d.dirty=true;
  }
- else if(['duration','template','filter'].includes(key))ui[key]=key==='filter'?input.value:Number(input.value);
+ else if(['duration','template','filter','slot','level'].includes(key))ui[key]=['filter','level'].includes(key)?input.value:Number(input.value);
  else return;
  render();
 }
@@ -224,11 +256,11 @@ export async function campClick(ctx,el,{render,message,toTab,save,run}){
  const {op,value:v}=el.dataset,n=Number(v),ui=ctx.camp,view=ctx.view,st=view.staff,env=view.agenda,d=ui.draft;
  const get=k=>Number(document.querySelector('[data-camp="'+k+'"]').value);
  const persist=async x=>{
-  if(['rule','leave','quick'].includes(x.op)&&(d?.dirty||d?.edit)){
+  if(['rule','leave','join','quick'].includes(x.op)&&(d?.dirty||d?.edit)){
    message('Confirmá o descartá el borrador de Entrenamiento antes de reasignar tareas.','warn');return;
   }
   if(await save(x)){
-   if(['rule','leave','plan','quick'].includes(x.op))delete ui.draft;
+   if(['rule','leave','join','plan','quick'].includes(x.op))delete ui.draft;
    if(x.op==='quick')ui.trainingTab=0;
    if(x.op==='join'){ui.staffTab=0;ui.person=x.id}
    if(x.op==='request'&&x.choice==='replace'){ui.staffTab=3;ui.filter='youth'}
@@ -238,12 +270,18 @@ export async function campClick(ctx,el,{render,message,toTab,save,run}){
  if(['staffTab','trainingTab','person','task','level','reportPage'].includes(op)){
   ui[op]=['task','level'].includes(op)?v:n;
   if(op==='trainingTab'&&ctx.tab!=='Entrenamiento'){toTab('Entrenamiento');return}
+ }else if(op==='search'){
+  ui.filter=v;ui.staffTab=3;delete ui.person;
  }else if(op==='physical'){
   ui.filter='pf';ui.person=st.roles.pf;ui.staffTab=ui.person>=0?0:3;
  }else if(op==='join'){
   const p=st.people[n],duration=ui.duration??3;
-  if(p.term&&!confirm(p.name+' · '+fee(p)+' durante '+duration+' meses. ¿Aprobar?'))return;
-  return persist({op,id:n,duration});
+  const dest=target(st,ui),old=st.people[dest.out];
+  const keep=old&&retainsDuties(st,old.id,dest.key,dest.level,dest.slot);
+  const change=old?'Reemplazar a '+old.name+' por ':'Incorporar a ';
+  const detail=old?(keep?' Conserva sus otras funciones y su acuerdo.':' El anterior deja el staff.'):'';
+  if(!confirm((dest.level??roles[dest.key])+' · '+change+p.name+' · '+fee(p)+(p.term?' durante '+duration+' meses':'')+'.'+detail+' ¿Confirmás?'))return;
+  return persist({op,id:n,duration,...dest});
  }else if(['leave','course','refund'].includes(op)){
   if(confirm(el.textContent+' · '+st.people[n].name+' ¿Confirmás?'))return persist({op,id:n});
   return;

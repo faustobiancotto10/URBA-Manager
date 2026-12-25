@@ -1,5 +1,7 @@
 # URBA Manager · V11 · Matriz de aceptación y continuidad
 
+Actualización del 25 de diciembre · `corcho/staff-ofertas-recuperacion` desde `db82fc8`. Actas espaciales verificadas en `bfe25f8` y personal más confirmación de saltos en `5fe48ba`. Pasaron 11 escenarios del navegador, contratación y reanudación con 3346 eventos. Ver STATE y MEMORY para repetirlos y verificar Pages. Pendiente la prueba en iOS físico.
+
 - **Rama vigente**: `corcho/xv-v11` (PR [#35](https://github.com/faustobiancotto10/URBA-Manager/pull/35) contra `corcho/playable-consolidation` `1323c0b`)
 - **Mandato completo**: [docs/MANDATO-V11.md](MANDATO-V11.md) · **Bitácora técnica**: [docs/XV-V11.md](XV-V11.md)
 - **Estado de arranque auditado**: `9a98c1ecfd154ee6017526552964a7ec9d067c76` (CI `50877700721` fallaba en `career/browser-check.mjs` por faltar `/match/set-play.mjs` en `served`).

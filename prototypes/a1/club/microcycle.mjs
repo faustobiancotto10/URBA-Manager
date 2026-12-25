@@ -3,7 +3,7 @@ import {advance,trainingCap,makeTrainingWindow,applyTraining} from '../players/c
 import {academy} from '../players/academy.mjs';
 import {rehearse,pairPractice,maintain} from '../match/playbook.mjs';
 import {settleFinances,charge,financeReadModel} from './finances.mjs';
-import {initialStaff,check,log,month,available,competent,staffQuality,levels,jobs,roles,unassign,weeklyReview,vacancy,paidThisMonth,modes} from './staff.mjs';
+import {initialStaff,currentStaff,retainsDuties,check,log,month,available,competent,staffQuality,levels,jobs,roles,unassign,weeklyReview,vacancy,paidThisMonth,modes} from './staff.mjs';
 import {drills,units,playableMoves,proposal,forecast,validBlock,suggested,canLead} from './week.mjs';
 
 const dateAt=(e,d)=>new Date(Date.parse(e.startDate)+(d-5)*86400000).toISOString().slice(0,10);
@@ -63,7 +63,7 @@ export function automated(n,env){
 }
 export function staffAction(s,e,id,x){
  const date=dateAt(e,s.day);
- const n={...settleFinances(s,date,date),staff:structuredClone(s.staff??initialStaff()),revision:s.revision+1};
+ const n={...settleFinances(s,date,date),staff:x.roster===2&&s.staff?.version!==2?currentStaff(s.staff):structuredClone(s.staff??initialStaff()),revision:s.revision+1};
  const st=n.staff,env=agenda(n,e,id);
  const p=Number.isSafeInteger(x.id)?st.people[x.id]:null;
  const spend=(label,fee)=>{n.finances=charge(n.finances,date,label,fee)};
@@ -77,7 +77,31 @@ export function staffAction(s,e,id,x){
    Object.assign(p,{start:date,end:month(date)+x.duration});
   }
   p.active=true;
-  for(const k of Object.keys(p.skills))if(k!=='youth'&&!(st.roles[k]>=0))st.roles[k]=p.id;
+  if(x.key!==undefined){
+   const {key,level,slot,out}=x;
+   check(st.version===2&&Object.hasOwn(roles,key)&&key!=='board'&&p.skills[key]);
+   const youth=key==='youth';
+   if(youth)check(levels.includes(level)&&[0,1].includes(slot)&&st.youth[level][1-slot]!==p.id);
+   const current=youth?st.youth[level][slot]:st.roles[key]??-1;
+   check(out===current&&out!==p.id);
+   if(youth)st.youth[level][slot]=p.id;
+   else st.roles[key]=p.id;
+   if(out>=0){
+    const old=st.people[out],keep=retainsDuties(st,out,key,level,slot);
+    for(const [job,r] of Object.entries(st.rules))
+     if(r.id===out&&competent(p,job)&&(!keep||jobs[job][2][0]===key))r.id=p.id;
+    const transfer=b=>{
+     if(b.lead!==out)return;
+     const job=drills[b.drill][1];
+     if(keep&&!(youth?b.level===level:b.level==='Primera'&&(job===key||jobs[job]?.[2][0]===key)))return;
+     b.lead=canLead(p,b.drill,b.level)?p.id:-1;
+    };
+    if(st.week)for(const b of st.week.blocks)if(b.day>st.week.done)transfer(b);
+    for(const t of st.templates)t.blocks.forEach(transfer);
+    if(!keep){old.active=false;unassign(st,out)}
+    note((level??roles[key])+' · '+p.name+' por '+old.name+(keep?' · conserva otras funciones':' · baja'));
+   }
+  }else for(const k of Object.keys(p.skills))if(k!=='youth'&&!(st.roles[k]>=0))st.roles[k]=p.id;
   note('Incorporación · '+p.name);
  }else if(x.op==='leave'){
   check(p?.active&&p.id!==0);

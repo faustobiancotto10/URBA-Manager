@@ -97,8 +97,18 @@ test('Saved move, minutes, attendance and medical limits survive a full microcyc
  await c.step('RIVALS',{round:1});
  await c.step('CLOSE_WEEK',{day:6,dispositions:[],clubManagement:true});
  assert.equal(c.s.staff.history[0].reports.length,5);
+ if(process.env.URBA_SYNTHETIC_SAVE){
+  const {writeFileSync}=await import('node:fs');
+  writeFileSync(process.env.URBA_SYNTHETIC_SAVE,JSON.stringify(c.b),{flag:'wx'});
+ }
  const loaded=await createVerifier()(JSON.parse(JSON.stringify(c.b)));
  assert.deepEqual(loaded.envelope.state.cycle.staff,c.s.staff);
+ // Even a re-sealed envelope cannot substitute an altered match or phase.
+ for(const alter of [b=>{b.log[0].eventId='wrong'},b=>{b.state.cycle.confirmed[fixtureId].phases.push({})}]){
+  const {checksum,...body}=structuredClone(c.b);
+  alter(body);
+  await assert.rejects(createVerifier()(await sealBody(body,MANIFEST,universeId)),/CAREER_REPLAY_MISMATCH/);
+ }
  assert.equal(agenda(c.s,c.e,id).round,2);
 });
 test('Staff and mentors persist over annual roster changes without recharging contracts',async()=>{
@@ -122,4 +132,63 @@ test('Staff and mentors persist over annual roster changes without recharging co
  }
  assert.equal(c.s.staff.history.length,52);
  assert.ok(c.s.staff.people[6].teaching>12);
+});
+
+import {currentStaff,roles,levels,paidThisMonth} from './club/staff.mjs';
+import {sealBody} from './persistence/envelope.mjs';
+
+test('Each specialty starts covered and can be scouted without hiring',async()=>{
+ const c=await career(),s=currentStaff(c.s.staff);
+ assert.equal(c.s.staff,undefined);
+ assert.equal(new Set(Object.values(s.roles)).size,Object.keys(roles).length-1);
+ for(const k of Object.keys(roles).slice(1)){
+  const pool=s.people.filter(p=>!p.active&&p.skills[k]);
+  const volunteers=pool.filter(p=>p.bond==='Socio'&&!p.fee&&!p.term);
+  const specialist=pool.find(p=>p.term===1&&p.fee>0&&p.skills[k]>=18);
+  assert.ok(volunteers.some(v=>specialist.skills[k]>v.skills[k]),k);
+  if(k!=='youth')assert.ok(s.people[s.roles[k]].active&&s.people[s.roles[k]].skills[k]);
+ }
+ for(const l of levels)assert.ok(s.youth[l].every(i=>s.people[i].active&&s.people[i].skills.youth));
+ assert.deepEqual(currentStaff(),s);
+});
+
+test('Hire transfers future responsibility, guards stale offers and stops future pay on replacement',async()=>{
+ const c=await career(),s=currentStaff(),out=s.roles.pf;
+ const hire={roster:2,op:'join',key:'pf',out,id:7,duration:3};
+ await c.staff({roster:2,op:'rule',key:'gym',id:out,mode:2});
+ const before=structuredClone(c.s);
+ assert.throws(()=>staffAction({...c.s,finances:{...c.s.finances,cash:0}},c.e,id,hire),/FINANCE_CASH/);
+ assert.deepEqual(before,c.s);
+ await c.staff(hire);
+ assert.equal(c.s.staff.roles.pf,7);
+ assert.equal(c.s.staff.rules.gym.id,7);
+ assert.ok(!c.s.staff.people[out].active);
+ assert.ok(c.s.staff.week.blocks.every(b=>b.lead!==out));
+ await c.step('STAFF',{...hire,id:16},'STAFF_INVALID');
+ await c.staff({...hire,id:16,out:7});
+ assert.equal(c.s.staff.roles.pf,16);
+ assert.equal(c.s.staff.people[7].active,false);
+ const f=settleFinances(c.s,'2027-03-08','2027-06-08');
+ assert.equal(f.finances.ledger.filter(x=>x.action==='STAFF').length,1);
+ const loaded=await createVerifier()(structuredClone(c.b));
+ assert.deepEqual(loaded.envelope.state.cycle.staff,c.s.staff);
+});
+
+test('v1 contracts migrate once and replacing a shared coach preserves remaining jobs',async()=>{
+ const c=await career();
+ await c.staff({op:'join',id:7,duration:3});
+ const preview=currentStaff(c.s.staff);
+ assert.equal(preview.roles.pf,7);
+ assert.ok(paidThisMonth(c.s.finances.ledger,'2027-03-08',preview.people[7]));
+ const fw=preview.people.find(p=>!p.active&&p.skills.fw);
+ await c.staff({roster:2,op:'join',key:'fw',out:3,id:fw.id,duration:3});
+ assert.equal(c.s.staff.roles.fw,fw.id);
+ assert.equal(c.s.staff.roles.line,3);
+ assert.ok(c.s.staff.people[3].active);
+ const youth=c.s.staff.people.find(p=>!p.active&&p.skills.youth);
+ await c.staff({roster:2,op:'join',key:'youth',level:'M19',slot:0,out:3,id:youth.id,duration:3});
+ assert.deepEqual(c.s.staff.youth.M19,[youth.id,4]);
+ assert.equal(c.s.staff.roles.line,3);
+ assert.equal(c.s.finances.ledger.length,1);
+ assert.deepEqual((await createVerifier()(c.b)).envelope.state.cycle,c.s);
 });

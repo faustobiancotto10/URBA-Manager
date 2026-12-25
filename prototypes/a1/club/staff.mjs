@@ -50,7 +50,7 @@ export function initialStaff(){
 export function month(date){return +date.slice(0,4)*12+Number(date.slice(5,7))-1}
 export function available(p,date){return !!p?.active&&(!p.term||p.end>month(date))}
 export function paidThisMonth(ledger,date,p){
- return ledger.some(r=>r.month===date.slice(0,7)&&r.action==='STAFF'&&r.label==='Honorarios · '+p.name);
+ return ledger.some(r=>r.month===date.slice(0,7)&&r.action==='STAFF'&&(r.label==='Honorarios · '+p.name||aliases[p.id]===p.name&&r.label==='Honorarios · '+pool[p.id][0]));
 }
 export function vacancy(st){
  const key=Object.keys(roles).find(k=>k!=='youth'&&!(st.roles[k]>=0)&&st.people.some(p=>!p.active&&p.skills[k]));
@@ -116,4 +116,61 @@ export function weeklyReview(s,won,round,date){
   if(overloaded||p.conflict)log(s,date,p.name+(overloaded?' superó su disponibilidad.':' tendrá dos horas menos la semana próxima.'));
  }
  s.usage={};
+}
+
+// Version 1 is frozen for replay of existing commands. New offers append
+// stable ids, so historic sessions and dual appointments still resolve.
+const aliases={1:'Carlos Vidal',4:'Ignacio Sáenz',7:'Emilio Cabrera',8:'Andrés Paz',
+ 10:'Lucas Ferreyra',12:'Camilo Rey',14:'Lautaro Luna',16:'Sebastián Cano'};
+export function staffLabel(text){
+ for(const [id,name] of Object.entries(aliases))text=text.replaceAll(pool[id][0],name);
+ return text;
+}
+const specialties=[
+ ['cash','Nicolás Navarro','Leandro Ruiz',7,'Ordenar el presupuesto'],
+ ['director','Arturo Gómez','Mario Valencia',11,'Coordinar todas las divisiones'],
+ ['fw','Pedro León','Juan Cruz Páez',9,'Consolidar el scrum'],
+ ['bk','Felipe Vera','Martín Ortiz',9,'Acelerar el juego de manos'],
+ ['def','Facundo Acosta','Tomás Marín',8,'Organizar la presión','Bruno Arias'],
+ ['line','Iván Videla','Bernardo Fraga',7,'Afinar las llamadas','Ramiro Casas'],
+ ['pf','Pablo Díaz','Federico Ríos',10,'Dosificar las cargas','Santiago Rico'],
+ ['med','Marcos Conde','Rodolfo Peña',12,'Cuidar la vuelta al juego','Gastón Núñez'],
+ ['physio','Diego Santos','Joaquín Bosch',8,'Recuperar la movilidad','Simón Costa'],
+ ['food','Oscar Arenas','Gabriel Castro',6,'Mejorar la alimentación','José Flores'],
+ ['video','Rodrigo Ponce','Agustín Bello',6,'Detectar patrones del rival','Mateo Soto'],
+ ['youth','Francisco Alba','Enrique Molina',8,'Desarrollar las camadas']
+];
+export function currentStaff(previous){
+ if(previous?.version===2)return previous;
+ const s=previous?structuredClone(previous):initialStaff();
+ s.version=2;
+ Object.assign(s.people[0],{name:'Hernán Roca',bond:'Socio'});
+ for(const [id,name] of Object.entries(aliases)){
+  const p=s.people[id];
+  Object.assign(p,{name,bond:({Socia:'Socio',Exjugadora:'Exjugador',Externa:'Externo'})[p.bond]});
+ }
+ for(const item of s.log)item.text=staffLabel(item.text);
+ for(const h of s.history)h.notes=h.notes.map(staffLabel);
+ for(const [k,socio,pro,cost,motive,base] of specialties){
+  function add(name,skill,fee,active){
+   const id=s.people.length,teaching=skill-1;
+   s.people.push({id,name,bond:fee?'Externo':'Socio',origin:fee?'Otro club':'Club',skills:{[k]:skill},
+    hours:fee?22:active?12:8,term:fee?1:0,fee,years:fee?14:active?8:4,teaching,
+    potential:fee?20:17,motive,reputation:skill,commitment:fee?85:94,satisfaction:80,experience:0,active});
+   return id;
+  }
+  add(socio,12+cost%2,0,false);
+  add(pro,18+cost%2,cost,false);
+  if(base){
+   // Preserve explicit vacancies, existing hires and shared roles in old careers.
+   const active=!previous||!Object.hasOwn(s.roles,k)&&!s.log.some(r=>s.people.some(p=>p.skills[k]&&r.text.startsWith('Baja · '+p.name+' ·')));
+   const id=add(base,15,0,active);
+   if(active)s.roles[k]=id;
+  }
+ }
+ return s;
+}
+export function retainsDuties(st,id,key,level,slot){
+ return Object.entries(st.roles).some(([k,i])=>k!==key&&i===id)||
+  levels.some(l=>st.youth[l].some((i,j)=>i===id&&(l!==level||j!==slot)));
 }

@@ -172,6 +172,7 @@ export function continuousTrack(track,clips){
       const first=index>0?start-1:start;
       const step=1;
       const samples=[];
+      const motion={};
       let shirts,previousShirts;
       for(let row=first;row>=0;row--){
         if(rows[row].length>97){shirts=rows[row].slice(97);break;}
@@ -185,10 +186,11 @@ export function continuousTrack(track,clips){
             core.push(...shirts);
             previousShirts=shirts;
           }
+          if(sample.motion)motion[samples.length]=sample.motion;
           samples.push(core);
         }
       }
-      return {period:half+1,fast,samples,...(first*TICK_MS>rows[first][6]?{startMs:first*TICK_MS}:{}),shirtNumbers:samples[0].slice(97),
+      return {period:half+1,fast,samples,...(Object.keys(motion).length?{motion}:{}),...(first*TICK_MS>rows[first][6]?{startMs:first*TICK_MS}:{}),shirtNumbers:samples[0].slice(97),
         sampleMs:step*TICK_MS,durationMs:(end-first)*TICK_MS};
     });
   });

@@ -32,16 +32,17 @@ function polygon(c,points,color){
   c.fillStyle=color;c.beginPath();points.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));
   c.closePath();c.fill();
 }
-function field(c,project,W,H){
+function field(c,project,W,H,live=false){
+  const end=live?10:7;
   fill(c,'#122a33',0,0,W,H);
   const rectangle=(left,right,color,top=0,bottom=70)=>polygon(c,
     [[left,top],[right,top],[right,bottom],[left,bottom]].map(([x,y])=>project({x,y})),color);
-  rectangle(-9,109,'#316853',-3,73);
-  rectangle(-7,107,'#257352');
+  rectangle(-end-9,109+end,'#316853',-8,78);
+  rectangle(-end,100+end,'#257352');
   for(let x=0;x<100;x+=10)rectangle(x,x+10,x%20===0?'#24945c':'#208b56');
-  rectangle(-7,0,'#1c774b');rectangle(100,107,'#1c774b');
-  for(let y=0;y<=70;y+=70)line(c,project,{x:-7,y},{x:107,y},'#e2efe7',1.5);
-  for(const x of [-7,0,22,40,50,60,78,100,107]){
+  rectangle(-end,0,'#1c774b');rectangle(100,100+end,'#1c774b');
+  for(let y=0;y<=70;y+=70)line(c,project,{x:-end,y},{x:100+end,y},'#e2efe7',1.5);
+  for(const x of [-end,0,22,40,50,60,78,100,100+end]){
     line(c,project,{x,y:0},{x,y:70},'#d3ead9',x===0||x===100?1.5:1,
       [40,60].includes(x));
   }
@@ -131,7 +132,7 @@ function actionFor(event,prior,id,age,runner,skill){
 }
 
 function cameraTarget(sample,view,direction,airborne,W,H){
-  if(view==='full')return {x:50,y:35,unit:Math.min(W/123,H/57),tilt:.72};
+  if(view==='full')return {x:50,y:35,unit:Math.min(W/133,H/62),tilt:.72};
   const {ball,dots}=sample;
   const setHolds=new Set(['scrum','lineout','lift']);
   const boundForwards=dots.filter(p=>setHolds.has(p.hold));
@@ -147,7 +148,7 @@ function cameraTarget(sample,view,direction,airborne,W,H){
     const spanX=Math.max(14,maxX-minX+10),spanY=Math.max(12,maxY-minY+9);
     const tilt=.88;
     const unit=clamp(Math.min(W/spanX,H/(spanY*tilt)),15,28);
-    const x=clamp((minX+maxX)*.5,W/(unit*2)-9,109-W/(unit*2));
+    const x=clamp((minX+maxX)*.5,W/(unit*2)-15,115-W/(unit*2));
     const y=clamp((minY+maxY)*.5,8,62);
     return {x,y,unit,tilt};
   }
@@ -157,7 +158,7 @@ function cameraTarget(sample,view,direction,airborne,W,H){
   const close=view==='close'||W<800;
   const unit=Math.min(H/18,airborne?(close?16:13.5):close?clamp(33-width*.27,23,32):clamp(26-width*.24,18,25));
   const ahead=direction*(near.length<6?6:3);
-  const x=clamp(ball.x+ahead,W/(unit*2)-9,109-W/(unit*2));
+  const x=clamp(ball.x+ahead,W/(unit*2)-15,115-W/(unit*2));
   const y=clamp(near.length?mix(ball.y,centroid,.32):ball.y,close?10:14,close?60:56);
   return {x,y,unit,tilt:.72};
 }
@@ -189,6 +190,17 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
   const [from,to]=event.actorIds;
   const player=id=>actors.find(p=>p.id===id);
   const held=actor=>({x:actor.grip[0],y:actor.grip[1],angle:-.46*actor.pose.forward,spin:0,spinType:'FLAT',state:'held'});
+  if(event.ground&&age<.92)return {x,y,angle:.25,spin:0,spinType:'FLAT',state:'grounding'};
+  if(sample.motion?.finish&&owner){
+    const grip=held(owner),f=sample.motion.finish;
+    const u=clamp(((sample.playMs??sample.clockMs)/200-f.start)/(f.due-f.start),0,1);
+    return {...grip,x:mix(grip.x,x,u*u),y:mix(grip.y,y,u*u),state:'grounding'};
+  }
+  if(sample.motion?.thrower&&owner)return held(owner);
+  if(sample.motion?.rotation){
+    const [pitch,roll,yaw]=sample.motion.rotation;
+    return {x,y:y-ball.height*heightScale,angle:pitch+.35*Math.sin(yaw),spin:roll,spinType:'TUMBLE',state:ball.height>.03?'flight':'ground'};
+  }
   if(event.kind==='TRY'&&age<1&&player(from)){
     const grip=held(player(from)),down=clamp((age-.45)/.55,0,1);
     return {...grip,x:mix(grip.x,x,down),y:mix(grip.y,y,down),state:'grounding'};
@@ -215,6 +227,10 @@ function projectBall(sample,event,age,actors,project,scale,heightScale){
     const a=player(from),b=player(to);
     if(a&&b){
       const u=clamp(age*1000/event.airMs,0,1);
+      if(sample.motion?.line){
+        const lift=Math.max(0,ball.height-2.12-u*.82)*heightScale;
+        return {x:mix(a.grip[0],b.grip[0],u),y:mix(a.grip[1],b.grip[1],u)-lift,angle:1.1+.13*Math.sin(11*u),spin:16*age,spinType:'SPIRAL',state:'pass'};
+      }
       // Follow the sampled ball path and blend only hand offsets between
       // release and reception, so an interception still happens on its line.
       const offset=(actor,axis)=>actor.grip[axis]-actor.xy[axis];
@@ -357,6 +373,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       (release.tick*200-(sample.playMs??sample.clockMs))/1000:(release.clockMs-sample.clockMs)/1000;
     const forward=team=>(team===0)===(frame.period===1)?1:-1;
     const playing=sample.playMs??sample.clockMs;
+    const motion=sample.motion,delivery=motion?.line,finish=motion?.finish;
+    const linePhase=delivery?clamp((playing/200-delivery.start)/(delivery.end-delivery.start),0,1):0;
     const before=next?.events[0];
     const onTee=before?.type==='POSTS_KICK'&&before.kind!=='DROP'&&
       playing>(frame.tick!=null?frame.tick*200:frame.clockMs)+5400;
@@ -438,6 +456,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       let desired=align?Math.atan2(35-shot.from.y,goal-shot.from.x):runner.signal==='PENALTY'?(runner.sign>0?0:Math.PI):scoop>.1?(forward(team)>0?0:Math.PI):team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
+      const throwing=motion?.thrower===id||delivery?.thrower===id;
+      if(throwing)desired=runner.y<35?Math.PI/2:-Math.PI/2;
       const skill=team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner,false);
       const skillFx=skill??(team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner,true));
       if(skill&&['SIDE_STEP','DOUBLE_STEP','IN_OUT','OUT_IN'].includes(skill.move)){
@@ -460,6 +480,11 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       const steps=plantFeet(priorSteps,runner.x,runner.y,heading,step,model,seed,runner.fatigue??0);
       const stride=steps.phase*Math.PI*2;
       let action=team===2?'RUN':actionFor(event,prior,id,age,runner,skill);
+      const grounding=finish?.id===id,style=grounding?finish.style:event.finish;
+      const stretch=grounding?clamp((playing/200-finish.start)/(finish.due-finish.start),0,1):null;
+      if(grounding||event.ground&&id===event.actorIds[0]&&age<.6)action='TRY';
+      if(finish?.marker===id)action='TACKLE';
+      if(throwing)action='THROW';
       const reacting=runner.reaction&&runner.hold!=='drive';
       const reactionStart=reacting&&prev?.reaction===runner.reaction?prev.reactionStart:clock;
       if(reacting)action=runner.reaction;
@@ -475,8 +500,9 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       const previous=prev?.lower??(action==='DOWN'?1:0);
       const impact=runner.hold==='drive'?event.contact:null;
       const fold=impact?clamp((age/(impact.ticks*.2)-.54)/.46,0,1):0;
-      const placeTry=action==='TRY'&&['PLACE','RUN_IN'].includes(event.finish);
-      const lower=placeTry?Math.sin(Math.PI*clamp(age/.82,0,1))*(event.finish==='PLACE'?.35:.52):
+      const placeTry=action==='TRY'&&['PLACE','RUN_IN','CENTRE','TOUCH_DOWN'].includes(style);
+      const lower=grounding?stretch*(placeTry?.38:style==='CONTACT'?.72:.98):
+        event.ground&&action==='TRY'?(placeTry?.38*(1-clamp(age/.6,0,1)):1):placeTry?Math.sin(Math.PI*clamp(age/.82,0,1))*(event.finish==='PLACE'?.35:.52):
         Math.max(fold*.85,clamp(previous+(grounded?3.65:-2.65)*dt,0,1));
       const recover=team===2||grounded||set?0:clamp(prev?.lower>lower+.02?lower*1.35:0,0,1);
       const inBrace=['RUCK','SCRUM','TACKLE','WRAP','MAUL','MISS','CLIP'].includes(action);
@@ -547,7 +573,10 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
             amount:Math.sin(Math.PI*local/1.85)**2};
         }
       }
-      const pose=poseAt({gesture,air,tap,finish:event.finish,heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active||drop,
+      const pod=(delivery||motion?.descent!=null)&&['lift','jump'].includes(runner.hold);
+      const liftPhase=motion?.descent!=null?clamp(1-(playing/200-motion.descent)/3,0,1):pod?clamp((linePhase-.12-(team===side?0:delivery.delay))/.76,0,1):0;
+      const pose=poseAt({gesture,air,tap,finish:style,stretch,liftPhase:pod?liftPhase:null,
+        throwPhase:throwing?(delivery?1+linePhase:motion.raise):null,heading:heading-(inGoal?shotDir*Math.PI/2:0),speed,stride,action,age:reacting?(clock-reactionStart)/1000:age,carrier:runner.active||drop,
         atBoot:drop?-until:atBoot,foot:strike?.foot??1,model,steps,lower,impact,fend,bump:runner.bump,braceMix,offer,scoop,power:runner.power,counter:runner.counter,signal:runner.signal,slot,catchHeight:air>0?2.1:sample.ball.height,catchSide,offloadReady,offloadHands:event.hands??2,skillDir,skillAge:skill?.age??null,
         effort,chase,fatigue,recover,support,recoil:runner.recoil?1-clamp((clock-reactionStart)/850,0,1):0,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
@@ -556,7 +585,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
       return {id,model,team,runner,xy,pose,action,tap,drop,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).sort((a,b)=>a.xy[1]-b.xy[1]);
-    field(c,project,W,H);
+    field(c,project,W,H,report.phaseModel==='rugby-spatial-v14');
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
     const tapping=actors.find(a=>a.tap>.56);
     if(tapping&&ball.state!=='held'){

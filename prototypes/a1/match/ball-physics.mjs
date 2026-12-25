@@ -165,6 +165,7 @@ export function stepBall3D(b,dt,{players=null,ignoreIds=null,substeps=2,weather=
 
     if(b.y<=0||b.y>=70||b.x<-7||b.x>107){
       if(world){
+        b.x=clamp(b.x,-30,130);b.y=clamp(b.y,-24,94);
         if(b.z<=0&&(b.y<=0||b.y>=70||b.x<=-10||b.x>=110)){
           outOfBounds=true;b.dead=true;
           b.out??={x:b.x,y:b.y,z:0};

@@ -325,7 +325,7 @@ export function prepareMotion(report,clip,previous){
 // A single path per half, sampled on the same clock as the teams. Reading it
 // does not consume the match RNG. Rewinding or skipping a clip preserves it.
 export function officiate(segments,frames,teams){
-  let half,prev,ref,flank,advantage,signal,penaltySign,expires,seen,assist,prevA,card;
+  let half,prev,ref,flank,advantage,benefit,foulReason,signal,penaltySign,expires,seen,assist,prevA,card;
   for(const clip of segments){
     if(!clip.samples)continue;
     if(clip.period!==half){
@@ -346,6 +346,15 @@ export function officiate(segments,frames,teams){
         const penaltyTry=e.kind==='PENALTY_TRY';
         const call=e.type==='PENALTY_DECISION'||penaltyTry?frames[i-1]?.events[0]:e;
         const colour=call?.card??call?.ruling?.card;
+        // A pass can follow an advantage call on the same simulation tick.
+        for(let j=i-1;j>=0&&frames[j].period===frame.period&&frames[j].tick===frame.tick&&frame.tick!=null;j--){
+          const call=frames[j].events[0];
+          if(call.type==='ADVANTAGE'){
+            advantage=call.outcome==='PLAY'?call.kind:null;
+            benefit=call.teamId;foulReason=call.reason;
+            signal=advantage?'ADVANTAGE':null;expires=Infinity;break;
+          }
+        }
         if(e.type==='RESTART_FAULT'){
           card=null;advantage=null;expires=ms+1700;
           signal=e.choice==='SCRUM'?'SCRUM':e.choice==='RETAKE'?null:'TOUCH';
@@ -353,8 +362,10 @@ export function officiate(segments,frames,teams){
           card=null;
           signal='FREE_KICK';expires=ms+1700;advantage=null;
         }else if(e.type==='ADVANTAGE'){
-          advantage=e.outcome==='PLAY'?e.kind:null;
+          benefit=e.teamId;foulReason=e.reason;advantage=e.outcome==='PLAY'?e.kind:null;
           signal=e.outcome==='PLAY'?'ADVANTAGE':null;expires=Infinity;
+        }else if(e.type==='STOPPAGE'&&e.restart){
+          advantage=null;signal=e.restart==='SCRUM'?'SCRUM':'TOUCH';expires=ms+1200;
         }else if(call?.type==='INFRINGEMENT'||e.kind==='TRY'||e.type==='KICK_TOUCH'||['KNOCK_ON','FORWARD_PASS'].includes(e.reason)||e.type==='SCORE'){
           advantage=null;
           if(call?.type==='INFRINGEMENT')penaltySign=e.type==='PENALTY_DECISION'?-sign:sign;
@@ -399,7 +410,7 @@ export function officiate(segments,frames,teams){
       });
       prevA=assist.map(a=>({...a}));
       clip.assistants.push(prevA);
-      return prev={ms,x:ref.x,y:ref.y,signal,advantage,sign:signal==='PENALTY'?penaltySign:sign};
+      return prev={ms,x:ref.x,y:ref.y,signal,advantage,benefit,foulReason,sign:signal==='PENALTY'?penaltySign:sign};
     });
   }
 }
@@ -408,7 +419,7 @@ export function motionAt(motion,seconds){
   const last=motion.samples.length-1;
   if(seconds>=motion.duration)return motion.samples[last];
   const step=motion.step??motionStep;
-  const i=Math.min(last-1,Math.floor(Math.max(0,seconds)/step));
+  const i=Math.min(last-1,Math.floor(Math.max(0,seconds)/step+1e-9));
   const nextTime=i+1===last?motion.duration:(i+1)*step;
   const t=clamp((seconds-i*step)/(nextTime-i*step),0,1);
   const a=motion.samples[i],b=motion.samples[i+1];
@@ -419,7 +430,9 @@ export function motionAt(motion,seconds){
     const position=mix(p1,p2,curve)+v1*t*(t-1)*(t-1)+v2*t*t*(t-1);
     return clamp(position,Math.min(p1,p2),Math.max(p1,p2));
   };
-  return {...a,official:a.official?between(a.official,b.official):null,
+  return {...a,motion:a.motion?.rotation&&b.motion?.rotation?
+      {...a.motion,rotation:a.motion.rotation.map((v,i)=>mix(v,b.motion.rotation[i],t))}:a.motion,
+    official:a.official?between(a.official,b.official):null,
     assistants:a.assistants&&b.assistants?a.assistants.map((item,idx)=>between(item,b.assistants[idx])):null,
     playMs:motion.step?mix(a.playMs,b.playMs,t):undefined,clockMs:mix(a.clockMs,b.clockMs,t),ball:b.exchange&&t<1?a.ball:{...between(a.ball,b.ball),height:mix(a.ball.height,b.ball.height,t)},
     dots:a.dots.map((dot,index)=>{
@@ -445,7 +458,7 @@ export function trackedMotion(clip){
     const prev=clip.samples[i-1];
     // Dead-ball replacement is a camera cut, never a 50 m interpolation.
     const exchange=!!prev&&Math.hypot(x-prev[1],y-prev[2])>10&&row.some((v,j)=>j>=9&&j<97&&j%3===0&&v<0);
-    return {index,exchange,official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:(clip.startMs??clip.samples[0][6])+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null||Number.isNaN(ruckX)?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
+    return {index,exchange,motion:clip.motion?.[i],official:clip.officials?.[i],assistants:clip.assistants?.[i]??null,clockMs,playMs:(clip.startMs??clip.samples[0][6])+i*clip.sampleMs,ball:{x,y,height},contest:ruckX===null||Number.isNaN(ruckX)?null:{x:ruckX,y:ruckY},dots:shirts.map((number,i)=>{
       const base=7+3*i,x=row[base],y=row[base+1],flags=row[base+2];
       return {key:Math.floor(i/15)+'-'+(i%15+1),number,x,y,captain:flags<0,active:!!(flags&4),
         fatigue:(flags>>20&15)?(flags>>20&15)/15-1/15:undefined,

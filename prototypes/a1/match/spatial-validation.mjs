@@ -1,4 +1,4 @@
-import {ruling,timing} from './world.mjs';
+import {maulFoul,ruling,timing} from './world.mjs';
 import {legalThrow,restartFault} from './set-play.mjs';
 import {referee,matchPolicy} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
@@ -10,7 +10,6 @@ import {passReleaseLegal} from './ball-physics.mjs';
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const pitchPoint=p=>p&&integer(p.x,0,10000)&&integer(p.y,0,10000);
-const motionPoint=p=>p&&Number.isFinite(p.x)&&p.x>=0&&p.x<=100&&Number.isFinite(p.y)&&p.y>=0&&p.y<=70;
 const same=(a,b)=>a.x===b.x&&a.y===b.y;
 const sameSpot=(a,b)=>distance(a,b)<.04;
 const scoreKinds={TRY:5,CONVERSION:2,DROP_GOAL:3,PENALTY_GOAL:3};
@@ -127,7 +126,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         if(identityModel(input.phaseModel)&&p.weather){
           const drift=.046*(p.airMs/1000)**2;
           ok(p.weather&&motionPoint(p.catchAt)&&distance(p.catchAt,{
-            x:Math.max(0,Math.min(100,p.released.x+p.weather.x*drift)),
+            x:Math.max(v14?-10:0,Math.min(v14?110:100,p.released.x+p.weather.x*drift)),
             y:Math.max(0,Math.min(70,p.released.y+p.weather.y*drift))})<.01,'WIND_CATCH');
         }
         // A validated throw consumes the feed even if the jumper spills it.
@@ -285,7 +284,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         ok(laws&&before===t&&actors.length===1&&teamOf(actors[0])===nextTeam(t,home,away)&&
           ['PLAY','OVER','RETURN'].includes(p.outcome)&&motionPoint(p.origin)&&
           (p.kind==='SCRUM'&&(p.reason==='KNOCK_ON'||v7&&p.reason==='FORWARD_PASS')||
-            p.kind==='PENALTY'&&(p.reason==='LATE_HANDS'||v7&&['SIDE_ENTRY','NOT_ROLLING'].includes(p.reason))),'ADVANTAGE');
+            p.kind==='PENALTY'&&(p.reason==='LATE_HANDS'||v14&&maulFoul(p.reason)||v7&&['SIDE_ENTRY','NOT_ROLLING'].includes(p.reason))),'ADVANTAGE');
         if(v13){
           if(p.outcome==='PLAY'){
             ok(!pending,'ADVANTAGE_DUPLICATE');
@@ -307,7 +306,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         break;
       case 'INFRINGEMENT':
         ok((before||(v7&&p.reason==='SCRUM_PENALTY'||phasePlayModel(input.phaseModel)&&p.reason==='LINEOUT_CONTACT')&&feed)&&after===null&&actor(actors[0])&&p.offendingTeamId===t&&
-          ((v7&&p.reason==='SCRUM_PENALTY'||phasePlayModel(input.phaseModel)&&p.reason==='LINEOUT_CONTACT')?before===null:waves&&p.reason==='HOLDING_ON'?t===before&&actors[0]===carrier:
+          (v14&&maulFoul(p.reason)?p.evidence?.maul?.id===actors[0]||prev?.type==='ADVANTAGE'&&prev.payload.reason===p.reason:(v7&&p.reason==='SCRUM_PENALTY'||phasePlayModel(input.phaseModel)&&p.reason==='LINEOUT_CONTACT')?before===null:waves&&p.reason==='HOLDING_ON'?t===before&&actors[0]===carrier:
             t===nextTeam(before,home,away)&&(p.reason==='RUCK_OFFSIDE'||laws&&['HIGH_TACKLE','DELIBERATE_KNOCK'].includes(p.reason)||
               waves&&['OFF_FEET','LATE_HANDS'].includes(p.reason)||v7&&['SIDE_ENTRY','NOT_ROLLING'].includes(p.reason))),'PENALTY');
         if(laws){
@@ -396,6 +395,10 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
             p.ground===(p.reason==='TOUCH_DOWN')&&p.restart===d.kind&&sameSpot(d.where,p.where)&&
             p.feedTeamId===(d.side?away:home),'IN_GOAL');
           feed=p.feedTeamId;kick=null;pass=null;carrier=null;break;
+        }
+        if(v14&&p.reason==='MAUL_STOP'){
+          ok(before&&after===null&&p.feedTeamId===nextTeam(before,home,away),'MAUL_STOP');
+          feed=p.feedTeamId;carrier=null;pass=null;kick=null;break;
         }
         if(isUnitModel(input.phaseModel)&&p.reason==='HELD_UP'){
           ok(t===null&&after===null&&actors.length===2&&actors[0]===carrier&&carrier===p.carrierId&&

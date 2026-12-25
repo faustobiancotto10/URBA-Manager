@@ -457,6 +457,8 @@ export async function openCareer(name,{signal}={}){
         ...(event.payload.toss?{toss:event.payload.toss}:{}),
         ...(event.payload.injury?{injury:event.payload.injury}:{}),
         ...(event.payload.celebration?{celebration:event.payload.celebration}:{}),
+        ...(event.payload.ground?{ground:true}:{}),
+        ...(event.payload.restart?{restart:event.payload.restart}:{}),
         ...(event.payload.finish?{finish:event.payload.finish}:{}),
         ...(event.payload.forward?{forward:true}:{}),
         ...(event.payload.aerial?{aerial:event.payload.aerial,handId:event.payload.handId??null,handTick:event.payload.handTick??null,handHeight:event.payload.handHeight??null}:{}),

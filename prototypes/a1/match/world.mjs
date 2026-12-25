@@ -102,3 +102,55 @@ export function makeSeparation(){
   }
  };
 }
+
+// The two offside lines are the hindmost feet, expressed in attack coordinates.
+export function readMaul(c,sign,tick,players){
+ const {p,bind,resist}=c,offset=a=>sign*(a.x-p.x);
+ const force=g=>g.reduce((s,a)=>s+a.skill.ruck*(1-a.load*.6),0);
+ const pressure=force(resist)-force(bind);
+ const rear=Math.min(0,...bind.map(offset)),front=Math.max(0,...resist.map(offset));
+ const gain=sign*(p.x-c.mark.x);
+ const speed=(gain-(c.gain??0))/.2;
+ c.gain=gain;
+ c.stability=clamp(1-Math.abs(pressure)*.023-Math.abs(speed)*.09-p.load*.3,0,1);
+ c.lines=[rear,front];
+ c.visible=bind.some(a=>distanceOf(p,a)<1.7&&offset(a)<-.25);
+ c.halt=speed<.09?(c.halt??0)+1:0;
+ if(c.halt===3)c.stops=(c.stops??0)+1;
+ if(tick-c.started<4)return;
+ for(const g of [bind,resist])for(let i=g.length-1;i>=0;i--){
+   const a=g[i];
+   if(distanceOf(a,p)>2.4){g.splice(i,1);c.members.splice(c.members.indexOf(a),1);c.left.add(a)}
+ }
+ if(!bind.length||!resist.length)return {release:true};
+ // Check only actual contact. No random penalty draw.
+ for(const a of players){
+   if(a.absent||a.down>tick||c.members.includes(a)||a.slot>8)continue;
+   const dx=offset(a),dy=Math.abs(a.y-p.y);
+   if(dy>1.38||Math.abs(dx)>2.05)continue;
+   const attacking=a.side===p.side;
+   const line=attacking?rear:front;
+   const inward=(attacking?1:-1)*sign*a.vx;
+   const lateral=(a.y-p.y)*a.vy<-.7;
+   const fromRear=attacking?dx<=line+.32:dx>=line-.32;
+   const binding=distanceOf(a,p)<1.54;
+   if(!fromRear&&binding&&lateral&&Math.abs(dx)<.88&&dy>.58){
+     return {offender:a,reason:a.offside?'MAUL_OFFSIDE':'MAUL_SIDE'};
+   }
+   if(!attacking&&binding&&dx<-.48&&inward>1.8)return {offender:a,reason:'MAUL_OFFSIDE'};
+   if(attacking&&binding&&dx>.65&&inward>1.3&&resist.some(r=>distanceOf(a,r)<.81))
+     return {offender:a,reason:'MAUL_BLOCK'};
+   const g=attacking?bind:resist;
+   if(fromRear&&g.length<3&&inward>.4&&g.some(q=>distanceOf(a,q)<.8)){
+     if(inward>3.2&&a.profile.decisions-a.load*6<10)return {offender:a,reason:'MAUL_NO_BIND'};
+     g.push(a);c.members.push(a);c.joins++;
+   }
+ }
+ for(const a of resist){
+   if(distanceOf(a,p)<1.1&&c.stability<.5&&a.load*9+Math.abs(a.vy)>a.profile.balance*.6&&
+     (a.y-p.y)*a.vy<-.6)return {offender:a,reason:'MAUL_PULL'};
+ }
+ if(c.halt>=25||c.stops>=2&&c.halt>=3)return c.visible?{release:true}:{scrum:true};
+}
+function distanceOf(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+export const maulFoul=r=>['MAUL_NO_BIND','MAUL_BLOCK','MAUL_SIDE','MAUL_OFFSIDE','MAUL_PULL'].includes(r);

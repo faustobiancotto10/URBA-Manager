@@ -57,7 +57,9 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,coac
         const samples=rows.slice(clip.tickStart,clip.tickEnd+1);
         let previous=clip.tickStart;
         while(rows[previous].length===97)previous--;
-        return {...clip,samples,shirtNumbers:rows[previous].slice(97)};
+        const motion={};
+        if(input.phaseModel==='rugby-spatial-v14')samples.forEach((row,i)=>{if(row.motion)motion[i]=row.motion});
+        return {...clip,samples,...(Object.keys(motion).length?{motion}:{}),shirtNumbers:rows[previous].slice(97)};
       });
     }
     return result;

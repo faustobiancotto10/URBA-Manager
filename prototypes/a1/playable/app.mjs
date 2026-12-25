@@ -681,7 +681,10 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   }).join(' · ');
   const sanctions=app.querySelector('#sanctions');
   const advantage=sample.official?.advantage;
-  const notice=advantage?(cardText?cardText+' · ':'')+'Ventaja de '+(advantage==='SCRUM'?'scrum':'penal'):cardText;
+  const reason=sample.official?.foulReason;
+  const fault={MAUL_SIDE:'Entrada lateral',MAUL_BLOCK:'Obstrucción',MAUL_NO_BIND:'Sin vincular',MAUL_PULL:'Derrumbe',MAUL_OFFSIDE:'Offside'}[reason];
+  const beneficiary=report.teams[0].teamId===sample.official?.benefit?'Local':'Visita';
+  const notice=advantage?(cardText?cardText+' · ':'')+'Ventaja de '+(advantage==='SCRUM'?'scrum':'penal')+' · '+beneficiary+(fault?' · '+fault:''):cardText;
   if(sanctions.textContent!==notice)sanctions.textContent=notice;
   const pace=app.querySelector('#replay-pace');
   const slow=instant&&sample.playMs/1000>=instant.slowFrom;

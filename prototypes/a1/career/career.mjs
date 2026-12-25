@@ -9,7 +9,7 @@ import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
 import {makeEdition,validateEdition,isTop14,seasonDays} from '../competition/catalog.mjs';
 import {award,DOCUMENTARY} from '../competition/rules.mjs';
-import {ENGINE_VERSION,RNG_VERSION,simulateMatch,summarize} from '../match/engine.mjs';
+import {ENGINE_VERSION,RNG_VERSION,simulateMatch,recordedSpatialResult,summarize} from '../match/engine.mjs';
 import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayerFixture,applyPlayerMatch,restDay,playerReadModel,teamTrainingAvailability,playRivalRound} from '../players/cycle.mjs';
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
@@ -100,7 +100,7 @@ async function startNextSeason(s,e,teamId,log){
 export async function transition(base,input){
   return transitionSnapshot(snapshot(base),snapshot(input));
 }
-async function transitionSnapshot(b,c,capture,modern=true,align=true){
+async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=null){
   // The archive is immutable and only NEXT_SEASON reads it. Do not pass
   // years of results through every daily player snapshot and clone.
   const {edition:e,cycle,journal}=b.state;
@@ -243,7 +243,18 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
       }
       const p=preparePlayerFixture(s,e,fixtureId,manager);
       if(p.status!=='READY')return reject(p.reason);
-      const result=await simulateMatch(p.match,capture?{capture:true,continuous:true}:{});
+      let result;
+      if(archive&&isSpatialModel(p.match.input.phaseModel)){
+        const start=b.log.length,record=archive.state.cycle.confirmed[fixtureId];
+        let end=start;
+        while(archive.log[end]?.fixtureId===fixtureId)end++;
+        // Older seasons retain events and table history but drop coaching
+        // phases and receipts. The complete rebuilt career must still match.
+        try{
+          result=await recordedSpatialResult(p.match,archive.log.slice(start,end),record?.phases);
+          ok(result.status==='COMPLETED'&&(!record||record.logHash===result.logHash&&record.inputHash===result.inputHash),'CAREER_REPLAY_MISMATCH');
+        }catch{throw Error('CAREER_REPLAY_MISMATCH')}
+      }else result=await simulateMatch(p.match,capture?{capture:true,continuous:true}:{});
       if(result.segments){
         const {logHash,inputHash,segments}=result;
         capture({universeId:e.universeId,fixtureId,logHash,inputHash,segments});
@@ -353,7 +364,7 @@ function domainVerifier(){
       // Replay and journal entries already belong to this verifier. Avoid
       // serializing the growing log again for each accepted command.
       const modern=state.cycle.academyFrom<=replay.revision+1;
-      const d=await transitionSnapshot(replay,c,undefined,modern,state.cycle.alignedAt?.revision<=replay.revision+1);
+      const d=await transitionSnapshot(replay,c,undefined,modern,state.cycle.alignedAt?.revision<=replay.revision+1,b);
       ok(d.accepted,'CAREER_REPLAY_REJECTED');
       replay={revision:replay.revision+1,state:d.state,log:d.appendEvents.length?[...replay.log,...d.appendEvents]:replay.log};
     }
@@ -571,12 +582,14 @@ export async function openCareer(name,{signal}={}){
         replay=persisted;replaySource='indexeddb';
       }else{
         replay=await simulateMatch({...confirmed.pinned,seed:cycle.seed,tactics,...(confirmed.coaching?{coaching:confirmed.coaching}:{})},{capture:true,continuous:true});
-        ok(replay.logHash===confirmed.logHash&&replay.inputHash===confirmed.inputHash,'CAREER_REPLAY_DIVERGENCE');
-        await store.putReplay({universeId:id,fixtureId,inputHash:confirmed.inputHash,logHash:confirmed.logHash,segments:replay.segments});
+        if(replay.logHash!==confirmed.logHash||replay.inputHash!==confirmed.inputHash){
+          replaySource='events';
+          replay=null;
+        }else await store.putReplay({universeId:id,fixtureId,inputHash:confirmed.inputHash,logHash:confirmed.logHash,segments:replay.segments});
       }
       // Transfer ownership to the report. Persistent replays are detached
       // IDB reads and the next request will reload or reconstruct the tape.
-      segments=replay.segments;
+      segments=replay?.segments;
       lastTape=null;
     }
     return {...(segments?{segments}:{}),replaySource,...snapshot({frames,teams,phases:confirmed.phases??[],coaching:confirmed.coaching??null,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};

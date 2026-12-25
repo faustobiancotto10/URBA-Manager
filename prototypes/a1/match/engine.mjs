@@ -22,6 +22,26 @@ function validateConfig(input,tactics){
   assert(tactics&&Object.keys(tactics).length===2,'MATCH_TACTICS');
   for(const t of input.teams){const x=tactics[t.teamId];assert(x&&Object.keys(x).length===tacticKeys.length&&tacticKeys.every(k=>finite(x[k],0,1)),'MATCH_TACTICS')}
 }
+// A confirmed match is an event stream. Recompute all derived values with
+// the same validation as a fresh simulation, independently of host math.
+async function spatialResult({input,pins,engineVersion,rngVersion,coaching},scope,inputHash,events,reason,phases){
+    const checked=validateSportLog(input,pins,scope,events);
+    const status=checked.status;
+    const result={...scope,engineVersion,rngVersion,inputHash,status,score:checked.score,
+      stats:status==='COMPLETED'?summarize(events,pins):null,minutesPlayed:checked.minutesPlayed,
+      diagnostics:reason?[reason]:checked.diagnostics,events,logHash:await canonicalHash(events)};
+    if(coaching)result.phases=phases??[];
+    return result;
+}
+export async function recordedSpatialResult(match,events,phases){
+  const {input,pins,resultRevision}=match;
+  validateSportSelection(input,pins);
+  validateConfig(input,match.tactics);
+  const scope={universeId:input.universeId,fixtureId:input.fixtureId,resultRevision};
+  const prefix=(await canonicalHash(scope)).slice(0,24);
+  assert(events.length&&events.every((e,i)=>e.eventId===`m-${prefix}-${i+1}`),'EVENT_SCOPE');
+  return spatialResult(match,scope,await canonicalHash(match),events,null,phases);
+}
 export async function simulateMatch({input,pins,resultRevision,seed,tactics,coaching,engineVersion=ENGINE_VERSION,rngVersion=RNG_VERSION},options={}){
   // Snapshot all caller data before awaiting. Canonical domain rejects non-JSON.
   const snapshot=JSON.parse(canonicalJSON({input,pins,resultRevision,seed,tactics,engineVersion,rngVersion,...(coaching!==undefined?{coaching}:{})}));
@@ -40,12 +60,8 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,coac
     const simulated=nominalShortfalls.length?{events:[],track:null,reason:'NOMINAL_MINUTES_LIMIT:'+nominalShortfalls.join(',')}:
       simulateSpatial({input,pins,rosters,snapshots:players,scope,prefix,tactics,coaching,rand:()=>rnd()/4294967296,capture:options.capture===true,trace:options.trace});
     const {events,track,reason}=simulated;
-    const checked=validateSportLog(input,pins,scope,events);
-    const status=checked.status;
-    const result={...scope,engineVersion,rngVersion,inputHash,status,score:checked.score,
-      stats:status==='COMPLETED'?summarize(events,pins):null,minutesPlayed:checked.minutesPlayed,
-      diagnostics:reason?[reason]:checked.diagnostics,events,logHash:await canonicalHash(events)};
-    if(coaching)result.phases=simulated.phases??[];
+    const result=await spatialResult(snapshot,scope,inputHash,events,reason,simulated.phases);
+    const {status}=result;
     if(track&&options.capture&&status==='COMPLETED'){
       const clips=significantSequences(events,pins.homeTeamId);
       if(options.continuous){

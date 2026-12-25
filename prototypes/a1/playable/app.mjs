@@ -27,6 +27,7 @@ const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const errorLabels={
   STAFF_INVALID:'Revisá el grupo, los responsables y los bloques de la semana',
   STAFF_DATE:'Terminá primero los días pendientes del plan semanal',
+  CAREER_REPLAY_MISMATCH:'No pudimos verificar la partida. El guardado sigue intacto. No borres los datos del juego.',
   STAFF_OVERLAP:'Hay jugadores citados dos veces en un turno',
   STAFF_CONFLICT:'Revisá las horas, los grupos y el presupuesto antes de confirmar',
   STAFF_MOVE:'Elegí una jugada del plan activo',
@@ -585,7 +586,7 @@ async function showReport(fixtureId,replay=false) {
     const report=await game.matchReport(ctx.view.universeId,fixtureId);
     ctx.report=buildReportState(f,report,replay);
     setReplaySegment(0);
-    message(replay?'Guardado confirmado':'',replay?'ok':'');
+    message(report.replaySource==='events'?'Resumen según el acta original. La grabación exacta no está disponible.':replay?'Guardado confirmado':'',replay?'ok':'');
   });
   if(replay&&ctx.report?.f.fixtureId===fixtureId&&!matchMedia('(prefers-reduced-motion: reduce)').matches)startReplay();
   window.scrollTo(0,0);

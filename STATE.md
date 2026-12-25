@@ -1,4 +1,8 @@
-# Estado actual · 24 de diciembre de 2026
+# Estado actual · 25 de diciembre de 2026
+
+Staff y continuidad · Rama `corcho/staff-ofertas-recuperacion` desde `db82fc8`. `bfe25f8` carga partidos espaciales por sus actas verificadas. `5fe48ba` incorpora responsables y candidatos ficticios masculinos, comparación por cargo y confirmación de saltos a 40 y 80. Las plazas compartidas mantienen las demás funciones. La directiva y el entrenador principal se mantienen fijos. Los contratos anteriores se respetan.
+
+Validación local · En Chromium a 852 × 393 pasaron `diagnostics/staff-week.cjs`, `diagnostics/fixture-live.cjs` y `diagnostics/resume-staff.cjs`. Esta última usa una carrera sintética de San Cirano que en la base fallaba al cambiar de Node 24.24 a 22.16. Conservó 3346 eventos, jugadores, confirmaciones y libro de caja tras contratar un socio y reabrir. Nunca usar partidas personales para la prueba. El verificador sigue rechazando alteraciones. Falta verificar en el iPhone de origen. Revisar CI, integración y revisión de Pages en GitHub.
 
 XV14 · `corcho/xv-espacio-vivo` desde `54dab77`. [Motor, evidencias y comparación](docs/XV-V14.md). El modo detallado selecciona XV14 en partidos nuevos. Se conserva XV13 al reconstruir registros. Validación de desarrollo local con Node 22.16.0, 284 pruebas aprobadas. Revisar el estado del PR y Pages antes de asumir publicación. Continuar con interacciones sobre el lateral, contactos breves y calibración de maul y apoyos en iPhone. No modificar los históricos para aplicar un resultado nuevo.
 

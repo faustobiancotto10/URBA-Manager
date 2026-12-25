@@ -97,6 +97,10 @@ test('Saved move, minutes, attendance and medical limits survive a full microcyc
  await c.step('RIVALS',{round:1});
  await c.step('CLOSE_WEEK',{day:6,dispositions:[],clubManagement:true});
  assert.equal(c.s.staff.history[0].reports.length,5);
+ if(process.env.URBA_SYNTHETIC_SAVE){
+  const {writeFileSync}=await import('node:fs');
+  writeFileSync(process.env.URBA_SYNTHETIC_SAVE,JSON.stringify(c.b),{flag:'wx'});
+ }
  const loaded=await createVerifier()(JSON.parse(JSON.stringify(c.b)));
  assert.deepEqual(loaded.envelope.state.cycle.staff,c.s.staff);
  // Even a re-sealed envelope cannot substitute an altered match or phase.

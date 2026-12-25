@@ -32,11 +32,11 @@ export function ruling({reason,entry,defender,end,y,delayed=false}){
  if(reason==='KNOCK_ON')return drop();
  if(entry.side===defender)return five();
  if(['PENALTY_GOAL','DROP_GOAL'].includes(entry.action))return twenty();
- if(entry.action==='RESTART'&&!delayed&&!entry.played){
+ if(entry.action==='RESTART'&&!delayed&&!entry.played&&['TOUCH_DOWN','DEAD_LINE','TOUCH_IN_GOAL'].includes(reason)){
    // The non-kicking side opts for the scrum at the original kick.
    return {...at(entry.from.x,defender,'SCRUM',entry.from.y),options:['SCRUM','RETAKE']};
  }
- if(entry.action==='KICK'&&!entry.played&&['DEAD_LINE','TOUCH_IN_GOAL'].includes(reason)){
+ if(entry.action==='KICK'&&endAt(entry.from.x)===null&&!entry.played&&['DEAD_LINE','TOUCH_IN_GOAL'].includes(reason)){
    const result=progress(entry.from.x,sign)>22?at(entry.from.x,defender,'SCRUM',entry.from.y):twenty();
    return {...result,options:['SCRUM','DROP_22']};
  }
@@ -134,7 +134,10 @@ export function readMaul(c,sign,tick,players){
    const lateral=(a.y-p.y)*a.vy<-.7;
    const fromRear=attacking?dx<=line+.32:dx>=line-.32;
    const binding=distanceOf(a,p)<1.54;
-   if(!fromRear&&binding&&lateral&&Math.abs(dx)<.88&&dy>.58){
+   // Brushing past a group is not an attempt to join. Require momentum
+   // towards the carrier and contact inside the binding envelope.
+   const approach=-((a.y-p.y)*(a.vy-p.vy)+dx*sign*(a.vx-p.vx));
+   if(!fromRear&&binding&&lateral&&approach>.75&&Math.abs(dx)<.72&&dy>.48&&dy<1.04){
      return {offender:a,reason:a.offside?'MAUL_OFFSIDE':'MAUL_SIDE'};
    }
    if(!attacking&&binding&&dx<-.48&&inward>1.8)return {offender:a,reason:'MAUL_OFFSIDE'};

@@ -575,7 +575,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       p.finishY=null;
       if(entry){
         entry.last=p.id;
-        if(p.side!==entry.side)entry.changes++;
+        if(p.side!==(entry.controller??entry.side))entry.changes++;
+        entry.controller=p.side;
         if(!flight?.restartKind)entry.played=true;
       }
     }
@@ -1278,7 +1279,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   }
   function deadRestart(kind,side,where,wait){
     const b=flight?.ball3d;
-    const tail=b?structuredClone(b):createBall3D({...ball,vx:carrier?.vx??0,vy:carrier?.vy??0,vz:0});
+    const landing=flight?.kind==='KICK'&&!b;
+    const seconds=landing?Math.max(dt,(flight.end-flight.start)*dt):1;
+    const tail=b?structuredClone(b):createBall3D({...ball,
+      vx:landing?(ball.x-flight.from.x)/seconds:carrier?.vx??0,
+      vy:landing?(ball.y-flight.from.y)/seconds:carrier?.vy??0,
+      vz:landing?-4.905*seconds:0,spin:landing?seconds*13:0});
     beginSetup(kind,side,where,wait);
     restart.coast=tail;restart.placeAt=tick+4;
     entry=finish=null;
@@ -1416,7 +1422,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const loose=tick-p.looseAt<=1;
     if(!contact&&range>0&&(speed<4.6||sign*p.vx<3||range>1.1||edge<.6))return false;
     p.finishY??=p.y;
-    if(!contact&&!loose&&range>0&&gap>5.3&&edge<26){
+    if(!contact&&!loose&&range>0&&gap>5.3&&(edge<26||p.profile.flair<12)){
       send(p,physical(p.x+sign*4,p.y+Math.sign(35-p.y)*1.7),1);
       return true;
     }
@@ -1477,19 +1483,6 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     const base=v9&&plan.source==='SCRUM'&&plan.base===p&&plan.passers.size===0;
     const halfback=base&&!plan.eight&&age()<5||recycled&&age()<(collective?3:7)&&(p.slot===9||p.slot===10);
-    if(v14&&base&&!plan.eight&&!plan.drill&&range>=90){
-      const ten=bySlot(side,10);
-      if(ten!==p&&ten.down<=tick&&!ten.offside){
-        const pocket=physical(p.x-axisDir*6.3,p.y+(p.y<35?7:-7));
-        send(ten,pocket,.89);
-        const to=physical(ten.x+ten.vx*.38,ten.y+ten.vy*.38);
-        if(tick>=ready&&axisDir*(p.x-to.x)>1.5&&passIsLegal(p,to,axisDir,p.skill.passing-.05)){
-          explain('PASS','SCRUM_EXIT',{target:ten.id});
-          launchPass(p,ten,'SCRUM_EXIT',false,false,to);
-          flight.through=to;return;
-        }
-      }
-    }
     if(halfback)send(p,pitch(p.x,p.y),.45);
     else send(p,{x:clamp(p.x+axisDir*(breakUntil>tick?13:9),v14?-9:0,v14?109:100),y:bestLane},.91+attack.pace*.09);
     // A pivot saving time for the outside runner must bend before giving
@@ -1525,6 +1518,19 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         gap,space:readNow.run.free,marker:readNow.run.marker?.id,goal:readNow.run.goal,source:plan.source,
         alternatives:readNow.alternatives,action,why,...more});
     };
+    if(v14&&base&&!plan.eight&&!plan.drill&&range>=90){
+      const ten=bySlot(side,10);
+      if(ten!==p&&ten.down<=tick&&!ten.offside){
+        const pocket=physical(p.x-axisDir*6.3,p.y+(p.y<35?7:-7));
+        send(ten,pocket,.89);
+        const to=physical(ten.x+ten.vx*.38,ten.y+ten.vy*.38);
+        if(tick>=ready&&axisDir*(p.x-to.x)>1.5&&passIsLegal(p,to,axisDir,p.skill.passing-.05)){
+          explain('PASS','SCRUM_EXIT',{target:ten.id});
+          launchPass(p,ten,'SCRUM_EXIT',false,false,to);
+          flight.through=to;return;
+        }
+      }
+    }
     const clear=v13?readNow.run.goal||readNow.released&&readNow.run.free>=12:
       v12&&axisDir*p.vx>3&&range<40&&cleanRun(p,defenders,axisDir,tick,range)||br?.kind==='SCORE_RUN';
     if(clear)send(p,point(into(side,100),p.y),1.09,1.42);
@@ -3509,7 +3515,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       else if(mode==='LOOSE')looseBall();
       updateRetirement();
       if(mode==='OPEN'&&carrier)ball={...spot(carrier),z:.65};
-      if(v14&&residual&&residual.until>=tick){
+      if(v14&&residual&&residual.until>=tick&&residual.player.down<=tick){
         const p=residual.player;
         send(p,physical(p.x+p.vx,p.y+p.vy),Math.hypot(p.vx,p.vy)/p.speed*.55);
       }
@@ -3525,6 +3531,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(mode==='QUICK'&&p===restart.thrower&&target){
           moveAthlete(p,target.target,.95,1,true);
           continue;
+        }
+        if(v14&&residual?.player===p&&residual.until>=tick&&grounded){
+          p.x+=p.vx*dt;p.y+=p.vy*dt;
+          p.vx*=.56;p.vy*=.56;continue;
         }
         if(v12&&p.recoil>tick){
           // Absorb the impulse before trying to regain balance, even on a fall.

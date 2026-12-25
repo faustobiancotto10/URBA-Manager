@@ -12,6 +12,8 @@ for(let i=+start;i<+count;i++){
  const ms=Math.round(performance.now()-start),usage=process.cpuUsage(cpu);
  const totals={};
  for(const e of r.events){
+   if(e.type==='ADVANTAGE')totals['ADV/'+e.payload.outcome]=(totals['ADV/'+e.payload.outcome]??0)+1;
+   if(e.type==='PASS'&&(e.payload.to.x<0||e.payload.to.x>100))totals.deep=(totals.deep??0)+1;
    const k=e.type+(e.type==='SCORE'||e.type==='RESTART'?'/'+e.payload.kind:e.type==='STOPPAGE'||e.type==='ADVANTAGE'?'/'+e.payload.reason:'');
    for(const detail of [e.payload.finish&&e.type+'/'+e.payload.finish,e.payload.drive?.exit&&'MAUL/'+e.payload.drive.exit,e.type==='INFRINGEMENT'&&e.payload.reason,e.payload.restart&&e.payload.reason&&'DEAD/'+e.payload.reason])if(detail)totals[detail]=(totals[detail]??0)+1;
    totals[k]=(totals[k]??0)+1;

@@ -352,7 +352,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const side=report.teams.findIndex(team=>team.teamId===(frame.teamId??event.teamId));
     const next=report.frames[sample.index+1];
     const release=next?.events[0].type==='CARRY'?report.frames[sample.index+2]:next;
-    const v13=report.phaseModel==='rugby-spatial-v13';
+    const v13=['rugby-spatial-v13','rugby-spatial-v14'].includes(report.phaseModel);
     const until=release?.period!==frame.period?Infinity:v13&&release.tick!=null?
       (release.tick*200-(sample.playMs??sample.clockMs))/1000:(release.clockMs-sample.clockMs)/1000;
     const forward=team=>(team===0)===(frame.period===1)?1:-1;

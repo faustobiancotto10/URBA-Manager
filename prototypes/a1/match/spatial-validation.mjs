@@ -1,9 +1,10 @@
+import {ruling,timing} from './world.mjs';
 import {legalThrow,restartFault} from './set-play.mjs';
 import {referee,matchPolicy} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
-import {identityModel,CONSOLIDATED,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {coordinates,identityModel,consolidated,LIVE_SPACE,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
@@ -20,7 +21,9 @@ const nextTeam=(t,home,away)=>t===home?away:home;
 // The tracking samples are derived from the seed at report time, not stored.
 export function validateSpatialLog(input,pins,scope,events,{rosters,players,nominalShortfalls}){
   const {homeTeamId:home,awayTeamId:away}=pins;
-  const v13=input.phaseModel===CONSOLIDATED;
+  const v14=input.phaseModel===LIVE_SPACE;
+  const motionPoint=p=>p&&Number.isFinite(p.x)&&p.x>=(v14?-30:0)&&p.x<=(v14?130:100)&&Number.isFinite(p.y)&&p.y>=(v14?-24:0)&&p.y<=(v14?94:70);
+  const v13=consolidated(input.phaseModel);
   const plan=input.penaltyPlan,v7=isFlowLawsModel(input.phaseModel),laws=isLawsModel(input.phaseModel),waves=laws||input.phaseModel===CONTINUITY_MODEL;
   ok(input.phaseModel===pins.phaseModel&&isSpatialModel(pins.phaseModel)&&input.sportProfile==='synthetic-match-v2'&&pins.sportProfile===input.sportProfile&&
     plan&&rosters.has(plan.teamId)&&penaltyPlanAllowed(input.phaseModel,plan.choice),'PROFILE');
@@ -75,7 +78,8 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
     if(expectedScore)ok(type==='SCORE','MISSING_SCORE');
     const actor=id=>actors[0]===id&&roster?.active.has(id);
     const unchanged=()=>ok(before===after,'UNEXPECTED_POSSESSION');
-    const location=metres(e.fieldAfter);
+    const location=v14&&p.world?p.world:metres(e.fieldAfter);
+    if(v14&&p.world)ok(motionPoint(p.world)&&same(coordinates(p.world),e.fieldAfter),'WORLD');
     switch(type){
       case 'RESTART':{
         originRestart=p.kind;
@@ -89,7 +93,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
             toss.first===(toss.choice==='KICK'?toss.winner:nextTeam(toss.winner,home,away))&&
             t===(period===1?toss.first:nextTeam(toss.first,home,away)),'TOSS');
         }else if(p.kind==='KICKOFF')ok(t===(period===1?home:away),'KICKOFF_TEAM');
-        if(feed)ok(t===feed&&['DEAD_BALL_RESTART','GOAL_DROP'].includes(p.kind),'RESTART_FEED');
+        if(feed)ok(t===feed&&(['DEAD_BALL_RESTART','GOAL_DROP'].includes(p.kind)||v14&&drop22),'RESTART_FEED');
         carrier=p.carrierId;feed=null;kick=null;pass=null;award=null;
         break;
       }
@@ -186,7 +190,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           (!p.bounce||motionPoint(p.bounce)&&same(p.bounce,p.land)&&p.bounce.y>0&&p.bounce.y<70)&&
           integer(p.airMs,2000,6500)&&typeof p.eligible==='boolean'&&Array.isArray(p.line)&&p.line.length<=14&&
           new Set(p.line.map(q=>q.id)).size===p.line.length&&p.line.every(q=>q.id!==p.actorId&&roster.active.has(q.id)&&
-            q.x>=0&&q.x<=100&&typeof q.retreating==='boolean'&&(q.retreating||offense*(q.x-p.from.x)>=.03)),'KICK');
+            q.x>=(v14?-30:0)&&q.x<=(v14?130:100)&&typeof q.retreating==='boolean'&&(q.retreating||offense*(q.x-p.from.x)>=.03)),'KICK');
         if(award===t)award=null;
         kick=e;carrier=null;break;
       }
@@ -205,7 +209,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           const start=kick.payload.line.find(q=>q.id===id);
           if(!start||v13&&prev.type==='CHARGE_DOWN'&&!start.retreating)return;
           const sign=direction(kick.teamId,home,period);
-          ok(cleared&&cleared.tick>=kick.payload.tick&&cleared.tick<=p.tick&&cleared.x>=0&&cleared.x<=100&&
+          ok(cleared&&cleared.tick>=kick.payload.tick&&cleared.tick<=p.tick&&cleared.x>=(v14?-30:0)&&cleared.x<=(v14?130:100)&&
             sign*(cleared.by?.x-cleared.x)>=.04&&
             (sign*(kick.payload.land.x-start.x)>=10||sign*(kick.payload.land.x-cleared.x)>=9.98)&&rosters.get(kick.teamId).active.has(cleared.by.id),'KICK_OFFSIDE');
         };
@@ -213,7 +217,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         carrier=p.winnerId;kick=null;pass=null;break;
       }
       case 'MARK':
-        ok(input.phaseModel===CONSOLIDATED&&prev.type==='HIGH_BALL'&&prev.payload.aerial&&
+        ok(consolidated(input.phaseModel)&&prev.type==='HIGH_BALL'&&prev.payload.aerial&&
           prev.payload.outcome==='RECEIVED'&&events[i-2]?.payload.kind!=='RESTART'&&
           p.kind==='FREE_KICK'&&p.claimant===carrier&&actors[0]===carrier&&before===t&&after===null&&
           progress(location.x,offense)<=22&&p.depth<=22,'MARK');
@@ -225,7 +229,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         ok(v13&&kick?.payload.kind==='RESTART'&&p.kind===originRestart&&t===nextTeam(kick.teamId,home,away)&&
           before===kick.teamId&&after===null&&actors.length===1&&actors[0]===kick.payload.actorId&&
           p.kickerId===actors[0]&&p.tick-kick.payload.tick===kick.payload.airMs/TICK_MS&&
-          sameSpot(location,kick.payload.to)&&restartFault(p.kind,depth,{touch:atTouch})===p.reason&&
+          sameSpot(location,v14&&atTouch?kick.payload.touchPlane??kick.payload.to:kick.payload.to)&&restartFault(p.kind,depth,{touch:atTouch})===p.reason&&
           Math.abs(progress(p.lineX,-offense)-Math.max(5,Math.min(line,depth)))<.02&&
           (['SCRUM','RETAKE'].includes(p.choice)||atTouch&&['LINEOUT','QUICK_THROW'].includes(p.choice)),'RESTART_FAULT');
         feed=p.choice==='RETAKE'?null:t;carrier=null;kick=null;break;
@@ -241,11 +245,11 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
         pass=e;carrier=null;feed=null;break;
       case 'KICK_TOUCH':{
         ok(kick&&t===kick.teamId&&actor(p.kickerId)&&p.kickerId===kick.payload.actorId&&after===null&&
-          sameSpot(location,kick.payload.to)&&(location.y===0||location.y===70)&&
-          p.fifty===fiftyTwentyTwo(kick.payload.from,kick.payload.to,offense,{bounced:!!kick.payload.bounce,eligible:kick.payload.eligible})&&
+          (v14&&p.contact&&(p.contact.y<=0||p.contact.y>=70)||sameSpot(location,kick.payload.to))&&(location.y===0||location.y===70)&&
+          p.fifty===fiftyTwentyTwo(kick.payload.from,v14?location:kick.payload.to,offense,{bounced:v14?p.bounced:!!kick.payload.bounce,eligible:kick.payload.eligible})&&
           p.feedTeamId===(p.fifty||kick.payload.kind==='PENALTY'?t:nextTeam(t,home,away)),'TOUCH');
         if(isUnitModel(input.phaseModel)){
-          const touch=touchMark(kick.payload.from,kick.payload.to,offense,!!kick.payload.bounce,p.clear,kick.payload.kind==='PENALTY');
+          const touch=touchMark(kick.payload.from,v14?location:kick.payload.to,offense,v14?p.bounced:!!kick.payload.bounce,p.clear,kick.payload.kind==='PENALTY');
           ok(typeof p.clear==='boolean'&&touch.x===p.lineX&&touch.noGain===p.noGain,'TOUCH_MARK');
         }
         feed=p.feedTeamId;kick=null;carrier=null;break;
@@ -378,11 +382,21 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
           scores[t]+=7;award=null;carrier=null;break;
         }
         ok(actor(p.scorerId)&&Object.hasOwn(scoreKinds,p.kind)&&p.points===scoreKinds[p.kind]&&after===null&&
-          (p.kind==='TRY'?t===before&&p.scorerId===carrier&&p.tryEventId===null&&progress(location.x,offense)===100:
+          (p.kind==='TRY'?t===before&&p.scorerId===carrier&&p.tryEventId===null&&(v14?
+            p.ground&&p.tick-p.begin===timing[p.finish]&&progress(location.x,offense)>=100&&progress(location.x,offense)<110&&location.y>0&&location.y<70:progress(location.x,offense)===100):
             before===null&&expectedScore?.kind===p.kind&&expectedScore.team===t&&expectedScore.actor===p.scorerId&&
             p.tryEventId===(tryEvent?.eventId??null)),'SCORE');
         scores[t]+=p.points;tryEvent=p.kind==='TRY'?e:null;expectedScore=null;carrier=null;break;
       case 'STOPPAGE':
+        if(v14&&p.entry){
+          const end=location.x<50?0:100,defender=direction(home,home,period)===(end===0?1:-1)?0:1;
+          const d=ruling({reason:p.reason,entry:p.entry,end,defender,y:location.y,delayed:p.delayed});
+          ok(t===null&&after===null&&p.actorId===actors[0]&&p.entry.end===end&&
+            ['TOUCH_DOWN','HELD_UP','KNOCK_ON','TOUCH_IN_GOAL','DEAD_LINE','DOUBT'].includes(p.reason)&&
+            p.ground===(p.reason==='TOUCH_DOWN')&&p.restart===d.kind&&sameSpot(d.where,p.where)&&
+            p.feedTeamId===(d.side?away:home),'IN_GOAL');
+          feed=p.feedTeamId;kick=null;pass=null;carrier=null;break;
+        }
         if(isUnitModel(input.phaseModel)&&p.reason==='HELD_UP'){
           ok(t===null&&after===null&&actors.length===2&&actors[0]===carrier&&carrier===p.carrierId&&
             before===teamOf(carrier)&&actors[1]===p.defenderId&&teamOf(p.defenderId)===nextTeam(before,home,away)&&

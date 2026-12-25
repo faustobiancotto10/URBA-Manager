@@ -71,7 +71,7 @@ export function advantageDecision(kind,gain,free,passing,stopped,v7=false){
 export const seniorXV=Object.freeze({...amateur,competition:'URBA Superior',season:2027,
   category:'senior',basis:'2026 provisional',halfMs:2400000,bench:8,minFrontRow:3});
 export function matchPolicy(input){
-  return input.phaseModel==='rugby-spatial-v13'?
+  return ['rugby-spatial-v13','rugby-spatial-v14'].includes(input.phaseModel)?
     {...seniorXV,redMode:policyFor(input.redCardMode).redMode}:policyFor(input.redCardMode);
 }
 function panel(policy){

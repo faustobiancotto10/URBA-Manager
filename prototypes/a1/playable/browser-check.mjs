@@ -110,7 +110,7 @@ try {
   }
   await t.action('play');
   await t.wait("!!document.querySelector('#replay-score')");
-  await t.action('replay-end');
+  await t.action('replay-end');await t.action('jump-confirm');
   assert.match(await text(t,'#final-score'),/^Final \d+ : \d+$/);
   await t.go('Calendario');await t.action('simulate-rival');
   assert.ok(await t.evaluate("[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
@@ -415,7 +415,7 @@ try {
   // CDP returns before the browser delivers the orientation change. A
   // synthetic click can reach an inert button while a real tap cannot.
   await t.wait("!document.hidden&&innerWidth===1280&&innerHeight===900&&!document.querySelector('#app').inert");
-  await t.action('replay-half');
+  await t.action('replay-half');await t.action('jump-confirm');
   assert.equal(await text(t,'#replay-clock'),'40:00');
   // Drive the real animation callbacks with a virtual clock. Only the
   // half-time button is used to seek. The replay must reach 80 on its own.
@@ -467,7 +467,7 @@ try {
   await t.action('review-back');
   assert.equal(await text(t,'#final-score'),final);
   await t.action('rewind');assert.equal(await text(t,'.broadcast-label'),'ARCHIVO');
-  await t.action('replay-toggle');await t.action('replay-end');
+  await t.action('replay-toggle');await t.action('replay-end');await t.action('jump-confirm');
   assert.equal(await text(t,'#replay-clock'),'80:00');
   await t.go('Táctica');
   assert.match(await text(t,'.field-board'),/XV de referencia/);

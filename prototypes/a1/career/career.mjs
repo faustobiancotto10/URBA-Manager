@@ -1,5 +1,5 @@
 import {agenda,staffAction,sessionDay,automated,closeStaff} from '../club/microcycle.mjs';
-import {initialStaff,rotateStaff} from '../club/staff.mjs';
+import {currentStaff,staffLabel,rotateStaff} from '../club/staff.mjs';
 import {allocation,share,pairPractice,maintain,transfer,rehearse} from '../match/playbook.mjs';
 import {penaltyPlanAllowed} from '../match/penalty.mjs';
 import {validBook,trained,validChanges} from '../match/strategy.mjs';
@@ -385,6 +385,7 @@ async function model({envelope:b,totals}){
   const s=settled.alignedAt?settled:{...settled,alignedAt:{through:cutoffRound(settled,e)}};
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e))])):null;
   const finances=teamId?financeReadModel(s,b.simDate):null;
+  if(finances)finances.ledger=finances.ledger.map(r=>r.action==='STAFF'?{...r,label:staffLabel(r.label)}:r);
   const appearances={};
   const observations={};
   if(s.coach)for(const ev of b.log){
@@ -414,7 +415,7 @@ async function model({envelope:b,totals}){
       if(row.ms>0)(appearances[id]??=[]).push({fixtureId,round,minutes:Math.round(row.ms/60000),contacts:row.contactActions,runs:row.runningActions});
     }
   }
-  const staffInfo=teamId&&isTop14(e)?{staff:s.staff??initialStaff(),agenda:agenda(s,e,teamId)}:{};
+  const staffInfo=teamId&&isTop14(e)?{staff:currentStaff(s.staff),agenda:agenda(s,e,teamId)}:{};
   return snapshot({...staffInfo,universeId:b.universeId,appearances,observations,coach:s.coach??null,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 

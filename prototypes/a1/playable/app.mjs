@@ -194,6 +194,10 @@ document.addEventListener('fullscreenchange',()=>{
   else resizePitch();
 });
 document.addEventListener('keydown',e=>{
+  if(app.querySelector('.jump-prompt')){
+    if(e.key==='Escape'){e.preventDefault();app.querySelector('[data-action="jump-cancel"]').click()}
+    return;
+  }
   if(!cinema)return;
   reveal();
   if(e.key==='Escape')screenMode(false);
@@ -323,7 +327,7 @@ function message(text,tone='') {
 }
 
 function friendly(error) {
-  return errorLabels[error?.message]??error?.message??String(error);
+  return errorLabels[error?.message?.replace(/^Error: /,'')]??error?.message??String(error);
 }
 
 async function task(label,fn,focus) {
@@ -777,6 +781,39 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     }
   }
   app.querySelector('#replay-score').textContent=score[report.f.homeTeamId]+' : '+score[report.f.awayTeamId];
+}
+
+function confirmJump(r,half,trigger){
+  const resume=r.running;
+  stopReplay();
+  replayButton();
+  const overlay=document.createElement('div');
+  overlay.className='jump-prompt';
+  overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="jump-title" class="panel">
+    <h2 id="jump-title">¿Saltar al ${half?'entretiempo':'final del partido'}?</h2>
+    <p>${r.live?'No podrás hacer cambios durante el tramo que saltees.':'La reproducción avanzará hasta ese momento.'}</p>
+    <div><button type="button" data-action="jump-cancel">Cancelar</button>
+    <button type="button" class="primary" data-action="jump-confirm">Saltar a ${half?'40:00':'80:00'}</button></div>
+  </section>`;
+  const behind=[...app.children].filter(el=>!el.inert);
+  for(const el of behind)el.inert=true;
+  app.append(overlay);
+  overlay.querySelector('button').focus({preventScroll:true});
+  overlay.addEventListener('click',event=>{
+    event.stopPropagation();
+    const action=event.target.closest('button')?.dataset.action;
+    if(!action&&event.target!==overlay)return;
+    overlay.remove();
+    for(const el of behind)el.inert=false;
+    if(ctx.report!==r)return;
+    if(action==='jump-confirm'){
+      setReplaySegment(half?r.halfIndex:r.endIndex);
+      render('[data-action="replay-toggle"]');
+    }else{
+      trigger.focus({preventScroll:true});
+      if(resume)startReplay();
+    }
+  });
 }
 
 function replayButton(){
@@ -1254,7 +1291,7 @@ app.addEventListener('click',async event=>{
   const action=button.dataset.action;
   if(action==='camp'){
     if(ctx.pending||ctx.blocked)return;
-    await campClick(ctx,button,{render,message,toTab,run:runDay,save:x=>execute(command('STAFF',x))});
+    await campClick(ctx,button,{render,message,toTab,run:runDay,save:x=>execute(command('STAFF',{...x,roster:2}))});
     return;
   }
   if(action==='coach-reset'){resetCoach(ctx);render();return}
@@ -1443,9 +1480,7 @@ app.addEventListener('click',async event=>{
   if(action==='replay-half'||action==='replay-end'){
     const r=ctx.report;
     if(!r||r.review||(action==='replay-half'&&r.selected>=r.halfIndex))return;
-    stopReplay();
-    setReplaySegment(action==='replay-half'?r.halfIndex:r.endIndex);
-    render('[data-action="replay-toggle"]');
+    if(!app.querySelector('.jump-prompt'))confirmJump(r,action==='replay-half',button);
     return;
   }
   if(action==='replay-toggle'){

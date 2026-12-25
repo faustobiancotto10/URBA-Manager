@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{
     console.log(browser.version());await page.goto(url);await page.waitForSelector('#universe');
     await click('input[value="urba-san-cirano-first"]');await act('create');
     await tab('Entrenamiento');await act('train');await act('skip-training');
-    await tab('Calendario');await act('selection');await act('play');await act('replay-end');
+    await tab('Calendario');await act('selection');await act('play');await act('replay-end');await act('jump-confirm');
     const final=await page.locator('#final-score').textContent();console.log(final);
     await tab('Calendario');await act('simulate-rival');await act('close');
     const old=await save();console.log('old',old);
@@ -70,7 +70,7 @@ const server=http.createServer((req,res)=>{
       const size=await page.evaluate(()=>{const c=document.querySelector('canvas');return [c.width,c.height,innerWidth,innerHeight,c.clientWidth,c.clientHeight]});
       console.log(width,height,size);assert(Math.abs(size[0]/size[1]-width/height)<.03);
     }
-    await act('cinema');await act('replay-end');assert.equal(await page.locator('#final-score').textContent(),final);
+    await act('cinema');await act('replay-end');await act('jump-confirm');assert.equal(await page.locator('#final-score').textContent(),final);
     await tab('Juveniles');assert.equal(await page.locator('[data-academy-result]').count(),1);
     assert.deepEqual(await save(),old);assert.deepEqual(errors,[]);
     if(process.env.SAMPLE_FRAMES){
@@ -102,7 +102,7 @@ const server=http.createServer((req,res)=>{
             pixels:[canvas.width,canvas.height],players:Number(canvas.dataset.players)};
         });
         assert.equal(frames.players,30);
-        await act('replay-end');
+        await act('replay-end');await act('jump-confirm');
         assert.equal(await page.locator('#final-score').textContent(),final);
         await tab('Inicio');
         assert.equal(await page.locator('.match-canvas').count(),0);

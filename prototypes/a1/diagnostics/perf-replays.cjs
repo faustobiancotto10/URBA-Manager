@@ -24,7 +24,7 @@ const engine=process.argv[2]||'chromium';
     await page.waitForSelector('#universe');
     for(const s of ['input[value=urba-san-cirano-first]','[data-action=create]','[data-tab=Entrenamiento]',
       '[data-action=train]','[data-action=skip-training]','[data-tab=Calendario]','[data-action=selection]',
-      '[data-action=play]','[data-action=replay-end]']){
+      '[data-action=play]','[data-action=replay-end]','[data-action=jump-confirm]']){
       await page.evaluate(s=>{const el=document.querySelector(s);if(!el||el.disabled)throw Error(s);el.click()},s);
       await page.waitForFunction(()=>document.querySelector('#app').getAttribute('aria-busy')==='false');
     }

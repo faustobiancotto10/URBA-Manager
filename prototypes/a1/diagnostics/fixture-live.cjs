@@ -55,7 +55,7 @@ async function test(){
     await shot('bench');
     await action('live-sub');
     await page.getByText('Cambio programado',{exact:false}).first().waitFor({timeout:45000});
-    await action('replay-half');
+    await action('replay-half');await action('jump-confirm');
     await page.waitForSelector('.replay-checkpoint');
     assert.match(await page.locator('.match-drawer').textContent(),/Cambios realizados/);
     assert.deepEqual(errors,[]);

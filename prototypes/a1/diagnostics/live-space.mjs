@@ -6,7 +6,7 @@ for(let i=+start;i<+count;i++){
  const style=['wide','balanced','territory','carries'][i%4];
  const m=scenario(Math.floor(i/4)%6,style,13);
  m.input.phaseModel=m.pins.phaseModel='rugby-spatial-v'+version;
- m.input.seed=(704+Math.floor(i/4)).toString(16).padStart(32,'0');
+ m.seed=(704+Math.floor(i/4)).toString(16).padStart(32,'0');
  const start=performance.now(), cpu=process.cpuUsage();
  const r=await simulateMatch(m,{capture:i<2,continuous:true});
  const ms=Math.round(performance.now()-start),usage=process.cpuUsage(cpu);

@@ -109,7 +109,7 @@ test('XV14 · ten contextual finishes have a finite delay to ground contact',()=
 test('XV14 · real continuous tape carries hand release, flight, ground and restart events',async()=>{
  const m=scenario(0,'wide',13);
  m.input.phaseModel=m.pins.phaseModel='rugby-spatial-v14';
- m.input.seed='2c0'.padStart(32,'0');
+ m.seed='2c0'.padStart(32,'0');
  const r=await simulateMatch(m,{capture:true,continuous:true});
  assert.equal(r.status,'COMPLETED');
  const seen=new Set();

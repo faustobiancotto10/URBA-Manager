@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+XV14 · No recortar movimiento a la marca arbitral. La posición física se valida aparte con `payload.world`. La pose de lanzamiento, la elevación, el giro y el apoyo viajan en `motion` por segmento. Para probar distintas semillas usar `m.seed` de simulateMatch. Comparar dentro de la misma versión exacta de Node. Se confirmó que el escenario XV13 de apertura 704 ya difiere entre Node 24.24 y 22.16 en la base anterior. Ver [XV14](docs/XV-V14.md) para reproducir y para el procedimiento de captura.
+
 Staff · La vista Top 14 proyecta personal inicial sin mutar el ciclo anterior. Se materializa al primer comando STAFF. No añadir defaults al reproducir comandos históricos. SESSION_DAY exige inicio y día siguiente, mantiene las ventanas de entrenamiento de los rivales y bloquea PLAY/TRAIN/CLOSE_WEEK mientras faltan prácticas. Los turnos transcurridos se conservan al reprogramar. Los acuerdos mensuales se liquidan por persona, aun con cargos múltiples. Las jugadas se vinculan por ID del plan activo. Si se archivan se repasan roles sin alterar la biblioteca. Para repetir pruebas de interfaz, los dos servidores locales deben admitir los mismos módulos que el bundle de Pages.
 
 Calendario · Guardar scrollTop de #sidebar nav antes de sustituir la estructura de pantalla. El nav es el contenedor de referencia del botón. Evitar scrollIntoView en todo el documento, en especial con el marco girado.

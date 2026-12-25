@@ -106,7 +106,7 @@ function solveLeg(point,steps,i,pelvis,model){
 
 // Joint coordinates are relative to the pelvis: forward, lateral, height.
 // Turning rotates a body's local axes before projecting them onto the pitch.
-export function poseAt({gesture=null,heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,offloadHands=2,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,foot=1,impact=null,fend=0,bump=false,recoil=0,air=0,tap=0,finish=null,effort=0,chase=0,fatigue=0,recover=0,support=0}){
+export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null,heading,speed,stride,action,age,carrier,model,sidePass=0,brake=0,driveOff=0,tuck=0,shield=0,slide=0,steps=null,bank=0,lower=null,offer=0,signal=null,slot=0,braceMix=null,catchHeight=1,catchSide=0,offloadReady=0,offloadHands=2,skillDir=1,skillAge=null,scoop=0,power=false,counter=false,atBoot=null,foot=1,impact=null,fend=0,bump=false,recoil=0,air=0,tap=0,finish=null,effort=0,chase=0,fatigue=0,recover=0,support=0}){
   const forward=Math.cos(heading),lateral=Math.sin(heading);
   const run=clamp(speed/7,0,1);
   const stStyle=model.style??{cadence:1,upright:0,armSwing:1};
@@ -131,8 +131,8 @@ export function poseAt({gesture=null,heading,speed,stride,action,age,carrier,mod
   // deeper squat before the lift. Never translate feet at a fixed mark.
   const setLoad=waiting?.5+.5*Math.cos(age*2.6+slot*.42):0;
   const wrong=isWrong?Math.sin(Math.PI*clamp(t/.85,0,1)):0;
-  const jump=air||(action==='LINEOUT'?Math.sin(Math.PI*clamp(t/.86,0,1)):0);
-  const liftArc=lift?Math.sin(Math.PI*clamp(t/.86,0,1)):0;
+  const jump=liftPhase!=null&&action==='LINEOUT'?Math.sin(liftPhase*Math.PI/2):air||(action==='LINEOUT'?Math.sin(Math.PI*clamp(t/.86,0,1)):0);
+  const liftArc=lift&&liftPhase!=null?Math.sin(liftPhase*Math.PI/2):lift?Math.sin(Math.PI*clamp(t/.86,0,1)):0;
   const sweep=isWrong?-wrong*dir*2.25:
     (isSide||isDouble||isFeint)?cutDir*(cutDrive*2.25-cutLoad*(isFeint?2.65:1.65)-(motion.sell??0)*1.85):
     isGoose?dir*(goose*.65+burst*.95):
@@ -156,7 +156,8 @@ export function poseAt({gesture=null,heading,speed,stride,action,age,carrier,mod
   const twist=(placing?foot*2.6*(wind-kick):0)+fake*sidePass*3.5+gait*weight*(.48+run*.85+effort*.25)*(rhythm?.drive??1)+turnHip*.38+(cutDrive*cutDir*2.4-cutLoad*cutDir*2.7+dir*extension*1.55);
   const roll=bank*weight+Math.sin(phase)*weight*(rhythm?.sway??.38)+cutDir*cutDrive*1.45-cutDir*cutLoad*.75-wrong*dir*1.4+(action==='SWERVE'?dir*pulse*.85:0);
   const gaitDrive=gait*(run+effort*.18-fatigue*.12);
-  const dive=action==='TRY'&&finish==='DIVE'?Math.sin(Math.PI*clamp(age/.47,0,1)):0;
+  const dive=stretch!=null&&['DIVE','PRESSURE_DIVE','SLIDE','CORNER'].includes(finish)?
+    Math.sin(Math.PI*stretch)*(finish==='SLIDE'?.55:1):action==='TRY'&&finish==='DIVE'?Math.sin(Math.PI*clamp(age/.47,0,1)):0;
   const slump=action==='TRY'&&finish==='FALL'?Math.sin(Math.PI*clamp(age/.66,0,1)):0;
   const liftY=dive*6+goose*7.4+jump*8+(steps?(1-Math.cos((steps.phase-steps.duty*.5)*4*Math.PI))*.55*weight*(1-fatigue*.25):Math.abs(gaitDrive)*1.7);
   const lowCatch=action==='CATCH'&&catchHeight<.55?1:0;
@@ -180,10 +181,12 @@ export function poseAt({gesture=null,heading,speed,stride,action,age,carrier,mod
   const overhead=action==='THROW'||action==='LINEOUT'||highCatch;
   const reach=action==='CATCH'?3.8*clamp(1-t*3,0,1):0;
   const offloadPop=isOffload?push*(ground>.5?5.2:2.4):0;
-  const touchDown=action==='TRY'&&finish?Math.sin(Math.PI*clamp(age/.82,0,1)):0;
-  const gripZ=touchDown?blend(chest-2,1.4,touchDown):scoop?blend(chest-2.4,1.8,scoop):isOffload?Math.max(4.5,chest-1.6+offloadPop):fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
+  const touchDown=stretch??(action==='TRY'&&finish?Math.sin(Math.PI*clamp(age/.82,0,1)):0);
+  const raise=clamp(throwPhase??0,0,1);
+  const release=clamp(((throwPhase??0)-.75)*2.3,0,1);
+  const gripZ=throwPhase!=null?chest-2+12*raise-9*release*release:touchDown?blend(chest-2,1.4,touchDown):scoop?blend(chest-2.4,1.8,scoop):isOffload?Math.max(4.5,chest-1.6+offloadPop):fall?blend(chest-2,1.8,ground):overhead?chest+(highCatch?5.5:9):lowCatch?chest-5.2:
     chest-2.4+goose*.25+fake*1.2+reach*.48-single*(1.25+gaitDrive*.65)+offloadReady*2.6;
-  const grip=point(lean-tap*6+touchDown*(finish==='REACH'||finish==='CORNER'||finish==='DIVE'?9:3)+4.5+scoop*1.6+goose*1.4+burst*1.1+reach+push*1.3-single*(1.7+shield*1.1)+offloadReady*1.2+(isOffload?push*1.4:0),
+  const grip=point(lean-8*raise+13*release-tap*6+touchDown*(finish==='REACH'||finish==='CORNER'||finish==='PRESSURE_DIVE'||finish==='DIVE'?9:3)+4.5+scoop*1.6+goose*1.4+burst*1.1+reach+push*1.3-single*(1.7+shield*1.1)+offloadReady*1.2+(isOffload?push*1.4:0),
     1.7*(1-single)+tuck*4.8+sweep*2.1+push*(sidePass||-1)*(isOffload&&offloadHands===1?7.4:5.6)+(action==='CATCH'?catchSide*3.4:0),gripZ);
   const armScale=stStyle.armSwing*(rhythm?.drive??1)*(1+rise*.24)*(1+effort*.22+chase*.28-fatigue*.16);
   const limbs=[];
@@ -348,6 +351,12 @@ export function poseAt({gesture=null,heading,speed,stride,action,age,carrier,mod
         a[0]=b[0]*.78;
       }
       elbow.splice(0,2,...a);hand.splice(0,2,...b);
+    }
+    if(dive){
+      const trail=point(-14,side*2,pelvis+1.6*side);
+      const bend=point(-7,side*2,pelvis-1);
+      knee=knee.map((v,i)=>blend(v,bend[i],dive));
+      toe=toe.map((v,i)=>blend(v,trail[i],dive));
     }
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});
   }

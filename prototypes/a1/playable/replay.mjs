@@ -101,7 +101,7 @@ export function replayCue(report,index){
   const frame=report.frames[index],event=frame.events[0];
   const contact={BAR:'Travesaño',POST:'Poste',SHORT:'Quedó corta',BLOCK:'Patada tapada'};
   const foul=event.type==='PENALTY_DECISION'?report.frames[index-1]?.events[0]:event;
-  const calls={LINEOUT_CONTACT:'Interferencia en el lineout',DELIBERATE_KNOCK:'Knock-on deliberado',HOLDING_ON:'Retención',HIGH_TACKLE:'Tackle alto',LATE_HANDS:'Manos en el ruck',RUCK_OFFSIDE:'Offside',OFF_FEET:'Fuera de pie',SIDE_ENTRY:'Entrada lateral',NOT_ROLLING:'No liberar',SCRUM_PENALTY:'Penal de scrum'};
+  const calls={MAUL_SIDE:'Entrada lateral al maul',MAUL_PULL:'Derrumbe del maul',MAUL_BLOCK:'Obstrucción en maul',MAUL_OFFSIDE:'Offside en maul',MAUL_NO_BIND:'Entrada sin vincular',LINEOUT_CONTACT:'Interferencia en el lineout',DELIBERATE_KNOCK:'Knock-on deliberado',HOLDING_ON:'Retención',HIGH_TACKLE:'Tackle alto',LATE_HANDS:'Manos en el ruck',RUCK_OFFSIDE:'Offside',OFF_FEET:'Fuera de pie',SIDE_ENTRY:'Entrada lateral',NOT_ROLLING:'No liberar',SCRUM_PENALTY:'Penal de scrum'};
   const restartChoices={RETAKE:'Se repite',SCRUM:'Scrum',LINEOUT:'Lineout',QUICK_THROW:'Tiro rápido'};
   const title=event.type==='RESTART_FAULT'?(event.reason==='RESTART_SHORT'?'Salida corta':'Salida directa al touch')+' · '+restartChoices[event.choice]:
     event.type==='SCRUM'&&event.uncontested?'Scrum sin disputa':
@@ -111,6 +111,7 @@ export function replayCue(report,index){
     event.reason==='COUNTER_RUCK'?'Contraruck · recuperación':event.counter?'Contraruck resistido':
     event.outcome==='BUMP'?'Topetazo':event.outcome==='DOMINANT'?'Tackle dominante':event.reason==='INTERCEPTION'?'Intercepción':event.reason==='FORWARD_PASS'?'Pase forward':foul?.type==='INFRINGEMENT'?(calls[foul.reason]??'Penal')+(foul.ruling?.warning?' · Aviso al capitán':''):
     event.type.endsWith('_ATTEMPT')&&!event.success?(contact[event.impact]??'Desviada'):
+    event.reason==='TOUCH_DOWN'?'Anulada':event.reason==='TOUCH_IN_GOAL'?'Touch en ingoal':event.reason==='DEAD_LINE'?'Pelota muerta':event.reason==='DOUBT'?'Apoyo simultáneo':
     event.kind==='DROP_22'?'Salida de 22':event.intent==='FIELD'?'Penal al campo':event.reason==='HELD_UP'?'Pelota arriba':event.kind==='GOAL_DROP'?'Salida de ingoal':event.type==='POSTS_KICK'?
     (event.kind==='CONVERSION'?'Conversión':event.kind==='DROP'?'Drop a los palos':'Patada a los palos'):
     event.type==='KICK_TOUCH'&&event.fifty?'50:22':

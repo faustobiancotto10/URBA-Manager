@@ -9,7 +9,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {shell, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame} from './replay.mjs';
-import {CONSOLIDATED} from '../match/spatial-laws.mjs';
+import {consolidated,LIVE_SPACE} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
 const workerURL=new URL(import.meta.url);
@@ -681,7 +681,10 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   }).join(' · ');
   const sanctions=app.querySelector('#sanctions');
   const advantage=sample.official?.advantage;
-  const notice=advantage?(cardText?cardText+' · ':'')+'Ventaja de '+(advantage==='SCRUM'?'scrum':'penal'):cardText;
+  const reason=sample.official?.foulReason;
+  const fault={MAUL_SIDE:'Entrada lateral',MAUL_BLOCK:'Obstrucción',MAUL_NO_BIND:'Sin vincular',MAUL_PULL:'Derrumbe',MAUL_OFFSIDE:'Offside'}[reason];
+  const beneficiary=report.teams[0].teamId===sample.official?.benefit?'Local':'Visita';
+  const notice=advantage?(cardText?cardText+' · ':'')+'Ventaja de '+(advantage==='SCRUM'?'scrum':'penal')+' · '+beneficiary+(fault?' · '+fault:''):cardText;
   if(sanctions.textContent!==notice)sanctions.textContent=notice;
   const pace=app.querySelector('#replay-pace');
   const slow=instant&&sample.playMs/1000>=instant.slowFrom;
@@ -862,7 +865,7 @@ function startReplay(){
       report.timeline[end.index].checkpoint&&end.index===report.selected+1&&report.elapsed>=report.motion.duration);
     if(done&&end.index===report.selected)report.elapsed=end.elapsed;
     let sample=motionAt(report.motion,report.elapsed);
-    if(!review&&report.phaseModel===CONSOLIDATED&&report.motion.step){
+    if(!review&&consolidated(report.phaseModel)&&report.motion.step){
       const scene=refereeMeeting(report.frames,report.teams,report.seen,sample.index);
       if(scene){
         // At x8 or in director mode a single frame can cross the whistle.
@@ -913,7 +916,7 @@ function buildMatchPayload(f,manual){
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=CONSOLIDATED;
+    payload.phaseModel=LIVE_SPACE;
     if(ctx.view.mode==='TOP14')payload.medical=1;
     if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=5;
     payload.penalty=ctx.penalty;
@@ -1276,7 +1279,7 @@ app.addEventListener('click',async event=>{
       const f=status(ctx).own;
       if(!f)throw Error('Abrí la siguiente fecha para ensayar.');
       const payload=ctx.lineup?.fixtureId===f.fixtureId?buildMatchPayload(f,true):
-        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:CONSOLIDATED,penalty:ctx.penalty};
+        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:LIVE_SPACE,penalty:ctx.penalty};
       return game.previewMatch(ctx.view.universeId,payload,{book,seed,system});
     },playerName);
     return;

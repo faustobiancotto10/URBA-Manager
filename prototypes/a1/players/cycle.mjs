@@ -1,6 +1,6 @@
 import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
-import {CONSOLIDATED,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
+import {consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {TOP14_SQUADS,squadBias} from '../competition/top14-squads.mjs';
 import {isRatedTop14,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
@@ -263,7 +263,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   m.input.penaltyPlan={teamId:manager.teamId,choice:manager.penalty};
   if(identityModel(manager.phaseModel)&&manager.selection&&own(manager.selection,'launcher')){
    const {launcher,...selection}=manager.selection;
-   if(manager.phaseModel===CONSOLIDATED&&(own(selection,'captain')||own(selection,'vice'))){
+   if(consolidated(manager.phaseModel)&&(own(selection,'captain')||own(selection,'vice'))){
     const {captain,vice,starters}=selection;
     ok(Array.isArray(starters)&&captain!==vice&&starters.includes(captain)&&starters.includes(vice),'MANAGER_LINEUP');
     m.input.leaders={teamId:manager.teamId,captain,vice};
@@ -327,7 +327,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
    bench.sort((a,b)=>slots.indexOf(a.playerId)-slots.indexOf(b.playerId));
   }
   team.starters=starters;team.bench=bench;
-  if(manager?.medical===1&&isTop14(e)&&manager.phaseModel===CONSOLIDATED)medicalChange(n,f,team,changes);
+  if(manager?.medical===1&&isTop14(e)&&consolidated(manager.phaseModel))medicalChange(n,f,team,changes);
   team.plannedSubstitutions=changes.sort((a,b)=>a.period-b.period||a.notBeforeClockMs-b.notBeforeClockMs||(a.outPlayerId<b.outPlayerId?-1:1));
   team.selectionRevision=rev;m.pins.selectionRevisions[team.teamId]=rev;
  }
@@ -336,13 +336,13 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const id=seniorId(x.playerId);
   if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
   const p=n.players[x.playerId],a=availability(n,p,n.day);
-  const projected=manager?.phaseModel===CONSOLIDATED&&isRatedTop14(e)?
+  const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
     seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength):p;
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }
- if(s.coach&&manager?.phaseModel===CONSOLIDATED){
+ if(s.coach&&consolidated(manager?.phaseModel)){
   m.coaching=[m.pins.homeTeamId,m.pins.awayTeamId].map(id=>id===manager.teamId?
    {...s.coach,changes:manager.changes??[],...([3,4,5].includes(manager.execution)?{execution:manager.execution}:{})}:
    {...opposition(m.tactics[id],Object.values(n.players).filter(p=>p.teamId===id),f.round),

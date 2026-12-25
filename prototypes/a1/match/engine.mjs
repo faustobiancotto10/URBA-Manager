@@ -26,7 +26,7 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,coac
   // Snapshot all caller data before awaiting. Canonical domain rejects non-JSON.
   const snapshot=JSON.parse(canonicalJSON({input,pins,resultRevision,seed,tactics,engineVersion,rngVersion,...(coaching!==undefined?{coaching}:{})}));
   ({input,pins,resultRevision,seed,tactics,coaching,engineVersion,rngVersion}=snapshot);
-  if(coaching!==undefined)assert(input.phaseModel==='rugby-spatial-v13'&&Array.isArray(coaching)&&coaching.length===2&&coaching.every(c=>
+  if(coaching!==undefined)assert(['rugby-spatial-v13','rugby-spatial-v14'].includes(input.phaseModel)&&Array.isArray(coaching)&&coaching.length===2&&coaching.every(c=>
     validBook(c?.book)&&validChanges(c.changes)&&Array.isArray(c.practice)&&c.practice.length===3&&c.practice.every(row=>
       Array.isArray(row)&&row.length===7&&row.every(n=>Number.isInteger(n)&&n>=0&&n<=100))),'MATCH_TACTICS');
   assert(engineVersion===ENGINE_VERSION&&rngVersion===RNG_VERSION,'MATCH_VERSION');
@@ -57,7 +57,9 @@ export async function simulateMatch({input,pins,resultRevision,seed,tactics,coac
         const samples=rows.slice(clip.tickStart,clip.tickEnd+1);
         let previous=clip.tickStart;
         while(rows[previous].length===97)previous--;
-        return {...clip,samples,shirtNumbers:rows[previous].slice(97)};
+        const motion={};
+        if(input.phaseModel==='rugby-spatial-v14')samples.forEach((row,i)=>{if(row.motion)motion[i]=row.motion});
+        return {...clip,samples,...(Object.keys(motion).length?{motion}:{}),shirtNumbers:rows[previous].slice(97)};
       });
     }
     return result;

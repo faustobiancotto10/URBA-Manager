@@ -3,7 +3,7 @@ import {initialStaff,rotateStaff} from '../club/staff.mjs';
 import {allocation,share,pairPractice,maintain,transfer,rehearse} from '../match/playbook.mjs';
 import {penaltyPlanAllowed} from '../match/penalty.mjs';
 import {validBook,trained,validChanges} from '../match/strategy.mjs';
-import {CONSOLIDATED,isSpatialModel} from '../match/spatial-laws.mjs';
+import {consolidated,isSpatialModel} from '../match/spatial-laws.mjs';
 import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 // Experimental career composition. UI never supplies pins, logs, reducers or decisions.
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
@@ -225,10 +225,10 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true){
         // Pin the release algorithm in new commands. Historical PLAY entries
         // and archived tapes keep their original inputs and decisions.
         const {changes,execution,medical,...regular}=c.payload;
-        if(own(c.payload,'medical')&&(medical!==1||phaseModel!==CONSOLIDATED||!isTop14(e)))return reject('MANAGER_TACTICS');
-        if(own(c.payload,'execution')&&(![3,4,5].includes(execution)||phaseModel!==CONSOLIDATED||s.coach?.book.library?.v!==2))
+        if(own(c.payload,'medical')&&(medical!==1||!consolidated(phaseModel)||!isTop14(e)))return reject('MANAGER_TACTICS');
+        if(own(c.payload,'execution')&&(![3,4,5].includes(execution)||!consolidated(phaseModel)||s.coach?.book.library?.v!==2))
           return reject('MANAGER_TACTICS');
-        if(own(c.payload,'changes')&&(!s.coach||phaseModel!==CONSOLIDATED||!validChanges(changes)))return reject('MANAGER_TACTICS');
+        if(own(c.payload,'changes')&&(!s.coach||!consolidated(phaseModel)||!validChanges(changes)))return reject('MANAGER_TACTICS');
         const enhanced=exact(regular,['fixtureId','selection','tactic','phaseModel','penalty'])||
           exact(regular,['fixtureId','selection','tactic','phaseModel','penalty','redCardMode']);
         if(!enhanced&&!exact(c.payload,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
@@ -457,6 +457,8 @@ export async function openCareer(name,{signal}={}){
         ...(event.payload.toss?{toss:event.payload.toss}:{}),
         ...(event.payload.injury?{injury:event.payload.injury}:{}),
         ...(event.payload.celebration?{celebration:event.payload.celebration}:{}),
+        ...(event.payload.ground?{ground:true}:{}),
+        ...(event.payload.restart?{restart:event.payload.restart}:{}),
         ...(event.payload.finish?{finish:event.payload.finish}:{}),
         ...(event.payload.forward?{forward:true}:{}),
         ...(event.payload.aerial?{aerial:event.payload.aerial,handId:event.payload.handId??null,handTick:event.payload.handTick??null,handHeight:event.payload.handHeight??null}:{}),

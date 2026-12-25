@@ -211,7 +211,7 @@ function settings(ctx){
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
     ${document.fullscreenEnabled?btn(ctx,icon('screen')+(document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'),'fullscreen','','subtle'):''}
     ${ctx.view?btn(ctx,icon('save')+' Verificar guardado','save-local',ctx.blocked?'disabled':'','subtle')+btn(ctx,icon('exit')+' Cambiar partida','leave','','subtle'):''}
-    <small>URBA Manager · XV13 · ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Local')}</small>
+    <small>URBA Manager · XV14 · ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Local')}</small>
     </div>`,'preferences');
 }
 

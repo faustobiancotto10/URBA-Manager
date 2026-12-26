@@ -16,7 +16,8 @@ import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from 
 import {openPersistence} from '../persistence/indexeddb.mjs';
 import {cutoffRound,ACADEMY_LEVELS,academyReservePlayers,academyReadModel,settleM19,playAcademyMatch,promoteAcademyPlayer,recruitM15} from '../players/academy.mjs';
 import {enhancedPhases} from '../sport-validation.mjs';
-import {financeAction,financeReadModel,settleFinances} from '../club/finances.mjs';
+import {closeRound,renewClubs} from "../club/evolution.mjs";
+import {withClubs,financeAction,financeReadModel,settleFinances} from '../club/finances.mjs';
 function eq(a,b){
   if(a===b)return true;
   if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
@@ -90,7 +91,8 @@ async function startNextSeason(s,e,teamId,log){
   const academy={players:youth,seniorSlots:graduates,results:[]};
   const youthPaths=Object.fromEntries(Object.entries(s.youthPaths??{}).map(([level,items])=>
     [level,[{day:0,path:items.at(-1).path}]]));
-  const {finances}=settleFinances(s,dateFor(e,s.day),dateFor(edition,0));
+  const settled=settleFinances(s,dateFor(e,s.day),dateFor(edition,0)).finances;
+  const finances=settled.clubs?renewClubs(settled):settled;
   const {table,results}=aggregates(e,s,log);
   const history=[...(s.history??[]),{season:e.season,table,results,m19:s.academy?.results??[]}];
   return {edition,cycle:{...fresh,players,finances,academy,youthPaths,history,
@@ -109,7 +111,11 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
   const teamId=managedTeam(b.state);
   const currentWeek=align&&isTop14(e)&&!original.alignedAt?
     {...original,alignedAt:{revision:b.revision+1,through:cutoffRound(original,e)}}:original;
-  const s=modern?await settleM19(currentWeek,e,teamId):currentWeek;
+  // The first upgraded command pins the new model. Replay old receipts
+  // without introducing a retroactive ledger or changing historic matches.
+  const enabled=isTop14(e)&&teamId&&(!archive||archive.state.cycle.finances?.clubsFrom<=b.revision+1);
+  const clubState=enabled?withClubs(currentWeek,dateFor(e,currentWeek.day),teamId):currentWeek;
+  const s=modern?await settleM19(clubState,e,teamId):clubState;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null,edition=e;
   let claimedTeam=b.state.managedTeamId;
@@ -266,9 +272,15 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       exact(c.payload,['day','dispositions','clubManagement'])&&c.payload.clubManagement===true&&teamId)){
       next=await restDay(s,e,c.payload.day,c.payload.dispositions);
       if(c.payload.clubManagement||s.staff)next=settleFinances(next,dateFor(e,s.day),dateFor(e,next.day));
+      if(enabled){
+        const round=seasonDays(e).indexOf(next.day-1)+1;
+        const fixtures=e.fixtures.filter(f=>f.round===round);
+        next={...next,finances:closeRound(next.finances,fixtures,next,b.log)};
+      }
       if(s.staff)next=closeStaff(s,next,e,teamId,b.log);
     }else return reject('INVALID_CAREER_COMMAND');
   }catch(error){if(businessErrors.has(error.message))return reject(error.message);throw error;}
+  if(enabled&&next.day!==s.day)next=settleFinances(next,dateFor(e,s.day),dateFor(edition,next.day));
   if(s.coach&&!next.coach&&c.type!=='COACH')next={...next,coach:s.coach};
   if(next.revision===s.revision)return reject('NO_DOMAIN_CHANGE');
   ok(next.revision===s.revision+1,'CAREER_REVISION');
@@ -384,7 +396,8 @@ async function model({envelope:b,totals}){
   const settled=await settleM19(cycle,e,teamId);
   const s=settled.alignedAt?settled:{...settled,alignedAt:{through:cutoffRound(settled,e)}};
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e))])):null;
-  const finances=teamId?financeReadModel(s,b.simDate):null;
+  const budget=teamId&&isTop14(e)?withClubs(s,b.simDate,teamId):s;
+  const finances=teamId?financeReadModel(budget,b.simDate):null;
   if(finances)finances.ledger=finances.ledger.map(r=>r.action==='STAFF'?{...r,label:staffLabel(r.label)}:r);
   const appearances={};
   const observations={};

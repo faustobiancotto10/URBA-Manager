@@ -50,9 +50,10 @@ const availabilityLabels = {AVAILABLE:'Disponible',PARTIAL:'Disponibilidad parci
 export const sections = [
   ['Inicio','home'],['Bandeja','mail'],['Plantel','people'],['Táctica','target'],['Entrenamiento','pulse'],['Calendario','calendar'],
   ['Competencias','trophy'],['Captación','search'],['Juveniles','flag'],['Staff','staff'],
-  ['Club','shield'],['Instalaciones','stadium'],['Finanzas','wallet'],['Centro de datos','chart'],['Configuración','settings']
+  ['Club','shield'],['Socios','members'],['Instalaciones','stadium'],['Finanzas','wallet'],['Centro de datos','chart'],['Configuración','settings']
 ];
 const paths = {
+ members:'M2 5h20v14H2z M15 10h4 M15 14h4 M5 16c0-4 7-4 7 0 M8.5 12a2 2 0 1 0 0-4 2 2 0 1 0 0 4',
  mail:'M2 5h20v14H2z M2 6l10 8L22 6',
  bell:'M3 17h18l-2-3V9a7 7 0 0 0-14 0v5z M9 20q3 4 6 0',
  settings:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10 M7 4h4v4H7z M13 10h4v4h-4z M7 16h4v4H7z',
@@ -131,14 +132,14 @@ export function shell(ctx) {
   if(!ctx.club)return claim(ctx);
   const {view,club}=ctx, info=status(ctx);
   const expanded=ctx.menu??!ctx.compact;
-  const sidebar=sections.map(([text,key,planned])=>planned
+  const sidebar=sections.filter(([name])=>name!=='Socios'||view.finances?.clubs).map(([text,key,planned])=>planned
     ? `<span class="nav-link planned" title="En desarrollo">${icon(key)}<span>${text}</span><span class="planned-dot" aria-label="En desarrollo">·</span></span>`
     : btn(ctx,icon(key)+'<span>'+text+'</span>','tab',`data-tab="${text}" aria-label="${text}" title="${text}" ${ctx.tab===text?'aria-current="page"':''}`,'nav-link')).join('');
   let body;
   if(ctx.profile)body=profileView(ctx,ctx.profile);
   else if(ctx.report)body=reportView(ctx);
   else body={
-    Inicio:dashboard,Bandeja:inbox,Configuración:settings,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Juveniles:academyPage,Staff:staffPage,Instalaciones:facilitiesPage,Finanzas:financePage,Club:clubPage,'Centro de datos':dataCentre
+    Inicio:dashboard,Bandeja:inbox,Configuración:settings,Plantel:roster,Táctica:tactics,Entrenamiento:training,Calendario:calendar,Competencias:competition,Captación:scouting,Juveniles:academyPage,Staff:staffPage,Socios:membersPage,Instalaciones:facilitiesPage,Finanzas:financePage,Club:clubPage,'Centro de datos':dataCentre
   }[ctx.tab](ctx);
   const stepText=info.finished?'Temporada finalizada':info.training.length?(ctx.tab==='Entrenamiento'?'Continuar confirma la sesión':'Próximo paso · entrenamiento'):info.own?'Próximo paso · previa del partido':info.pending.length?'Próximo paso · jornada rival':'Próximo paso · cerrar fecha';
   return `<div class="shell ${expanded?'menu-open':'rail'} ${ctx.report?'watching':''}" data-page="${ctx.profile?'Ficha':ctx.tab}"><aside id="sidebar" class="sidebar"><div class="side-brand">${btn(ctx,icon('menu'),'menu',`aria-label="Menú" aria-expanded="${expanded}" aria-controls="sidebar"`,'menu-button')}${brand()}</div><nav aria-label="Secciones principales">${sidebar}</nav>
@@ -162,8 +163,8 @@ function brand() {
   return '<div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span><div><strong>URBA</strong><small>RUGBY MANAGER</small></div></div>';
 }
 
-function ratingStrip(teamId){
-  const {forwards,backs,overall}=squads[teamId];
+function ratingStrip(teamId,clubs){
+  const {forwards,backs,overall}=clubs?.[teamId]??squads[teamId];
   return `<span class="team-grades" aria-label="Forwards ${forwards}, backs ${backs}, general ${overall}"><span>FWD <b>${forwards}</b></span><span>BKS <b>${backs}</b></span><span>GRL <b>${overall}</b></span></span>`;
 }
 const withSquads=ctx=>ctx.view?.players?.some(p=>squadPlayers[p.playerId]);
@@ -171,7 +172,7 @@ function squadCard(ctx,teamId){
   if(!withSquads(ctx)||!squads[teamId])return '';
   const p=ctx.view.players.find(p=>p.teamId===teamId&&(squadPlayers[p.playerId]?.star||squadPlayers[p.playerId]?.candidate));
   const slot=squadPlayers[p?.playerId];
-  return `<div class="squad-card"><small>VALORACIÓN INICIAL</small>${ratingStrip(teamId)}
+  return `<div class="squad-card"><small>VALORACIÓN · ${ctx.view.season}</small>${ratingStrip(teamId,ctx.view.finances?.clubs)}
     ${slot?`<p>${figureTag(slot)} ${btn(ctx,esc(slot.name),'profile',`data-player="${slot.playerId}"`,'player-link')} · #${p.position}</p>`:''}</div>`;
 }
 const displayNames={
@@ -264,8 +265,8 @@ function table(ctx,compact=false) {
 
 function matchup(ctx,f) {
   const score=result(ctx,f)?.score;
-  return `<div class="matchup"><div>${crest(f.homeTeamId,'large')}<strong>${esc(teamName(ctx,f.homeTeamId))}${withSquads(ctx)?'<span class="team-level">'+squads[f.homeTeamId].overall+'</span>':''}</strong></div>
-    <div class="versus">${score?score[f.homeTeamId]+' : '+score[f.awayTeamId]:'VS'}</div><div>${crest(f.awayTeamId,'large')}<strong>${esc(teamName(ctx,f.awayTeamId))}${withSquads(ctx)?'<span class="team-level">'+squads[f.awayTeamId].overall+'</span>':''}</strong></div></div>`;
+  return `<div class="matchup"><div>${crest(f.homeTeamId,'large')}<strong>${esc(teamName(ctx,f.homeTeamId))}${withSquads(ctx)?'<span class="team-level">'+ctx.view.finances?.clubs?.[f.homeTeamId]?.overall??squads[f.homeTeamId].overall+'</span>':''}</strong></div>
+    <div class="versus">${score?score[f.homeTeamId]+' : '+score[f.awayTeamId]:'VS'}</div><div>${crest(f.awayTeamId,'large')}<strong>${esc(teamName(ctx,f.awayTeamId))}${withSquads(ctx)?'<span class="team-level">'+ctx.view.finances?.clubs?.[f.awayTeamId]?.overall??squads[f.awayTeamId].overall+'</span>':''}</strong></div></div>`;
 }
 
 function news(ctx){
@@ -457,6 +458,41 @@ function facilitiesPage(ctx){
       ${nav(ctx,'Ver Juveniles','Juveniles')}`)}</div>`;
 }
 
+function membersPage(ctx){
+  const f=ctx.view.finances, c=f.clubs?.[ctx.club];
+  if(!c)return section('Socios','El padrón está disponible en el Top 14.');
+  const count=n=>n.toLocaleString('es-AR');
+  const delta=n=>`<b class="${n>0?'up':n<0?'down':'muted'}">${signed(n)}</b>`;
+  const history=f.ledger.filter(r=>r.action==='MONTH'&&r.count).reverse();
+  const clubs=Object.entries(f.clubs).sort((a,b)=>b[1].count-a[1].count);
+  const line=(label,value)=>`<div class="member-line"><span>${label}</span><strong>${value}</strong></div>`;
+  const title=displayNames[ctx.club.slice(5,-6)];
+  return `<div class="two-up members">
+   <section class="panel">
+    <div class="member-head">${crest(ctx.club,'large')}<div><small>${title} · Socios activos</small>
+     <strong data-member-count>${count(c.count)}</strong></div>
+     <div><small>Último mes</small>${delta(c.change)}</div></div>
+    ${line('Reputación',f.reputation+' / 100')}
+    <progress max="100" value="${f.reputation}" aria-label="Reputación"></progress>
+    ${line('Aporte mensual por socio',money(f.contribution/ARS_PER_UNIT))}
+    ${line('Próximo padrón',count(f.monthly.count)+' ('+signed(f.monthly.change)+')')}
+    <div class="member-income"><small>Cuotas del próximo mes</small><strong data-dues>${money(f.monthly.dues)}</strong>
+    ${nav(ctx,'Finanzas','Finanzas')}</div>
+    <p>Los resultados y las decisiones del club cambian la reputación. El padrón se ajusta hasta un 0,6 % mensual.</p>
+    <small>Valores simulados. Se muestra el aporte destinado a rugby.</small>
+   </section>
+   <section class="panel">${panes(ctx,'social',[
+    ['Top 14',`<div class="member-ranking"><div><span>Club</span><span>Socios</span><span>Mes</span><span>GRL</span></div>
+     ${clubs.map(([id,r])=>`<div class="${id===ctx.club?'own':''}"><span>${crest(id,'tiny')}${displayNames[id.slice(5,-6)]}</span>
+     <strong>${count(r.count)}</strong>${delta(r.change)}<span>${r.overall} ${r.overall!==r.previous?delta(r.overall-r.previous):''}</span></div>`).join('')}</div>
+     <p>GRL indica la valoración general y su variación desde el inicio de la temporada anterior. El ajuste principal llega con la nueva temporada.</p>`],
+    ['Historial',history.length?`<table><thead><tr><th>Mes</th><th>Socios</th><th>Cambio</th><th>Cuotas</th></tr></thead>
+     <tbody>${history.map(r=>`<tr><td>${r.month}</td><td>${count(r.count)}</td><td>${delta(r.change)}</td><td>${money(r.dues)}</td></tr>`).join('')}</tbody></table>`:
+     '<p>El primer registro aparece al cambiar de mes. Acá vas a ver la evolución de socios y el ingreso por cuotas.</p>']
+   ])}</section>
+  </div>`;
+}
+
 function financePage(ctx){
   const f=ctx.view.finances;
   const choices=f.choices.map(choice=>`<div class="finance-row"><div><h3>${esc(choice.label)}</h3><p class="muted">${esc(choice.detail)}</p>
@@ -464,13 +500,13 @@ function financePage(ctx){
     ${btn(ctx,'Aplicar','finance-action',`data-decision="${choice.action}" ${!choice.affordable||ctx.blocked?'disabled':''}`,'subtle')}</div>`).join('');
   const ledger=f.ledger.length?`<div class="tablewrap"><table><thead><tr><th>Mes</th><th>Movimiento</th><th>Importe</th><th>Saldo</th></tr></thead><tbody>
     ${[...f.ledger].reverse().map(row=>`<tr><td>${esc(row.month)}</td><td>${row.action==='MONTH'
-      ?`Cierre mensual · cuotas ${money(row.dues)}, patrocinio ${money(row.sponsor)}, gastos ${money(row.costs)}`
+      ?`Cierre mensual · ${row.count?row.count.toLocaleString('es-AR')+' socios · ':''}cuotas ${money(row.dues)}, patrocinio ${money(row.sponsor)}, gastos ${money(row.costs)}`
       :esc(row.label??financeOptions[row.action].label)}</td><td>${money(row.amount)}</td><td>${money(row.balance)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Todavía no hubo movimientos.</p>';
   const income=f.monthly.dues+f.monthly.sponsor,scale=Math.max(income,f.monthly.costs,1);
   const bar=(name,value)=>`<div class="cash-line">${name} <b>${money(value)}</b><meter value="${value}" min="0" max="${scale}"></meter></div>`;
   return `<div class="two-up treasury">${section('Caja del club',`<b class="balance">${money(f.cash)}</b>
     <div class="metrics">${label('Reputación',f.reputation+'/100')}${label('Flujo próximo mes',signedMoney(f.monthly.net))}</div>
-    ${bar('Cuotas',f.monthly.dues)}${bar('Patrocinio',f.monthly.sponsor)}${bar('Gastos',f.monthly.costs)}
+    ${bar('Cuotas',f.monthly.dues)}${f.clubs?nav(ctx,'Socios · '+f.clubs[ctx.club].count.toLocaleString('es-AR'),'Socios'):''}${bar('Patrocinio',f.monthly.sponsor)}${bar('Gastos',f.monthly.costs)}
     <small>Presupuesto mensual simulado en pesos argentinos</small>
     ${ctx.view.staff?`<h3>Personal · Directiva</h3><p>${f.cash+f.monthly.net<0?'Alerta de déficit':'Objetivo de caja positivo'} · ${money(f.cash+f.monthly.net)}</p>
     ${ctx.view.staff.people.filter(p=>p.active&&p.term).map(p=>`<p>${esc(p.name)} · ${money(p.fee)} / ${p.term===1?'mes':'sesión'}</p>`).join('')}
@@ -878,6 +914,7 @@ function clubPage(ctx) {
   const media=clubMedia[chosen];
   const samples=Object.values(documentedPlayers).filter(p=>ctx.view.players.some(v=>v.teamId===chosen&&documentedPlayers[v.playerId]===p)).length;
   return `<div class="split">${section(esc(current.name),`${crest(ctx.club,'large')}${squadCard(ctx,ctx.club)}
+    ${ctx.view.finances?.clubs?nav(ctx,'Ver socios','Socios'):''}
     <p class="muted">Rugby amateur. La disponibilidad por estudio y trabajo se aplica al entrenamiento.</p>`)}
     ${section('Identidad de los clubes',`<label for="club-detail">Consultar club</label><select id="club-detail">${realClubs.map((c,i)=>`<option value="${realIds[i]}" ${realIds[i]===chosen?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
       <div class="club-detail">${crest(chosen,'large')}<h3>${esc(documented.name)}</h3></div>${squadCard(ctx,chosen)}

@@ -2,7 +2,7 @@ import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
 import {consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
-import {TOP14_SQUADS,squadBias} from '../competition/top14-squads.mjs';
+import {TOP14_SQUADS,squadBias,squads as initialRatings} from '../competition/top14-squads.mjs';
 import {isRatedTop14,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
 import {confirmFixture,initialState} from '../integration/confirm.mjs';
@@ -186,7 +186,7 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   for(const [index,id] of teams.entries()){
    const squad=squads.get(id).filter(p=>!(p.injury?.until>day));
    const attack=squad.reduce((sum,p)=>{const a=effective(p);return sum+a.carry+a.passing},0)/(squad.length*2);
-   const opportunity=Math.max(.16,Math.min(.55,.34+(attack-12)*.037+(index===0?.035:0)));
+   const opportunity=Math.max(.16,Math.min(.55,.34+(attack+clubEffect(s,id)-12)*.037+(index===0?.035:0)));
    let scored=0,converted=0,goals=0;
    for(let i=0;i<11;i++)if(roll()<opportunity){scored++;if(roll()<.68)converted++;}
    for(let i=0;i<5;i++)if(roll()<.29)goals++;
@@ -204,9 +204,15 @@ export function playerReadModel(s){
   attributes:Object.fromEntries(ATTRS.map(k=>[k,Math.round(p.attributes[k])])),fitness:{...p.fitness},fatigue:{...p.fatigue},
   ...(p.injury?{injury:{...p.injury,remaining:p.injury.until-s.day}}:{}),rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000})));
 }
-function effective(p){
+// Apply only the change from the starting rating, never stack permanent
+// bonuses on players or overwrite training progress.
+function clubEffect(s,id){
+ const club=s.finances?.clubs?.[id];
+ return club?(club.overall-initialRatings[id].overall)*.1:0;
+}
+function effective(p,bonus=0){
  const f=p.fatigue,fit=p.fitness,weight={carry:[.55,.35,.10],defense:[.5,.4,.1],ruck:[.65,.25,.1],passing:[.1,.2,.7],kicking:[.1,.45,.45],goalKicking:[.05,.25,.7]};
- return Object.fromEntries(ATTRS.map(k=>{const w=weight[k],t=DOMAINS.reduce((a,d,i)=>a+w[i]*f[d],0),v=DOMAINS.reduce((a,d,i)=>a+w[i]*fit[d],0);return [k,skill(p.attributes[k]*(1-.30*t+.08*(v-.65))*(.90+.10*p.familiarity))]}));
+ return Object.fromEntries(ATTRS.map(k=>{const w=weight[k],t=DOMAINS.reduce((a,d,i)=>a+w[i]*f[d],0),v=DOMAINS.reduce((a,d,i)=>a+w[i]*fit[d],0);return [k,skill((p.attributes[k]+bonus)*(1-.30*t+.08*(v-.65))*(.90+.10*p.familiarity))]}));
 }
 // Pure adapter. Existing catalog has precisely 23 players: fail closed for a missing roster member.
 function selectedRoster(players, selection,modern) {
@@ -339,7 +345,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
     seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength):p;
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected);
-  Object.assign(x,{snapshotRevision:rev,attributes:effective(projected),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
+  Object.assign(x,{snapshotRevision:rev,attributes:effective(projected,clubEffect(s,p.teamId)),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }
  if(s.coach&&consolidated(manager?.phaseModel)){

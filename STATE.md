@@ -1,4 +1,8 @@
-# Estado actual · 25 de diciembre de 2026
+# Estado actual · 26 de diciembre de 2026
+
+Staff, socios y evolución · Rama `corcho/staff-socios-evolucion` desde `d663848`. Equipo por áreas y cargos con ficha, delegación y reemplazos. Socios del Top 14 con reputación, proyección, historial y liquidación real en caja. Valoración deportiva dinámica con resultados ajustados por rival, revisión a los 13 partidos y al pasar de año. Los parámetros de balance son simulados y ajustables para una versión posterior.
+
+Validación local · Node 22.16.0, TypeScript, 287 pruebas existentes y 5 nuevas de evolución. Chromium con escenarios de la interfaz, diagnóstico del staff y apertura de una carrera sintética de la base anterior. Revisar la integración y Pages antes de asumir publicación. Pendiente la prueba en iPhone físico.
 
 Staff y continuidad · Rama `corcho/staff-ofertas-recuperacion` desde `db82fc8`. `bfe25f8` carga partidos espaciales por sus actas verificadas. `5fe48ba` incorpora responsables y candidatos ficticios masculinos, comparación por cargo y confirmación de saltos a 40 y 80. Las plazas compartidas mantienen las demás funciones. La directiva y el entrenador principal se mantienen fijos. Los contratos anteriores se respetan.
 

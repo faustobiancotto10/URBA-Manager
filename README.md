@@ -4,9 +4,17 @@ Simulador de gestión de rugby argentino centrado en URBA. Corcho es el único a
 
 ## Cuerpo técnico y semana del Top 14
 
+En **Staff → Equipo** elegí Cancha, Salud, Club u Otros. Tocá un cargo para ver el nivel, el costo, la disponibilidad y las funciones de la persona. Desde su ficha podés comparar reemplazos y delegar tareas compatibles.
+
 En **Staff → Buscar** podés sumar voluntarios o aprobar un contrato. En **Equipo** asigná cargos y en **Juveniles** armá las duplas. En **Delegar** elegí una tarea, un responsable y su autonomía. En asistido revisás la propuesta. En delegado se programa el trabajo y podés corregirlo antes de cada sesión.
 
 En **Entrenamiento → Semana** elegí la prioridad y tocá **Proponer**. Editá los bloques y confirmá la semana. Para ensayar una jugada, activala en el plan de la pizarra y elegila en un bloque de Primera. **Continuar** ejecuta un día por vez. Consultá ausencias, carga y cambios en **Progreso y salud**. Podés seguir usando **Sesión rápida** si no activaste un calendario semanal.
+
+## Socios y evolución deportiva
+
+En **Socios** consultá el padrón del Top 14, la variación mensual, la recaudación que se proyecta para el mes siguiente y el historial de cobros. **Finanzas** muestra el efecto en caja. Las cifras son simuladas. Cada club arranca en el punto medio del rango de diseño. El aporte a rugby es de ARS 6.000 por socio al mes. Los gastos fijos también reflejan el tamaño de la institución al inicio de la partida.
+
+Los resultados frente a rivales de distinto nivel y las decisiones institucionales afectan la reputación. El padrón cambia como máximo un 0,6 % al mes. La valoración general puede moverse un punto al cumplir 13 partidos en casos excepcionales. Al iniciar otra temporada se recalcula con todos los resultados disputados, hasta tres puntos respecto al inicio del año anterior. El cambio influye tanto en partidos detallados como en resultados rápidos.
 
 ## Jugar
 

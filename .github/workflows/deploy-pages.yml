@@ -1,0 +1,89 @@
+name: Deploy URBA Manager to GitHub Pages
+on:
+  push:
+    branches:
+      - main
+      - corcho/playable-consolidation
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify exact checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Check the game source
+        working-directory: prototypes/a1
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
+      - name: Assemble static Pages site
+        run: |
+          rm -rf _site
+          mkdir -p _site/playable
+          revision="$(git rev-parse --short=12 HEAD)"
+          cp -R prototypes/a1/playable/media _site/playable/
+          cp prototypes/a1/playable/style.css "_site/playable/style.${revision}.css"
+          npx --yes esbuild@0.25.12 prototypes/a1/playable/app.mjs prototypes/a1/playable/worker.mjs \
+            --bundle --minify --splitting --platform=browser --format=esm --target=es2022 \
+            --entry-names="[name].${revision}" --outdir=_site/playable
+          sed -e "s|<script type=\"module\" src=\"./app.mjs\">|<script type=\"module\" src=\"./app.${revision}.js\">|" \
+              -e "s|./style.css|./style.${revision}.css|" \
+              -e "s|</head>|<meta name=\"urba-build\" content=\"${revision}\"></head>|" \
+              prototypes/a1/playable/index.html > _site/playable/index.html
+          grep -Fq "src=\"./app.${revision}.js\"" _site/playable/index.html
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="es-AR">
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <meta http-equiv="refresh" content="0; url=./playable/">
+              <title>URBA Manager</title>
+            </head>
+            <body>
+              <p>Abriendo la demo… <a href="./playable/">Entrar a URBA Manager</a></p>
+            </body>
+          </html>
+          HTML
+          test -f _site/playable/index.html
+          test -s "_site/playable/app.${revision}.js"
+          test -s "_site/playable/worker.${revision}.js"
+          test ! -d _site/node_modules
+      - name: Verify packaged site in Chromium
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory _site > /tmp/urba-pages.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4173/playable/ >/dev/null && break; sleep 1; done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --dump-dom http://127.0.0.1:4173/playable/ > /tmp/urba-pages-dom.html
+          grep -q 'id="universe"' /tmp/urba-pages-dom.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site/
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}playable/
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

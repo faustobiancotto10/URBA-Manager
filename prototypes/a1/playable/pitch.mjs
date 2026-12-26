@@ -1,3 +1,4 @@
+import {consolidated,liveSpaceModel,BALANCED_XV} from '../match/spatial-laws.mjs';
 import {cycle as skillDurations} from '../match/stride.mjs';
 import {clubMedia} from './club-media.mjs';
 import {buildAthlete,uniform,drawBody,drawBall,plantFeet,poseAt} from './athlete.mjs';
@@ -328,7 +329,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     field(c,project,W,H);
     let hand;
     for(const a of scene.actors){
-      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number));
+      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number,null,report.phaseModel===BALANCED_XV));
       const model=portraits.get(a.id);
       const pose=poseAt({...a,model,carrier:false,action:'RUN',age:scene.elapsed});
       if(a.side===2)hand=pose.limbs.find(l=>l.side===1).hand;
@@ -368,7 +369,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const side=report.teams.findIndex(team=>team.teamId===(frame.teamId??event.teamId));
     const next=report.frames[sample.index+1];
     const release=next?.events[0].type==='CARRY'?report.frames[sample.index+2]:next;
-    const v13=['rugby-spatial-v13','rugby-spatial-v14'].includes(report.phaseModel);
+    const v13=consolidated(report.phaseModel);
     const until=release?.period!==frame.period?Infinity:v13&&release.tick!=null?
       (release.tick*200-(sample.playMs??sample.clockMs))/1000:(release.clockMs-sample.clockMs)/1000;
     const forward=team=>(team===0)===(frame.period===1)?1:-1;
@@ -436,7 +437,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const actors=sample.dots.concat(officials).map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
-      if(!models.has(id))models.set(id,buildAthlete(id,slot,runner.fatigue==null?null:runner.motionCode));
+      if(!models.has(id))models.set(id,buildAthlete(id,slot,runner.fatigue==null?null:runner.motionCode,report.phaseModel===BALANCED_XV));
       const model=models.get(id),last=tracks.get(id),prev=Math.abs(last?.time-(clock-dt*1000))<.01?last:null;
       const skipped=(!prev||dt>=.19)&&Number.isFinite(runner.vx)&&Number.isFinite(runner.vy);
       const step=skipped?.2:dt;
@@ -585,7 +586,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
       return {id,model,team,runner,xy,pose,action,tap,drop,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).sort((a,b)=>a.xy[1]-b.xy[1]);
-    field(c,project,W,H,report.phaseModel==='rugby-spatial-v14');
+    field(c,project,W,H,liveSpaceModel(report.phaseModel));
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
     const tapping=actors.find(a=>a.tap>.56);
     if(tapping&&ball.state!=='held'){

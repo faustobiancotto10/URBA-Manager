@@ -15,7 +15,7 @@ import {captain,fieldTarget,secondPenalty} from './penalty.mjs';
 import {cleanRun,breakRead,chooseDuel,fend,approach} from './duels.mjs';
 import {conditions,aerialRead,classifyPass,classifyKick,passReleaseLegal,createBall3D,stepBall3D} from './ball-physics.mjs';
 import {chargeDown,probableTry,zone,corridor,compareOutlet,considerDrop} from './reading.mjs';
-import {consolidated,LIVE_SPACE,IDENTITY,DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {consolidated,liveSpaceModel,BALANCED_XV,IDENTITY,DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const dt=TICK_MS/1000;
 const podSlots=[1,2,3,4,5,6,7,8];
@@ -70,7 +70,8 @@ export function moveAthlete(p,target,pace,boost=1,outside=false){
 
 export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,tactics,coaching,capture,trace}){
   const intelligent=isTacticalModel(input.phaseModel);
-  const v14=input.phaseModel===LIVE_SPACE,separate=v14&&makeSeparation();
+  const v15=input.phaseModel===BALANCED_XV;
+  const v14=liveSpaceModel(input.phaseModel),separate=v14&&makeSeparation();
   const v13=consolidated(input.phaseModel);
   const v12=v13||input.phaseModel===IDENTITY;
   let restricted=null,readNow=null;
@@ -523,8 +524,8 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   }
   function player(id,side,slot,number,p){
     const s=snapshots.get(id),outside=[11,13,14,15].includes(slot),forward=slot<=8;
-    const profile=intelligent?(s.rugby??rugbyProfile({...s,position:slot})):null;
-    const build=waves?buildTraits(id,slot):null;
+    const profile=intelligent?(s.rugby??rugbyProfile({...s,position:slot},v15)):null;
+    const build=waves?buildTraits(id,slot,v15):null;
     const style=v11?playerStyle(id,profile,slot):null;
     return {world:v14,meter:meters.get(id),build,style,...(v9?{tempo:true,sprint:0}:{}),absent:(excluded.get(side*16+slot)??0)>time(),brake:waves?4.05+profile.agility*.175:0,id,side,slot,number,x:p.x,y:p.y,vx:0,vy:0,
       speed:v9?clamp(3.25+profile.speed*.315+(build.stride-1)*1.6-(build.width-1)*2.25,4.8,9.12):waves?clamp(3.8+profile.speed*.267+(build.stride-1)*1.9-(build.width-1)*1.35,5.15,8.73):profile?4.25+profile.speed*.217:(forward?6.1:outside?8.05:7.0)+(s.attributes.carry-10)*.074,
@@ -640,7 +641,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         if(v11){
           const arrive=Math.max(...players.filter(p=>!p.absent&&p.slot<=9).map(p=>
             distance(p,formationTarget(kind,p,where,dir(p.side),true))/(p.speed*.48*(1-p.load*.29))));
-          wait=Math.ceil((arrive+(kind==='SCRUM'?5.4:3.2)+(hurry?0:1.1))/dt);
+          // Let both packs set and bind after travel. Shorten the call late
+          // when chasing a score, independently of open-play speed.
+          if(v15)wait=Math.ceil((arrive+(kind==='SCRUM'?13:7)*(hurry?.8:1))/dt);
+          else wait=Math.ceil((arrive+(kind==='SCRUM'?5.4:3.2)+(hurry?0:1.1))/dt);
         }
         const bind=kind==='SCRUM'?42:18;
         if(!v11)wait=Math.ceil((bind+walk+(1-tacticsOf(side).pace)*12)*(hurry?.8:1)/dt);
@@ -934,7 +938,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function defensiveTargets(side,reference,ruck=false){
     if(collective&&plan?.side===1-side&&mode!=='LOOSE'&&flight?.kind!=='KICK'){
       const waiting=mode==='CONTACT'||mode==='PICKUP';
-      shapeDefence(plan,own(side),own(1-side),reference,carrier??flight?.receiver,tick,tacticsOf(side),waiting,send);
+      shapeDefence(plan,own(side),own(1-side),reference,carrier??flight?.receiver,tick,tacticsOf(side),waiting,send,v15);
       return;
     }
     const sign=dir(side),attack=1-side,otherSign=dir(attack);
@@ -1433,7 +1437,10 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
         send(p,cut,.96);ball={...spot(p),z:.72};return true;
       }
     }
-    const style=finishChoice({range,contact,loose,edge,speed,gap,centred:Math.abs(p.finishY-p.y)>2,
+    // Project the nearest defender to the grounding instant. A chaser
+    // losing ground should not force the same dive as a closing cover.
+    const projected=v15&&q?Math.hypot(q.x-p.x+(q.vx-p.vx)*.35,q.y-p.y+(q.vy-p.vy)*.35):gap;
+    const style=finishChoice({projected:v15?projected:undefined,range,contact,loose,edge,speed,gap,centred:Math.abs(p.finishY-p.y)>2,
       forward:sign*p.vx,balance:p.profile.balance});
     startFinish(p,style);return true;
   }
@@ -1844,7 +1851,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const squareHit=unit&&!behind&&sign*q.vx<.2&&Math.abs(q.y-p.y)<1.1;
     const supportHit=unit&&defenders.some(d=>d!==q&&d.down<=tick&&d.checked<=tick&&!d.offside&&distance(d,p)<2.7);
     const moveLift=v10&&activeMove?(activeMove.beat?.065:0):activeMove?(v8&&activeMove.tested&&!activeMove.beat?.06:.17-moves[activeMove.move].difficulty*.021):0;
-    const chance=intelligent?clamp(.095+strength*.015+(p.profile.agility+p.profile.balance-22)*.007-p.load*.21+
+    const chance=intelligent?clamp((.095+(v15&&!cover&&!supportHit?.06:0))+strength*.015+(p.profile.agility+p.profile.balance-22)*.007-p.load*.21+
       moveLift+(behind?.15:0)-(cover?.08:0),.025,.52):
       clamp(footwork+strength*.015+(behind?.12:0)+(p.slot<=8?.02:0)-(cover?.09:0),.06,.43);
     if(intelligent)p.footwork=null;
@@ -1932,8 +1939,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const margin=sign*(p.vx*.8+q.vx)+(strength+(p.profile.balance-q.profile.balance)*.6)*.33+
         (p.build.width-q.build.width)*5+(q.load-p.load)*4+(p.power?1.75:0);
       const extra=arm?.result==='PARTIAL'?.95:arm?.result==='DELAY'?.35:0;
+      // Momentum carries an isolated runner beyond first contact. A
+      // second tackler can still arrest the drive in driveTackle.
+      const surge=v15&&!supportHit?clamp((sign*p.vx-2)*.18,0,.8):0;
       const metres=dominant?-clamp(1.53-margin*.19+(squareHit?.4:0),.92,3.25):
-        clamp(.52+margin*.21+(behind?.7:0)+extra,.12,3.65);
+        clamp(.52+margin*.21+(behind?.7:0)+extra+surge,.12,3.65);
       const ticks=4+Math.round(Math.abs(metres)*1.24+extra*2+(Math.abs(margin)<1.4?2:0));
       const contact={angle:line.angle,goalLine:progress(p.x,sign)>94,flank:line.flank,
         duel:dominant?'DRIVEN_BACK':metres>1.6?'ADVANCE':'WRESTLE',ticks};
@@ -2246,7 +2256,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const pace=v13?clamp(tacticsOf(side).pace+(coaching?(orders[side].release-1)*.32:0)+(plan.urgent?.23:period===2&&clock>2100000&&scores[side]>scores[1-side]?-.22:0),0,1):tacticsOf(side).pace;
       const pressure=contest.counter?8:contest.formed?3:0;
       const contestTime=contest.formed?(contest.engaged-started)+clamp(4+Math.ceil(resistance*.32),3,10):0;
-      legalRelease=Math.min(29,Math.max(Math.ceil(6+(1-pace)*4)+pressure,secure+3,contestTime));
+      legalRelease=Math.min(29,Math.max(Math.ceil((v15&&!contest.formed?5:6)+(1-pace)*4)+pressure,secure+3,contestTime));
       if(v12){
         const settled=clearGate(contest,cleaners,guards,sign,pace);
         if(settled<1&&past<29)legalRelease=Math.max(legalRelease,past+Math.ceil((1-settled)*6));

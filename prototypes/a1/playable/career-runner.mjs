@@ -1,6 +1,9 @@
 async function openLocal(db){
   const {openCareer}=await import('../career/career.mjs');
-  return openCareer(db);
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try{return await openCareer(db,{signal:controller.signal})}
+  finally{clearTimeout(timer)}
 }
 
 const methods=['slots','read','create','execute','remove','selection','previewMatch','matchReport'];
@@ -59,7 +62,10 @@ export async function connectCareer(db,url){
   function fail(){
     worker?.terminate();
     worker=null;
-    for(const entry of pending.values())entry.reject(Error('CAREER_WORKER_STOPPED'));
+    for(const entry of pending.values()){
+      clearTimeout(entry.timer);
+      entry.reject(Error('CAREER_WORKER_STOPPED'));
+    }
     pending.clear();
   }
   function call(method,args){
@@ -68,9 +74,17 @@ export async function connectCareer(db,url){
     if(!worker)return (fallback??=openLocal(db)).then(game=>game[method](...args));
     return new Promise((resolve,reject)=>{
       const id=++serial;
-      pending.set(id,{resolve,reject});
+      // A suspended iOS worker may never report an error. Release the
+      // menu on a lost response without retrying or cancelling a write.
+      const deadline={slots:15000,read:60000,create:60000}[method];
+      const timer=deadline&&setTimeout(()=>{
+        pending.delete(id);
+        if(!pending.size)fail();
+        reject(Error('CAREER_TIMEOUT'));
+      },deadline);
+      pending.set(id,{resolve,reject,timer});
       try{worker.postMessage({id,method,args})}
-      catch(error){pending.delete(id);reject(error)}
+      catch(error){clearTimeout(timer);pending.delete(id);reject(error)}
     });
   }
   let timer;
@@ -81,6 +95,7 @@ export async function connectCareer(db,url){
     worker.onmessage=({data:{id,value,error}})=>{
       const entry=pending.get(id);
       if(!entry)return;
+      clearTimeout(entry.timer);
       pending.delete(id);
       try{if(error)throw Error(error);entry.resolve(unpackReport(value))}
       catch(e){entry.reject(e)}

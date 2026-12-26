@@ -1,6 +1,6 @@
 import {opposition} from '../match/strategy.mjs';
-import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
-import {consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
+import {rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
+import {BALANCED_XV,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {TOP14_SQUADS,squadBias,squads as initialRatings} from '../competition/top14-squads.mjs';
 import {isRatedTop14,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
@@ -281,6 +281,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   }
   if(manager.redCardMode==='RED_20_MIN')m.input.redCardMode='RED_20_MIN';
  }
+ const varied=manager?.phaseModel===BALANCED_XV;
  const seniorId=id=>n.academy?.seniorSlots[id]??id;
  for(const team of m.input.teams){
   const c=e.clubs.find(x=>x.teamId===team.teamId);
@@ -343,8 +344,8 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
   const p=n.players[x.playerId],a=availability(n,p,n.day);
   const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
-    seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength):p;
-  if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected);
+    seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength,varied?matchPriorWeight:undefined):p;
+  if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected,varied);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected,clubEffect(s,p.teamId)),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }

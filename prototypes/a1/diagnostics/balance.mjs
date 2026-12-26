@@ -1,5 +1,5 @@
-// node --experimental-strip-types diagnostics/balance.mjs 14 [start] [stride] [league|pair|legacy|coached]
-// Independent fixtures at equal fitness. No previous results, training, or coach bonuses.
+// node --experimental-strip-types diagnostics/balance.mjs 14 [start] [stride] [league|pair|legacy|coached|pair-coached]
+// Independent fixtures at equal fitness. No previous results or training. The coached samples use two AI plans.
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {makeEdition,fixtureDay} from '../competition/catalog.mjs';
@@ -24,7 +24,8 @@ export function setup(i,version,sample='league'){
     m.seed=(704+Math.floor(i/4)).toString(16).padStart(32,'0');
     return m;
   }
-  const f=sample==='pair'?pair[i%2]:edition.fixtures[i];
+  const paired=sample==='pair'||sample==='pair-coached';
+  const f=paired?pair[i%2]:edition.fixtures[i];
   const day=fixtureDay(edition,f);
   // Stub only calendar prerequisites in the isolated diagnostic snapshot.
   const state={...base,day,closedFixtures:{},receipts:{}};
@@ -34,13 +35,13 @@ export function setup(i,version,sample='league'){
     state.closedFixtures[prior.fixtureId]=true;
     state.receipts['rest:'+(d+1)]=true;
   }
-  if(sample==='coached'){
+  if(sample==='coached'||sample==='pair-coached'){
     const home=edition.clubs.find(c=>c.teamId===f.homeTeamId);
     state.coach=opposition(home.tactics,home.players,f.round);
   }
   const prepared=preparePlayerFixture(state,edition,f.fixtureId,{teamId:f.homeTeamId,phaseModel,penalty:'AUTO'});
   assert.equal(prepared.status,'READY');
-  const seed=(sample==='pair'?9000+Math.floor(i/2):sample==='coached'?5000+i:1000+i).toString(16).padStart(32,'0');
+  const seed=(paired?9000+Math.floor(i/2):sample==='coached'?5000+i:1000+i).toString(16).padStart(32,'0');
   return {...prepared.match,seed};
 }
 function report(i,m,r){
@@ -70,7 +71,7 @@ function report(i,m,r){
     ms:times.reduce((s,t)=>s+t,0),recycles:times.length,hash:r.logHash};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  const n={league:edition.fixtures.length,coached:edition.fixtures.length,pair:32,legacy:100}[sample];
+  const n={league:edition.fixtures.length,coached:edition.fixtures.length,pair:32,'pair-coached':32,legacy:100}[sample];
   assert.ok(n&&Number.isInteger(+stride)&&+stride>0);
   for(let i=+start;i<n;i+=+stride){
     const m=setup(i,version,sample),r=await simulateMatch(m,{capture:false,continuous:true});

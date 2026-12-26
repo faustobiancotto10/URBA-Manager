@@ -420,14 +420,22 @@ try {
   // Drive the real animation callbacks with a virtual clock. Only the
   // half-time button is used to seek. The replay must reach 80 on its own.
   await t.evaluate(`(()=>{
-    let pending;
-    window.requestAnimationFrame=fn=>{pending=fn;return 1};
-    window.cancelAnimationFrame=()=>{pending=null};
+    // A late viewport fit and replay can request the same browser frame.
+    // Preserve both callbacks, with independent cancellation as in a browser.
+    let serial=0;
+    const pending=new Map();
+    window.requestAnimationFrame=fn=>{pending.set(++serial,fn);return serial};
+    window.cancelAnimationFrame=id=>pending.delete(id);
     window.runReplay=()=>{
       let time=performance.now(),late=false,fast=false,normal=false,tries=[];
       let frozen=null;
-      for(let i=0;pending&&i<7500;i++){
-        const frame=pending;pending=null;time+=100;frame(time);
+      for(let i=0;pending.size&&i<7500;i++){
+        time+=100;
+        for(const id of [...pending.keys()]){
+          const frame=pending.get(id);
+          pending.delete(id);
+          frame?.(time);
+        }
         const clock=document.querySelector('#replay-clock').textContent;
         const instant=!!document.querySelector('.clip-review:not(:has(#review-speed))');
         const board=clock+' '+document.querySelector('#replay-score').textContent;

@@ -47,3 +47,9 @@ test('XV15 validates a coached fixture with live in-goal motion',async()=>{
   assert.ok(tries.length);
   for(const {payload:p} of tries)assert.equal(p.tick-p.begin,timing[p.finish]);
 });
+
+test('a territorial kick just inside touch keeps its bounce in play after rounding',async()=>{
+  const result=await simulateMatch(setup(126,14,'coached'));
+  assert.equal(result.status,'COMPLETED');
+  assert.ok(result.events.some(e=>e.type==='KICK'&&e.payload.bounce?.y===.01&&e.payload.to.y===0));
+});

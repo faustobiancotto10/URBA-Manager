@@ -1,13 +1,15 @@
 // CHROME_BIN=/usr/bin/chromium node --experimental-strip-types diagnostics/mobile-entry.cjs
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 
 (async()=>{
  const {makeServer}=await import('../playable/server.mjs');
  const server=makeServer();
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
+ let browser;
  try{
+  browser=process.env.URBA_WEBKIT==='1'?await webkit.launch({executablePath:webkit.executablePath()}):
+   await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:393,height:852},hasTouch:true,isMobile:true});
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -67,5 +69,5 @@ const assert=require('node:assert/strict');
   await page.locator('.sidebar [data-tab=Staff]').tap();
   assert.ok(await page.locator('.personnel').isVisible());
   assert.deepEqual(errors,[]);
- }finally{await browser.close();server.close()}
+ }finally{server.close();await browser?.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

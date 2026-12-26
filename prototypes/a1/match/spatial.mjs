@@ -2400,9 +2400,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const missedBounce=unit&&edge!==null&&!direct&&kind==='TERRITORY'&&
       rand()<clamp((18-p.skill.kicking)*.018+p.load*.19,.025,.4);
     const indirect=kind==='TERRITORY'&&edge!==null&&!direct&&!missedBounce;
-    const rate=edge===null?1:(edge-from.y)/(to.y-from.y);
+    const rate=edge===null?1:v14&&edge===from.y?0:(edge-from.y)/(to.y-from.y);
     const exit=spot(point(mix(from.x,to.x,rate),edge??to.y));
     const bounce=indirect?spot(point(mix(from.x,exit.x,waves?.86:.77),mix(from.y,exit.y,waves?.85:.80))):null;
+    // Positions are stored in centimetres. A bounce 4.5 mm inside
+    // touch rounds onto the line, which is out, not an in-field bounce.
+    if(v14&&bounce)bounce.y=clamp(bounce.y,.01,69.99);
     const land=bounce??exit;
     const ticks=Math.ceil((intelligent?Math.min(duration,6.4):duration)/dt);
     const eligible=allowed5022&&kind==='TERRITORY';

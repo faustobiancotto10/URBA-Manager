@@ -188,7 +188,7 @@ function clubChoices(ctx) {
   }).join('');
 }
 
-function savedGames(ctx){
+export function savedGames(ctx){
   if(!ctx.slots?.length)return '';
   const fmt=new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   return '<h2>Mis partidas</h2><div class="saved-games">'+ctx.slots.map((s,i)=>{
@@ -212,20 +212,24 @@ function settings(ctx){
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
     ${document.fullscreenEnabled?btn(ctx,icon('screen')+(document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'),'fullscreen','','subtle'):''}
     ${ctx.view?btn(ctx,icon('save')+' Verificar guardado','save-local',ctx.blocked?'disabled':'','subtle')+btn(ctx,icon('exit')+' Cambiar partida','leave','','subtle'):''}
-    <small>URBA Manager · XV14 · ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Local')}</small>
+    <small>URBA Manager · XV15 · ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Local')}</small>
     </div>`,'preferences');
+}
+
+export function resumeButton(ctx){
+  const last=ctx.slots.findIndex(s=>s.current&&!s.unreadable);
+  const resume=last<0?ctx.slots.findIndex(s=>!s.unreadable):last;
+  return resume>=0?btn(ctx,icon('play')+'Continuar partida'+icon('chev'),'slot','data-index="'+resume+'"','entry-link') : '';
 }
 
 function welcome(ctx) {
   const active=ctx.entry??'main';
-  const last=ctx.slots.findIndex(s=>s.current&&!s.unreadable);
-  const resume=last<0?ctx.slots.findIndex(s=>!s.unreadable):last;
   const page=(name,k,text,disabled=false)=>btn(ctx,icon(k)+text+icon('chev'),'entry','data-view="'+name+'" '+(disabled?'disabled':''),'entry-link');
   return `<div class="start-screen" id="universe" data-view="${active}">
     <div class="splash-menu" ${active==='main'?'':'hidden'}>
       <div class="title-lockup">${brand()}<span>BUENOS AIRES · RUGBY XV</span></div>
       <div class="main-choices">
-        ${resume>=0?btn(ctx,icon('play')+'Continuar partida'+icon('chev'),'slot','data-index="'+resume+'"','entry-link') : ''}
+        ${resumeButton(ctx)}
         ${page('new','plus','Nueva partida')}
         ${page('load','folder','Cargar partida',!ctx.slots.length)}
         ${page('settings','settings','Configuración')}

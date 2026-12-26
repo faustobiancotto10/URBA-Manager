@@ -7,9 +7,9 @@ import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
-import {shell, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
+import {shell, resumeButton, savedGames, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame} from './replay.mjs';
-import {consolidated,LIVE_SPACE} from '../match/spatial-laws.mjs';
+import {consolidated,BALANCED_XV} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
 const workerURL=new URL(import.meta.url);
@@ -25,6 +25,8 @@ const legacyPref='urba-playable-pref:';
 const defaultTeam=realTeamId(10);
 const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const errorLabels={
+  CAREER_TIMEOUT:'El guardado tardó demasiado. Volvé al inicio y revisá las partidas antes de crear otra.',
+  DB_CANCELLED:'El navegador no respondió. Volvé a abrir el juego para consultar tus partidas.',
   STAFF_INVALID:'Revisá el grupo, los responsables y los bloques de la semana',
   STAFF_DATE:'Terminá primero los días pendientes del plan semanal',
   CAREER_REPLAY_MISMATCH:'No pudimos verificar la partida. El guardado sigue intacto. No borres los datos del juego.',
@@ -144,6 +146,8 @@ function fitFrame(){
   const width=Math.min(innerWidth,visible?.width||innerWidth);
   const height=Math.min(innerHeight,visible?.height||innerHeight);
   if(width<=0||height<=0)return;
+  frame.style.left=(visible?.offsetLeft||0)+'px';
+  frame.style.top=(visible?.offsetTop||0)+'px';
   frame.style.setProperty('--view-width',width+'px');
   frame.style.setProperty('--view-height',height+'px');
 }
@@ -232,6 +236,8 @@ window.addEventListener('pageshow',resume);
 document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume());
 window.addEventListener('resize',queueFit);
 window.visualViewport?.addEventListener('resize',queueFit);
+window.visualViewport?.addEventListener('scroll',queueFit);
+window.addEventListener('orientationchange',settleViewport);
 matchMedia('(orientation:portrait)').addEventListener('change',settleViewport);
 
 let reviewTimer;
@@ -274,8 +280,28 @@ function moreScouts(button){
 // The shell is replaced on every view update. Preserve both rail layouts,
 // including the selected section across a hidden match or a resized menu.
 const navOffsets=new Map();
+const staffOffsets=new Map();
+function restoreStaffList(){
+  const panel=app.querySelector('.personnel');
+  if(!panel)return;
+  const list=panel.querySelector('.camp-list');
+  const selected=list.querySelector(':is(.staff-slot,.camp-row)[aria-pressed=true]');
+  let top=staffOffsets.get(panel.dataset.list)??0;
+  if(selected){
+    // Coordinates in the scrolling column stay vertical even when the
+    // phone's entire game surface has a 90 degree transform.
+    const sticky=list.querySelector(':scope > .pane-switch')?.offsetHeight??0;
+    const start=selected.offsetTop,end=start+selected.offsetHeight;
+    if(start<top+sticky)top=start-sticky;
+    else if(end>top+list.clientHeight)top=end-list.clientHeight;
+  }
+  list.scrollTop=top;
+}
 function railMode(nav){return nav.closest('.rail')?'rail':'expanded'}
 function render(focus) {
+  const personnel=app.querySelector('.personnel');
+  if(!ctx.view)staffOffsets.clear();
+  else if(personnel)staffOffsets.set(personnel.dataset.list,personnel.querySelector('.camp-list').scrollTop);
   const previous=app.querySelector('#sidebar nav');
   if(previous?.clientHeight)navOffsets.set(railMode(previous),previous.scrollTop);
   pauseReview();
@@ -287,13 +313,6 @@ function render(focus) {
   if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
-  // Rebuilding the shell resets scroll in both columns. Keep the chosen
-  // role or candidate visible below the sticky department switch on phones.
-  const selected=app.querySelector('.personnel .camp-list :is(.staff-slot,.camp-row)[aria-pressed=true]');
-  if(selected){
-    const list=selected.closest('.camp-list');
-    list.scrollTop=Math.max(0,selected.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom+5);
-  }
   const rail=app.querySelector('#sidebar nav');
   if(rail?.clientHeight){
     rail.scrollTop=navOffsets.get(railMode(rail))??0;
@@ -318,6 +337,7 @@ function render(focus) {
   }
   if(ctx.report)updateScreen();
   prepareChoices(app);
+  restoreStaffList();
   if(focus)choiceTarget(app.querySelector(focus))?.focus({preventScroll:true});
 }
 
@@ -961,7 +981,7 @@ function buildMatchPayload(f,manual){
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=LIVE_SPACE;
+    payload.phaseModel=BALANCED_XV;
     if(ctx.view.mode==='TOP14')payload.medical=1;
     if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=5;
     payload.penalty=ctx.penalty;
@@ -1324,7 +1344,7 @@ app.addEventListener('click',async event=>{
       const f=status(ctx).own;
       if(!f)throw Error('Abrí la siguiente fecha para ensayar.');
       const payload=ctx.lineup?.fixtureId===f.fixtureId?buildMatchPayload(f,true):
-        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:LIVE_SPACE,penalty:ctx.penalty};
+        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:BALANCED_XV,penalty:ctx.penalty};
       return game.previewMatch(ctx.view.universeId,payload,{book,seed,system});
     },playerName);
     return;
@@ -1557,4 +1577,19 @@ window.addEventListener('beforeunload',event=>{
 });
 orient();
 render();
-listSlots().then(()=>{if(!ctx.busy&&!ctx.view)render();}).catch(()=>message('No se pudieron leer las partidas de este navegador.'));
+// IndexedDB can finish between touchstart and click. Keep the entry
+// buttons (and an already opened club picker) mounted throughout startup.
+function refreshWelcome(){
+  if(ctx.busy||ctx.view||!ctx.slots.length||(ctx.entry??'main')!=='main')return;
+  // Inserting Continue moves the other targets. Finish a tap first.
+  if(app.querySelector('.entry-link:active')){
+    requestAnimationFrame(refreshWelcome);
+    return;
+  }
+  const menu=app.querySelector('.main-choices');
+  menu.querySelector('[data-view=load]').disabled=false;
+  app.querySelector('.load-career').insertAdjacentHTML('afterbegin',savedGames(ctx));
+  const resume=resumeButton(ctx);
+  if(resume&&!menu.querySelector('[data-action=slot]'))menu.insertAdjacentHTML('afterbegin',resume);
+}
+listSlots().then(refreshWelcome).catch(()=>message('No se pudieron leer las partidas de este navegador.'));

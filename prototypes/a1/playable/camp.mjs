@@ -155,7 +155,8 @@ function academy(ctx,st,v){
 export function staffScreen(ctx){
  const v=ctx.view,st=v.staff,ui=ctx.camp??={},i=ui.staffTab??0;
  const history=()=>split('<h2>Decisiones</h2>'+(st.log.length?'':'<p>Acá vas a ver tus cambios de personal y tareas.</p>')+st.log.slice().reverse().map(r=>`<p><b>${r.date}</b> · ${esc(r.text)}</p>`).join(''),'<h2>Informes</h2>'+(st.history.length?'':'<p>El primer informe llega al cerrar la fecha.</p>')+st.history.slice().reverse().map(r=>`<details><summary>${r.season} · F${r.round}</summary>${r.notes.map(t=>'<p>'+esc(t)+'</p>').join('')||'Gestión manual'}</details>`).join('')+button('Ver progreso','trainingTab',2));
- return `<div class="camp personnel">${bar(['Equipo','Delegar','Juveniles','Buscar','Historial'],'staffTab',i)}
+ const listKey=i===0?ui.department??0:i===3?ui.filter??'':'';
+ return `<div class="camp personnel" data-list="${i}-${esc(listKey)}">${bar(['Equipo','Delegar','Juveniles','Buscar','Historial'],'staffTab',i)}
  ${[()=>people(ctx,st,v),()=>tasks(ctx,st,v),()=>academy(ctx,st,v),()=>offers(ui,st,v),history][i]()}</div>`;
 }
 

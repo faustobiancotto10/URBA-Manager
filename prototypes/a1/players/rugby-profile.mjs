@@ -28,10 +28,19 @@ export function playerVariation(id){
 
 // A stable identity produces variation. The trained attributes and experience
 // supply development and the club field stays outside permanent ratings.
-export function rugbyProfile(player){
+// Adjacent shirt IDs share a long prefix. Sampling raw bit windows gave
+// whole squads nearly identical balance or stride. Mix once per player,
+// independently for body and skill, without drawing from match randomness.
+function variation(id,domain){
+  let x=playerVariation(id+'#'+domain);
+  x=Math.imul(x^(x>>>16),0x7feb352d);
+  x=Math.imul(x^(x>>>15),0x846ca68b);
+  return (x^(x>>>16))>>>0;
+}
+export function rugbyProfile(player,varied=false){
   const id=player.playerId,position=player.position??player.eligiblePositions?.[0]??10;
-  const attributes=player.attributes,hash=playerVariation(id);
-  const noise=offset=>((hash>>>offset)&31)/31-.5;
+  const attributes=player.attributes,hash=varied?variation(id,'skills'):playerVariation(id);
+  const noise=offset=>(((hash>>>offset)&31)/31-.5)*(varied?.70:1);
   const young=limit((27-(player.age??25))*.14,-.85,1);
   const experience=limit((player.matchMs??(player.matchMinutes??0)*60000)/72000000,0,1)*1.1;
   const training=limit((player.trainingMinutes??0)/2400,0,1)*.7;
@@ -100,8 +109,8 @@ export function selectFootwork(profile,{gap,support,load,lateral,random,v8=false
 
 // Stable build shared by the renderer and physical model. Keep it independent
 // of the persisted skill profile so historical squads retain their identity.
-export function buildTraits(id,slot){
-  const seed=playerVariation(id),noise=shift=>((seed>>>shift)&63)/63-.5;
+export function buildTraits(id,slot,varied=false){
+  const seed=varied?variation(id,'build'):playerVariation(id),noise=shift=>(((seed>>>shift)&63)/63-.5)*(varied?.75:1);
   const lock=slot===4||slot===5,front=slot<=3;
   const height=(lock?1.11:slot===9?.94:1)+noise(11)*.14;
   const width=(front?1.26:slot<=8?1.10:slot===9?.92:.99)+noise(5)*.24;
@@ -138,12 +147,15 @@ export const repertoire=Object.freeze({...moves,
 // Keep individual offsets, development, academy and saved ratings untouched.
 // Empirical modelling choice, not a URBA coefficient. See XV-V13-CIERRE.
 export const seniorPriorWeight=.28;
-export function seniorProjection(player,strength){
+// XV15: the same estimate also affects every decision and repeated duel.
+// Change only the shared starting bias, never an individual training gain.
+export const matchPriorWeight=.085;
+export function seniorProjection(player,strength,weight=seniorPriorWeight){
   if(player.origin!=='SYNTHETIC_ADULT'||!strength)return player;
   const attributes={...player.attributes};
   for(const k of ['carry','defense','ruck','passing','goalKicking','kicking']){
     const bias=k==='kicking'?Math.sign(strength):strength;
-    attributes[k]=limit(attributes[k]-bias*(1-seniorPriorWeight),1,20);
+    attributes[k]=limit(attributes[k]-bias*(1-weight),1,20);
   }
   return {...player,attributes};
 }

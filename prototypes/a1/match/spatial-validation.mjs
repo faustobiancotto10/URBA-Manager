@@ -4,7 +4,7 @@ import {referee,matchPolicy} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
-import {coordinates,identityModel,consolidated,LIVE_SPACE,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {coordinates,identityModel,consolidated,liveSpaceModel,BALANCED_XV,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
@@ -20,7 +20,7 @@ const nextTeam=(t,home,away)=>t===home?away:home;
 // The tracking samples are derived from the seed at report time, not stored.
 export function validateSpatialLog(input,pins,scope,events,{rosters,players,nominalShortfalls}){
   const {homeTeamId:home,awayTeamId:away}=pins;
-  const v14=input.phaseModel===LIVE_SPACE;
+  const v14=liveSpaceModel(input.phaseModel);
   const motionPoint=p=>p&&Number.isFinite(p.x)&&p.x>=(v14?-30:0)&&p.x<=(v14?130:100)&&Number.isFinite(p.y)&&p.y>=(v14?-24:0)&&p.y<=(v14?94:70);
   const v13=consolidated(input.phaseModel);
   const plan=input.penaltyPlan,v7=isFlowLawsModel(input.phaseModel),laws=isLawsModel(input.phaseModel),waves=laws||input.phaseModel===CONTINUITY_MODEL;
@@ -67,7 +67,18 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
     }
     if(duelsModel(input.phaseModel)&&(type==='SUBSTITUTION'||type==='PERIOD_END')){
       for(const r of rosters.values()){
-        while(r.plan[r.index]&&due(r.plan[r.index],e)&&
+        // The simulator services temporary front-row cover before normal
+        // substitutions. Don't discard a due change while its specialist
+        // is returning to the bench at this very stoppage.
+        const returning=s=>{
+          if(!covers.size||type!=='SUBSTITUTION')return false;
+          for(const [id,c] of covers){
+            if(s.inPlayerId!==id&&s.outPlayerId!==c.nominated)continue;
+            if((red20Ready.get(c.key)?.readyAt??excluded.get(c.key))<=now&&until(id)<=now)return true;
+          }
+          return false;
+        };
+        while(r.plan[r.index]&&due(r.plan[r.index],e)&&!returning(r.plan[r.index])&&
           (until(r.plan[r.index].outPlayerId)>(r.plan[r.index].period-1)*HALF_MS+r.plan[r.index].notBeforeClockMs||
             v13&&(!r.active.has(r.plan[r.index].outPlayerId)||!r.bench.has(r.plan[r.index].inPlayerId))))r.index++;
       }
@@ -141,7 +152,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'SKILL':{
         unchanged();
         const profile=players.get(carrier),book=duelsModel(input.phaseModel)?repertoire:moves;
-        const stars=profile&&(profile.rugby??rugbyProfile({...profile,position:roster?.active.get(carrier)})).stars;
+        const stars=profile&&(profile.rugby??rugbyProfile({...profile,position:roster?.active.get(carrier)},input.phaseModel===BALANCED_XV)).stars;
         ok(isTacticalModel(input.phaseModel)&&actors.length===1&&actor(carrier)&&t===before&&
           roster&&teamOf(p.defenderId)===nextTeam(t,home,away)&&Object.hasOwn(book,p.move)&&p.stars===stars&&
           stars>=book[p.move].stars,'SKILL');

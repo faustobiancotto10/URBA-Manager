@@ -1,3 +1,4 @@
+import {consolidated} from './spatial-laws.mjs';
 // Local simulation policy. The window and thresholds are referee judgement,
 // not mandatory counts in Law 9.
 // World Rugby adopted the 20-minute red card as an optional competition law
@@ -71,7 +72,7 @@ export function advantageDecision(kind,gain,free,passing,stopped,v7=false){
 export const seniorXV=Object.freeze({...amateur,competition:'URBA Superior',season:2027,
   category:'senior',basis:'2026 provisional',halfMs:2400000,bench:8,minFrontRow:3});
 export function matchPolicy(input){
-  return ['rugby-spatial-v13','rugby-spatial-v14'].includes(input.phaseModel)?
+  return consolidated(input.phaseModel)?
     {...seniorXV,redMode:policyFor(input.redCardMode).redMode}:policyFor(input.redCardMode);
 }
 function panel(policy){

@@ -17,9 +17,9 @@ export function uniform(kit){
   return {base,accent,pattern,trim,light:dye(base,32),shade:dye(base,-34),
     shorts:bright?'#172a42':'#edf0e8',socks:pattern==='solid'?base:accent};
 }
-export function buildAthlete(id,position,code=null){
+export function buildAthlete(id,position,code=null,varied=false){
   const seed=playerVariation(id);
-  const build=buildTraits(id,position);
+  const build=buildTraits(id,position,varied);
   const power=clamp((build.width-.93)*2.55,0,1);
   const quick=code==null?.5:(code&3)/3;
   const fast=code==null?.5:(code>>2&3)/3;

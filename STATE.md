@@ -1,5 +1,7 @@
 # Estado actual · 26 de diciembre de 2026
 
+XV15 y móvil · Rama `corcho/xv15-ritmo-movil` desde `28e31ee`. Implementación y metodología en [XV-V15](docs/XV-V15.md). En 182 cruces de catálogo por versión, la diferencia media bajó de 31,27 a 17,42, con 15 goleadas de 35 o más en XV15. Los apoyos en carrera pasaron de 63 a 666. Con planes de IA hubo 30 goleadas en XV15 frente a 90 en XV14. Revisar el saldo de SIC–Regatas y los promedios de acciones antes de generalizar. Se corrigieron el retorno del especialista de primera línea, la entrada móvil y la posición de las listas de Staff. Chromium y WebKit con entrada táctil verificados en ambas orientaciones. Pendiente dispositivo físico y revisión humana para integrar y publicar.
+
 Staff, socios y evolución · Rama `corcho/staff-socios-evolucion` desde `d663848`. Equipo por áreas y cargos con ficha, delegación y reemplazos. Socios del Top 14 con reputación, proyección, historial y liquidación real en caja. Valoración deportiva dinámica con resultados ajustados por rival, revisión a los 13 partidos y al pasar de año. Los parámetros de balance son simulados y ajustables para una versión posterior.
 
 Validación local · Node 22.16.0, TypeScript, 287 pruebas existentes y 5 nuevas de evolución. Chromium con escenarios de la interfaz, diagnóstico del staff y apertura de una carrera sintética de la base anterior. Revisar la integración y Pages antes de asumir publicación. Pendiente la prueba en iPhone físico.

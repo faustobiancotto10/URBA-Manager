@@ -412,6 +412,8 @@ h2{font-size:21px;margin-bottom:10px}
 .settings-list label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
 .shell{--rail:192px;position:relative;display:grid;grid-template-columns:var(--rail) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%;min-height:0;overflow:hidden;
   padding:var(--top) var(--right) var(--bottom) var(--left);background:radial-gradient(ellipse at 70% 0,#112c52,transparent 65%),var(--bg)}
+/* Paint through the iOS status area without putting buttons under the camera. */
+.shell:not(.watching)::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--left);background:#08152a;pointer-events:none}
 .shell.rail{--rail:56px}
 .shell .sidebar{position:static;display:flex;overflow:hidden;width:auto;height:auto;padding:0 6px 6px;gap:4px;background:#08152a;box-shadow:none;border-color:var(--line)}
 .side-brand{display:flex;gap:5px;align-items:center;flex:none;height:var(--bar);padding:0}
@@ -864,11 +866,13 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
 
 #game-frame{
   position:fixed;inset:0 auto auto 0;overflow:hidden;
-  width:var(--view-width,100vw);height:var(--view-height,100vh)
+  width:var(--view-width,100vw);height:var(--view-height,100vh);
+  width:var(--view-width,100dvw);height:var(--view-height,100dvh)
 }
 @media(orientation:portrait){
  #game-frame{transform-origin:top left;transform:rotate(90deg) translateY(-100%);
   width:var(--view-height,100vh);height:var(--view-width,100vw);
+  width:var(--view-height,100dvh);height:var(--view-width,100dvw);
   --left:env(safe-area-inset-top,0px);--top:env(safe-area-inset-right,0px);--bottom:env(safe-area-inset-left,0px);--right:env(safe-area-inset-bottom,0px)}
  .reverse-landscape #game-frame{
   transform:rotate(-90deg) translateX(-100%);
@@ -1116,7 +1120,8 @@ td:nth-child(2)>.fixture-crest{justify-content:flex-end}
 
 /* Staff · one role per row, with a separate profile and clear actions. */
 .personnel .camp-grid{grid-template-columns:minmax(0,.86fr) minmax(0,1.25fr)}
-.personnel .camp-list{padding:0}
+.personnel .camp-list{position:relative;padding:0;overflow-anchor:none;scrollbar-width:thin}
+.personnel .camp-row[aria-pressed=true] small{color:#c8f2e6}
 .personnel .coach-owner{color:var(--mint);padding:6px 12px;font-weight:700}
 .personnel .camp-list>.pane-switch{position:sticky;top:0;z-index:1;background:#0e2036;padding:4px;gap:4px;margin:0}
 .personnel .camp-list>.pane-switch button{min-height:32px;font:650 12px/1 var(--font);text-transform:none;padding:2px;border:0;border-radius:5px}

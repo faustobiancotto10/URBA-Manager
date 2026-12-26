@@ -49,12 +49,18 @@ export function defenceChoice({own,gap,closing,space,speed,decisions,load,late,b
  return margin<.75+escape&&kicking>=9?'CLEAR':'RUN';
 }
 export const timing={PLACE:3,RUN_IN:1,DIVE:2,PRESSURE_DIVE:2,CORNER:2,REACH:1,CONTACT:1,SLIDE:2,LOOSE:1,CENTRE:1,TOUCH_DOWN:1};
-export function finishChoice({loose,edge,contact,range,speed,gap,centred,forward,balance}){
+export function finishChoice({projected,loose,edge,contact,range,speed,gap,centred,forward,balance}){
  if(loose)return 'LOOSE';
  if(edge<1.6)return 'CORNER';
  if(contact)return range>0?'REACH':'CONTACT';
  if(centred)return 'CENTRE';
  if(speed>4.6&&forward>2.6){
+   if(projected!==undefined){
+     if(gap<1.65||projected<1.6)return 'PRESSURE_DIVE';
+     if(range>0&&gap<4.5&&projected<2.3&&projected<gap)return 'DIVE';
+     if(balance<11&&speed>6.1&&gap<4.5)return 'SLIDE';
+     return 'RUN_IN';
+   }
    if(gap<2.7)return 'PRESSURE_DIVE';
    if(range>0||gap<5)return 'DIVE';
    if(balance<12||speed>7.7)return 'SLIDE';

@@ -199,7 +199,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   plan.guard=guard;
 }
 
-export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send){
+export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send,connected=false){
   if(tick>=plan.readAt||plan.guard!==guard)organiseLine(plan,group,attack,ref,tick,guard);
   const {sign,mark}=plan,pressure=tactic.defensivePressure;
   const gain=sign*(ref.x-mark.x);
@@ -306,7 +306,12 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       const j=tactic.duties[p.slot-1];
       if(role?.job==='line'&&p!==plan.press&&p!==plan.cover){
         y+=(y-35)*(tactic.span-1)*.11;
-        if(tactic.system===2)y+=Math.sign(y-lane)*2;
+        if(tactic.system===2){
+          // Drift together toward the wide threat. Moving both shoulders
+          // away from the carrier opened a four-metre hole at every phase.
+          const drift=clamp((lane-mark.y)*.16+(runner?.vy??0)*.28,-2,2);
+          y+=connected?drift*clamp((Math.abs(y-lane)-1)/6,0,1):Math.sign(y-lane)*2;
+        }
         if(tactic.system===3)x+=sign*1.8;
         if(tactic.ten&&runner?.slot===10&&Math.abs(y-lane)<8)x-=sign*1.4;
       }

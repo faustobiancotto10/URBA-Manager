@@ -287,6 +287,13 @@ function render(focus) {
   if(!ctx.report&&cinema)screenMode(false);
   app.setAttribute('aria-busy',String(ctx.busy));
   app.innerHTML=shell(ctx);
+  // Rebuilding the shell resets scroll in both columns. Keep the chosen
+  // role or candidate visible below the sticky department switch on phones.
+  const selected=app.querySelector('.personnel .camp-list :is(.staff-slot,.camp-row)[aria-pressed=true]');
+  if(selected){
+    const list=selected.closest('.camp-list');
+    list.scrollTop=Math.max(0,selected.getBoundingClientRect().bottom-list.getBoundingClientRect().bottom+5);
+  }
   const rail=app.querySelector('#sidebar nav');
   if(rail?.clientHeight){
     rail.scrollTop=navOffsets.get(railMode(rail))??0;

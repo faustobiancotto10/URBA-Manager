@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+Padrón y valoración · La primera orden nueva de una carrera Top 14 fija `finances.clubsFrom`. Al reproducir comandos anteriores, mantener el cálculo de cuotas y las valoraciones históricas. La vista previa de Socios no debe modificar la partida. Los cierres se deduplican con `finances.month`, incluso entre temporadas. Ver `evolution.test.mjs` y `diagnostics/staff-week.cjs`. Para probar la migración, generar la muestra sintética con la versión previa y abrirla con la nueva.
+
 Continuidad de carrera · `bfe25f8`. El mismo XV13 divergía entre runtimes al recalcular PLAY. Volver a preparar la plantilla y validar el flujo de eventos original permite reproducir fatiga, estadísticas, actas y recibos. Si la cinta fue desalojada y la nueva simulación difiere, mostrar el resumen del acta. Nunca sobrescribir el resultado con la nueva simulación. La comparación íntegra de estado y log sigue siendo obligatoria.
 
 Para reproducir desde `prototypes/a1` usar Node 24.24 con `URBA_SYNTHETIC_SAVE=/tmp/urba-sample.json node --experimental-strip-types --test --test-name-pattern="Saved move" staff.test.mjs` en una ruta nueva. Luego usar Node 22.16 con Playwright y CHROME_BIN, `node diagnostics/resume-staff.cjs /tmp/urba-sample.json`. URBA_URL opcional para Pages. La prueba abre un perfil descartable y carga solo el escenario staff-test.

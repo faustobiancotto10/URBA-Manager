@@ -1,3 +1,4 @@
+import {initialClubs,nextMembership,nextMonth,clubSummary} from './evolution.mjs';
 // Keep ledger amounts stable for existing careers. One model unit represents ARS 100,000.
 export const ARS_PER_UNIT=100_000;
 const initialCash=1200;
@@ -20,7 +21,25 @@ export const financeOptions=Object.freeze({
 function finance(state,date){
   return state.finances??{cash:initialCash,reputation:35,school:false,sponsor:false,sponsorUsed:false,facilities:false,communityMonth:null,month:monthOf(date),ledger:[]};
 }
+// Effective monthly contribution to rugby in simulated pesos.
+export const CONTRIBUTION=6000;
+const exactUnits=value=>Math.round(value*100)/100;
+export function withClubs(state,date,owner){
+  if(state.finances?.clubs)return state;
+  // Close any legacy arrears under their original terms before upgrading.
+  const f=settleFinances(state,date,date).finances;
+  return {...state,finances:{...f,owner,clubs:initialClubs(),clubsFrom:state.revision+1}};
+}
 function monthly(finance){
+  const club=finance.clubs?.[finance.owner];
+  if(club){
+    const {count,change}=nextMembership(club,finance.reputation);
+    const dues=count*CONTRIBUTION/ARS_PER_UNIT;
+    const sponsor=finance.sponsor?95:0;
+    // Larger clubs also have higher fixed operating costs, tied to initial size.
+    const costs=baseCosts+(club.base-2500)*.05+(finance.school?60:0)+(finance.facilities?25:0);
+    return {dues,sponsor,costs,net:exactUnits(dues+sponsor-costs),count,change};
+  }
   const dues=baseIncome+finance.reputation;
   const sponsor=finance.sponsor?95:0;
   const costs=baseCosts+(finance.school?60:0)+(finance.facilities?25:0);
@@ -37,7 +56,7 @@ function available(f,action){
   }
 }
 function record(f,entry,reputation=f.reputation){
-  const cash=f.cash+entry.amount;
+  const cash=exactUnits(f.cash+entry.amount);
   return {...f,cash,reputation:clampReputation(reputation),ledger:[...f.ledger,{...entry,balance:cash}]};
 }
 export function settleFinances(state,fromDate,toDate){
@@ -45,7 +64,9 @@ export function settleFinances(state,fromDate,toDate){
   for(let index=monthIndex(f.month)+1;index<=monthIndex(monthOf(toDate));index++){
     const month=monthName(index);
     const totals=monthly(f);
-    f=record({...f,month},{month,action:'MONTH',amount:totals.net,dues:totals.dues,sponsor:totals.sponsor,costs:totals.costs},
+    const membership=f.clubs?{count:totals.count,change:totals.change}:{};
+    if(f.clubs)f={...f,clubs:nextMonth(f)};
+    f=record({...f,month},{month,...membership,action:'MONTH',amount:totals.net,dues:totals.dues,sponsor:totals.sponsor,costs:totals.costs},
       f.reputation+(f.school?1:0)+(f.cash+totals.net<0?-2:0));
     for(const p of state.staff?.people??[]){
       if(p.active&&p.term===1&&p.end>index&&monthIndex(p.start.slice(0,7))<index)
@@ -76,8 +97,9 @@ export function financeReadModel(state,date){
   const forecast=monthly(current);
   const index=monthIndex(current.month)+1;
   const wages=state.staff?.people.filter(p=>p.active&&p.term===1&&p.end>index).reduce((n,p)=>n+p.fee,0)??0;
-  forecast.costs+=wages;forecast.net-=wages;
+  forecast.costs+=wages;forecast.net=exactUnits(forecast.net-wages);
   return {
+    ...(current.clubs?{clubs:clubSummary(current),contribution:CONTRIBUTION}:{}),
     cash:current.cash,reputation:current.reputation,school:current.school,facilities:current.facilities,month:current.month,monthly:forecast,
     intakeBonus:Math.floor(current.reputation/25)+(current.school?2:0),
     ledger:current.ledger,

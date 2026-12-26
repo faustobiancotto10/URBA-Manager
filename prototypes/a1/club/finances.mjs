@@ -1,5 +1,12 @@
 // Keep ledger amounts stable for existing careers. One model unit represents ARS 100,000.
 export const ARS_PER_UNIT=100_000;
+import {newSociety,renewMembers,nextCount,grades} from './society.mjs';
+const roundCash=n=>Math.round(n*ARS_PER_UNIT)/ARS_PER_UNIT;
+const contribution=6000;
+export function withSociety(s,date,id,from){
+ if(s.finances?.society)return s;
+ return {...s,finances:{...finance(s,date),society:newSociety(s,id,from)}};
+}
 const initialCash=1200;
 const baseIncome=120;
 const baseCosts=145;
@@ -21,10 +28,13 @@ function finance(state,date){
   return state.finances??{cash:initialCash,reputation:35,school:false,sponsor:false,sponsorUsed:false,facilities:false,communityMonth:null,month:monthOf(date),ledger:[]};
 }
 function monthly(finance){
-  const dues=baseIncome+finance.reputation;
+  const local=finance.society?.teams[finance.society.managed];
+  const dues=local?local.count*contribution/ARS_PER_UNIT:baseIncome+finance.reputation;
+  // Scale the cost of the existing infrastructure with the opening roster.
+  const overhead=local?(local.initial-2500)*5500/ARS_PER_UNIT:0;
   const sponsor=finance.sponsor?95:0;
-  const costs=baseCosts+(finance.school?60:0)+(finance.facilities?25:0);
-  return {dues,sponsor,costs,net:dues+sponsor-costs};
+  const costs=baseCosts+overhead+(finance.school?60:0)+(finance.facilities?25:0);
+  return {dues,sponsor,costs,net:roundCash(dues+sponsor-costs)};
 }
 function available(f,action){
   switch(action){
@@ -37,15 +47,17 @@ function available(f,action){
   }
 }
 function record(f,entry,reputation=f.reputation){
-  const cash=f.cash+entry.amount;
+  const cash=roundCash(f.cash+entry.amount);
   return {...f,cash,reputation:clampReputation(reputation),ledger:[...f.ledger,{...entry,balance:cash}]};
 }
 export function settleFinances(state,fromDate,toDate){
   let f=finance(state,fromDate);
   for(let index=monthIndex(f.month)+1;index<=monthIndex(monthOf(toDate));index++){
     const month=monthName(index);
+    if(f.society)f={...f,society:renewMembers(f.society,f.reputation)};
+    const local=f.society?.teams[f.society.managed];
     const totals=monthly(f);
-    f=record({...f,month},{month,action:'MONTH',amount:totals.net,dues:totals.dues,sponsor:totals.sponsor,costs:totals.costs},
+    f=record({...f,month},{month,action:'MONTH',...(local?{members:local.count,change:local.change,reputation:f.reputation}:{}),amount:totals.net,dues:totals.dues,sponsor:totals.sponsor,costs:totals.costs},
       f.reputation+(f.school?1:0)+(f.cash+totals.net<0?-2:0));
     for(const p of state.staff?.people??[]){
       if(p.active&&p.term===1&&p.end>index&&monthIndex(p.start.slice(0,7))<index)
@@ -73,12 +85,17 @@ export function financeAction(state,date,action){
 }
 export function financeReadModel(state,date){
   const current=settleFinances(state,date,date).finances;
-  const forecast=monthly(current);
+  const league=current.society;
+  const forecast=monthly(league?{...current,society:renewMembers(league,current.reputation)}:current);
+  const social=league?{contribution,teams:Object.fromEntries(Object.entries(league.teams).map(([id,t])=>{
+    const rep=id===league.managed?current.reputation:t.rep;
+    return [id,{...grades(t),initial:t.initial,count:t.count,change:t.change,rep,forecast:nextCount(t,rep)}];
+  }))}:null;
   const index=monthIndex(current.month)+1;
   const wages=state.staff?.people.filter(p=>p.active&&p.term===1&&p.end>index).reduce((n,p)=>n+p.fee,0)??0;
-  forecast.costs+=wages;forecast.net-=wages;
+  forecast.costs+=wages;forecast.net=roundCash(forecast.net-wages);
   return {
-    cash:current.cash,reputation:current.reputation,school:current.school,facilities:current.facilities,month:current.month,monthly:forecast,
+    ...(social?{social}:{}),cash:current.cash,reputation:current.reputation,school:current.school,facilities:current.facilities,month:current.month,monthly:forecast,
     intakeBonus:Math.floor(current.reputation/25)+(current.school?2:0),
     ledger:current.ledger,
     choices:Object.entries(financeOptions).filter(([action])=>available(current,action)).map(([action,option])=>({

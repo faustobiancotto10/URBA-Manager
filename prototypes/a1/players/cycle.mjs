@@ -2,6 +2,7 @@ import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection} from './rugby-profile.mjs';
 import {consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
+import {teamForm} from '../club/society.mjs';
 import {TOP14_SQUADS,squadBias} from '../competition/top14-squads.mjs';
 import {isRatedTop14,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
 import {validateSportSelection} from '../sport-validation.mjs';
@@ -185,7 +186,7 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   const tries={},score={};
   for(const [index,id] of teams.entries()){
    const squad=squads.get(id).filter(p=>!(p.injury?.until>day));
-   const attack=squad.reduce((sum,p)=>{const a=effective(p);return sum+a.carry+a.passing},0)/(squad.length*2);
+   const attack=squad.reduce((sum,p)=>{const a=effective(teamForm(p,s.finances?.society));return sum+a.carry+a.passing},0)/(squad.length*2);
    const opportunity=Math.max(.16,Math.min(.55,.34+(attack-12)*.037+(index===0?.035:0)));
    let scored=0,converted=0,goals=0;
    for(let i=0;i<11;i++)if(roll()<opportunity){scored++;if(roll()<.68)converted++;}
@@ -336,8 +337,9 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const id=seniorId(x.playerId);
   if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
   const p=n.players[x.playerId],a=availability(n,p,n.day);
-  const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
+  const senior=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
     seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength):p;
+  const projected=teamForm(senior,s.finances?.society);
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;

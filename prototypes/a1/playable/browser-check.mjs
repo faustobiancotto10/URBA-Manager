@@ -366,6 +366,8 @@ try {
     ['replay-toggle','cinema','replay-half','replay-end','report-back']);
   assert.equal(await t.evaluate("!!document.querySelector('#replay-jump')"),false);
   assert.equal(await text(t,'.broadcast-label'),'EN JUEGO');
+  const crowd=await text(t,'.live-gate');
+  assert.match(crowd,/^[1-9][.0-9]*$/);
   assert.equal(await t.evaluate("!!document.querySelector('#phase-outcome, #clip-time, [data-highlight]')"),false);
   assert.equal(await t.evaluate("!!document.querySelector('#final-score')"),false);
   await t.click('[data-action="match-panel"][data-panel="stats"]');
@@ -462,6 +464,8 @@ try {
   assert.ok(replay.tries.every(tone=>['own','rival'].includes(tone)),JSON.stringify(replay));
   assert.match(await text(t,'#final-score'),/^Final \d+ : \d+$/);
   assert.match(await text(t,'#app'),/Cambios realizados/);
+  assert.equal(await text(t,'.final-gate'),crowd+' espectadores');
+  assert.equal(await text(t,'.crowd-report strong'),crowd+' espectadores');
   const final=await text(t,'#final-score');
   await t.fill('#replay-jump','0');
   assert.ok(await t.evaluate("!!document.querySelector('.match-canvas')"));

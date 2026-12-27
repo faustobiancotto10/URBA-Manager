@@ -1,4 +1,6 @@
-# Estado actual · 26 de diciembre de 2026
+# Estado actual · 27 de diciembre de 2026
+
+Socios y localía · Rama `corcho/socios-localia` desde `9e8ce23`. [Modelo y pruebas](docs/SOCIOS-LOCALIA.md). Escuela barrial ampliable y proyección de caja, padrón común a largo plazo, rachas, apoyo de local y público conservado en el informe. En 364 partidos detallados el local ganó 195 veces frente a 167 en la base. Prueba de entrada, cambios, cierre y reapertura del informe en Chromium a 852 × 393. Verificar CI del candidato antes de integrar. Pendiente revisión humana y publicación.
 
 XV15 y móvil · Rama `corcho/xv15-ritmo-movil` desde `28e31ee`. Implementación y metodología en [XV-V15](docs/XV-V15.md). En 182 cruces de catálogo por versión, la diferencia media bajó de 31,27 a 17,42, con 15 goleadas de 35 o más en XV15. Los apoyos en carrera pasaron de 63 a 666. Con planes de IA hubo 30 goleadas en XV15 frente a 90 en XV14. Revisar el saldo de SIC–Regatas y los promedios de acciones antes de generalizar. Se corrigieron el retorno del especialista de primera línea, la entrada móvil y la posición de las listas de Staff. Chromium y WebKit con entrada táctil verificados en ambas orientaciones. Pendiente dispositivo físico y revisión humana para integrar y publicar.
 

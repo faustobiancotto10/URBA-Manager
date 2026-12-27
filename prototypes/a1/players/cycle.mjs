@@ -1,3 +1,4 @@
+import {motivation,matchCrowd,summaryLift} from '../club/support.mjs';
 import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
 import {BALANCED_XV,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
@@ -186,13 +187,15 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   for(const [index,id] of teams.entries()){
    const squad=squads.get(id).filter(p=>!(p.injury?.until>day));
    const attack=squad.reduce((sum,p)=>{const a=effective(p);return sum+a.carry+a.passing},0)/(squad.length*2);
-   const opportunity=Math.max(.16,Math.min(.55,.34+(attack+clubEffect(s,id)-12)*.037+(index===0?.035:0)));
+   const lift=summaryLift(s.finances,id,index===0);
+   const opportunity=Math.max(.16,Math.min(.55,.34+(attack+clubEffect(s,id)-12)*.037+lift));
    let scored=0,converted=0,goals=0;
    for(let i=0;i<11;i++)if(roll()<opportunity){scored++;if(roll()<.68)converted++;}
    for(let i=0;i<5;i++)if(roll()<.29)goals++;
    tries[id]=scored;score[id]=5*scored+2*converted+3*goals;
   }
-  next.rivalResults[f.fixtureId]={fixtureId:f.fixtureId,resultRevision:f.resultRevision,tries,score,detail:'SUMMARY'};
+  const crowd=matchCrowd(s.finances,f);
+  next.rivalResults[f.fixtureId]={...(crowd?{crowd}:{}),fixtureId:f.fixtureId,resultRevision:f.resultRevision,tries,score,detail:'SUMMARY'};
  }
  const digest=await canonicalHash({round,managedTeamId});
  return complete(next,'rivals:'+round,digest,{round,count:fixtures.length});
@@ -210,9 +213,9 @@ function clubEffect(s,id){
  const club=s.finances?.clubs?.[id];
  return club?(club.overall-initialRatings[id].overall)*.1:0;
 }
-function effective(p,bonus=0){
+function effective(p,bonus=0,energy=0){
  const f=p.fatigue,fit=p.fitness,weight={carry:[.55,.35,.10],defense:[.5,.4,.1],ruck:[.65,.25,.1],passing:[.1,.2,.7],kicking:[.1,.45,.45],goalKicking:[.05,.25,.7]};
- return Object.fromEntries(ATTRS.map(k=>{const w=weight[k],t=DOMAINS.reduce((a,d,i)=>a+w[i]*f[d],0),v=DOMAINS.reduce((a,d,i)=>a+w[i]*fit[d],0);return [k,skill((p.attributes[k]+bonus)*(1-.30*t+.08*(v-.65))*(.90+.10*p.familiarity))]}));
+ return Object.fromEntries(ATTRS.map(k=>{const w=weight[k],t=DOMAINS.reduce((a,d,i)=>a+w[i]*f[d],0),v=DOMAINS.reduce((a,d,i)=>a+w[i]*fit[d],0);return [k,skill((p.attributes[k]+bonus+(['carry','defense','passing','ruck'].includes(k)?energy:0))*(1-.30*t+.08*(v-.65))*(.90+.10*p.familiarity))]}));
 }
 // Pure adapter. Existing catalog has precisely 23 players: fail closed for a missing roster member.
 function selectedRoster(players, selection,modern) {
@@ -346,7 +349,8 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
     seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength,varied?matchPriorWeight:undefined):p;
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected,varied);
-  Object.assign(x,{snapshotRevision:rev,attributes:effective(projected,clubEffect(s,p.teamId)),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
+  const energy=motivation(s.finances,p.teamId,p.teamId===f.homeTeamId);
+  Object.assign(x,{snapshotRevision:rev,attributes:effective(projected,clubEffect(s,p.teamId),energy),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }
  if(s.coach&&consolidated(manager?.phaseModel)){
@@ -402,6 +406,7 @@ export async function applyPlayerMatch(s,edition,match,result,manager){
    n.players[outPlayerId].injury={...injury,until:n.day+injury.days,returnDate:windowDate(e,n.day+injury.days)};
   }
  }
- n.confirmed[fixtureId]={...(match.coaching?{coaching:match.coaching,phases:result.phases}:{}),resultRevision:match.resultRevision,logHash:result.logHash,inputHash:result.inputHash,day:prepared.day,pinned:pinned(match),exposure:exp};
+ const crowd=matchCrowd(s.finances,match.pins);
+ n.confirmed[fixtureId]={...(crowd?{crowd}:{}),...(match.coaching?{coaching:match.coaching,phases:result.phases}:{}),resultRevision:match.resultRevision,logHash:result.logHash,inputHash:result.inputHash,day:prepared.day,pinned:pinned(match),exposure:exp};
  return complete(n,key,digest,{fixtureId,resultRevision:match.resultRevision,logHash:result.logHash,totalMs:Object.values(ms).reduce((a,b)=>a+b,0)});
 }

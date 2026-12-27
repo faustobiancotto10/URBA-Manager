@@ -448,17 +448,19 @@ function staffPage(ctx){
     roles.map(([name,detail,tab])=>`<div class="finance-row"><div><h3>${name}</h3><p>${detail}</p></div>${nav(ctx,'Abrir '+tab,tab)}</div>`).join(''));
 }
 
+const projectedNet=choice=>choice.projectedNet==null?'':`<p class="${choice.projectedNet<0?'down':'up'}">Saldo mensual previsto ${signedMoney(choice.projectedNet)}</p>`;
 function facilitiesPage(ctx){
   const f=ctx.view.finances;
   const upgrade=f.choices.find(choice=>choice.action==='FACILITIES');
-  const school=f.choices.find(choice=>choice.action===(f.school?'CLOSE_SCHOOL':'SCHOOL'));
+  const schools=f.choices.filter(choice=>['SCHOOL','STARTER','EXPAND','CLOSE_STARTER','CLOSE_SCHOOL'].includes(choice.action));
   const apply=choice=>btn(ctx,choice.label,'finance-action',`data-decision="${choice.action}" ${!choice.affordable||ctx.blocked?'disabled':''}`,'subtle');
   return `<p class="muted">Estado operativo simulado. Las canchas y el equipamiento reales están pendientes de inventario.</p>
     <div class="split">${section('Predio',`<p>Estado de la partida <b>${f.facilities?'Mejorado':'Operativo'}</b></p>`
       +(upgrade?`<p>Inversión ${money(upgrade.cost)} · Mantenimiento adicional ${money(-upgrade.monthly)} al mes · Reputación +${upgrade.reputation}</p>${apply(upgrade)}`:
       '<p>La mejora ya se registró en la caja del club.</p>'))}
-      ${section('Escuela de rugby',`<p>${f.school?'Abierta':'Cerrada'} · Bono actual de ingreso M15 <b>+${f.intakeBonus}</b></p>
-      <p>${school.cost?money(school.cost)+' de apertura · ':''}Flujo mensual ${signedMoney(school.monthly)}</p>${apply(school)}
+      ${section('Escuela de rugby',`<p>${f.school?'Completa':f.starter?'Barrial':'Cerrada'} · Bono actual de ingreso M15 <b>+${f.intakeBonus}</b></p>
+      ${schools.map(school=>`<p>${school.cost?money(school.cost)+' de inversión · ':''}${signedMoney(school.monthly)} al mes</p>${projectedNet(school)}
+        ${apply(school)}`).join('')}
       ${nav(ctx,'Ver Juveniles','Juveniles')}`)}</div>`;
 }
 
@@ -482,8 +484,9 @@ function membersPage(ctx){
     ${line('Próximo padrón',count(f.monthly.count)+' ('+signed(f.monthly.change)+')')}
     <div class="member-income"><small>Cuotas del próximo mes</small><strong data-dues>${money(f.monthly.dues)}</strong>
     ${nav(ctx,'Finanzas','Finanzas')}</div>
-    <p>Los resultados y las decisiones del club cambian la reputación. El padrón se ajusta hasta un 0,6 % mensual.</p>
-    <small>Valores simulados. Se muestra el aporte destinado a rugby.</small>
+    ${line('Ánimo del plantel',c.slump?c.losses>=4?'Bajo · '+c.losses+' derrotas':'En recuperación':'Normal')}
+    <p>${c.slump?'La mala racha reduce la convocatoria, las renovaciones y la confianza. Sumar puntos ayuda a recuperarlas.':'Con buena reputación sostenida, cualquier club puede liderar el padrón. Cuatro derrotas seguidas afectan a la hinchada y al plantel.'}</p>
+    <small>Valores simulados. La mitad del aporte de cada socio por encima del padrón inicial se destina a gastos de servicio.</small>
    </section>
    <section class="panel">${panes(ctx,'social',[
     ['Top 14',`<div class="member-ranking"><div><span>Club</span><span>Socios</span><span>Mes</span><span>GRL</span></div>
@@ -500,7 +503,7 @@ function membersPage(ctx){
 function financePage(ctx){
   const f=ctx.view.finances;
   const choices=f.choices.map(choice=>`<div class="finance-row"><div><h3>${esc(choice.label)}</h3><p class="muted">${esc(choice.detail)}</p>
-    <p>Inicial ${money(choice.cost)} · Flujo mensual ${signedMoney(choice.monthly)} · Reputación ${signed(choice.reputation)}</p></div>
+    <p>Inicial ${money(choice.cost)} · Flujo mensual ${signedMoney(choice.monthly)} · Reputación ${signed(choice.reputation)}</p>${projectedNet(choice)}</div>
     ${btn(ctx,'Aplicar','finance-action',`data-decision="${choice.action}" ${!choice.affordable||ctx.blocked?'disabled':''}`,'subtle')}</div>`).join('');
   const ledger=f.ledger.length?`<div class="tablewrap"><table><thead><tr><th>Mes</th><th>Movimiento</th><th>Importe</th><th>Saldo</th></tr></thead><tbody>
     ${[...f.ledger].reverse().map(row=>`<tr><td>${esc(row.month)}</td><td>${row.action==='MONTH'
@@ -517,7 +520,7 @@ function financePage(ctx){
     ${nav(ctx,'Revisar acuerdos','Staff')}`:''}`)}
     <section class="panel">${panes(ctx,'finance',[
       ['Decisiones',choices||'<p class="muted">Sin decisiones disponibles este mes.</p>'],
-      ['Movimientos',ledger],['Formación',`<p>Escuela de rugby <b>${f.school?'Abierta':'Cerrada'}</b></p><p>Bonificación de nivel en los ingresos de M15 <b>+${f.intakeBonus}</b></p>${nav(ctx,'Ver Juveniles','Juveniles')}`]
+      ['Movimientos',ledger],['Formación',`<p>Escuela de rugby <b>${f.school?'Completa':f.starter?'Barrial':'Cerrada'}</b></p><p>Bonificación de nivel en los ingresos de M15 <b>+${f.intakeBonus}</b></p>${nav(ctx,'Ver Juveniles','Juveniles')}`]
     ])}</section></div>`;
 }
 
@@ -689,7 +692,9 @@ function tactics(ctx) {
       return `<div class="starter-row">${btn(ctx,info,'attributes',`data-position="${i+1}"`,'starter-info')}${change(i)}</div>`;
     }).join('')}</div>`).join('');
   const trainingPending=status(ctx).training.length>0;
+  const support=ctx.view.finances?.clubs?.[ctx.club];
   const plan=`      <div class="tactic-meta"><span class="pill-tag">Identidad del club · ${clubStyle}</span>${f?`<span class="pill-tag">Fecha ${f.round} · ${f.homeTeamId===ctx.club?'Local':'Visitante'}</span>`:''}</div>
+      ${support&&f?`<p class="muted">${f.homeTeamId===ctx.club?'El aliento de local impulsa a tu equipo.':'El rival tiene el aliento de su cancha.'} ${support.slump?'El plantel llega con la confianza baja.':''}</p>`:''}
       <div class="plan-grid">
         <div class="field"><label for="tactic-preset">${ctx.view.coach?"Base del sistema · 25%":"Plan de juego"}</label><select id="tactic-preset" ${ctx.busy?'disabled':''}>${Object.entries(tacticLabels).map(([id,[name]])=>`<option value="${id}" ${ctx.tactic===id?'selected':''}>${name}</option>`).join('')}</select><small class="muted">${choice[1]}</small></div>
         ${lineup?`<div class="field"><label for="launcher">Lanzador principal</label><select id="launcher" ${ctx.busy?'disabled':''}>${[10,12,13,15].map(n=>`<option value="${n}" ${(lineup.launcher??10)===n?'selected':''}>${n} · ${esc(playerName(lineup.starters[n-1]))}</option>`).join('')}</select><small class="muted">Se ofrece detrás del primer trío. Si está lejos o en el ruck, lo releva otro back.</small></div>`:''}
@@ -800,7 +805,7 @@ function fixtureRow(ctx,f,grouped=false) {
   const team=id=>esc(displayNames[id.slice(5,-6)]??teamName(ctx,id));
   const action=score&&game.detail!=='SUMMARY'?'report':own&&pending&&f===status(ctx).own?'selection':null;
   const state=score?score[home]+' – '+score[away]:pending?'–':({NOT_PLAYED:'No jugado',BLOCKED:'Bloqueado',INTERRUPTED:'Interrumpido'}[f.status]??f.status);
-  const inner=`<span class="kick-time">${grouped?'':'F'+f.round+' · '}${esc(f.localTime.slice(0,5))}</span>
+  const inner=`<span class="kick-time">${grouped?'':'F'+f.round+' · '}${esc(f.localTime.slice(0,5))}${game?.crowd?`<small class="fixture-gate">${icon('people')}${gate(game.crowd.total)}</small>`:''}</span>
     <span class="game-club home">${team(home)}${crest(home,'tiny')}</span>
     <strong data-result="${esc(f.fixtureId)}">${esc(state)}</strong>
     <span class="game-club">${crest(away,'tiny')}${team(away)}</span><span class="match-link">${action==='selection'?'XV ›':action?'›':''}</span>`;
@@ -1052,6 +1057,13 @@ export function matchCounts(report,index){
     `<p><b>${values[k][0]}</b>${name}<b>${values[k][1]}</b></p>`).join('');
 }
 
+const gate=n=>n.toLocaleString('es-AR');
+function attendanceReport(c){
+  if(!c)return '';
+  return `<div class="crowd-report"><strong>${icon('people')}${gate(c.total)} espectadores</strong>
+    <div><span>Local <b>${gate(c.local)}</b></span><span>Visitante <b>${gate(c.visitors)}</b></span></div>
+    <p>${c.homeSlump?'El local llegó con la confianza baja pese al aliento de su gente.':'El local tuvo el impulso de su hinchada.'}${c.awaySlump?' La visita llegó desmotivada.':''}</p></div>`;
+}
 function scoreSheet(ctx,report,cue,finished){
   const {homeTeamId:h,awayTeamId:a}=report.f;
   const first=replayScores(report,report.timeline[report.halfIndex].frameIndex);
@@ -1059,7 +1071,8 @@ function scoreSheet(ctx,report,cue,finished){
   return `<div class="replay-checkpoint match-result">
     <div class="score-sheet"><div class="team-sheet">${crest(h,'large')}<strong>${esc(displayNames[h.slice(5,-6)]??teamName(ctx,h))}</strong></div>
     <div><div ${finished?'id="final-score"':''}>${finished?'Final':'Entretiempo'} ${cue.score[h]} : ${cue.score[a]}</div>
-    ${row('1.er tiempo',first[h],first[a])}${finished?row('2.º tiempo',cue.score[h]-first[h],cue.score[a]-first[a]):''}</div>
+    ${row('1.er tiempo',first[h],first[a])}${finished?row('2.º tiempo',cue.score[h]-first[h],cue.score[a]-first[a]):''}
+    ${report.crowd?`<small class="final-gate">${gate(report.crowd.total)} espectadores</small>`:''}</div>
     <div class="team-sheet">${crest(a,'large')}<strong>${esc(displayNames[a.slice(5,-6)]??teamName(ctx,a))}</strong></div></div></div>`;
 }
 
@@ -1121,14 +1134,15 @@ function reportView(ctx) {
     <div class="replay-caption"><b id="replay-clock">${cue.clock}</b><small>${segment.period}T</small><b id="sanctions"></b><span id="match-wind"></span><span id="replay-pace">${segment.fast?'Cámara rápida':''}</span></div>
     <div class="match-menu">${clip?.automatic?'':command('stats','Datos')+command('plan','Plan')}${report.live&&!clip&&!finished?command('bench','Cambios'):''}${modeBanner}</div>
     ${motion?`<div class="replay-pitch" aria-label="Cancha táctica">${pitchMarkup(report)}
-      <span class="broadcast-label">${modeLabel}</span>
+      <div class="broadcast-strip">${report.crowd?`<span class="live-gate" aria-label="${report.crowd.total} espectadores">${icon('people')}${gate(report.crowd.total)}</span>`:''}
+        <span class="broadcast-label">${modeLabel}</span></div>
       <div id="injury-alert" hidden></div><div id="replay-try" class="replay-try" role="status" hidden></div></div>
       <b id="phase-title" class="replay-action"></b>`
       :scoreSheet(ctx,report,cue,finished)}
     ${controls}</section>
     <div class="match-drawer">
       <div data-info="bench">${liveBenchPanel(ctx,report,finished)}</div>
-      <div data-info="stats">${scorers}${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${finished?analysis(report,archive,id=>esc(playerName(id))):""}${replacements}</div>
+      <div data-info="stats">${attendanceReport(report.crowd)}${scorers}${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${finished?analysis(report,archive,id=>esc(playerName(id))):""}${replacements}</div>
       <div data-info="plan">${plan}</div>
     </div></div>`;
 }

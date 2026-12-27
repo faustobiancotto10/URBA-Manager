@@ -1,3 +1,4 @@
+import {matchCrowd} from '../club/support.mjs';
 import {agenda,staffAction,sessionDay,automated,closeStaff} from '../club/microcycle.mjs';
 import {currentStaff,staffLabel,rotateStaff} from '../club/staff.mjs';
 import {allocation,share,pairPractice,maintain,transfer,rehearse} from '../match/playbook.mjs';
@@ -114,7 +115,8 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
   // The first upgraded command pins the new model. Replay old receipts
   // without introducing a retroactive ledger or changing historic matches.
   const enabled=isTop14(e)&&teamId&&(!archive||archive.state.cycle.finances?.clubsFrom<=b.revision+1);
-  const clubState=enabled?withClubs(currentWeek,dateFor(e,currentWeek.day),teamId):currentWeek;
+  const support=!archive||archive.state.cycle.finances?.supportFrom<=b.revision+1;
+  const clubState=enabled?withClubs(currentWeek,dateFor(e,currentWeek.day),teamId,support):currentWeek;
   const s=modern?await settleM19(clubState,e,teamId):clubState;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null,edition=e;
@@ -321,7 +323,7 @@ function aggregates(e,s,log){
       byTeam[event.teamId]=(byTeam[event.teamId]??0)+1;
     }
   }
-  const results=rebuilt.results.map(({fixtureId,resultRevision,score})=>({fixtureId,resultRevision,score,tries:tries[fixtureId]??{},detail:'FULL'}));
+  const results=rebuilt.results.map(({fixtureId,resultRevision,score})=>({fixtureId,resultRevision,score,tries:tries[fixtureId]??{},detail:'FULL',...(s.confirmed[fixtureId].crowd?{crowd:s.confirmed[fixtureId].crowd}:{})}));
   results.push(...Object.values(s.rivalResults));
   const rows=new Map(e.clubs.map(c=>[c.teamId,{teamId:c.teamId,name:c.name,played:0,points:0,pointsFor:0,pointsAgainst:0,bonus:0}]));
   for(const result of results){
@@ -517,7 +519,7 @@ export async function openCareer(name,{signal}={}){
     if(!trial&&payload.medical===1)manager.medical=1;
     if(trial?.book?.library?.v===2)manager.execution=5;
     else if([3,4,5].includes(payload.execution))manager.execution=payload.execution;
-    let projected=s;
+    let projected=!trial&&isTop14(e)?withClubs(s,b.simDate,teamId):s;
     if(trial){
       ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
       const book=trial.book,coach={book,practice:trained(s.coach,book),...transfer(s.coach,book)};
@@ -567,7 +569,7 @@ export async function openCareer(name,{signal}={}){
         return m?[{outPlayerId,inPlayerId,period:m<40?1:2,notBeforeClockMs:m%40*60000}]:[];
       })
     }));
-    return {segments:result.segments,live:true,payload:snapshot(payload),
+    return {segments:result.segments,live:true,crowd:matchCrowd(projected.finances,p.match.pins),payload:snapshot(payload),
       ...snapshot({frames,teams,phases:result.phases??[],coaching:p.match.coaching??null,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
         stats:summarize(result.events,p.match.pins),score:result.score,logHash:result.logHash,inputHash:result.inputHash})};
   }
@@ -606,7 +608,7 @@ export async function openCareer(name,{signal}={}){
       segments=replay?.segments;
       lastTape=null;
     }
-    return {...(segments?{segments}:{}),replaySource,...snapshot({frames,teams,phases:confirmed.phases??[],coaching:confirmed.coaching??null,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};
+    return {...(segments?{segments}:{}),replaySource,...snapshot({frames,teams,crowd:confirmed.crowd??null,phases:confirmed.phases??[],coaching:confirmed.coaching??null,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};
   }
   async function execute(input,fault='NONE'){
     let tape;

@@ -47,6 +47,9 @@ async function test(){
     await page.waitForSelector('#replay-clock',{timeout:60000});
     await page.waitForFunction(()=>/^\d+ · \S/.test(document.querySelector('#phase-title')?.textContent));
     if(await page.locator('[data-action=replay-toggle]').innerText()==='Pausar')await action('replay-toggle');
+    const gate=await page.locator('.live-gate').innerText();
+    assert.match(gate,/^[1-9][.0-9]*$/);
+    assert.ok(await page.locator('.live-gate').isVisible());
     await shot('score');
     await tap('[data-panel=bench][data-action=match-panel]');
     const pair=page.locator('.compare-pair').first();
@@ -58,6 +61,20 @@ async function test(){
     await action('replay-half');await action('jump-confirm');
     await page.waitForSelector('.replay-checkpoint');
     assert.match(await page.locator('.match-drawer').textContent(),/Cambios realizados/);
+    assert.equal(await page.locator('.final-gate').innerText(),gate+' espectadores');
+    await action('replay-end');await action('jump-confirm');
+    await action('confirm-live');
+    await page.waitForSelector('[data-action=confirm-live]',{state:'detached',timeout:60000});
+    await page.waitForSelector('#final-score');
+    assert.equal(await page.locator('.final-gate').innerText(),gate+' espectadores');
+    assert.equal(await page.locator('.crowd-report strong').textContent(),gate+' espectadores');
+    await shot('publico');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await action('slot');
+    await tab('Calendario');
+    await tap('[data-action=report]');
+    await page.waitForSelector('.crowd-report',{state:'attached'});
+    assert.equal(await page.locator('.crowd-report strong').textContent(),gate+' espectadores');
     assert.deepEqual(errors,[]);
     console.log('PASS ball carrier, player comparison and live substitution');
   }finally{await browser.close();server.close()}

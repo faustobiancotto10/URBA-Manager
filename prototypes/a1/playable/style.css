@@ -837,7 +837,18 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
  .club-option-body{gap:2px}
 }
 
-.broadcast-label{pointer-events:none;position:absolute;top:9px;right:10px;display:flex;align-items:center;gap:6px;z-index:1;background:#08152be8;color:#f3f9ff;padding:4px 8px;font:700 12px/1.15 var(--display);letter-spacing:.08em;border-radius:2px}
+.broadcast-strip{pointer-events:none;position:absolute;top:9px;right:10px;display:flex;align-items:center;gap:4px;z-index:1}
+.live-gate,.fixture-gate,.crowd-report strong{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+:is(.live-gate,.fixture-gate,.crowd-report) svg{width:1.15em;height:1.15em;color:var(--mint)}
+.fixture-gate{font-size:10px;line-height:1.2;margin-top:2px}
+.live-gate{padding:4px 7px;background:#08152be8;border-radius:2px;font:700 12px/1.15 var(--font);color:white}
+.final-gate{display:block;color:var(--mint);font:600 12px/1.3 var(--font);text-align:center}
+.crowd-report{margin:4px 0 8px;padding:10px 12px;background:#10283f;border-radius:6px}
+.crowd-report strong{font-size:15px}
+.crowd-report>div{display:flex;justify-content:space-between;margin:6px 0;color:#b8d3e6;font-size:12px}
+.crowd-report b{color:#fff}
+.crowd-report p{font-size:12px;margin:0;color:#becee0}
+.broadcast-label{display:flex;align-items:center;gap:6px;background:#08152be8;color:#f3f9ff;padding:4px 8px;font:700 12px/1.15 var(--display);letter-spacing:.08em;border-radius:2px}
 [data-mode=direct] .broadcast-label:before{content:'';width:7px;height:7px;border-radius:50%;background:#ff494f}
 [data-mode=review] .broadcast-label{background:#dbfa64;color:#0b1b30}
 [data-mode=review] .broadcast-label:before{content:'';width:10px;height:8px;background:linear-gradient(90deg,#0b1b30 35%,transparent 35% 65%,#0b1b30 65%);transform:skew(-15deg)}
@@ -846,7 +857,8 @@ body:not(.cinema) .replay-action{position:absolute;bottom:var(--controls);left:0
 .auto-tries input{width:18px;height:18px;accent-color:var(--mint)}
 .more-replay>div{overflow:auto;max-height:calc(100dvmin - var(--controls) - var(--top) - var(--bottom) - 18px)}
 @media (orientation:landscape) and (max-height:560px), (orientation:portrait) and (max-width:560px), (orientation:landscape) and (max-width:810px), (orientation:portrait) and (max-height:810px){
- .broadcast-label{top:5px;right:5px;font-size:10px}
+ .broadcast-strip{top:5px;right:5px}
+ .broadcast-label,.live-gate{font-size:10px}
  .clip-source{font-size:13px;margin-inline:2px}
 }
 .tactics-board .pane-switch button{padding-inline:2px;font-size:clamp(12px,1.1vmax,17px)}

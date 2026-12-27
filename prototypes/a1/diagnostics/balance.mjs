@@ -1,3 +1,4 @@
+import {initialClubs} from '../club/evolution.mjs';
 // node --experimental-strip-types diagnostics/balance.mjs 14 [start] [stride] [league|pair|legacy|coached|pair-coached]
 // Independent fixtures at equal fitness. No previous results or training. The coached samples use two AI plans.
 import {pathToFileURL} from 'node:url';
@@ -16,7 +17,7 @@ const edition=makeEdition({mode:TOP14_SQUADS}),base=await createPlayerCycle(edit
 const pair=edition.fixtures.filter(f=>[f.homeTeamId,f.awayTeamId].every(id=>
   ['urba-sic-first','urba-regatas-bella-vista-first'].includes(id)));
 assert.equal(pair.length,2);
-export function setup(i,version,sample='league'){
+export function setup(i,version,sample='league',support=false){
   const phaseModel='rugby-spatial-v'+version;
   if(sample==='legacy'){
     const m=scenario(Math.floor(i/4)%6,['wide','balanced','territory','carries'][i%4],13);
@@ -29,6 +30,7 @@ export function setup(i,version,sample='league'){
   const day=fixtureDay(edition,f);
   // Stub only calendar prerequisites in the isolated diagnostic snapshot.
   const state={...base,day,closedFixtures:{},receipts:{}};
+  if(support)state.finances={supportFrom:1,clubs:initialClubs()};
   for(const prior of edition.fixtures){
     const d=fixtureDay(edition,prior);
     if(d>=day)continue;

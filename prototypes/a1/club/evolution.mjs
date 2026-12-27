@@ -1,3 +1,4 @@
+import {formAfter} from './support.mjs';
 import {squads} from '../competition/top14-squads.mjs';
 
 // Simulation ranges supplied by the designers, not audited club records.
@@ -17,15 +18,31 @@ export function initialClubs(){
     return {base,count:base,change:0,reputation:35,overall,opening:overall,previous:overall,played:0,form:0};
   });
 }
-export function nextMembership(c,reputation){
+export function legacyMembership(c,reputation){
   // Approach a long-run target over many months, at most 0.6% per month.
   const target=Math.round(c.base*(1+(reputation-35)*.004));
   const gap=target-c.count,limit=Math.floor(c.count*.006);
   const change=Math.sign(gap)*Math.min(limit,Math.ceil(Math.abs(gap)/18));
   return {...c,reputation,change,count:c.count+change};
 }
+// Opening ranges anchor ordinary seasons. Sustained high reputation lets
+// every club approach the same audience over successive seasons.
+export function nextMembership(c,reputation){
+  const appeal=clamp((reputation-45)/55,0,1);
+  const anchored=c.base*(1+(reputation-35)*.004);
+  const target=Math.round(anchored+(18000-anchored)*appeal**2);
+  const gap=target-c.count;
+  const limit=gap>0?Math.min(260,Math.floor(c.count*(.006+.029*appeal))):Math.floor(c.count*.012);
+  const normal=Math.sign(gap)*Math.min(limit,Math.ceil(Math.abs(gap)/18));
+  const change=c.slump?Math.max(1-c.count,Math.min(normal,-Math.ceil(c.count*.004*c.slump))):normal;
+  return {...c,reputation,change,count:c.count+change};
+}
+export function forecastMembers(f,id){
+  const step=f.supportFrom?nextMembership:legacyMembership;
+  return step(f.clubs[id],id===f.owner?f.reputation:f.clubs[id].reputation);
+}
 export function nextMonth(f){
-  return mapClubs(f.clubs,(c,id)=>nextMembership(c,id===f.owner?f.reputation:c.reputation));
+  return mapClubs(f.clubs,(_,id)=>forecastMembers(f,id));
 }
 function grades(c,id){
   const base=squads[id],delta=c.overall-base.overall;
@@ -33,7 +50,7 @@ function grades(c,id){
 }
 export function clubSummary(f){
   return mapClubs(f.clubs,(c,id)=>({
-    ...grades(c,id),previous:c.previous,opening:c.opening,count:c.count,change:c.change,
+    losses:c.losses??0,slump:c.slump??0,...grades(c,id),previous:c.previous,opening:c.opening,count:c.count,change:c.change,
     reputation:id===f.owner?f.reputation:c.reputation
   }));
 }
@@ -60,7 +77,7 @@ export function closeRound(f,fixtures,state,events){
       const prior=id===f.owner?reputation:c.reputation;
       const rep=clamp(prior+(played%4===0?Math.round(form/played/40):0),0,100);
       if(id===f.owner)reputation=rep;
-      clubs[id]={...c,played,form,reputation:rep,overall:clamp(c.overall+shift,65,99)};
+      clubs[id]={...c,...(f.supportFrom?formAfter(c,outcome):{}),played,form,reputation:rep,overall:clamp(c.overall+shift,65,99)};
     }
   }
   return {...f,clubs,reputation};
@@ -69,6 +86,6 @@ export function renewClubs(f){
   return {...f,clubs:mapClubs(f.clubs,c=>{
     const step=c.played<8?0:clamp(Math.round(c.form/c.played/22),-3,3);
     const overall=clamp(c.opening+step,65,99);
-    return {...c,previous:c.opening,opening:overall,overall,form:0,played:0};
+    return {...c,...(f.supportFrom?{losses:0,slump:0}:{}),previous:c.opening,opening:overall,overall,form:0,played:0};
   })};
 }

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {initialClubs,nextMembership,closeRound,renewClubs,clubSummary} from './club/evolution.mjs';
+import {initialClubs,legacyMembership,closeRound,renewClubs,clubSummary} from './club/evolution.mjs';
 import {withClubs,settleFinances,financeAction,financeReadModel,ARS_PER_UNIT} from './club/finances.mjs';
 import {TOP14_SQUADS,squads} from './competition/top14-squads.mjs';
 import {makeEdition} from './competition/catalog.mjs';
@@ -9,7 +9,7 @@ import {createPlayerCycle,preparePlayerFixture} from './players/cycle.mjs';
 const id='urba-san-cirano-first',other='urba-newman-first',first='2027-03-08';
 const fresh=()=>withClubs({revision:0},first,id);
 
-test('All 14 initial membership figures and grades, bounded convergence on growth and decline',()=>{
+test('Legacy replay · all 14 initial membership figures and grades, bounded convergence on growth and decline',()=>{
  const clubs=initialClubs();
  assert.equal(Object.keys(clubs).length,14);
  const counts={cuba:13000,casi:11000,sic:10000,'belgrano-athletic':9000,'atletico-del-rosario':8500,
@@ -20,10 +20,10 @@ test('All 14 initial membership figures and grades, bounded convergence on growt
   let c=clubs[team];
   assert.equal(c.count,base);
   assert.equal(c.overall,squads[team].overall);
-  assert.equal(nextMembership(c,35).change,0);
+  assert.equal(legacyMembership(c,35).change,0);
   for(const rep of [100,0]){
    for(let i=0;i<180;i++){
-    const next=nextMembership(c,rep);
+    const next=legacyMembership(c,rep);
     assert.ok(Math.abs(next.change)<=c.count*.006);
     assert.ok(rep?next.change>=0:next.change<=0);
     c=next;

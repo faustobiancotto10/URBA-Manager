@@ -363,7 +363,7 @@ try {
   await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
-    ['replay-toggle','cinema','replay-half','replay-end','report-back']);
+    ['replay-toggle','cinema','replay-half','replay-end']);
   assert.equal(await t.evaluate("!!document.querySelector('#replay-jump')"),false);
   assert.equal(await text(t,'.broadcast-label'),'EN JUEGO');
   const crowd=await text(t,'.live-gate');
@@ -419,6 +419,7 @@ try {
   await t.wait("!document.hidden&&innerWidth===1280&&innerHeight===900&&!document.querySelector('#app').inert");
   await t.action('replay-half');await t.action('jump-confirm');
   assert.equal(await text(t,'#replay-clock'),'40:00');
+  assert.equal(await t.evaluate("!!document.querySelector('[data-action=report-back]')"),false);
   // Drive the real animation callbacks with a virtual clock. Only the
   // half-time button is used to seek. The replay must reach 80 on its own.
   await t.evaluate(`(()=>{
@@ -466,6 +467,7 @@ try {
   assert.match(await text(t,'#app'),/Cambios realizados/);
   assert.equal(await text(t,'.final-gate'),crowd+' espectadores');
   assert.equal(await text(t,'.crowd-report strong'),crowd+' espectadores');
+  assert.equal(await text(t,'[data-action=report-back]'),'Salir del informe');
   const final=await text(t,'#final-score');
   await t.fill('#replay-jump','0');
   assert.ok(await t.evaluate("!!document.querySelector('.match-canvas')"));
@@ -503,6 +505,22 @@ try {
   await t.go('Competencias');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-team-row]').length"),14);
   assert.ok(await t.evaluate("[...document.querySelectorAll('[data-team-row]')].every(row=>row.cells[2].textContent==='1')"));
+  const standingsScroll=await t.evaluate(`(()=>{
+    const table=document.querySelector('.competitions .tablewrap');
+    table.scrollTop=table.scrollHeight;
+    return table.scrollTop;
+  })()`);
+  await t.click('[data-team-row=urba-newman-first] td:last-child');
+  assert.match(await text(t,'.club-lockup'),/Newman/);
+  assert.match(await text(t,'.club-identity'),/San Cirano/);
+  const visible='.club-tabs .pane-body:not([hidden])';
+  await t.click(visible+' .player-link');await t.action('profile-back');
+  assert.match(await text(t,'.club-lockup'),/Newman/);
+  await t.click('[data-group=clubFile][data-index="4"]');
+  assert.match(await text(t,visible+' tbody tr td:last-child'),/^\d+ – \d+$/);
+  assert.equal(await text(t,visible+' tr.own-row td:first-child'),'2');
+  await t.action('club-return');
+  assert.equal(await t.evaluate("document.querySelector('.competitions .tablewrap').scrollTop"),standingsScroll);
   await t.go('Juveniles');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-academy-result]').length"),1);
   await t.click('[data-level="M15"]');

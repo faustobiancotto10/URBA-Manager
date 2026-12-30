@@ -12,12 +12,46 @@ const weights=[
   [32,24,19,12,3,10], // three-quarters
   [24,22,17,22,10,5] // fullback
 ];
-export function publicPlayer(p){
-  const {position:i,attributes:a}=p;
+function technical(i,a){
   const w=weights[i<=8?0:i===9?1:i===10?2:i===15?4:3];
-  const overall=grade([a.carry,a.defense,a.passing,a.kicking,a.goalKicking,a.ruck]
-    .reduce((sum,v,k)=>sum+w[k]*v,0)/100);
-  return {...p,overall,attributes:grades(a),...(p.rugby?{rugby:grades(p.rugby)}:{})};
+  return [a.carry,a.defense,a.passing,a.kicking,a.goalKicking,a.ruck]
+    .reduce((sum,v,k)=>sum+w[k]*v,0)/100;
+}
+export function publicPlayer(p){
+  return {...p,overall:grade(technical(p.position,p.attributes)),attributes:grades(p.attributes),
+    ...(p.rugby?{rugby:grades(p.rugby)}:{})};
+}
+
+// Centre the senior squad on this season's GRL. Keep the player's technical
+// strengths, compressing the spread near 99 so the weighted GRL still fits.
+const limit=n=>Math.max(1,Math.min(99,Math.round(n)));
+function relativeProfile(p,overall){
+  const centre=technical(p.position,p.attributes);
+  const top=Math.max(...Object.values(p.attributes));
+  const scale=Math.min(.7,(99-overall)/Math.max(1,top-centre));
+  const project=(values,factor)=>Object.fromEntries(Object.entries(values).map(([key,value])=>
+    [key,key==='stars'?value:limit(overall+(value-centre)*factor)]));
+  return {...p,overall,attributes:project(p.attributes,scale),rugby:project(p.rugby,.7)};
+}
+export function seniorRatings(players,clubs){
+  const teams=new Map();
+  for(const p of players){
+    if(!teams.has(p.teamId))teams.set(p.teamId,[]);
+    teams.get(p.teamId).push(p);
+  }
+  const centres=new Map();
+  for(const [id,team] of teams){
+    if(!clubs[id])continue;
+    const mean=team.reduce((n,p)=>n+p.overall,0)/team.length;
+    const spread=Math.sqrt(team.reduce((n,p)=>n+(p.overall-mean)**2,0)/team.length);
+    centres.set(id,{mean,spread:Math.max(1,spread)});
+  }
+  return players.map(p=>{
+    const team=centres.get(p.teamId);
+    if(!team)return p;
+    const offset=Math.max(-4,Math.min(4,Math.round(2*(p.overall-team.mean)/team.spread)));
+    return relativeProfile(p,limit(clubs[p.teamId].overall+offset));
+  });
 }
 export function publicAcademy(group){
   const squads=Object.fromEntries(Object.entries(group.squads??{}).map(([key,s])=>

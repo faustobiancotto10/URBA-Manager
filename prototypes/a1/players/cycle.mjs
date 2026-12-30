@@ -1,5 +1,5 @@
 import {gymFactor} from '../club/business.mjs';
-import {publicPlayer} from './ratings.mjs';
+import {publicPlayer,seniorRatings} from './ratings.mjs';
 import {motivation,matchCrowd,summaryLift} from '../club/support.mjs';
 import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
@@ -205,9 +205,10 @@ export async function playRivalRound(s,edition,round,managedTeamId){
 
 // Explicit projection: no potential, RNG seed, private profile or raw state.
 export function playerReadModel(s){
- return freeze(values(s).map(p=>publicPlayer({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
+ const players=values(s).map(p=>publicPlayer({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
   attributes:Object.fromEntries(ATTRS.map(k=>[k,p.attributes[k]])),fitness:{...p.fitness},fatigue:{...p.fatigue},
-  ...(p.injury?{injury:{...p.injury,remaining:p.injury.until-s.day}}:{}),rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000})));
+  ...(p.injury?{injury:{...p.injury,remaining:p.injury.until-s.day}}:{}),rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000}));
+ return freeze(isTop14(s)?seniorRatings(players,s.finances?.clubs??initialRatings):players);
 }
 // Apply only the change from the starting rating, never stack permanent
 // bonuses on players or overwrite training progress.

@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+Fichas del Top 14 · Mantener separado el equipo consultado del dirigido. Al reconstruir la interfaz hay que restaurar la posición de la tabla y del plantel por separado. En los informes, `canBrowse` habilita la salida una vez confirmado el resultado. El minuto 80 por sí solo no garantiza que se haya guardado un encuentro en vivo. La calibración de Primera opera sobre la vista pública y conserva el estado original del motor.
+
 Gráficos XV15 · El fondo está en metros y se proyecta con la misma transformación afín de los jugadores. Mantener líneas, postes y pelota dinámicos. El público usa el informe guardado, sin sortear asistencia ni consumir el generador de la simulación. En `prototypes/a1`, con Playwright y Chromium, ejecutar `CHROME_BIN=... node --experimental-strip-types diagnostics/graphics.cjs /tmp/sic pair-coached` o cambiar a `/tmp/lp coached`. El diagnóstico fija 1.730 espectadores para aislar el render y guarda ocho vistas por cruce. El reloj virtual de `live-broadcast.cjs` no mide FPS.
 
 Finanzas · La revisión `businessFrom` conserva las reglas de las partidas previas con socios y localía. Contabilizar en PLAY confirmado por fixtureId con el público guardado y el marcador validado. No sumar ingresos en la vista previa, el informe o al reconstruir rivales. El presupuesto reserva solo la parte a cargo del club. Proyectar la escala 1–99 una vez al exponer jugadores y juveniles. El motor y el historial conservan su precisión. Ver `business.test.mjs` y `diagnostics/business.cjs`.

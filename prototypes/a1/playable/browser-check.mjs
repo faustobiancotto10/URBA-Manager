@@ -487,7 +487,11 @@ try {
   assert.equal(await t.evaluate("document.querySelectorAll('[data-slot]').length"),0);
   await t.click('[data-group=lineup][data-index="3"]');
   await t.click('[data-action=position][data-position="10"]');
-  assert.match(await text(t,'.role-head'),/Sánchez/);
+  // The reference XV excludes injured players. The role must belong to
+  // the actual fly-half shown on the pitch, including a replacement.
+  const ten=await t.evaluate(`document.querySelector('.pitch-player[data-position="10"]').ariaLabel.split(' · ')[2]`);
+  assert.ok(['Nicolás Sánchez','Lucas Gordillo','Vacante'].includes(ten));
+  assert.equal((await text(t,'.role-head button[data-position="10"]')).trim(),'10 · '+ten+' Ver atributos');
   await t.go('Calendario');await t.action('simulate-rival');
   assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');

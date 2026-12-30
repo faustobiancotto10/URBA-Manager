@@ -4,15 +4,20 @@ on:
     branches:
       - main
       - corcho/playable-consolidation
+  pull_request:
+    branches: [corcho/playable-consolidation]
+    paths: ['.github/workflows/deploy-pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: github-pages
+  # Keep validation separate from releases already in the Pages queue.
+  group: ${{ github.event_name == 'pull_request' && format('pages-check-{0}', github.event.number) || 'github-pages' }}
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ github.event.repository.private && 'ubuntu-latest' || 'macos-15' }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,17 +73,24 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:4173/playable/ >/dev/null && break; sleep 1; done
-          google-chrome --headless --no-sandbox --disable-dev-shm-usage --dump-dom http://127.0.0.1:4173/playable/ > /tmp/urba-pages-dom.html
+          chrome=google-chrome
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          fi
+          "$chrome" --headless --no-sandbox --disable-dev-shm-usage --dump-dom http://127.0.0.1:4173/playable/ > /tmp/urba-pages-dom.html
           grep -q 'id="universe"' /tmp/urba-pages-dom.html
       - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: _site/
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}playable/
-    runs-on: ubuntu-22.04
+    runs-on: ${{ github.event.repository.private && 'ubuntu-latest' || 'macos-15' }}
     needs: build
     permissions:
       pages: write

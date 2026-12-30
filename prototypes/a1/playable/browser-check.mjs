@@ -496,7 +496,10 @@ try {
   assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');
   assert.match(await text(t,'#app'),/Fecha 2 de 26/);
-  await t.go('Finanzas');assert.match(await text(t,'#app'),/ARS\s+76\.000\.000/g);
+  // The school left ARS 76M. San Cirano visited Belgrano. Confirming
+  // once and reopening the replay must charge exactly one ARS 1.2M trip.
+  await t.go('Finanzas');
+  assert.match(await text(t,'.cash-total'),/^ARS\s+74\.800\.000$/);
   await t.go('Competencias');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-team-row]').length"),14);
   assert.ok(await t.evaluate("[...document.querySelectorAll('[data-team-row]')].every(row=>row.cells[2].textContent==='1')"));

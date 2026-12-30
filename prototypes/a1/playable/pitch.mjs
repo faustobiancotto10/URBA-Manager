@@ -1,7 +1,8 @@
+import {groundLayer,paintGround} from './ground.mjs';
 import {consolidated,liveSpaceModel,BALANCED_XV} from '../match/spatial-laws.mjs';
 import {cycle as skillDurations} from '../match/stride.mjs';
 import {clubMedia} from './club-media.mjs';
-import {buildAthlete,uniform,drawBody,drawBall,plantFeet,poseAt} from './athlete.mjs';
+import {buildAthlete,uniform,drawBody,followThrough,drawBall,plantFeet,poseAt} from './athlete.mjs';
 
 const W=960,H=560;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -29,19 +30,10 @@ function line(c,project,a,b,color,width=1,dashed=false){
   c.moveTo(...project(a));c.lineTo(...project(b));c.stroke();
   c.setLineDash([]);
 }
-function polygon(c,points,color){
-  c.fillStyle=color;c.beginPath();points.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));
-  c.closePath();c.fill();
-}
-function field(c,project,W,H,live=false){
-  const end=live?10:7;
-  fill(c,'#122a33',0,0,W,H);
-  const rectangle=(left,right,color,top=0,bottom=70)=>polygon(c,
-    [[left,top],[right,top],[right,bottom],[left,bottom]].map(([x,y])=>project({x,y})),color);
-  rectangle(-end-9,109+end,'#316853',-8,78);
-  rectangle(-end,100+end,'#257352');
-  for(let x=0;x<100;x+=10)rectangle(x,x+10,x%20===0?'#24945c':'#208b56');
-  rectangle(-end,0,'#1c774b');rectangle(100,100+end,'#1c774b');
+function field(c,project,W,H,end,surface){
+  fill(c,'#183e35',0,0,W,H);
+  if(surface)paintGround(c,project,surface);
+  else fill(c,'#29824c',0,0,W,H);
   for(let y=0;y<=70;y+=70)line(c,project,{x:-end,y},{x:100+end,y},'#e2efe7',1.5);
   for(const x of [-end,0,22,40,50,60,78,100,100+end]){
     line(c,project,{x,y:0},{x,y:70},'#d3ead9',x===0||x===100?1.5:1,
@@ -54,18 +46,48 @@ function field(c,project,W,H,live=false){
     const [sx,sy]=project({x,y:68});c.fillText(label,sx,sy);
   }
 }
-function posts(c,project,x,scale){
-  const [left,right]=[32.2,37.8].map(y=>project({x,y}));
-  const height=scale*7,bar=scale*3;
-  for(const [u,v] of [left,right]){
-    c.strokeStyle='#153c3670';c.lineWidth=4;c.beginPath();
-    c.moveTo(u,v);c.lineTo(u-height*.58,v+height*.19);c.stroke();
-    fill(c,'#173038',u-2,v-height,5,height);fill(c,'#fffcef',u-1,v-height,3,height);
-    fill(c,'#15365c',u-4,v-scale*1.55,9,scale*1.55);
-    fill(c,'#6ab8da',u-3,v-scale*1.55,3,scale*1.55);
+// Each upright has its own ground depth. The bar joins them at the
+// midpoint. This also works from behind the kicker, where both depths tie.
+function goalLayers(c,project,scale,kit,W,H){
+  const layers=[];
+  const pole=clamp(scale*.16,1.6,4.2),pad=clamp(scale*.5,3.4,12);
+  for(const x of [0,100]){
+    const ends=[32.2,37.8].map(y=>project({x,y}));
+    const [[a,b],[d,e]]=ends;
+    if(Math.max(a,d)<-20||Math.min(a,d)>W+20||Math.max(b,e)<-10||Math.min(b,e)>H+scale*7)continue;
+    for(const [u,v] of ends){
+      c.strokeStyle='#0a302e60';c.lineWidth=pole;
+      c.beginPath();c.moveTo(u,v);c.lineTo(u-scale*4.06,v+scale*1.33);c.stroke();
+      layers.push({depth:v,paint(){
+        fill(c,'#263c44',u-pole*.72,v-scale*7,pole*1.44,scale*7);
+        fill(c,'#fffef7',u-pole*.42,v-scale*7,pole,scale*7);
+        const top=v-scale*1.62;
+        fill(c,'#152835',u-pad/2-1,top-1,pad+2,v-top+1);
+        fill(c,kit.base,u-pad/2,top,pad,v-top);
+        fill(c,kit.accent,u-pad/2,top+scale*.34,pad,.36*scale);
+        fill(c,'#06152966',u-pad/2,top,pad*.33,v-top);
+        fill(c,'#ffffff77',u+pad*.28,top,pad*.16,v-top);
+      }});
+    }
+    layers.push({depth:(b+e)/2,paint(){
+      c.beginPath();c.moveTo(a,b-scale*3);c.lineTo(d,e-scale*3);
+      c.strokeStyle='#415856';c.lineWidth=pole+1.4;c.stroke();
+      c.strokeStyle='#fffef7';c.lineWidth=pole;c.stroke();
+    }});
   }
-  c.strokeStyle='#fffcf0';c.lineWidth=3;c.beginPath();
-  c.moveTo(left[0],left[1]-bar);c.lineTo(right[0],right[1]-bar);c.stroke();
+  return layers.sort((a,b)=>a.depth-b.depth);
+}
+
+function flags(c,project,end,scale,kit,W,H){
+  for(const x of [-end,0,22,50,78,100,100+end])for(const y of [0,70]){
+    const [u,v]=project({x,y:y+(y?1:-1)*(x>0&&x<100?2:.18)});
+    const h=scale*1.5;
+    if(u< -h||u>W+h||v<0||v>H+h)continue;
+    fill(c,'#e8ebe2',u-.85,v-h,1.7,h);
+    fill(c,'#173344',u-1,v-h*.28,2,h*.28);
+    c.beginPath();c.moveTo(u,v-h);c.lineTo(u+h*.44,v-h*.86);c.lineTo(u,v-h*.66);c.closePath();
+    c.fillStyle=kit.base;c.fill();c.lineWidth=.9;c.strokeStyle='#fffbd7';c.stroke();
+  }
 }
 
 const passes=new Set(['OFFLOAD','PASS','SET_PIECE_FEED','QUICK_THROW']);
@@ -158,7 +180,9 @@ function cameraTarget(sample,view,direction,airborne,W,H){
   const width=near.length?Math.max(...near.map(p=>p.y))-Math.min(...near.map(p=>p.y)):0;
   const close=view==='close'||W<800;
   const unit=Math.min(H/18,airborne?(close?16:13.5):close?clamp(33-width*.27,23,32):clamp(26-width*.24,18,25));
-  const ahead=direction*(near.length<6?6:3);
+  // Smooth the lead as players come into range. Keep more
+  // of the landing area in shot on long kicks, even after a turnover.
+  const ahead=direction*(airborne?5:3+clamp((8-near.length)*.75,0,3));
   const x=clamp(ball.x+ahead,W/(unit*2)-15,115-W/(unit*2));
   const y=clamp(near.length?mix(ball.y,centroid,.32):ball.y,close?10:14,close?60:56);
   return {x,y,unit,tilt:.72};
@@ -166,7 +190,7 @@ function cameraTarget(sample,view,direction,airborne,W,H){
 
 function updateCamera(camera,sample,view,sign,airborne,dt,cut,W,H){
   const target=cameraTarget(sample,view,sign,airborne,W,H);
-  const movement=cut?1:1-Math.exp(-dt*3.8);
+  const movement=cut?1:1-Math.exp(-dt*(airborne?5:3.8));
   camera.unit=mix(camera.unit,target.unit,cut?1:1-Math.exp(-dt*2));
   camera.tilt=mix(camera.tilt??.72,target.tilt,cut?1:1-Math.exp(-dt*3.2));
   camera.x=mix(camera.x,target.x,movement);
@@ -312,6 +336,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     c.setTransform(density,0,0,density,0,0);
   }
   const kits=matchKits(report.teams).map(uniform);
+  const end=liveSpaceModel(report.phaseModel)?10:7;
+  const venue=()=>groundLayer(kits[0],kits[1],clubMedia[report.teams[0].teamId]?.short??'',report.crowd,end,quality==='battery');
   const camera={x:50,y:35,unit:10};
   kits.push({...uniform(['#ff6947','#2c153e','solid']),shorts:'#192339',socks:'#192339'});
   const models=new Map(),tracks=new Map();
@@ -326,7 +352,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const unit=scale*18;
     const centre=scene.choice?{x:50,y:35}:sample.ball;
     const project=p=>[W*.5+unit*(p.x-centre.x),H*.56+unit*.72*(p.y-centre.y)];
-    field(c,project,W,H);
+    field(c,project,W,H,end,venue());
     let hand;
     for(const a of scene.actors){
       if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number,null,report.phaseModel===BALANCED_XV));
@@ -363,7 +389,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const clock=(frame.period-1)*2400000+(sample.playMs??sample.clockMs);
     const elapsed=lastTime===null?0:(clock-lastTime)/1000;
     const cut=lastTime===null||elapsed<0||elapsed>1.7;
-    if(cut)tracks.clear();
+    if(cut||sample.exchange)tracks.clear();
     const dt=cut?0:elapsed;
     lastTime=clock;
     const side=report.teams.findIndex(team=>team.teamId===(frame.teamId??event.teamId));
@@ -534,6 +560,13 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
         skillDir=Math.sign((holder.y-runner.y)*Math.cos(heading)-(holder.x-runner.x)*Math.sin(heading))||1;
       }
       tracks.set(id,{time:clock,steps,lower,braceMix,offer,accel,x:runner.x,y:runner.y,speed,stride,heading,tuck,hand,reaction:runner.reaction,reactionStart});
+      // Preserve stride, fatigue and contact history outside the frame. Skip
+      // the expensive rig only for bystanders who cannot affect the ball.
+      const xy=project(runner);
+      if((xy[0]<-90||xy[0]>W+90||xy[1]<-70||xy[1]>H+140)&&
+        !runner.active&&!event.actorIds?.includes(id)&&!ready&&!grounding&&
+        !throwing&&!motion?.line&&id!==event.handId&&id!==before?.handId&&
+        id!==target?.actorIds?.[0]&&action==='RUN')return null;
       const partner=(action==='PASS'||action==='OFFLOAD')?sample.dots.find(dot=>{
         const [s]=dot.key.split('-');
         return (dot.id??lineups[s].get(dot.number))===event.actorIds[1];
@@ -582,11 +615,20 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
         effort,chase,fatigue,recover,support,recoil:runner.recoil?1-clamp((clock-reactionStart)/850,0,1):0,
         bank:skipped?0:clamp(turn*speed,-1.75,1.75),sidePass,tuck,shield,slide:Number(slide),driveOff:clamp(accel/5.8,0,1.35),
         brake:clamp(-accel/6.8,0,1.15)});
-      const xy=project(runner);
+      const track=tracks.get(id);
+      if(action==='PASS'||action==='OFFLOAD'){
+        track.releasePose=pose;track.releaseTime=clock;
+      }else if(!skipped&&action==='RUN'&&!runner.active&&!offering&&!gesture&&!set&&
+        !kick&&!air&&!tap&&prev?.releasePose&&clock-prev.releaseTime<180){
+        track.releasePose=prev.releasePose;track.releaseTime=prev.releaseTime;
+        followThrough(pose,track.releasePose,(clock-track.releaseTime)/1000);
+      }
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
       return {id,model,team,runner,xy,pose,action,tap,drop,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
-    }).sort((a,b)=>a.xy[1]-b.xy[1]);
-    field(c,project,W,H,liveSpaceModel(report.phaseModel));
+    }).filter(Boolean).sort((a,b)=>a.xy[1]-b.xy[1]);
+    field(c,project,W,H,end,venue());
+    flags(c,project,end,visualUnit*.72,kits[0],W,H);
+    const goals=goalLayers(c,project,visualUnit*.72,kits[0],W,H);
     const ball=projectBall(sample,event,age,actors,project,scale,visualUnit*.72);
     const tapping=actors.find(a=>a.tap>.56);
     if(tapping&&ball.state!=='held'){
@@ -607,14 +649,20 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       }
     }
     const point=project(sample.ball);
-    c.fillStyle='#0929228a';c.beginPath();c.ellipse(...point,5*scale,2*scale,0,0,Math.PI*2);c.fill();
+    const altitude=clamp(sample.ball.height/12,0,1);
+    c.fillStyle=altitude>.6?'#08212254':'#0929228a';
+    c.beginPath();c.ellipse(...point,(5+altitude*2)*scale,(2+altitude)*scale,0,0,Math.PI*2);c.fill();
     const effectsOn=canvas.dataset.effects!=='off';
     for(const actor of actors){
       const {xy:[x,y],runner,pose,skillFx,skillDir}=actor;
       if(x< -60||x>W+60||y< -40||y>H+90)continue;
       const air=clamp(((pose.lift??0)-1.2)/9,0,.55);
       c.save();
-      c.globalAlpha=1-air*.45;
+      if(quality!=='battery'&&scale>.65){
+        c.fillStyle='#072d2d42';
+        c.beginPath();c.ellipse(x-scale*4,y+scale*1.4,scale*(10+pose.ground*3),scale*3.3,-.26,0,Math.PI*2);c.fill();
+      }
+      c.globalAlpha=1-air*.65;
       c.fillStyle='#052d2677';
       c.beginPath();c.ellipse(x-2,y,9*scale*(1-air*.45),3*scale*(1-air*.42),0,0,Math.PI*2);c.fill();
       c.restore();
@@ -698,8 +746,9 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
         }
       }
       if(runner.active){
-        c.strokeStyle='#ffe292';c.lineWidth=2.5;
-        c.beginPath();c.ellipse(x,y,10*scale,4*scale,0,0,Math.PI*2);c.stroke();
+        c.beginPath();c.ellipse(x,y,Math.max(8,11*scale),Math.max(4,4.6*scale),0,0,Math.PI*2);
+        c.strokeStyle='#0c342eaa';c.lineWidth=4.5;c.stroke();
+        c.strokeStyle='#f4ff88';c.lineWidth=2.3;c.stroke();
       }
       if(runner.offside)fill(c,'#f7b166',x-3,y+4,6,2);
     }
@@ -710,19 +759,27 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       (owner||sample.ball.height<1.6);
     const depth=owner?owner.xy[1]+.15:point[1]+(ball.state==='scrum'?-scale*3:0);
     let painted=false;
-    const paintBall=()=>{drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale),ball.spin,ball.spinType);painted=true;};
-    const grounding=actors.find(a=>a.action==='TRY');
-    for(const {xy:[x,y],pose,model,team,runner,action} of actors){
-      if(behindBodies&&!painted&&y>depth)paintBall();
-      if(action==='TRY')continue;
+    const paintBall=()=>{
+      // Keep the real position even when the ball is buried between forwards.
+      drawBall(c,ball.x,ball.y,ball.angle,Math.max(1,scale),ball.spin,ball.spinType);
+      painted=true;
+    };
+    let layer=0;
+    function paintThrough(y){
+      while(layer<goals.length&&goals[layer].depth<=y)goals[layer++].paint();
+    }
+    for(const {xy:[x,y],pose,model,team,runner} of actors){
+      if(behindBodies&&!painted&&y>depth){paintThrough(depth);paintBall()}
+      paintThrough(y);
       if(x< -60||x>W+60||y< -40||y>H+90)continue;
       c.save();c.translate(x,y);c.scale(scale,scale);
-      drawBody(c,pose,model,kits[team],runner.number,runner.captain);
+      drawBody(c,pose,model,kits[team],runner.number,runner.captain,scale<.8);
       c.restore();
     }
+    if(behindBodies&&!painted){paintThrough(depth);paintBall()}
     const past=inGoal&&shotDir*(sample.ball.x-goal)>.02;
     if(past&&!painted)paintBall();
-    posts(c,project,0,visualUnit*.72);posts(c,project,100,visualUnit*.72);
+    paintThrough(Infinity);
     // A ball kicked from touch can cross outside, then appear BETWEEN the
     // uprights on its way out. Briefly mark the actual plane crossing.
     if(inGoal&&after&&shot&&!['BLOCK','SHORT'].includes(strike.impact)&&age<1.1){
@@ -732,14 +789,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       c.strokeStyle=made?'#caff85':'#ff915e';c.lineWidth=3;
       c.beginPath();c.arc(x,y-shot.height*visualUnit*.72,7+age*6,0,Math.PI*2);c.stroke();c.restore();
     }
-    if(grounding){
-      // Keep the scoring hand visible through a congested goal-line finish.
-      c.save();c.translate(...grounding.xy);c.scale(scale,scale);
-      drawBody(c,grounding.pose,grounding.model,kits[grounding.team],grounding.runner.number);
-      c.restore();
-    }
-    if(ball.state==='ruck'){
-      // Mark the exact ball position at the base of the ruck without shifting it.
+    if(ball.state==='ruck'||ball.state==='grounding'){
+      // Highlight the true ball position in traffic without moving the player.
       c.save();c.strokeStyle='#fff199cc';c.lineWidth=2;
       c.beginPath();c.ellipse(ball.x,ball.y,8.5*scale,4.2*scale,0,0,Math.PI*2);c.stroke();c.restore();
     }

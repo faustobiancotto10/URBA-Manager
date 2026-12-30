@@ -1,5 +1,7 @@
 # Estado actual · 30 de diciembre de 2026
 
+Gráficos de XV15 · `corcho/xv15-graficos` sobre `2676e2d`. Cancha y tribuna por asistencia, jugadores, dorsales, seguimiento del pase y profundidad de los postes. Pruebas específicas de geometría y movimiento y transmisión local completa en Chromium a 852 × 393 (Belgrano 17–7 San Cirano, tres repeticiones y archivo). Ver `prototypes/a1/diagnostics/graphics.cjs` para comparar los dos cruces de referencia. Actualizada la rama con finanzas y escala 1–99 del PR #58 (`06f9614`). Se conservan las dependencias de ambos cambios en el servidor local.
+
 Finanzas y valoración · Rama `corcho/finanzas-99` desde `2676e2d`. [Modelo de gestión](docs/FINANZAS-99.md). Tres sponsors, cuotas por categoría, caja por partido, proyección anual, aportes de comisión y gimnasio por etapas. Valoración general por puesto y atributos de 1 a 99. Verificación local de contratos, caja, entrenamiento, migración y pantallas táctiles en Chromium. Pendientes CI del candidato, revisión humana y publicación.
 
 Socios y localía · Rama `corcho/socios-localia` desde `9e8ce23`. [Modelo y pruebas](docs/SOCIOS-LOCALIA.md). Escuela barrial ampliable y proyección de caja, padrón común a largo plazo, rachas, apoyo de local y público conservado en el informe. En 364 partidos detallados el local ganó 195 veces frente a 167 en la base. Prueba de entrada, cambios, cierre y reapertura del informe en Chromium a 852 × 393. Verificar CI del candidato antes de integrar. Pendiente revisión humana y publicación.

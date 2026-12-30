@@ -43,6 +43,7 @@ const errorLabels={
   PENDING_WEEK_CLOSURE:'Primero cerrá la fecha actual',
   PLAYER_CLOCK:'Ese día ya pasó',
   ACADEMY_FIXTURE:'La fecha de Juveniles ya se jugó o cambió',
+  FINANCE_BUDGET:'El presupuesto de obras no alcanza. Revisá Directiva.',
   FINANCE_ACTION:'Esa decisión ya no está disponible',
   FINANCE_CASH:'La caja no alcanza para cubrir el costo inicial',
   ACADEMY_INTAKE:'El ingreso de M15 de este mes ya está registrado o terminó la temporada',
@@ -299,6 +300,9 @@ function restoreStaffList(){
 }
 function railMode(nav){return nav.closest('.rail')?'rail':'expanded'}
 function render(focus) {
+  const pane='.accounts .pane-body:not([hidden])';
+  const prices=app.querySelector(pane+' .fee-row')?.parentElement;
+  const feeScroll=prices?.scrollTop;
   const personnel=app.querySelector('.personnel');
   if(!ctx.view)staffOffsets.clear();
   else if(personnel)staffOffsets.set(personnel.dataset.list,personnel.querySelector('.camp-list').scrollTop);
@@ -338,6 +342,8 @@ function render(focus) {
   if(ctx.report)updateScreen();
   prepareChoices(app);
   restoreStaffList();
+  const fees=app.querySelector(pane+' .fee-row')?.parentElement;
+  if(fees&&feeScroll)fees.scrollTop=feeScroll;
   if(focus)choiceTarget(app.querySelector(focus))?.focus({preventScroll:true});
 }
 
@@ -1552,7 +1558,18 @@ app.addEventListener('click',async event=>{
     return;
   }
   if(action==='academy-intake'){await execute(command('ACADEMY_INTAKE',{}));return}
-  if(action==='finance-action'){await execute(command('FINANCE_ACTION',{action:button.dataset.decision}));return}
+  if(action==='finance-action'){
+    let decision=button.dataset.decision;
+    if(decision.startsWith('REQUEST_')){
+      const reason=app.querySelector('#reason-'+decision.slice(8))?.value;
+      if(!reason){message('Elegí una justificación para el proyecto.','warn');return}
+      decision+='_'+reason;
+    }
+    if(decision==='RELEASE_GRANT'&&!confirm('¿Devolver el aporte? Podrás volver a solicitar fondos desde el mes siguiente al pedido.'))return;
+    if(decision==='CANCEL_DEAL'&&!confirm('¿Rescindir el contrato y pagar la salida indicada?'))return;
+    if(decision.startsWith('SIGN_')&&!confirm('¿Firmar este contrato? Solo podés tener un sponsor a la vez.'))return;
+    await execute(command('FINANCE_ACTION',{action:decision}));return;
+  }
   if(action==='academy-promote'){
     const prospectId=button.dataset.player;
     const replacesId=button.closest('form')?.querySelector('select')?.value;

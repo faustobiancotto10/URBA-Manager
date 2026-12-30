@@ -1,3 +1,4 @@
+import {feeEffect} from './business.mjs';
 import {formAfter} from './support.mjs';
 import {squads} from '../competition/top14-squads.mjs';
 
@@ -39,7 +40,10 @@ export function nextMembership(c,reputation){
 }
 export function forecastMembers(f,id){
   const step=f.supportFrom?nextMembership:legacyMembership;
-  return step(f.clubs[id],id===f.owner?f.reputation:f.clubs[id].reputation);
+  const c=f.clubs[id],next=step(c,id===f.owner?f.reputation:c.reputation);
+  if(!f.board||id!==f.owner||c.slump)return next;
+  const change=clamp(next.change+feeEffect(c,f.prices),-Math.floor(c.count*.015),Math.min(260,Math.floor(c.count*.035),18000-c.count));
+  return {...next,count:c.count+change,change};
 }
 export function nextMonth(f){
   return mapClubs(f.clubs,(_,id)=>forecastMembers(f,id));

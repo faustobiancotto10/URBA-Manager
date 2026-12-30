@@ -1,4 +1,6 @@
-# Estado actual · 27 de diciembre de 2026
+# Estado actual · 30 de diciembre de 2026
+
+Gráficos de XV15 · `corcho/xv15-graficos` sobre `2676e2d`. Cancha y tribuna por asistencia, jugadores, dorsales, seguimiento del pase y profundidad de los postes. Pruebas específicas de geometría y movimiento y transmisión local completa en Chromium a 852 × 393 (Belgrano 17–7 San Cirano, tres repeticiones y archivo). Ver `prototypes/a1/diagnostics/graphics.cjs` para comparar los dos cruces de referencia. Pendientes revisión humana, CI y publicación.
 
 Socios y localía · Rama `corcho/socios-localia` desde `9e8ce23`. [Modelo y pruebas](docs/SOCIOS-LOCALIA.md). Escuela barrial ampliable y proyección de caja, padrón común a largo plazo, rachas, apoyo de local y público conservado en el informe. En 364 partidos detallados el local ganó 195 veces frente a 167 en la base. Prueba de entrada, cambios, cierre y reapertura del informe en Chromium a 852 × 393. Verificar CI del candidato antes de integrar. Pendiente revisión humana y publicación.
 

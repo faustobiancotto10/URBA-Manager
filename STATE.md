@@ -1,5 +1,7 @@
 # Estado actual · 30 de diciembre de 2026
 
+Publicación conjunta de Finanzas y XV15 · La rama de publicación incluye los PR #58 y #57. La ejecución 50 sigue sin máquina asignada tras dos intentos en Linux. Esta rama prueba el empaquetado en macOS antes de publicar en la misma URL de la app. Comprobar el identificador servido al terminar.
+
 Gráficos de XV15 · `corcho/xv15-graficos` sobre `2676e2d`. Cancha y tribuna por asistencia, jugadores, dorsales, seguimiento del pase y profundidad de los postes. Pruebas específicas de geometría y movimiento y transmisión local completa en Chromium a 852 × 393 (Belgrano 17–7 San Cirano, tres repeticiones y archivo). Ver `prototypes/a1/diagnostics/graphics.cjs` para comparar los dos cruces de referencia. Actualizada la rama con finanzas y escala 1–99 del PR #58 (`06f9614`). Se conservan las dependencias de ambos cambios en el servidor local.
 
 Finanzas y valoración · Rama `corcho/finanzas-99` desde `2676e2d`. [Modelo de gestión](docs/FINANZAS-99.md). Tres sponsors, cuotas por categoría, caja por partido, proyección anual, aportes de comisión y gimnasio por etapas. Valoración general por puesto y atributos de 1 a 99. Verificación local de contratos, caja, entrenamiento, migración y pantallas táctiles en Chromium. Pendientes CI del candidato, revisión humana y publicación.

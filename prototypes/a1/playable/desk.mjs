@@ -1,3 +1,6 @@
+import {treasury} from './treasury.mjs';
+import {gyms} from '../club/business.mjs';
+import {grade} from '../players/ratings.mjs';
 import {modules} from '../match/strategy.mjs';
 import {editor,lesson,liveOrders,opponentReport,analysis} from './coaching.mjs';
 import {styleOf} from '../players/rugby-profile.mjs';
@@ -333,7 +336,7 @@ function formSummary(teamId,level,letter='A'){
   const history=rows.map(([year,championship,,position,played,won,tied])=>`<tr><td><a href="https://urba.org.ar/fixture?id=${championship}&amp;year=${year}&amp;view=positions" target="_blank" rel="noopener noreferrer">${year}</a></td>
     <td>${position}°</td><td>${played}</td><td>${won}</td><td>${tied}</td></tr>`).join('');
   const borrowed=level!=='FIRST'&&rows[0][9]!==letter;
-  return `<details class="form-reference"><summary>Base histórica ${level==='FIRST'?'de Primera':esc(level+' '+letter)} · ${(10+urbaRating(teamId,level,letter)).toFixed(1)}/20</summary>
+  return `<details class="form-reference"><summary>Base histórica ${level==='FIRST'?'de Primera':esc(level+' '+letter)} · ${grade(10+urbaRating(teamId,level,letter))}/99</summary>
     <p class="muted">Índice de la demo. Pondera resultados, diferencia de tantos, nivel y temporada.${borrowed?' Usa el equipo A como referencia.':''}</p>
     <div class="tablewrap"><table><thead><tr><th>Fuente URBA</th><th>Pos. zona</th><th>PJ</th><th>PG</th><th>PE</th></tr></thead><tbody>${history}</tbody></table></div></details>`;
 }
@@ -383,9 +386,9 @@ function academyPage(ctx) {
     let movement=!managed?'En formación':p.promoted?'En el plantel superior':p.age<18?'A partir de los 18 años':p.appearances<2?'Requiere dos partidos M19':'Sin lugar disponible';
     if(p.replacements.length)movement=`<form class="academy-promotion"><label>Lugar a liberar <select aria-label="Lugar para ${esc(playerName(p.playerId))}">${p.replacements.map((id,index)=>option(id,playerName(id),index===0)).join('')}</select></label>
       ${btn(ctx,'Subir a Primera','academy-promote',`data-player="${esc(p.playerId)}" ${ctx.blocked?'disabled':''}`,'subtle')}</form>`;
-    const average=Math.round(mean(p.attributes)*10)/10;
+    const average=p.overall;
     if(p.injured&&!p.promoted)movement='Lesionado';
-    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${level==='M19'?`<td>${p.minutes}</td>`:''}${managed?`<td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/20</td><td>${movement}</td></tr>`;
+    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${level==='M19'?`<td>${p.minutes}</td>`:''}${managed?`<td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/99</td><td>${movement}</td></tr>`;
   }).join('');
   const history=results.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Rival</th><th>Resultado</th><th>Foco</th></tr></thead><tbody>
     ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.actions?btn(ctx,row.score+' – '+row.against,'review-game',`data-round="${row.round}" aria-label="Ver fecha ${row.round} · ${row.score} – ${row.against}"`,'text-button'):row.score+' – '+row.against}</td><td>${esc(academyFocuses[row.focus]??youthPaths[row.path]?.label??'Equilibrado')}</td></tr>`).join('')}</tbody></table></div>`
@@ -451,15 +454,18 @@ function staffPage(ctx){
 const projectedNet=choice=>choice.projectedNet==null?'':`<p class="${choice.projectedNet<0?'down':'up'}">Saldo mensual previsto ${signedMoney(choice.projectedNet)}</p>`;
 function facilitiesPage(ctx){
   const f=ctx.view.finances;
+  const gym=f.choices.find(choice=>choice.action==='GYM');
   const upgrade=f.choices.find(choice=>choice.action==='FACILITIES');
   const schools=f.choices.filter(choice=>['SCHOOL','STARTER','EXPAND','CLOSE_STARTER','CLOSE_SCHOOL'].includes(choice.action));
   const apply=choice=>btn(ctx,choice.label,'finance-action',`data-decision="${choice.action}" ${!choice.affordable||ctx.blocked?'disabled':''}`,'subtle');
   return `<p class="muted">Estado operativo simulado. Las canchas y el equipamiento reales están pendientes de inventario.</p>
     <div class="split">${section('Predio',`<p>Estado de la partida <b>${f.facilities?'Mejorado':'Operativo'}</b></p>`
-      +(upgrade?`<p>Inversión ${money(upgrade.cost)} · Mantenimiento adicional ${money(-upgrade.monthly)} al mes · Reputación +${upgrade.reputation}</p>${apply(upgrade)}`:
-      '<p>La mejora ya se registró en la caja del club.</p>'))}
+      +(upgrade?`<p>Inversión ${money(upgrade.netCost)} · Mantenimiento adicional ${money(-upgrade.monthly)} al mes · Reputación +${upgrade.reputation}</p>${apply(upgrade)}`:
+      '<p>La mejora ya se registró en la caja del club.</p>')+
+      (f.board?`<h3>Gimnasio · ${gyms[f.gym].name}</h3><p>${money(gyms[f.gym].maintenance)} por mes · Ganancia física +${gyms[f.gym].boost}%</p>
+      ${gym?`<p>${money(gym.netCost)} iniciales · ${signedMoney(gym.monthly)} al mes</p>${apply(gym)}`:''}${nav(ctx,'Ver presupuesto','Finanzas')}`:''))}
       ${section('Escuela de rugby',`<p>${f.school?'Completa':f.starter?'Barrial':'Cerrada'} · Bono actual de ingreso M15 <b>+${f.intakeBonus}</b></p>
-      ${schools.map(school=>`<p>${school.cost?money(school.cost)+' de inversión · ':''}${signedMoney(school.monthly)} al mes</p>${projectedNet(school)}
+      ${schools.map(school=>`<p>${school.cost?money(school.netCost)+' de inversión · ':''}${signedMoney(school.monthly)} al mes</p>${projectedNet(school)}
         ${apply(school)}`).join('')}
       ${nav(ctx,'Ver Juveniles','Juveniles')}`)}</div>`;
 }
@@ -480,7 +486,7 @@ function membersPage(ctx){
      <div><small>Último mes</small>${delta(c.change)}</div></div>
     ${line('Reputación',f.reputation+' / 100')}
     <progress max="100" value="${f.reputation}" aria-label="Reputación"></progress>
-    ${line('Aporte mensual por socio',money(f.contribution/ARS_PER_UNIT))}
+    ${line('Aporte medio por socio',money(f.contribution/ARS_PER_UNIT))}
     ${line('Próximo padrón',count(f.monthly.count)+' ('+signed(f.monthly.change)+')')}
     <div class="member-income"><small>Cuotas del próximo mes</small><strong data-dues>${money(f.monthly.dues)}</strong>
     ${nav(ctx,'Finanzas','Finanzas')}</div>
@@ -502,6 +508,7 @@ function membersPage(ctx){
 
 function financePage(ctx){
   const f=ctx.view.finances;
+  if(f.board)return treasury(ctx,{btn,nav,panes,esc,money,signedMoney});
   const choices=f.choices.map(choice=>`<div class="finance-row"><div><h3>${esc(choice.label)}</h3><p class="muted">${esc(choice.detail)}</p>
     <p>Inicial ${money(choice.cost)} · Flujo mensual ${signedMoney(choice.monthly)} · Reputación ${signed(choice.reputation)}</p>${projectedNet(choice)}</div>
     ${btn(ctx,'Aplicar','finance-action',`data-decision="${choice.action}" ${!choice.affordable||ctx.blocked?'disabled':''}`,'subtle')}</div>`).join('');
@@ -548,10 +555,10 @@ function panes(ctx,key,entries){
     ${entries.map(([,content],i)=>`<div class="pane-body" ${i===current?'':'hidden'}>${content}</div>`).join('')}</div>`;
 }
 
-const rating=p=>Math.round(mean(p.attributes)*10)/10;
+const rating=p=>p.overall;
 const playerCols={
   name:['Jugador',p=>playerName(p.playerId)],position:['Posición',p=>p.position],
-  age:['Edad',p=>namedPlayer(p.playerId)?0:p.age],rating:['Nivel',rating],
+  age:['Edad',p=>namedPlayer(p.playerId)?0:p.age],rating:['GRL',rating],
   skills:['Skills',p=>p.rugby.stars],fitness:['Físico',p=>mean(p.fitness)],fatigue:['Fatiga',p=>mean(p.fatigue)],
   status:['Estado',playerStatus],minutes:['Min.',p=>p.matchMinutes],
   training:['Práctica',p=>p.trainingMinutes],speed:['Vel.',p=>p.rugby.speed],vision:['Visión',p=>p.rugby.vision],
@@ -585,7 +592,7 @@ function roster(ctx) {
 
 const mental={decisions:'Decisiones',vision:'Visión',flair:'Atrevimiento'};
 const physical={speed:'Velocidad',acceleration:'Aceleración',agility:'Agilidad',balance:'Equilibrio',stamina:'Resistencia'};
-const attributes=entries=>Object.entries(entries).map(([name,value])=>`<div class="attribute"><span>${esc(name)}</span><meter min="0" max="20" value="${value}">${value}</meter><b>${Math.round(value)}/20</b></div>`).join('');
+const attributes=entries=>Object.entries(entries).map(([name,value])=>`<div class="attribute"><span>${esc(name)}</span><meter min="1" max="99" value="${value}">${value}</meter><b>${Math.round(value)}/99</b></div>`).join('');
 const traits=(p,labels)=>Object.fromEntries(Object.entries(labels).map(([key,name])=>[name,p.rugby[key]]));
 
 function profileView(ctx,id) {
@@ -602,6 +609,7 @@ function profileView(ctx,id) {
     <p>${namedPlayer(id)?'':p.age+' años · '}${esc(teamName(ctx,p.teamId))} · ${positions[p.position]}</p>
     ${slot?.name?`<p class="muted">${slot.provisional?'Puesto provisional. ':''}Formación, atributos y disponibilidad de juego.</p>`:''}
     ${person?`<p class="muted">Atributos y disponibilidad simulados. <a href="${esc(person.lineup)}" target="_blank" rel="noopener noreferrer">Formación de referencia</a></p>`:''}
+    <p class="overall-grade">Valoración general <b>${rating(p)}</b> / 99</p>
     <p class="skill-stars" aria-label="${p.rugby.stars} de 5 estrellas de evasión">${'★'.repeat(p.rugby.stars)}<span>${'☆'.repeat(5-p.rugby.stars)}</span></p>
     <div class="metrics">${label('Práctica (min)',p.trainingMinutes)}${label('Juego (min)',Math.round(p.matchMinutes))}</div>
     <p class="muted">${playerStatus(p)} · hasta ${p.availability.allowedMinutes} minutos</p>
@@ -634,7 +642,7 @@ function starterCard(ctx,p,i,change){
     <div class="starter-head">
       ${btn(ctx,'‹ XV','pane','data-group="lineup" data-index="0" aria-label="Volver al XV"','subtle')}
       <div><strong>${esc(playerName(id))}</strong><small>${i+1} · ${positions[i+1]}${badge(ctx,id)}</small></div>
-      <div class="starter-rating"><small>Valoración</small><b>${rating(p)}</b>/20</div>
+      <div class="starter-rating"><small>Valoración</small><b>${rating(p)}</b>/99</div>
     </div>
     <div class="starter-tools">${ctx.view.mode==='TOP14'?btn(ctx,'Roles personales','roles',`data-position="${i+1}"`):''}${change}</div>
     <div class="starter-state">★ ${p.rugby.stars}/5 · Físico ${Math.round(mean(p.fitness)*100)}% · Fatiga ${Math.round(mean(p.fatigue)*100)}% · ${playerStatus(p)}</div>
@@ -744,14 +752,14 @@ function scouting(ctx) {
       <label>Puesto <select id="scout-position"><option value="">Todos</option>${positions.slice(1).map((p,i)=>`<option value="${i+1}" ${String(i+1)===ctx.scoutPosition?'selected':''}>${i+1} · ${p}</option>`).join('')}</select></label>
       <label><input id="scout-shortlist" type="checkbox" ${ctx.onlyShortlist?'checked':''}> Solo seguidos (${ctx.shortlist.length})</label>
     </div>
-    ${candidates.length?`<div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Club</th><th>Puesto</th><th>Edad</th><th>Min. jugados</th><th>Seguimiento</th></tr></thead><tbody>
+    ${candidates.length?`<div class="tablewrap" tabindex="0"><table><thead><tr><th>Jugador</th><th>Club</th><th>Puesto</th><th>Edad</th><th>GRL</th><th>Min. jugados</th><th>Seguimiento</th></tr></thead><tbody>
     ${scoutRows(ctx,candidates.slice(0,40))}
     </tbody></table>${candidates.length>40?btn(ctx,'Ver más jugadores · 40 de '+candidates.length,'more-scout','','subtle'):''}</div>`:'<p class="muted">No hay jugadores que coincidan con estos filtros.</p>'}`);
 }
 
 export function scoutRows(ctx,players){
   return players.map(p=>`<tr><td>${btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')}${badge(ctx,p.playerId)} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+identityNote(p)+'</small>':''}</td>
-    <td>${esc(teamName(ctx,p.teamId))}</td><td>${positions[p.position]}</td><td>${namedPlayer(p.playerId)?'—':p.age}</td><td>${Math.round(p.matchMinutes)}</td><td>${scoutButton(ctx,p)}</td></tr>`).join('');
+    <td>${esc(teamName(ctx,p.teamId))}</td><td>${positions[p.position]}</td><td>${namedPlayer(p.playerId)?'—':p.age}</td><td>${rating(p)}</td><td>${Math.round(p.matchMinutes)}</td><td>${scoutButton(ctx,p)}</td></tr>`).join('');
 }
 
 function attendance(ctx,days) {
@@ -994,7 +1002,7 @@ function comparePlayer(p,out,loads){
   const load=loads.get(p.playerId)??mean(p.fatigue);
   const energy=Math.max(0,Math.round((1-load)*100));
   return `<div class="compare-side"><small>${out?'↓ SALE':'↑ ENTRA'}</small><b>${esc(playerName(p.playerId))}</b>
-    <span>Valoración <strong>${rating(p)}/20</strong></span>
+    <span>Valoración <strong>${rating(p)}/99</strong></span>
     <span>Energía <strong>${energy}%</strong></span><meter min="0" max="100" low="40" high="70" optimum="100" value="${energy}"></meter></div>`;
 }
 

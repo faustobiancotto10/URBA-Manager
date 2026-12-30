@@ -1199,3 +1199,60 @@ td:nth-child(2)>.fixture-crest{justify-content:flex-end}
  .member-line{padding:4px 0}
  .member-ranking>div{padding:5px 3px}
 }
+
+/* Club finances */
+.overall-grade{display:flex;align-items:center;gap:6px;background:#112d44;padding:7px 10px;border-radius:6px}
+.overall-grade b{margin-left:auto;color:var(--mint);font:700 28px var(--display)}
+.two-up.accounts{grid-template-columns:minmax(185px,27%) minmax(0,1fr);font-size:clamp(13px,1.15vmax,17px);font-variant-numeric:tabular-nums}
+.accounts .balance-panel{background:linear-gradient(150deg,#194063,#0c1f34 65%)}
+.accounts .gain{color:var(--mint)}.accounts .loss{color:#ffaf86}
+.accounts small,.accounts p,.fund-label{color:#b3cbe0;line-height:1.4}
+.accounts p{margin:5px 0;font-size:.95em}
+.accounts h3{font:700 1.35em/1.15 var(--display);margin:0}
+.accounts .cash-total{font:700 clamp(21px,2.4vmax,42px)/1.15 var(--display);margin:6px 0 10px}
+.accounts hr{border:0;border-top:1px solid #385771}
+.accounts progress{height:7px;width:100%;accent-color:var(--mint);display:block;margin:6px 0 12px}
+.accounts .balance-panel button{display:block;text-align:left;min-height:32px}
+.book-line,.fund-heading,.accounts header,.fund-project footer{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.book-line{padding-block:5px;color:#bed4e9}.book-line b:not(.gain,.loss){color:#f2f8ff}
+.fund-heading{background:#17354e;color:#d2eafc;padding:8px 10px;border-radius:5px;margin-block:3px 6px}
+.finance-block,.fund-project,.fee-row,.request-line,.book-item{padding:12px 6px;border-bottom:1px solid #2c4761}
+.finance-block h3{margin-bottom:7px}.fund-project header strong,.fee-row header b{color:var(--blue)}
+.accounts .pane-body{padding-right:4px;scrollbar-width:thin}
+.accounts .pane-switch button{padding:6px 2px;font-size:clamp(13px,1.35vmax,19px)}
+.accounts .pane-switch button:is(:nth-child(2),:nth-child(4)){flex:1.32}
+.accounts .pane-body button{min-height:35px;font-size:1em;line-height:1.1;padding:6px 10px}
+.offer-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sponsor-card{display:flex;flex-direction:column;min-width:0;padding:12px;border:1px solid #31526e;border-top:3px solid #67c6ff;background:#112941;border-radius:6px}
+.sponsor-card:nth-child(2){border-top-color:var(--mint)}.sponsor-card:last-child{border-top-color:#ffd17f}
+.sponsor-card header{display:block;min-height:4.2em}
+.sponsor-card header small{font-size:.8em;font-weight:bold;letter-spacing:.03em}
+.sponsor-card h3{margin-top:4px}
+.sponsor-card>strong{color:var(--mint);font:700 clamp(16px,1.68vmax,26px)/1.1 var(--display)}
+.sponsor-card>div>b,.sponsor-card>div>small{display:block}
+.sponsor-card>div>b{margin-bottom:4px}
+.sponsor-card .sponsor-goal{border-block:1px solid #34536f;margin:5px 0 9px;padding-top:7px;min-height:6.6em;flex:1}
+.sponsor-goal>b{color:var(--blue)}
+.sponsor-card>div:not(.sponsor-goal){min-height:5.9em}
+.sponsor-card button{margin-top:5px}
+.fee-row>div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.fee-row .selected-price:disabled{color:var(--mint);border-color:var(--mint);background:#173c3f;opacity:1}
+.request-line label{display:grid;gap:4px;margin-block:8px}.request-line select,.request-line urba-choice{min-width:0;width:100%}
+.board-answer{padding:10px;background:#17364c;border-left:3px solid currentColor}
+.accounts .budget-table{width:100%;min-width:0}
+.accounts .budget-table :is(th,td){padding:7px 4px;text-align:right;font-size:1em}
+.accounts .budget-table :first-child{text-align:left}
+@media(max-width:960px),(max-height:560px){
+  .accounts>.panel{padding:9px}
+  .accounts .book-line{font-size:12px;gap:3px}
+  .sponsor-card{padding:8px}.offer-cards{gap:5px}
+  .sponsor-card h3{font-size:1.19em}.sponsor-card p{font-size:12px}
+  .accounts .pane-switch button{min-height:35px}
+}
+@media(max-width:700px) and (orientation:landscape),(max-height:700px) and (orientation:portrait){
+  .two-up.accounts{grid-template-columns:minmax(148px,27%) minmax(0,1fr)}
+  .accounts .pane-switch{display:grid;grid-template-columns:repeat(3,1fr)}
+  .accounts .pane-switch button{min-height:28px}
+  .accounts .offer-cards{grid-template-columns:1fr}
+  .sponsor-card header,.sponsor-card .sponsor-goal,.sponsor-card>div:not(.sponsor-goal){min-height:0}
+}

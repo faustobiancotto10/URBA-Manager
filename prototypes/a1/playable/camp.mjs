@@ -1,3 +1,4 @@
+import {grade} from '../players/ratings.mjs';
 import {jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month,vacancy,paidThisMonth,retainsDuties} from '../club/staff.mjs';
 import {drills,days,shifts,units,proposal,forecast,playableMoves,canLead} from '../club/week.mjs';
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -14,14 +15,14 @@ const options=(people,empty='Sin asignar')=>[[-1,empty],...people.map(p=>[p.id,p
 const smallDate=d=>d.slice(8)+'/'+d.slice(5,7);
 const scope=(st,p)=>[...Object.keys(st.roles).filter(k=>st.roles[k]===p.id).map(k=>roles[k]),...levels.filter(k=>st.youth[k].includes(p.id))].join(' · ');
 const bio=p=>`<h2>${p.name}</h2><p>${p.bond} · ${p.origin} · ${p.years} años de experiencia</p>
- <div class="staff-badges">${Object.entries(p.skills).map(([r,v])=>`<span>${roles[r]} <b>${v}/20</b></span>`).join('')}</div>
+ <div class="staff-badges">${Object.entries(p.skills).map(([r,v])=>`<span>${roles[r]} <b>${grade(v)}/99</b></span>`).join('')}</div>
  <p>${fee(p)} · ${capacity(p)/60} h semanales</p>`;
 function profile(p,st,v){
  const term=p.term&&p.active?' · desde '+p.start+' hasta '+String((p.end-1)%12+1).padStart(2,'0')+'/'+Math.floor((p.end-1)/12):'';
- const measures=[['Enseñanza',p.teaching],['Potencial',p.potential],['Reputación',p.reputation],
+ const measures=[['Enseñanza',grade(p.teaching)],['Potencial',grade(p.potential)],['Reputación',grade(p.reputation)],
   ['Compromiso',p.commitment,100],['Satisfacción',p.satisfaction,100]];
  return bio(p)+`<p class="muted">${p.motive}${term}</p>
-  <div class="camp-meters">${measures.map(([t,x,max=20])=>`<span>${t} <b>${x}/${max}</b></span><meter max="${max}" value="${x}"></meter>`).join('')}</div>
+  <div class="camp-meters">${measures.map(([t,x,max=99])=>`<span>${t} <b>${x}/${max}</b></span><meter max="${max}" value="${x}"></meter>`).join('')}</div>
   <p>Continuidad estimada · ${p.term&&p.active?p.end-month(v.simDate)+' meses':p.satisfaction<45?'En riesgo':p.bond==='Padre'?'Ligada a la camada':'Estable'}</p>
   ${p.active?`<p>${st.usage[p.id]??0} / ${capacity(p)} min en cancha esta semana</p>`:''}`;
 }
@@ -42,11 +43,11 @@ function offers(ui,st,v){
  const left=choose('Especialidad','filter',Object.entries(roles).slice(1),key)+
   (level?'<div class="camp-fields">'+choose('División','level',levels.map(l=>[l,l]),level)+
    pick('Cargo','slot',['Entrenador','Asistente'],slot)+'</div>':'')+
-  list.map(q=>row(q.name+' · '+q.skills[key]+'/20',q.bond+' · '+fee(q),'person',q.id,q===p)).join('');
+  list.map(q=>row(q.name+' · '+grade(q.skills[key])+'/99',q.bond+' · '+fee(q),'person',q.id,q===p)).join('');
  if(!p)return split(left,'<p>Sin candidatos en esta especialidad.</p>');
  const committed=p.term===1?p.fee*(duration-Number(paidThisMonth(v.finances.ledger,v.simDate,p))):p.fee;
  const keep=current&&retainsDuties(st,out,key,level,slot);
- const measures=[['Nivel',q=>q.skills[key]],['Enseñanza',q=>q.teaching],['Potencial',q=>q.potential],
+ const measures=[['Nivel',q=>grade(q.skills[key])],['Enseñanza',q=>grade(q.teaching)],['Potencial',q=>grade(q.potential)],
   ['Horas / sem.',q=>capacity(q)/60],['Honorarios',fee]];
  return split(left,`<div class="offer-grid">
   <small>${level??roles[key]}</small><small>Actual</small><small>Candidato</small>
@@ -78,7 +79,7 @@ function people(ctx,st,v){
  const left=filters+(group===2?'<p class="coach-owner">Entrenador principal · Vos</p>':'')+slots.map(([k,q])=>{
   const name=roles[k]??(scope(st,q)||'Sin cargo fijo');
   const level=q?.skills[k]??q?.skills.youth;
-  return button(`<span><strong>${name}</strong><small>${q?.name??'Vacante'}</small></span><b>${q?level??'–':'+'}</b>`,
+  return button(`<span><strong>${name}</strong><small>${q?.name??'Vacante'}</small></span><b>${q?(level?grade(level):'–'):'+'}</b>`,
    'post',k,'staff-slot'+(q?'':' empty'),'aria-pressed="'+(k===key)+'"');
  }).join('');
  if(!key)return split(left,'<p>Todo el personal tiene un cargo asignado.</p>'+button('Ir a juveniles','staffTab',2));
@@ -95,23 +96,23 @@ function people(ctx,st,v){
   (roles[key]?button('Ver reemplazos','search',key,'primary'):'')+
   (task?button('Delegar tarea','delegate',task,'','data-id="'+p.id+'"'):'')+
   (p.skills.youth?button('Juveniles','staffTab',2):'');
- const stats=[['Enseñanza',p.teaching,20],['Potencial',p.potential,20],['Compromiso',p.commitment,100],['Satisfacción',p.satisfaction,100]];
+ const stats=[['Enseñanza',grade(p.teaching),99],['Potencial',grade(p.potential),99],['Compromiso',p.commitment,100],['Satisfacción',p.satisfaction,100]];
  return split(left,`<div class="staff-card">
   <div class="staff-id"><span aria-hidden="true">${p.name.split(' ').map(w=>w[0]).slice(0,2).join('')}</span>
   <div><small>${label}</small><h2>${p.name}</h2></div>
-  <strong>${p.skills[key]??p.skills.youth??p.teaching}<small>/20</small></strong></div>
+  <strong>${grade(p.skills[key]??p.skills.youth??p.teaching)}<small>/99</small></strong></div>
   <div class="staff-facts"><span>${p.bond} · ${p.years} años de experiencia</span><b>${fee(p)}</b></div>
-  <div class="staff-stats">${stats.map(([name,x,max])=>`<div>${name}<b>${x}${max===100?'%':'/20'}</b>
+  <div class="staff-stats">${stats.map(([name,x,max])=>`<div>${name}<b>${x}${max===100?'%':'/99'}</b>
   <progress aria-label="${name}" value="${x}" max="${max}"></progress></div>`).join('')}</div>
   <div class="camp-line">${actions}</div>
   </div>
   ${p.skills.cash||!p.id?`<p>Saldo previsto · ${ars(v.finances.cash+v.finances.monthly.net)}</p>${p.id?tab('Presupuesto','Finanzas'):''}`:''}
   <details><summary>Funciones y disponibilidad · ${capacity(p)/60} h por semana</summary>
   <p>${scope(st,p)||'Sin cargo fijo'} · ${p.origin}</p>
-  <p>${p.motive} · Reputación ${p.reputation}/20</p>
+  <p>${p.motive} · Reputación ${grade(p.reputation)}/99</p>
   <p>${st.usage[p.id]??0} de ${capacity(p)} min en cancha esta semana</p>
   <p>Continuidad · ${p.term?p.end-month(v.simDate)+' meses':p.satisfaction<45?'En riesgo':p.bond==='Padre'?'Ligada a la camada':'Estable'}</p>
-  <div class="staff-badges">${Object.entries(p.skills).map(([r,x])=>`<span>${roles[r]} <b>${x}/20</b></span>`).join('')}</div>
+  <div class="staff-badges">${Object.entries(p.skills).map(([r,x])=>`<span>${roles[r]} <b>${grade(x)}/99</b></span>`).join('')}</div>
   <div class="camp-line">${assignments}</div></details>
   ${p.id?`<details><summary>Capacitación y contrato</summary><div class="camp-line">
   ${p.teaching<p.potential?button('Capacitar · '+ars(3),'course',p.id,'',p.course===v.simDate.slice(0,7)?'disabled':''):''}

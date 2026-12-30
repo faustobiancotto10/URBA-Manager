@@ -1,3 +1,4 @@
+import {gymFactor} from './business.mjs';
 import {seasonDays} from '../competition/catalog.mjs';
 import {advance,trainingCap,makeTrainingWindow,applyTraining} from '../players/cycle.mjs';
 import {academy} from '../players/academy.mjs';
@@ -244,7 +245,7 @@ export async function sessionDay(s,e,id,x,rivals){
     for(const [i,d] of ['CONTACT','RUNNING','MENTAL'].entries()){
      const k=load[i]/10*effort;
      p.fatigue[d]=clamp(p.fatigue[d]+k*(k>0?.31:.6*qualityFactor));
-     p.fitness[d]=clamp(p.fitness[d]+Math.max(0,k)*.01*qualityFactor);
+     p.fitness[d]=clamp(p.fitness[d]+Math.max(0,k)*.01*qualityFactor*gymFactor(n.finances,id));
     }
     p.trainingMinutes+=m;p.attendedSessions++;
    }else{

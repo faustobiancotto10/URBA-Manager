@@ -1,4 +1,6 @@
-# Estado actual · 27 de diciembre de 2026
+# Estado actual · 30 de diciembre de 2026
+
+Finanzas y valoración · Rama `corcho/finanzas-99` desde `2676e2d`. [Modelo de gestión](docs/FINANZAS-99.md). Tres sponsors, cuotas por categoría, caja por partido, proyección anual, aportes de comisión y gimnasio por etapas. Valoración general por puesto y atributos de 1 a 99. Verificación local de contratos, caja, entrenamiento, migración y pantallas táctiles en Chromium. Pendientes CI del candidato, revisión humana y publicación.
 
 Socios y localía · Rama `corcho/socios-localia` desde `9e8ce23`. [Modelo y pruebas](docs/SOCIOS-LOCALIA.md). Escuela barrial ampliable y proyección de caja, padrón común a largo plazo, rachas, apoyo de local y público conservado en el informe. En 364 partidos detallados el local ganó 195 veces frente a 167 en la base. Prueba de entrada, cambios, cierre y reapertura del informe en Chromium a 852 × 393. Verificar CI del candidato antes de integrar. Pendiente revisión humana y publicación.
 

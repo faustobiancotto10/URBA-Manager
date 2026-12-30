@@ -111,6 +111,7 @@ test('New season keeps social history, applies rival form and replays identical 
  const fixtureId=e.fixtures.find(x=>[x.homeTeamId,x.awayTeamId].includes(id)).fixtureId;
  await step('PLAY',{fixtureId});
  await step('RIVALS',{round:1});
+ assert.deepEqual(b.state.cycle.finances.ledger.filter(r=>r.action==='MATCHDAY').map(r=>r.fixtureId),[fixtureId]);
  await step('CLOSE_WEEK',{day:6,dispositions:[],clubManagement:true});
  assert.ok(Object.values(b.state.cycle.finances.clubs).every(c=>c.played===1));
  for(const [i,day] of seasonDays(e).entries()){

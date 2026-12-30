@@ -1,3 +1,5 @@
+import {gymFactor} from '../club/business.mjs';
+import {publicPlayer} from './ratings.mjs';
 import {motivation,matchCrowd,summaryLift} from '../club/support.mjs';
 import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
@@ -119,7 +121,7 @@ export async function applyTraining(s,edition,w){
   const tired=DOMAINS.reduce((a,d)=>a+p.fatigue[d],0)/3;
   for(const d of DOMAINS){
    if(x.focus==='RECOVERY'){p.fatigue[d]=unit(p.fatigue[d]*(1-.3*m/100));continue}
-   const load=c.load[d]*m/100;p.fatigue[d]=unit(p.fatigue[d]+.30*load);p.fitness[d]=unit(p.fitness[d]+.007*load);
+   const load=c.load[d]*m/100;p.fatigue[d]=unit(p.fatigue[d]+.30*load);p.fitness[d]=unit(p.fitness[d]+.007*load*gymFactor(s.finances,p.teamId));
   }
   for(const k of c.targets){
    const u=rng()/4294967296,headroom=Math.max(0,p.potential[k]-p.attributes[k]);
@@ -203,8 +205,8 @@ export async function playRivalRound(s,edition,round,managedTeamId){
 
 // Explicit projection: no potential, RNG seed, private profile or raw state.
 export function playerReadModel(s){
- return freeze(values(s).map(p=>({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
-  attributes:Object.fromEntries(ATTRS.map(k=>[k,Math.round(p.attributes[k])])),fitness:{...p.fitness},fatigue:{...p.fatigue},
+ return freeze(values(s).map(p=>publicPlayer({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
+  attributes:Object.fromEntries(ATTRS.map(k=>[k,p.attributes[k]])),fitness:{...p.fitness},fatigue:{...p.fatigue},
   ...(p.injury?{injury:{...p.injury,remaining:p.injury.until-s.day}}:{}),rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000})));
 }
 // Apply only the change from the starting rating, never stack permanent

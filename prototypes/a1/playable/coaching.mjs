@@ -69,10 +69,10 @@ function jobs(ctx,p,squad,name){
   const risk=p.jobs[8][0]===3&&p.jobs[9][0]===3?'9 y 10 priorizan correr. Falta una primera opción de distribución.':p.jobs[10][0]===1&&p.jobs[13][0]===1?'Ambos wings buscan juego interior. Revisá el ancho.':'';
   return `<div class="role-head xv-full">
     <button data-action="attributes" data-position="${i+1}">${i+1} · ${starters?name(starters.playerId):'Vacante'} <small>Ver atributos</small></button>
-    <span>Encaje <b>${rating}/20</b> · Práctica ${known}%</span></div>`+
+    <span>Encaje <b>${starters?rating:'—'}/99</b> · Práctica ${known}%</span></div>`+
    `<div class="xv-full">${pick('job0','Rol personal',opts,j[0])}</div>`+
    personal.map((label,k)=>pick('job'+(k+1),label,['Menos','Normal','Más'],j[k+1])).join('')+
-   `<div class="xv-full">${pick('job','Otra camiseta',xv.map((q,k)=>(k+1)+' · '+(q?name(q.playerId):'Vacante')),i)}</div><small class="xv-full">${risk} El suplente hereda el rol del puesto. Familiaridad del equipo · ${trained(ctx.view.coach,ctx.coachDraft)[ctx.edit][2]}%. Encaje estimado por ${skillName[skill]} (${technical}/20) × 3 y ${skill==='passing'?'pie':'pase'} × 1.</small>`;
+   `<div class="xv-full">${pick('job','Otra camiseta',xv.map((q,k)=>(k+1)+' · '+(q?name(q.playerId):'Vacante')),i)}</div><small class="xv-full">${risk} El suplente hereda el rol del puesto. Familiaridad del equipo · ${trained(ctx.view.coach,ctx.coachDraft)[ctx.edit][2]}%. Encaje estimado por ${skillName[skill]} (${starters?technical:'—'}/99) × 3 y ${skill==='passing'?'pie':'pase'} × 1.</small>`;
 
 }
 function formations(ctx,p,squad,name){

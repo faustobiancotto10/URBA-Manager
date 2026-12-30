@@ -491,6 +491,7 @@ async function init(create,selected) {
     ctx.scoutPosition='';
     ctx.onlyShortlist=false;
     ctx.clubDetail=null;
+    ctx.inspectedClub=null;
     ctx.tactic=Object.hasOwn(tacticLabels,draft?.tactic)?draft.tactic:'balanced';
     ctx.penalty=Object.hasOwn(penaltyLabels,draft?.penalty)?draft.penalty:'AUTO';
     ctx.redCardMode=Object.hasOwn(redCardLabels,draft?.redCardMode)?draft.redCardMode:'PERMANENT';
@@ -563,10 +564,28 @@ function stopReplay() {
   if(ctx.report)ctx.report.running=false;
 }
 
+// The shell is rebuilt on navigation. Remember the scroll containers of
+// this exact button, including horizontally scrolled juvenile tables.
+function rememberPosition(button){
+  const offsets=[];
+  for(let el=button;el&&el!==app;el=el.parentElement)offsets.push([el.scrollLeft,el.scrollTop]);
+  return offsets;
+}
+function returnToButton(selector,offsets){
+  render(selector);
+  let el=app.querySelector(selector);
+  for(const [x,y] of offsets){
+    if(!el||el===app)break;
+    el.scrollLeft=x;el.scrollTop=y;
+    el=el.parentElement;
+  }
+}
+
 function toTab(tab,focus=true) {
   if(feedback.dataset.tone==='ok')message('');
   stopReplay();
   ctx.profile=null;
+  ctx.inspectedClub=null;
   ctx.report=null;
   ctx.inspectSlot=null;
   ctx.tab=tab;
@@ -619,6 +638,7 @@ async function showReport(fixtureId,replay=false) {
   if(!f)return;
   stopReplay();
   ctx.profile=null;
+  ctx.inspectedClub=null;
   await task('Cargando el informe',async()=>{
     const report=await game.matchReport(ctx.view.universeId,fixtureId);
     ctx.report=buildReportState(f,report,replay);
@@ -1023,6 +1043,7 @@ async function playLive(f) {
   if(unsavedPlan()&&!confirm('Hay ajustes sin guardar. ¿Dirigir con el último plan guardado?'))return;
   stopReplay();
   ctx.profile=null;
+  ctx.inspectedClub=null;
   const payload=buildMatchPayload(f,true);
   await task('Abriendo partido en vivo',async()=>{
     const report=await game.previewMatch(ctx.view.universeId,payload);
@@ -1319,7 +1340,8 @@ app.addEventListener('change',event=>{
 });
 
 app.addEventListener('click',async event=>{
-  const button=event.target.closest('button[data-action]');
+  const button=event.target.closest('button[data-action]')??
+    event.target.closest('tr[data-team-row],tr[data-youth-team]')?.querySelector('[data-action="club-inspect"]');
   if(!button||ctx.busy)return;
   const action=button.dataset.action;
   if(action==='camp'){
@@ -1456,7 +1478,7 @@ app.addEventListener('click',async event=>{
     if(ctx.pending||ctx.blocked){message('Resolvé la operación pendiente antes de cambiar de partida.','warn');return}
     stopReplay();
     if(ctx.view?.mode==='CLASSIC')ctx.teamChoice=defaultTeam;
-    Object.assign(ctx,{view:null,club:null,profile:null,report:null,lineup:null,entry:'main',menu:null,filter:'',allDates:false,trainingDay:0});
+    Object.assign(ctx,{view:null,club:null,profile:null,inspectedClub:null,report:null,lineup:null,entry:'main',menu:null,filter:'',allDates:false,trainingDay:0});
     message('');
     await task('Buscando partidas',async()=>{await listSlots();message('');});
     return;
@@ -1470,8 +1492,29 @@ app.addEventListener('click',async event=>{
     return;
   }
   if(action==='advance'){await advance();return}
-  if(action==='profile'){ctx.profile=button.dataset.player;render();window.scrollTo(0,0);return}
-  if(action==='profile-back'){ctx.profile=null;render();return}
+  if(action==='club-inspect'){
+    const id=button.dataset.team;
+    if(!ctx.view.table.some(t=>t.teamId===id))return;
+    ctx.inspectedClub={id,offsets:rememberPosition(button)};
+    ctx.panels.clubFile=0;
+    render('[data-action="club-return"]');return;
+  }
+  if(action==='club-return'){
+    const {id,offsets}=ctx.inspectedClub;
+    ctx.inspectedClub=null;
+    returnToButton('[data-action="club-inspect"][data-team="'+CSS.escape(id)+'"]',offsets);return;
+  }
+  if(action==='profile'){
+    if(ctx.inspectedClub)ctx.inspectedClub.playerOffsets=rememberPosition(button);
+    ctx.profile=button.dataset.player;render();window.scrollTo(0,0);return;
+  }
+  if(action==='profile-back'){
+    const id=ctx.profile;
+    ctx.profile=null;
+    if(ctx.inspectedClub)returnToButton('.pane-body:not([hidden]) [data-player="'+CSS.escape(id)+'"]',ctx.inspectedClub.playerOffsets);
+    else render();
+    return;
+  }
   if(action==='shortlist'){toggleShortlist(button.dataset.player);return}
   if(action==='selection'){await selectFixture(button.dataset.fixture);return}
   if(action==='position'||action==='attributes'||action==='roles'){
@@ -1500,7 +1543,7 @@ app.addEventListener('click',async event=>{
   if(action==='session'){ctx.trainingDay=Number(button.dataset.day);render('[data-day="'+ctx.trainingDay+'"]');return}
   if(action==='all-dates'){ctx.allDates=!ctx.allDates;render('[data-action="all-dates"]');return}
   if(action==='report'){await showReport(button.dataset.fixture);return}
-  if(action==='report-back'){if(!ctx.report?.review)toTab(ctx.tab);return}
+  if(action==='report-back'){if(canBrowse(ctx.report))toTab(ctx.tab);return}
   if(action==='review-back'){leaveReview();return}
   if(action==='rewind'){
     const r=ctx.report;

@@ -45,6 +45,7 @@ async function test(){
     await tab('Táctica');
     await action('play-live');
     await page.waitForSelector('#replay-clock',{timeout:60000});
+    assert.equal(await page.locator('[data-action=report-back]').count(),0);
     await page.waitForFunction(()=>/^\d+ · \S/.test(document.querySelector('#phase-title')?.textContent));
     if(await page.locator('[data-action=replay-toggle]').innerText()==='Pausar')await action('replay-toggle');
     const gate=await page.locator('.live-gate').innerText();
@@ -60,15 +61,19 @@ async function test(){
     await page.getByText('Cambio programado',{exact:false}).first().waitFor({timeout:45000});
     await action('replay-half');await action('jump-confirm');
     await page.waitForSelector('.replay-checkpoint');
+    assert.equal(await page.locator('[data-action=report-back]').count(),0);
     assert.match(await page.locator('.match-drawer').textContent(),/Cambios realizados/);
     assert.equal(await page.locator('.final-gate').innerText(),gate+' espectadores');
     await action('replay-end');await action('jump-confirm');
+    assert.equal(await page.locator('[data-action=report-back]').count(),0);
     await action('confirm-live');
     await page.waitForSelector('[data-action=confirm-live]',{state:'detached',timeout:60000});
     await page.waitForSelector('#final-score');
     assert.equal(await page.locator('.final-gate').innerText(),gate+' espectadores');
     assert.equal(await page.locator('.crowd-report strong').textContent(),gate+' espectadores');
     await shot('publico');
+    await action('report-back');
+    assert.equal(await page.locator('#replay-clock').count(),0);
     await page.reload({waitUntil:'domcontentloaded'});
     await action('slot');
     await tab('Calendario');

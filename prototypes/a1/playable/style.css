@@ -1256,3 +1256,43 @@ td:nth-child(2)>.fixture-crest{justify-content:flex-end}
   .accounts .offer-cards{grid-template-columns:1fr}
   .sponsor-card header,.sponsor-card .sponsor-goal,.sponsor-card>div:not(.sponsor-goal){min-height:0}
 }
+
+/* La tabla abre una ficha de consulta, sin cambiar de equipo. */
+:is([data-team-row],[data-youth-team]):has(.club-link){cursor:pointer}
+:is([data-team-row],[data-youth-team]):is(:hover,:focus-within) td{background:#1b3956}
+button.club-link{display:block;max-width:100%;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:650;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-team-row] .club-link::after{content:' ›';color:var(--blue)}
+[data-youth-team] .club-link{margin:auto;min-width:30px;text-align:center}
+.club-file{display:grid;height:100%;grid-template-columns:minmax(185px,29%) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:10px}
+.club-snapshot{overflow:auto;border-top:4px solid var(--club-color);background:linear-gradient(145deg,#173351,#0d1b31 76%)}
+.club-snapshot>button{padding:6px 13px;min-height:34px}
+.club-lockup{display:flex;gap:10px;align-items:center;margin:16px 0}
+.club-lockup h2{font-size:clamp(17px,2vmax,26px);line-height:1.13;margin:3px 0}
+.club-lockup small,.club-snapshot p{color:#bfd1e3}
+.club-snapshot .team-grades{justify-content:space-between;gap:4px;background:#09192f;padding:9px 7px;border-radius:5px}
+.club-snapshot .team-grades>span:last-child{margin-left:0}
+.club-snapshot .team-grades b,.file-count{font-size:clamp(17px,1.6vmax,22px)}
+.club-snapshot p{font-size:clamp(12px,1.25vmax,16px);margin:12px 0 4px}
+.file-count{color:var(--mint)}
+.club-snapshot .kits{margin:16px 0 0}
+.club-tabs{min-width:0;min-height:0}
+.club-tabs .pane-switch button{padding:5px 1px;font-size:clamp(13px,1.35vmax,19px)}
+.club-tabs .pane-switch button:last-child{flex:1.4}
+.club-tabs .pane-body>.tablewrap:only-child{height:100%}
+.club-tabs .pane-body>h3{margin:18px 0 8px}
+.club-tabs .pane-body>h3:first-child{margin-top:6px}
+.club-tabs .pane-body>.eyebrow{display:block;margin:14px 0 6px}
+.club-tabs :is(th,td){padding:6px 8px;text-align:left}
+.club-tabs th{position:sticky;top:0;z-index:1;background:#162e48}
+.club-tabs .player-link{text-align:left;min-height:32px}
+@media(max-height:500px),(max-width:900px){
+  .club-file{gap:6px}
+  .club-file .panel{padding:7px}
+  .club-lockup{gap:6px;margin:9px 0}
+  .club-lockup .real-crest.large{width:40px;height:44px}
+  .club-lockup small{font-size:10px}
+  .club-snapshot .team-grades{padding:6px 4px;font-size:10px}
+  .club-tabs :is(th,td){font-size:13px;padding:3px 5px}
+  .club-tabs .player-link{font-size:13px}
+  .club-tabs .pane-switch button{min-height:34px}
+}

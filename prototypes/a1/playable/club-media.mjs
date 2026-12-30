@@ -314,3 +314,22 @@ const slots = [
 export const documentedPlayers = Object.fromEntries(slots.map(([club,position,name,lineup,adultEvidence])=>[
  'urba-'+club+'-first-p'+String(position).padStart(2,'0'),{name,lineup,adultEvidence}
 ]));
+
+// Editorial selection. The UAR reference documents the link with the club,
+// not an official award. Keep real people separate from career statistics.
+export const clubFigures={
+  'cuba':['Matías Moroni','https://www.uar.com.ar/wp-content/uploads/2026/programa/2026_Programa_Los_Pumas_vs_Gales_San_Juan_11-07.pdf#page=39'],
+  'casi':['Agustín Pichot','https://uar.com.ar/wp-content/uploads/1996.pdf#page=15'],
+  'sic':['Marcelo Loffreda','https://uar.com.ar/wp-content/uploads/2025/programa_argentina_vs_inglaterra_sanjuan_h.pdf#page=48'],
+  'belgrano-athletic':['Marcelo Bosch','https://uar.com.ar/wp-content/uploads/2006.pdf#page=30'],
+  'atletico-del-rosario':['Martín Rodríguez Gurruchaga','https://uar.com.ar/plaza-grito-campeon/'],
+  'regatas-bella-vista':['Santiago Cordero','https://uar.com.ar/wp-content/uploads/MEDIA-GUIDE-vs-SA.pdf#page=21'],
+  'newman':['Felipe Contepomi','https://uar.com.ar/felipe-contepomi-y-david-kidwell-completan-el-staff-de-los-pumas-2/'],
+  'la-plata':['Lucio Cinti','https://uar.com.ar/wp-content/uploads/PLANTEL-RWC.pdf#page=4'],
+  'alumni':['Santiago González Iglesias','https://uar.com.ar/wp-content/uploads/2011.pdf#page=19'],
+  'hindu-club':['Nicolás Fernández Miranda','https://uar.com.ar/nicolas-fernandez-miranda-es-el-nuevo-head-coach-de-los-pumitas/'],
+  'buenos-aires-crc':['Martín García Veiga','https://uar.com.ar/wp-content/uploads/2012.pdf#page=17'],
+  'los-tilos':['Ignacio Mendy','https://uar.com.ar/ignacio-mendy-ir-al-mundial-una-meta-cumplida/'],
+  'san-luis-2':['Agustín Creevy','https://uar.com.ar/wp-content/uploads/2022/09/pumas_vs_sudafrica.pdf#page=26'],
+  'san-cirano':['Agustín Moyano','https://uar.com.ar/wp-content/uploads/2025/PROGRAMA_LOS_PUMAS_VS_ALL_BLACKS_CORDOBA.pdf#page=44']
+};

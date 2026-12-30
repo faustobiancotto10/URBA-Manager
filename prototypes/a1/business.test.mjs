@@ -136,3 +136,30 @@ test('12 monthly forecasts reconcile without speculative prizes, events or renew
  assert.equal(m.at(-1).balance,until(next,'2028-03').finances.cash);
  assert.equal(s.finances.ledger.length,2);
 });
+
+test('First-team grades track each club across seasons without rewriting the simulation',async()=>{
+ const e=makeEdition({mode:TOP14_SQUADS,universeId:'club-grades'});
+ const s=await createPlayerCycle(e),{finances}=fresh();
+ const players=playerReadModel(s);
+ assert.equal(Object.keys(finances.clubs).length,14);
+ for(const [team,c] of Object.entries(finances.clubs)){
+  const squad=players.filter(p=>p.teamId===team);
+  assert.equal(squad.length,23);
+  const grades=squad.map(p=>p.overall);
+  assert.ok(grades.every(n=>Math.abs(n-c.overall)<=4&&n<=99));
+  assert.ok(Math.abs(grades.reduce((a,b)=>a+b,0)/grades.length-c.overall)<.25);
+  assert.ok(new Set(grades).size>=5);
+  if(team===id)assert.deepEqual([Math.min(...grades),Math.max(...grades)],[75,82]);
+ }
+ for(const overall of [81,99]){
+  const clubs={...finances.clubs,[id]:{...finances.clubs[id],overall}};
+  const next=playerReadModel({...s,finances:{...finances,clubs}});
+  next.forEach((p,i)=>{
+   const old=players[i],original=s.players[p.playerId];
+   if(p.teamId!==id)assert.deepEqual(p,old);
+   else assert.equal(p.overall,Math.min(99,old.overall+overall-78));
+   assert.equal(p.rugby.stars,old.rugby.stars);
+   assert.ok(Object.values(original.attributes).every(n=>n<=20));
+  });
+ }
+});

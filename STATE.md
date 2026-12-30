@@ -1,5 +1,9 @@
 # Estado actual · 30 de diciembre de 2026
 
+Fichas de club · Rama `corcho/fichas-top14` sobre `559ad9fafd72`. Tocá una fila de Posiciones para consultar plantel, socios, historia, ídolos y calendario. La ficha también se abre desde Inicio, las tablas juveniles y Club. Los referentes son elecciones del juego con fuentes de la UAR. La salida del informe queda disponible al terminar y guardar el partido o al abrir el archivo.
+
+La valoración de Primera acompaña la evolución del club. En los 14 planteles iniciales la media queda a menos de 0,2 puntos del GRL del club. San Cirano arranca con media 78 y un rango de 75 a 82. Validación local con Node 22.16.0, TypeScript, 315 pruebas y Chromium. Las pruebas táctiles `diagnostics/club-profiles.cjs` y `diagnostics/fixture-live.cjs` cubren los 14 clubes, el regreso a la fila original, el partido en vivo y el informe guardado.
+
 Gráficos de XV15 · `corcho/xv15-graficos` sobre `2676e2d`. Cancha y tribuna por asistencia, jugadores, dorsales, seguimiento del pase y profundidad de los postes. Pruebas específicas de geometría y movimiento y transmisión local completa en Chromium a 852 × 393 (Belgrano 17–7 San Cirano, tres repeticiones y archivo). Ver `prototypes/a1/diagnostics/graphics.cjs` para comparar los dos cruces de referencia. Actualizada la rama con finanzas y escala 1–99 del PR #58 (`06f9614`). Se conservan las dependencias de ambos cambios en el servidor local.
 
 Finanzas y valoración · Rama `corcho/finanzas-99` desde `2676e2d`. [Modelo de gestión](docs/FINANZAS-99.md). Tres sponsors, cuotas por categoría, caja por partido, proyección anual, aportes de comisión y gimnasio por etapas. Valoración general por puesto y atributos de 1 a 99. Verificación local de contratos, caja, entrenamiento, migración y pantallas táctiles en Chromium. Pendientes CI del candidato, revisión humana y publicación.

@@ -1158,7 +1158,9 @@ async function saveTraining(rest) {
     message('Ingresá entre 1 y 100 minutos para una sesión pendiente.');
     return;
   }
-  const plan=rest?null:{focus:ctx.focus,minutes};
+  const playerId=app.querySelector('#practice-player')?.value;
+  const slot=Number(app.querySelector('#practice-slot')?.value);
+  const plan=rest?null:{focus:ctx.focus,minutes,...(playerId&&ctx.focus!=='RECOVERY'?{playerId,slot}:{})};
   const split=plan&&ctx.view.coach?.book.library?.v===2&&ctx.split;
   if(split&&ctx.study===ctx.secondary){message('Elegí dos áreas de entrenamiento diferentes.','warn');return}
   const study=split?[[ctx.study,100-split*25],[ctx.secondary,split*25]]:ctx.study;

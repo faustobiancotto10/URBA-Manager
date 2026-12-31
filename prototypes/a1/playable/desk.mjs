@@ -866,6 +866,13 @@ function quickTraining(ctx) {
      ${lesson(ctx)}<div class="field"><label for="training-day">Próxima sesión</label><select id="training-day" ${ctx.busy?'disabled':''}>${days.map(d=>`<option value="${d}" ${d===ctx.trainingDay?'selected':''}>${d%7===1?'Martes':'Jueves'}</option>`).join('')}</select></div>
      <div class="field"><label for="training-focus">Enfoque</label><select id="training-focus" ${ctx.busy?'disabled':''}>${Object.entries(focusLabels).map(([id,name])=>`<option value="${id}" ${ctx.focus===id?'selected':''}>${name}</option>`).join('')}</select></div>
    </div>
+   <details><summary>Adaptación a un puesto · opcional</summary>
+     <div class="plan-grid">
+       <div class="field"><label for="practice-player">Jugador</label><select id="practice-player"><option value="">Sin trabajo individual</option>${squad.filter(p=>!p.injury).map(p=>`<option value="${esc(p.playerId)}">${esc(playerName(p.playerId))} · ${p.position}</option>`).join('')}</select></div>
+       <div class="field"><label for="practice-slot">Puesto a practicar</label><select id="practice-slot">${positions.slice(1).map((name,i)=>`<option value="${i+1}">${i+1} · ${name}</option>`).join('')}</select></div>
+     </div>
+     <small>Requiere asistencia y una sesión activa. La adaptación no habilita a disputar el scrum en primera línea.</small>
+   </details>
    <div class="field"><label for="minutes">Duración en minutos</label>
      <div class="duration-row"><input type="number" id="minutes" min="1" max="100" step="1" value="${esc(ctx.minutes)}" ${ctx.busy?'disabled':''}>
        <div class="preset-chips">${[35,45,60,75].map(m=>btn(ctx,m+' min','train-preset',`data-minutes="${m}"`,Number(ctx.minutes)===m?'primary':'subtle')).join('')}</div>

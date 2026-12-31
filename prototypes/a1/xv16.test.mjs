@@ -69,3 +69,21 @@ test('XV16 role learning is local and centre correction preserves quality',()=>{
  assert.equal(g.position,12);
  assert.ok(Math.abs(technical(12,g.attributes)-technical(10,attributes))<.001);
 });
+test('XV16 targeted practice persists on replay without granting front-row eligibility',async()=>{
+ const {MANIFEST,createCareerInitial,transition,createVerifier}=await import('./career/career.mjs');
+ const {initialEnvelope,prepareCommand,prepareNext}=await import('./persistence/envelope.mjs');
+ const teamId='fictional-club-02-first',universeId='training16';
+ const b=await initialEnvelope(MANIFEST,universeId,await createCareerInitial({
+   edition:{clubCount:4,universeId},seed:'00112233445566778899aabbccddeeff',constraints:[],managedTeamId:teamId
+ }));
+ const playerId=Object.values(b.state.cycle.players).find(p=>p.teamId===teamId&&p.position>8&&!p.blockedTrainingDays.includes(1)).playerId;
+ const plan={focus:'DEFENSE',minutes:60,playerId,slot:1};
+ const prepared=await prepareCommand({universeId,commandId:'train',expectedRevision:0,type:'TRAIN',payload:{day:1,plan}});
+ const decision=await transition(b,prepared.command);
+ assert.ok(decision.accepted);
+ const {envelope}=await prepareNext(b,prepared,decision,MANIFEST);
+ const p=envelope.state.cycle.players[playerId];
+ assert.ok(p.positionXP[1]>0);
+ assert.deepEqual(p.frontRowEligibility,[]);
+ await createVerifier()(envelope);
+});

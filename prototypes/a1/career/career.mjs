@@ -1,3 +1,4 @@
+import {learn,natural} from '../players/positions.mjs';
 import {publicAcademy} from '../players/ratings.mjs';
 import {matchCrowd} from '../club/support.mjs';
 import {agenda,staffAction,sessionDay,automated,closeStaff} from '../club/microcycle.mjs';
@@ -182,15 +183,27 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       if(teamId){
         const {study}=c.payload;
         const practice=plan&&s.coach&&(Number.isInteger(study)||s.coach.book.library?.v===2)&&allocation(study)&&exact(c.payload,['day','plan','study']);
-        if(!(practice||exact(c.payload,['day','plan']))||(plan!==null&&!exact(plan,['focus','minutes'])))return reject('MANAGER_SCOPE');
+        const targeted=exact(plan,['focus','minutes','playerId','slot'])&&
+          s.players[plan.playerId]?.teamId===teamId&&Number.isInteger(plan.slot)&&plan.slot>=1&&plan.slot<=15&&plan.focus!=='RECOVERY';
+        if(!(practice||exact(c.payload,['day','plan']))||(plan!==null&&!targeted&&!exact(plan,['focus','minutes'])))return reject('MANAGER_SCOPE');
         plans=rivalPlans(s,e,day,teamId);
-        if(plan) plans.push({...plan,teamId});
+        if(plan) plans.push({focus:plan.focus,minutes:plan.minutes,teamId});
         if(!plans.length)return reject('TRAINING_PLAN');
       }else{
         if(!exact(c.payload,['day','plans'])||!Array.isArray(c.payload.plans))return reject('INVALID_CAREER_COMMAND');
         plans=c.payload.plans;
       }
       next=await applyTraining(s,e,makeTrainingWindow(s,e,day,plans));
+      if(teamId&&plan?.playerId){
+        const id=plan.playerId,p=structuredClone(next.players[id]);
+        const attended=p.trainingMinutes-s.players[id].trainingMinutes;
+        if(attended>0){
+          learn(p,plan.slot,attended*(s.coach?.individual?.[id]?.length?.8:.65));
+          if(plan.slot!==natural(p))p.practiceSlot=plan.slot;
+          else delete p.practiceSlot;
+          next={...next,players:{...next.players,[id]:p}};
+        }
+      }
       if(teamId&&own(c.payload,'study')){
         const {study}=c.payload,coach=structuredClone(s.coach),row=coach.practice[coach.book.active];
         const squad=Object.values(next.players).filter(p=>p.teamId===teamId);

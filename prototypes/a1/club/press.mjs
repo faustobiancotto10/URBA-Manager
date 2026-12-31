@@ -6,7 +6,7 @@ const short={
  'atletico-del-rosario':'Atlético del Rosario',alumni:'Alumni',casi:'CASI'
 };
 const label=id=>short[id.slice(5,-6)]??id;
-function derby(a,b){
+export function derby(a,b){
  const pair=[a,b].map(id=>id.slice(5,-6)).sort();
  if(pair.join('/')==='casi/sic')return 'clásico de San Isidro';
  if(pair.every(k=>['la-plata','los-tilos','san-luis-2'].includes(k)))return 'clásico platense';

@@ -1,6 +1,6 @@
 # Living Rugby · 31/12/2026
 
-Rama corcho/living-rugby. [Registro y próximos pasos](docs/LIVING-RUGBY.md). Punto A, auditoría inicial.
+Rama corcho/living-rugby. [Registro y próximos pasos](docs/LIVING-RUGBY.md). Punto B, reputación y asistencia versionadas, DT, retratos, gestos, banco, tribunas y ambiente. Ver PR de la rama y comprobar la revisión publicada antes de continuar. Pendientes priorizados al final del documento.
 
 # Noticias y conversiones · 31 de diciembre de 2026
 

@@ -1354,3 +1354,19 @@ button.club-link{display:block;max-width:100%;min-height:28px;padding:0;border:0
   .front-tools{gap:3px;margin-bottom:4px}
   .front-tools button{padding-inline:2px}
 }
+
+/* Identidad de la partida */
+svg.portrait{width:31px;height:35px;vertical-align:middle;margin-right:7px;flex:none}
+.dossier .avatar{display:block;width:78px;height:88px;overflow:hidden}
+.avatar svg.portrait,.staff-id svg.portrait{width:100%;height:100%;margin:0}
+.dt-editor{grid-column:1/-1;border:1px solid var(--line);border-radius:8px;background:#10233a;margin:9px 0}
+.dt-editor summary{padding:10px 14px;font-weight:bold;color:var(--blue);cursor:pointer}
+.dt-grid{display:grid;grid-template-columns:116px repeat(2,minmax(0,1fr));gap:7px 13px;padding:0 12px 12px}
+.dt-grid label,.settings-list .dt-grid label{display:grid;gap:3px;color:#b4c9db;font-size:12px;padding:0;border:0;min-width:0}
+.dt-grid input,.dt-grid select,.dt-grid .choice{width:100%;min-width:0;max-width:100%;min-height:35px}
+.dt-preview{grid-row:1/6;text-align:center;align-self:start;position:sticky;top:10px;overflow-wrap:anywhere}
+.dt-preview svg.portrait{width:100%;height:auto;display:block;margin:0 0 8px}
+.dt-badge{padding:4px 8px;font-size:13px;margin-bottom:6px;max-width:100%;overflow-wrap:anywhere}
+.dt-grid button{grid-column:2/-1}
+@media(max-width:600px){.dt-grid{grid-template-columns:82px 1fr}.dt-preview{grid-row:1/11}}
+.coach-result{font-size:12px;overflow-wrap:anywhere;max-width:140px}

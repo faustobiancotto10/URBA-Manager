@@ -42,6 +42,7 @@ async function run(){
     const attempt=events.find(e=>e.type==='POSTS_KICK'&&e.payload.kind==='CONVERSION');
     take('huddle',attempt,-9,'full');
     if(version==='16b'){
+      take('bench',attempt,-56,'auto');
       take('talk',attempt,-36,'auto');
       take('talk-signal',attempt,-32,'auto');
       take('line-up',attempt,-17,'auto');
@@ -63,21 +64,28 @@ async function run(){
       const {pitchMarkup,bindPitch}=await import('/playable/pitch.mjs');
       document.body.innerHTML=pitchMarkup();
       const canvas=document.querySelector('canvas');
-      canvas.style='width:852px;height:393px';
+      Object.defineProperties(canvas,{clientWidth:{value:852},clientHeight:{value:393}});
       window.capture=({samples,view})=>{
         const draw=bindPitch(document,report,()=>'', 'high');
         for(const s of samples)draw(s,view);
+        const start=performance.now();
+        for(let i=0;i<2;i++)for(const s of samples)draw(s,view);
+        canvas.getContext('2d').getImageData(0,0,1,1);
+        const cost=(performance.now()-start)/(2*samples.length);
         const png=canvas.toDataURL();
         draw.dispose();
-        return {png,state:canvas.dataset.ballState};
+        return {png,cost,scene:canvas.dataset.scene,state:canvas.dataset.ballState};
       };
     },{frames,teams,phaseModel,crowd:{total:1730,local:1656,visitors:74}});
     const folder=process.argv[2];
     fs.mkdirSync(folder,{recursive:true});
     for(const shot of shots){
-      const {png,state}=await page.evaluate(s=>window.capture(s),shot);
+      const {png,state,scene,cost}=await page.evaluate(s=>window.capture(s),shot);
       assert.ok(state&&png.length>10000,shot.name);
       fs.writeFileSync(folder+'/'+shot.name+'.png',Buffer.from(png.split(',')[1],'base64'));
+      if(shot.name==='bench')assert.equal(scene,'bench');
+      if(shot.name==='talk')assert.equal(scene,'huddle');
+      console.log('ms/frame',cost);
       console.log(shot.name,state);
     }
   }finally{await browser?.close();server.close()}

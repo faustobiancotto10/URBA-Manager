@@ -444,7 +444,7 @@ export async function applyPlayerMatch(s,edition,match,result,manager){
    n.players[outPlayerId].injury={...injury,until:n.day+injury.days,returnDate:windowDate(e,n.day+injury.days)};
   }
  }
- const crowd=matchCrowd(s.finances,match.pins);
+ const crowd=matchCrowd(s.finances,e.fixtures.find(x=>x.fixtureId===fixtureId)??match.pins);
  n.confirmed[fixtureId]={...(crowd?{crowd}:{}),...(match.coaching?{coaching:match.coaching,phases:result.phases}:{}),resultRevision:match.resultRevision,logHash:result.logHash,inputHash:result.inputHash,day:prepared.day,pinned:pinned(match),exposure:exp};
  return complete(n,key,digest,{fixtureId,resultRevision:match.resultRevision,logHash:result.logHash,totalMs:Object.values(ms).reduce((a,b)=>a+b,0)});
 }

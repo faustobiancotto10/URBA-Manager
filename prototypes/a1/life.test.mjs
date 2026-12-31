@@ -1,3 +1,4 @@
+import {defaultCoach} from './club/identity.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
@@ -90,6 +91,9 @@ test('Private interest, independent decision, real score, read state and replay'
 });
 test('Decision -> vacancy or renewal, external exit, two seasons, valid XV and cold reload',async()=>{
  const g=await start(22);
+ const director={...defaultCoach,first:'Ariel',last:'Luna',scheme:2};
+ await g.act('director','{}',0,true);
+ await g.act('director',JSON.stringify(director));
  const initial=g.l.pending,interest=initial.find(x=>x.kind==='Interés');
  await g.act('answer',initial.find(x=>x.kind==='Formación').uid,0);
  assert.ok(g.n.staff.youth.M15.every(i=>g.n.staff.people[i].source==='externos'));
@@ -100,6 +104,7 @@ test('Decision -> vacancy or renewal, external exit, two seasons, valid XV and c
  for(let year=0;year<2;year++){
   for(let round=year?1:2;round<=26;round++)await g.close(round);
   await g.step('NEXT_SEASON',{});
+  assert.deepEqual(g.l.director,director);
   assert.equal(g.n.players[interest.subject],undefined);
   assert.equal(g.l.archive[0].pid,interest.subject);
   assert.equal(Object.keys(g.n.players).length,14*23);

@@ -1,3 +1,4 @@
+import {portrait,coachBadge,editorDT} from './portraits.mjs';
 import {adaptation,coversFor} from '../players/positions.mjs';
 import {treasury} from './treasury.mjs';
 import {gyms} from '../club/business.mjs';
@@ -215,9 +216,13 @@ export function savedGames(ctx){
 
 function settings(ctx){
   return section('Preferencias',`<div class="settings-list">
+    ${ctx.view?.life?editorDT(ctx,esc,true):''}
     <label>Calidad gráfica<select id="graphics-quality">${[['auto','Automático'],['battery','Ahorro de batería · 30 FPS'],['balanced','Equilibrado'],['high','Alta calidad']].map(([k,v])=>`<option value="${k}" ${ctx.quality===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Ritmo de partido<select id="default-speed">${[1,2,4,8].map(v=>`<option value="${v}" ${ctx.replaySpeed===v?'selected':''}>${v}×</option>`).join('')}</select></label>
     <label>Cámara<select id="default-camera">${[['auto','Jugada'],['close','Cercana'],['full','Cancha entera']].map(([k,v])=>`<option value="${k}" ${ctx.replayCamera===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label>Planos de ronda y banco<input type="checkbox" id="cinema" ${ctx.cinema?'checked':''}></label>
+    <label>Sonido de tribunas<input type="checkbox" id="audio" ${ctx.audio?'checked':''}></label>
+    ${['Local','Visita'].map((label,i)=>`<label>Volumen · ${label}<input aria-label="Volumen ${label}" type="range" min="0" max="100" data-gain="${i}" value="${ctx.gains[i]}"></label>`).join('')}
     <label>Repetir tries automáticamente<input type="checkbox" id="auto-tries" ${ctx.autoTries?'checked':''}></label>
     <label class="locked-side">Invertir horizontal con rotación bloqueada<input type="checkbox" id="reverse-landscape" ${ctx.reverseLandscape?'checked':''}></label>
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
@@ -252,7 +257,7 @@ function welcome(ctx) {
         <h1>Elegí tu club</h1>
         <fieldset ${ctx.busy?'disabled':''}><legend>Top 14 · 2027 · Forwards / Backs / General</legend>
         <div class="club-options">${clubChoices(ctx)}</div></fieldset>
-        <footer><details><summary>Clubes y fuentes</summary>${directory()}</details>
+        ${editorDT(ctx,esc)}<footer><details><summary>Clubes y fuentes</summary>${directory()}</details>
           ${btn(ctx,'Crear partida '+icon('arrow'),'create','','primary')}</footer>
       </section>
       <section class="load-career" ${active==='load'?'':'hidden'}>${savedGames(ctx)}
@@ -304,14 +309,14 @@ function clubFile(ctx){
   const id=ctx.inspectedClub.id,{view}=ctx,media=clubMedia[id],clubs=view.finances?.clubs,c=clubs?.[id];
   const pos=view.table.findIndex(t=>t.teamId===id),row=view.table[pos];
   const squad=view.players.filter(p=>p.teamId===id);
-  const player=p=>btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link');
+  const player=p=>btn(ctx,portrait(p.playerId,id,p.position)+esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link');
   const number=p=>squadPlayers[p.playerId]?.number;
   const roster=`<div class="tablewrap"><table><thead><tr><th>#</th><th>Jugador</th><th>Puesto</th><th>GRL</th></tr></thead>
     <tbody>${squad.sort((a,b)=>(number(a)??99)-(number(b)??99)||a.position-b.position).map(p=>
       `<tr><td>${number(p)??'–'}</td><td>${player(p)}</td><td>${positions[p.position]}</td><td><b class="grade">${p.overall}</b></td></tr>`).join('')}</tbody></table></div>`;
   const members=c?`<h3>Socios activos</h3><div class="metrics">${label('Padrón',gate(c.count))}${label('Último mes',signed(c.change))}</div>
     <p>${1+Object.values(clubs).filter(t=>t.count>c.count).length}° en cantidad de socios · Reputación ${c.reputation}/100</p>
-    <progress value="${c.reputation}" max="100" aria-label="Reputación"></progress>`:'<p class="muted">Sin padrón en esta partida.</p>';
+    <progress value="${c.reputation}" max="100" aria-label="Reputación"></progress>${c.baseline?`<p>Base ${c.baseline} · ${c.cups} títulos hasta 2026 · Rendimiento 2024–26 y socios</p>`:''}`:'<p class="muted">Sin padrón en esta partida.</p>';
   const figure=clubFigures[id.slice(5,-6)];
   const leaders=squad.slice().sort((a,b)=>b.overall-a.overall).slice(0,3);
   const idols=(figure?`<small class="eyebrow">Referente histórico · Selección del juego</small><h2>${esc(figure[0])}</h2>
@@ -387,7 +392,7 @@ function dashboard(ctx) {
   const notes=news(ctx);
   const metric=(heading,value,link,k)=>nav(ctx,icon(k)+'<span>'+esc(heading)+'</span><b>'+esc(value)+'</b>',link,'quick-stat');
   return `<div class="dashboard">
-    ${section('Próximo partido',upcoming,'next-match')}
+    ${section('Próximo partido',(view.life?nav(ctx,coachBadge(view.life.director??undefined,ctx.club,esc),'Configuración','dt-badge'):'')+upcoming,'next-match')}
     <div class="schedule panel">${latest(ctx)}<h2>Agenda</h2>${notes.slice(0,4).map(([k,title,v,tab])=>nav(ctx,icon(k)+'<span><b>'+esc(title)+'</b><small>'+esc(v)+'</small></span>',tab,'notice')).join('')}</div>
     ${section(view.mode==='TOP14'?'Top 14 · Posiciones':'Posiciones',table(ctx,true)+nav(ctx,'Tabla completa '+icon('arrow'),'Competencias'),'standings')}
     <div class="quick-stats">
@@ -459,7 +464,7 @@ function academyPage(ctx) {
       ${btn(ctx,'Subir a Primera','academy-promote',`data-player="${esc(p.playerId)}" ${ctx.blocked?'disabled':''}`,'subtle')}</form>`;
     const average=p.overall;
     if(p.injured&&!p.promoted)movement='Lesionado';
-    return `<tr><td><b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${level==='M19'?`<td>${p.minutes}</td>`:''}${managed?`<td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/99</td>${ctx.view.life?`<td>${p.motivation}% ${arrow(p.trend)}</td>`: ''}<td>${movement}</td></tr>`;
+    return `<tr><td>${portrait(p.playerId,ctx.club,p.position)}<b>${esc(playerName(p.playerId))}</b></td><td>${positions[p.position]}</td><td>${p.age}</td><td>${p.appearances}</td>${level==='M19'?`<td>${p.minutes}</td>`:''}${managed?`<td>${p.tries??'—'}</td><td>${p.points??'—'}</td><td>${pct(p.fatigue)}</td>`:''}<td>${average}/99</td>${ctx.view.life?`<td>${p.motivation}% ${arrow(p.trend)}</td>`: ''}<td>${movement}</td></tr>`;
   }).join('');
   const history=results.length?`<div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Rival</th><th>Resultado</th><th>Foco</th></tr></thead><tbody>
     ${[...results].reverse().map(row=>`<tr data-academy-result><td>${row.round}</td><td>${esc(teamName(ctx,row.opponent))}</td><td>${row.actions?btn(ctx,row.score+' – '+row.against,'review-game',`data-round="${row.round}" aria-label="Ver fecha ${row.round} · ${row.score} – ${row.against}"`,'text-button'):row.score+' – '+row.against}</td><td>${esc(academyFocuses[row.focus]??youthPaths[row.path]?.label??'Equilibrado')}</td></tr>`).join('')}</tbody></table></div>`
@@ -647,7 +652,7 @@ function roster(ctx) {
   const cell=(key,p)=>{
     const value=playerCols[key][1](p);
     if(key==='morale')return '<b>'+value+'% '+arrow(p.morale.delta)+'</b>';
-    if(key==='name')return btn(ctx,esc(value),'profile',`data-player="${esc(p.playerId)}"`,'player-link')+badge(ctx,p.playerId)+
+    if(key==='name')return btn(ctx,portrait(p.playerId,p.teamId,p.position)+esc(value),'profile',`data-player="${esc(p.playerId)}"`,'player-link')+badge(ctx,p.playerId)+
       (ctx.view.mode==='TOP14'?'<small class="identity-note">'+identityNote(p)+'</small>':'');
     if(key==='position')return `<span class="shirt-no">${value}</span> ${positions[value]}`;
     if(key==='status')return `<span class="status ${available(p)?'good':''}">${value}</span>`;
@@ -679,7 +684,7 @@ function profileView(ctx,id) {
     <div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Min.</th><th>Contactos</th><th>Acciones en carrera</th></tr></thead>
     <tbody>${games.slice().reverse().map(r=>`<tr><td>${r.round}</td><td>${r.minutes}</td><td>${r.contacts}</td><td>${r.runs}</td></tr>`).join('')}</tbody></table></div>`:
     '<p class="muted">Todavía no hay minutos en partidos con informe detallado.</p>';
-  return `<div class="split dossier"><section class="panel"><div class="avatar">${esc(playerName(id).split(' ').filter((part,i,all)=>!i||i===all.length-1).map(part=>part[0]).join(''))}</div><span class="eyebrow">${slot?.name?'CONVOCATORIA PROPUESTA · #'+slot.number:person?'IDENTIDAD DOCUMENTADA · 2026':'JUGADOR FICTICIO'}</span><h2>${esc(playerName(id))}${slot?.nickname?' «'+esc(slot.nickname)+'»':''}</h2>${figureTag(slot)}
+  return `<div class="split dossier"><section class="panel"><div class="avatar">${portrait(id,p.teamId,p.position)}</div><span class="eyebrow">${slot?.name?'CONVOCATORIA PROPUESTA · #'+slot.number:person?'IDENTIDAD DOCUMENTADA · 2026':'JUGADOR FICTICIO'}</span><h2>${esc(playerName(id))}${slot?.nickname?' «'+esc(slot.nickname)+'»':''}</h2>${figureTag(slot)}
     <p>${namedPlayer(id)?'':p.age+' años · '}${esc(teamName(ctx,p.teamId))} · ${positions[p.position]}</p>
     ${slot?.name?`<p class="muted">${slot.provisional?'Puesto provisional. ':''}Formación, atributos y disponibilidad de juego.</p>`:''}
     ${person?`<p class="muted">Atributos y disponibilidad simulados. <a href="${esc(person.lineup)}" target="_blank" rel="noopener noreferrer">Formación de referencia</a></p>`:''}
@@ -723,7 +728,7 @@ function starterCard(ctx,p,i,change){
   return `<div class="starter-card">
     <div class="starter-head">
       ${btn(ctx,'‹ XV','pane','data-group="lineup" data-index="0" aria-label="Volver al XV"','subtle')}
-      <div><strong>${esc(playerName(id))}</strong><small>${i+1} · ${positions[i+1]}${badge(ctx,id)}</small></div>
+      <div><strong>${portrait(id,ctx.club,i+1)}${esc(playerName(id))}</strong><small>${i+1} · ${positions[i+1]}${badge(ctx,id)}</small></div>
       <div class="starter-rating"><small>Valoración ${rating(p)} · Puesto</small>${fitLabel(p,i+1)}/99</div>
     </div>
     <div class="starter-tools">${ctx.view.mode==='TOP14'?btn(ctx,'Roles personales','roles',`data-position="${i+1}"`):''}${change}</div>
@@ -779,7 +784,7 @@ function tactics(ctx) {
       const cur=xv[i];
       if(!cur)return `<p>${positions[i+1]} · Vacante</p>`;
       const id=cur.playerId;
-      const info=`<b>${i+1}</b><span>${esc(playerName(id))}<small>${positions[i+1]}${badge(ctx,id)} ${fatigueTag(cur)}${available(cur)?'':' · '+availabilityLabels[cur.availability.availability]}</small></span>${fitLabel(cur,i+1)}`;
+      const info=`<b>${i+1}</b><span>${portrait(id,ctx.club,i+1)}${esc(playerName(id))}<small>${positions[i+1]}${badge(ctx,id)} ${fatigueTag(cur)}${available(cur)?'':' · '+availabilityLabels[cur.availability.availability]}</small></span>${fitLabel(cur,i+1)}`;
       return `<div class="starter-row">${btn(ctx,info,'attributes',`data-position="${i+1}"`,'starter-info')}${change(i)}</div>`;
     }).join('')}</div>`).join('');
   const trainingPending=status(ctx).training.length>0;
@@ -799,7 +804,7 @@ function tactics(ctx) {
     <p class="muted">${Object.keys(lineup.minutes??{}).length?'Plan manual · Entran en el próximo corte habilitado desde el minuto elegido.':'Plan automático · El cuerpo técnico administra el recambio si no elegís minutos ni cambios en vivo.'}</p>
     <ol class="bench">${lineup.bench.map((id,i)=>{
       const p=byId.get(id),pos=covers.get(id);
-      return `<li><span><b>${16+i}</b> · ${esc(playerName(id))} <small>${positions[pos]}${pos<=3?' · 1ª línea':''}</small> ${fatigueTag(p)}</span>
+      return `<li><span><b>${16+i}</b> · ${portrait(id,ctx.club,pos)}${esc(playerName(id))} <small>${positions[pos]}${pos<=3?' · 1ª línea':''}</small> ${fatigueTag(p)}</span>
         <select class="change-time" data-replace="${i}" aria-label="Ingreso de ${esc(playerName(id))}">${[0,40,45,50,55,60,65,70,75].map(m=>'<option value="'+m+'" '+(m===(lineup.minutes?.[id]??0)?'selected':'')+'>'+(m===0?(Object.keys(lineup.minutes??{}).length?'Reserva':'Auto'):m===40?'Entretiempo':m+' min')+'</option>').join('')}</select>
         ${btn(ctx,'↑','bench',`data-index="${i}" data-step="-1" aria-label="Subir a ${esc(playerName(id))}" ${i===0?'disabled':''}`)}
         ${btn(ctx,'↓','bench',`data-index="${i}" data-step="1" aria-label="Bajar a ${esc(playerName(id))}" ${i===lineup.bench.length-1?'disabled':''}`)}</li>`;
@@ -842,7 +847,7 @@ function scouting(ctx) {
 }
 
 export function scoutRows(ctx,players){
-  return players.map(p=>`<tr><td>${btn(ctx,esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')}${badge(ctx,p.playerId)} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+identityNote(p)+'</small>':''}</td>
+  return players.map(p=>`<tr><td>${btn(ctx,portrait(p.playerId,p.teamId,p.position)+esc(playerName(p.playerId)),'profile',`data-player="${esc(p.playerId)}"`,'player-link')}${badge(ctx,p.playerId)} ${ctx.view.mode==='TOP14'?'<small class="identity-note">'+identityNote(p)+'</small>':''}</td>
     <td>${esc(teamName(ctx,p.teamId))}</td><td>${positions[p.position]}</td><td>${namedPlayer(p.playerId)?'—':p.age}</td><td>${rating(p)}</td><td>${Math.round(p.matchMinutes)}</td><td>${scoutButton(ctx,p)}</td></tr>`).join('');
 }
 
@@ -1092,7 +1097,7 @@ export function ballLabel(report,sample){
 function comparePlayer(p,out,loads){
   const load=loads.get(p.playerId)??mean(p.fatigue);
   const energy=Math.max(0,Math.round((1-load)*100));
-  return `<div class="compare-side"><small>${out?'↓ SALE':'↑ ENTRA'}</small><b>${esc(playerName(p.playerId))}</b>
+  return `<div class="compare-side"><small>${out?'↓ SALE':'↑ ENTRA'}</small><b>${portrait(p.playerId,p.teamId,p.position)}${esc(playerName(p.playerId))}</b>
     <span>Valoración <strong>${rating(p)}/99</strong></span>
     <span>Energía <strong>${energy}%</strong></span><meter min="0" max="100" low="40" high="70" optimum="100" value="${energy}"></meter></div>`;
 }
@@ -1160,19 +1165,20 @@ const gate=n=>n.toLocaleString('es-AR');
 function attendanceReport(c){
   if(!c)return '';
   return `<div class="crowd-report"><strong>${icon('people')}${gate(c.total)} espectadores</strong>
-    <div><span>Local <b>${gate(c.local)}</b></span><span>Visitante <b>${gate(c.visitors)}</b></span></div>
-    <p>${c.homeSlump?'El local llegó con la confianza baja pese al aliento de su gente.':'El local tuvo el impulso de su hinchada.'}${c.awaySlump?' La visita llegó desmotivada.':''}</p></div>`;
+    <div><span>Local <b>${gate(c.local)}</b></span><span>Visitante <b>${gate(c.visitors)}</b></span>${c.other?`<span>Neutrales <b>${gate(c.other)}</b></span>`:''}</div>
+    <p>${c.classic?esc(c.classic)+' · ':''}${c.weather==='RAIN'?'Lluvia · ':''}${c.neutral?'Sede neutral.':c.homeSlump?'El local llegó con la confianza baja pese al aliento de su gente.':'El local tuvo el impulso de su hinchada.'}${c.awaySlump?' La visita llegó desmotivada.':''}</p></div>`;
 }
 function scoreSheet(ctx,report,cue,finished){
   const {homeTeamId:h,awayTeamId:a}=report.f;
+  const coach=id=>id===ctx.club&&ctx.view.life?`<small class="coach-result">${coachBadge(ctx.view.life.director??undefined,id,esc)}</small>`:'';
   const first=replayScores(report,report.timeline[report.halfIndex].frameIndex);
   const row=(label,home,away)=>`<div class="split-score"><b>${home}</b><small>${label}</small><b>${away}</b></div>`;
   return `<div class="replay-checkpoint match-result">
-    <div class="score-sheet"><div class="team-sheet">${crest(h,'large')}<strong>${esc(displayNames[h.slice(5,-6)]??teamName(ctx,h))}</strong></div>
+    <div class="score-sheet"><div class="team-sheet">${crest(h,'large')}<strong>${esc(displayNames[h.slice(5,-6)]??teamName(ctx,h))}</strong>${coach(h)}</div>
     <div><div ${finished?'id="final-score"':''}>${finished?'Final':'Entretiempo'} ${cue.score[h]} : ${cue.score[a]}</div>
     ${row('1.er tiempo',first[h],first[a])}${finished?row('2.º tiempo',cue.score[h]-first[h],cue.score[a]-first[a]):''}
     ${report.crowd?`<small class="final-gate">${gate(report.crowd.total)} espectadores</small>`:''}</div>
-    <div class="team-sheet">${crest(a,'large')}<strong>${esc(displayNames[a.slice(5,-6)]??teamName(ctx,a))}</strong></div></div></div>`;
+    <div class="team-sheet">${crest(a,'large')}<strong>${esc(displayNames[a.slice(5,-6)]??teamName(ctx,a))}</strong>${coach(a)}</div></div></div>`;
 }
 
 function reportView(ctx) {

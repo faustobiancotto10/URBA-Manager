@@ -1,3 +1,6 @@
+import {unlock,silence} from './ambience.mjs';
+import {previewDT} from './portraits.mjs';
+import {defaultCoach} from '../club/identity.mjs';
 import {campClick,campChange} from './camp.mjs';
 import {choiceTarget,installChoices,prepareChoices} from './choices.mjs';
 import {openBoard} from './board.mjs';
@@ -66,6 +69,9 @@ ctx.reverseLandscape=getPref('urba-reverse-landscape')==='1';
 document.body.classList.toggle('reverse-landscape',ctx.reverseLandscape);
 const quality=getPref('urba-graphics');
 ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
+ctx.cinema=getPref('urba-cinema')!=='off';
+ctx.gains=[0,1].map(i=>Math.max(0,Math.min(100,Number(getPref('urba-gain'+i)??70)||0)));
+ctx.audio=getPref('urba-audio')==='on';
 ctx.autoTries=getPref('urba-try-replays')!=='off';
 ctx.reduced=getPref('urba-reduce')==='1';
 document.body.classList.toggle('reduced',ctx.reduced);
@@ -336,7 +342,8 @@ function render(focus) {
     scoutObserver.observe(more);
   }
   if(ctx.report?.motion){
-    drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality,resizePitch);
+    drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality,resizePitch,{life:ctx.view?.life,club:ctx.club,
+      gains:ctx.gains,assistant:ctx.view?.staff?.roles?.fw,cinema:ctx.cinema&&!ctx.reduced,audio:ctx.audio});
     displayedCue=null;
     paintReplay();
   }
@@ -466,6 +473,7 @@ async function init(create,selected) {
     message('No se puede abrir este guardado anterior. Se conservan sus datos.','warn');
     return;
   }
+  const director=create?ctx.directorDraft:null;
   await task(create?'Creando partida':'Cargando partida',async()=>{
     if(!game)await connect();
     let view;
@@ -505,7 +513,15 @@ async function init(create,selected) {
     if(saved.kind==='PENDING')message('Operación pendiente recuperada. Reintentala antes de continuar.','warn');
     else if(saved.kind==='INVALID')message('El intento guardado está dañado. La partida queda protegida contra cambios.','error');
     else message('');
+    ctx.directorDraft=null;
   });
+  if(director&&ctx.view?.universeId===id)await saveDirector(director);
+}
+async function saveDirector(d){
+  if(await execute(command('LIFE',{op:'director',key:JSON.stringify(d),value:0}))){
+    ctx.directorDraft=null;
+    message('DT guardado en esta partida.');
+  }
 }
 
 async function refresh() {
@@ -562,6 +578,7 @@ function command(type,payload) {
 }
 
 function stopReplay() {
+  silence();
   cancelAnimationFrame(replayFrame);
   if(ctx.report)ctx.report.running=false;
 }
@@ -1228,6 +1245,7 @@ function updateAttendance() {
 
 app.addEventListener('input',event=>{
   const input=event.target;
+  if(input.dataset.dt){previewDT(ctx,input);return}
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
 });
 function refreshEditor(id){
@@ -1238,6 +1256,7 @@ function refreshEditor(id){
 }
 app.addEventListener('change',event=>{
   const input=event.target;
+  if(input.dataset.dt){previewDT(ctx,input);return}
   if(input.dataset.camp){campChange(ctx,input,render);return}
   if(input.dataset.filterDrill){
     const panel=input.closest('.drill-list');
@@ -1255,6 +1274,16 @@ app.addEventListener('change',event=>{
     adjust(ctx,input.dataset.coach,Number(input.value));
     if(['split','chapter','job'].includes(input.dataset.coach))render('#'+input.id);
     else if(!['study','secondary'].includes(input.dataset.coach))refreshEditor(input.id);
+    return;
+  }
+  if(input.dataset.gain!=null){
+    ctx.gains[input.dataset.gain]=Number(input.value);
+    setPref('urba-gain'+input.dataset.gain,input.value);return;
+  }
+  if(input.id==='cinema'||input.id==='audio'){
+    ctx[input.id]=input.checked;
+    setPref('urba-'+input.id,input.checked?'on':'off');
+    if(input.id==='audio')input.checked?unlock():silence();
     return;
   }
   if(input.id==='graphics-quality'){
@@ -1275,7 +1304,10 @@ app.addEventListener('change',event=>{
     document.body.classList.toggle('reduced',ctx.reduced);
   }
   if(input.id==='minutes'){ctx.minutes=input.value;updateAttendance()}
-  if(input.name==='career-team')ctx.teamChoice=input.value;
+  if(input.name==='career-team'){
+    ctx.teamChoice=input.value;
+    if(ctx.directorDraft)previewDT(ctx,input);
+  }
   if(input.id==='club-detail'){ctx.clubDetail=input.value;render('#club-detail')}
   if(input.id==='auto-tries'||input.id==='match-tries'){
     ctx.autoTries=input.checked;setPref('urba-try-replays',ctx.autoTries?'on':'off');return;
@@ -1358,6 +1390,7 @@ app.addEventListener('scroll',event=>{
   }
 },true);
 app.addEventListener('click',async event=>{
+  if(ctx.audio)unlock();
   const button=event.target.closest('button[data-action]')??
     event.target.closest('tr[data-team-row],tr[data-youth-team]')?.querySelector('[data-action="club-inspect"]');
   if(!button||ctx.busy)return;
@@ -1490,6 +1523,8 @@ app.addEventListener('click',async event=>{
       message('Guardado local verificado.','ok');
     });return;
   }
+  if(action==='save-dt')return saveDirector(ctx.directorDraft??ctx.view.life.director??defaultCoach);
+  if(action==='leave')ctx.directorDraft=null;
   if(action==='create'){await init(true);return}
   if(action==='retry'){if(ctx.pending)await execute(ctx.pending);return}
   if(action==='leave'){

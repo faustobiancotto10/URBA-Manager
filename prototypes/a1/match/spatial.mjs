@@ -2372,6 +2372,9 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     carry();
     closeAdvantage(p,outcome);
     if(outcome==='OVER')return false;
+    // A recalled advantage can bypass beginSetup (kick at goal or touch).
+    // The failed grounding no longer owns either the ball or a replay pose.
+    if(v16)finish=null;
     carrier=null;flight=null;contest=null;mark=origin;
     if(v12&&reason==='FORWARD_PASS')forwardScrum(offender,origin);
     else if(kind==='SCRUM')knockOn(offender,origin,true);
@@ -3414,7 +3417,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     if(v14){
       const detail={};
       if(landing&&tick>=landing.start&&tick<landing.start+3)detail.descent=landing.start;
-      if(finish)detail.finish={id:carrier.id,style:finish.style,start:finish.start,due:finish.due,marker:finish.marker};
+      if(mode==='FINISH'&&finish&&carrier)detail.finish={id:carrier.id,style:finish.style,start:finish.start,due:finish.due,marker:finish.marker};
       if(mode==='SETUP'&&restart.kind==='LINEOUT'&&restart.holder){
         detail.thrower=restart.holder.id;
         detail.raise=clamp((tick-restart.at+5)/4,0,1);

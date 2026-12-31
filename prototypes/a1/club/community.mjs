@@ -5,7 +5,18 @@ export const roll=(...keys)=>playerVariation(keys.join('|'))/4294967296;
 export const pct=n=>Math.round(Math.min(100,Math.max(0,n)));
 export const mean=values=>values.reduce((a,b)=>a+b,0)/Math.max(1,values.length);
 export const policy=Object.freeze({attendance:{TOP14:0,PRIMERA_A:.8,LOWER:1},window:6,volume:1,interest:.52,
- destinations:[]});
+ personal:.18,leadership:.42,destinations:[]});
+
+// Allocate at most one private request and one leadership discussion per
+// club per year. Leave a full week for the follow-up before season end.
+export function conversation(seed,season,id,round,rounds){
+ const draw=label=>roll(seed,season,id,'conversation',label);
+ for(const type of ['personal','leadership']){
+  if(draw(type)>=policy[type]||round!==2+Math.floor(draw(type+'Date')*(rounds-2)))continue;
+  const kind=type==='personal'?['Casamiento','Paternidad','Mudanza'][Math.floor(draw('kind')*3)]:'Liderazgo';
+  return {kind,probability:policy[type],pick:draw('pick')};
+ }
+}
 const generic=[{type:'interior',region:'Interior de la Argentina',clubId:null,level:'regional'},
  {type:'exterior',region:'Exterior',clubId:null,level:'internacional'}];
 export function destination(seed,pid,season){

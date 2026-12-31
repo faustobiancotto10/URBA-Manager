@@ -437,6 +437,7 @@ try {
   await t.wait("!document.hidden&&innerWidth===1280&&innerHeight===900&&!document.querySelector('#app').inert");
   await t.action('replay-half');await t.action('jump-confirm');
   assert.equal(await text(t,'#replay-clock'),'40:00');
+  assert.equal(await t.evaluate("document.querySelectorAll('.round-board [data-half]').length"),6);
   assert.equal(await t.evaluate("!!document.querySelector('[data-action=report-back]')"),false);
   // Drive the real animation callbacks with a virtual clock. Only the
   // half-time button is used to seek. The replay must reach 80 on its own.
@@ -512,7 +513,8 @@ try {
   const ten=await t.evaluate(`document.querySelector('.pitch-player[data-position="10"]').ariaLabel.split(' · ')[2]`);
   assert.ok(['Nicolás Sánchez','Lucas Gordillo','Vacante'].includes(ten));
   assert.equal((await text(t,'.role-head button[data-position="10"]')).trim(),'10 · '+ten+' Ver atributos');
-  await t.go('Calendario');await t.action('simulate-rival');
+  await t.go('Calendario');
+  assert.equal(await t.evaluate("document.querySelectorAll('[data-action=simulate-rival]').length"),0);
   assert.ok(await t.evaluate("document.querySelectorAll('[data-result]').length===7&&[...document.querySelectorAll('[data-result]')].every(x=>/^\\d+ – \\d+$/.test(x.textContent))"));
   await t.action('close');await t.c.call('Page.reload');await t.wait("!!document.querySelector('#universe')");await load(t,'top14-browser');
   assert.match(await text(t,'#app'),/Fecha 2 de 26/);

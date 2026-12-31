@@ -1,10 +1,10 @@
-import {readCoach} from './identity.mjs';
+import {readCoach,readFace} from './identity.mjs';
 import {previews,matchStory} from './press.mjs';
 import {academyLeague} from '../players/academy-league.mjs';
 import {academyReadModel} from '../players/academy.mjs';
 import {seasonDays} from '../competition/catalog.mjs';
 import {currentStaff,levels,youthQuality} from './staff.mjs';
-import {initialYouth,destination,roll,pct,mean,policy,personal,absence,influence,weekly,candidates,appoint,rotatePairs,rivalStaff} from './community.mjs';
+import {conversation,initialYouth,destination,roll,pct,mean,policy,personal,absence,influence,weekly,candidates,appoint,rotatePairs,rivalStaff} from './community.mjs';
 
 const dateAt=(e,d)=>new Date(Date.parse(e.startDate)+(d-5)*86400000).toISOString().slice(0,10);
 const name=(e,id)=>e.clubs.find(c=>c.teamId===id).name;
@@ -183,6 +183,17 @@ function answer(n,e,id,x,i,expired=false){
  }
  if(!h)return;
  if(expired&&['Disponibilidad','Exámenes'].includes(x.kind)){record.choice='Sin intervención';return}
+ if(x.kind==='Liderazgo'){
+  if(!expired&&!i){c.union=pct(c.union+1);h.talk=l.week+1}
+  return;
+ }
+ if(['Casamiento','Paternidad','Mudanza'].includes(x.kind)){
+  if(expired){record.choice='Sin cambios';return}
+  if(i===1)h.rest=l.week;
+  else h.plan=l.week;
+  l.later.push({kind:'Regreso',pid,due:l.week+1});
+  return;
+ }
  if(x.kind==='Interés'){
   if(!i)h.issue=1;
   l.later.push({kind:'Propuesta',pid,dest:x.dest,due:l.week+1,contact:!i});return;
@@ -206,7 +217,13 @@ function answer(n,e,id,x,i,expired=false){
 export function lifeCommand(s,e,id,x){
  if(!x||Object.keys(x).sort().join()!=='key,op,value'||typeof x.key!=='string'||typeof x.op!=='string')throw Error('LIFE_INVALID');
  const n={...s,revision:s.revision+1,life:structuredClone(s.life)},l=n.life,c=l.clubs[id],pid=x.key;
- if(x.op==='director'){
+ if(x.op==='face'){
+  if(!Object.hasOwn(n.players,pid)&&!levels.some(k=>academyReadModel(n,e,id,k).players.some(p=>p.playerId===pid)))
+    throw Error('LIFE_INVALID');
+  l.faces??={};
+  if(x.value===null)delete l.faces[pid];
+  else l.faces[pid]=readFace(x.value);
+ }else if(x.op==='director'){
   if(x.value!==0||pid.length>480)throw Error('LIFE_INVALID');
   l.director=readCoach(pid);
  }else if(x.op==='read'){
@@ -239,6 +256,29 @@ function dilemmas(n,e,id){
  }
  if((n.players[c.captain]?.injury||l.people[c.captain].m<50)&&!l.history.some(x=>x.kind==='Sucesión'&&x.date.startsWith(String(e.season))))
   event(n,e,'Sucesión',c.vice,['Darle la cinta','Esperar al capitán']);
+ if(l.journeyFrom&&l.tier==='TOP14'){
+  for(const {teamId} of e.clubs){
+   const request=conversation(n.seed,e.season,teamId,l.round,e.roundCount);
+   if(!request)continue;
+   const {kind,probability,pick}=request,team=l.clubs[teamId],lead=kind==='Liderazgo';
+   const eligible=squad(n,teamId).filter(p=>{
+    const h=l.people[p.playerId];
+    return p.age>=18&&!p.injury&&!l.exits.some(x=>x.pid===p.playerId)&&
+     !l.pending.some(x=>x.subject===p.playerId)&&!l.later.some(x=>x.pid===p.playerId)&&
+     (lead?p.playerId===team.captain:h.previousRequest!==kind&&!(h.privateUntil>=l.week));
+   });
+   if(!eligible.length)continue;
+   const pid=eligible[Math.floor(pick*eligible.length)].playerId,h=l.people[pid];
+   if(!lead){h.previousRequest=kind;h.privateUntil=l.week+40}
+   if(teamId===id){
+    event(n,e,kind,pid,lead?['Reunir al plantel','Mantener la rutina']:['Adaptar prácticas','Dar descanso esta semana'],{},probability);
+   }else if(lead){
+    if(team.union<78)team.union=pct(team.union+1);
+   }else if(h.load>50)h.rest=l.week;
+   else h.plan=l.week;
+  }
+  return;
+ }
  const probability=.24;
  if(roll(n.seed,e.season,l.round,'dilemma')>=probability)return;
  const p=pool[Math.floor(roll(n.seed,e.season,l.round,'subject')*pool.length)],pid=p.playerId,h=l.people[pid];
@@ -290,6 +330,9 @@ function close(n,e,own,table){
   if(task.kind==='Propuesta'){
    if(task.contact)h.roots=pct(h.roots+4);
    event(n,e,task.kind,task.pid,['Conversar','Ofrecer protagonismo','Presentar el proyecto','Respetar la decisión'],{dest:task.dest});
+  }else if(task.kind==='Regreso'){
+   l.history.push({uid:'regreso/'+l.week+'/'+task.pid,kind:'Regreso',subject:task.pid,date:dateAt(e,n.day),
+    choice:'Terminó el acuerdo de la semana. Vuelve al plan habitual si cuenta con el alta médica.'});
   }else if(task.kind==='Asistencia')event(n,e,task.kind,task.pid,['Seguimiento del staff','Adaptar plan']);
   else if(task.kind==='Rol'){
    const kept=n.players[task.pid].matchMs-task.minutes>=4800000;
@@ -422,7 +465,7 @@ export function afterLife(s,next,e,edition,id,command,score,events,standings){
   }
   report(n,e,f,score,events,id);
  }
- if(type==='RIVALS')for(const f of e.fixtures){
+ if(type==='RIVALS'||type==='PLAY'&&command.payload.matchday===1)for(const f of e.fixtures){
   const result=n.rivalResults[f.fixtureId];
   if(result&&!s.rivalResults[f.fixtureId])report(n,e,f,result.score,[],id);
  }
@@ -464,7 +507,7 @@ export function lifeView(n,id){
   return [p.playerId,{...h,availability,planned:planned.length,attended:planned.filter(x=>x[1]).length}];
  }));
  const summaries=Object.values(people);
- return {director:l.director??null,people,week:l.week,mean:pct(mean(summaries.map(p=>p.m))),trend:Math.round(mean(summaries.map(p=>p.delta))*10)/10,
+ return {faces:l.faces??{},director:l.director??null,people,week:l.week,mean:pct(mean(summaries.map(p=>p.m))),trend:Math.round(mean(summaries.map(p=>p.delta))*10)/10,
   ...c,leadership:influence(c,l.people,n.players),unionDelta:c.delta??0,youth:l.youth,mentor:l.mentor??null,
   history:l.history,pending:l.pending.map(x=>x.pairs?{...x,pairs:x.pairs.map(pair=>pair.map(({potential,...p})=>({...p,ceiling:potential})))}:x),articles:l.articles,exits:l.exits.filter(x=>x.id===id),
   archive:l.archive.filter(x=>x.profile.teamId===id).map(({date,dest,profile:p,games})=>({date,dest,pid:p.playerId,position:p.position,games,minutes:Math.round(p.matchMs/60000)}))};

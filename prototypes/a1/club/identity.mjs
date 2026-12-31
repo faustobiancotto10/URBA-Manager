@@ -32,12 +32,19 @@ export function readCoach(value){
     throw Error('LIFE_INVALID');
   return {...d,first:d.first.trim(),last:d.last.trim()};
 }
-export function identity(id,pos=0,coach=null){
+export const features=['skin','eyes','hair','cut','beard','jaw'];
+export function readFace(d){
+  if(!d||Object.keys(d).length!==features.length||
+    !features.every(k=>Object.hasOwn(d,k)&&Number.isInteger(d[k])&&d[k]>=0&&d[k]<choices[k].length-1))
+    throw Error('LIFE_INVALID');
+  return Object.fromEntries(features.map(k=>[k,d[k]]));
+}
+export function identity(id,pos=0,coach=null,appearance=null){
   const r=k=>sample(id,k),pick=(k,weights)=>weights.findIndex(n=>r(k)<n);
   const adult=String(id).startsWith('staff:');
   const skin=pick('skin',[.15,.47,.73,.88,.96,1]);
   const hair=pick('hair',[.32,.71,.87,.96,1]);
-  const face=coach??{skin,hair:adult&&r('grey')<.35?5:hair,eyes:pick('eyes',[.61,.81,.91,1]),
+  const face=coach??appearance??{skin,hair:adult&&r('grey')<.35?5:hair,eyes:pick('eyes',[.61,.81,.91,1]),
     jaw:Math.floor(r('jaw')*3),cut:pick('cut',[.26,.52,.72,.88,.98,1]),
     beard:pick('beard',[.48,.68,.86,.94,1])};
   const pack=pos>0&&pos<=8,gear=r('gear');

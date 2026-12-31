@@ -189,7 +189,22 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   !own(s.rivalResults,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId));
  ok(fixtures.length>0,'RIVAL_ROUND');
  const next=advance(s,day,e);
- const squads=new Map();
+ Object.assign(next.rivalResults,await summaryResults(s,fixtures,day,false));
+ const digest=await canonicalHash({round,managedTeamId});
+ return complete(next,'rivals:'+round,digest,{round,count:fixtures.length});
+}
+
+// The preview and the final write use the same immutable pre-match snapshot.
+// A fresh clock stream assigns each scoring opportunity to a half without
+// changing any random draw in the existing results stream.
+export async function simultaneous(s,e,match){
+ const fixtures=e.fixtures.filter(f=>f.fixtureId!==match.fixtureId&&f.round===match.round&&
+   f.localDate===match.localDate&&f.localTime===match.localTime&&
+   !own(s.rivalResults,f.fixtureId)&&!own(s.confirmed,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId));
+ return summaryResults(s,fixtures,fixtureDay(e,match),true);
+}
+async function summaryResults(s,fixtures,day,split){
+ const results={},squads=new Map();
  for(const p of values(s)){
   if(!squads.has(p.teamId))squads.set(p.teamId,[]);
   squads.get(p.teamId).push(p);
@@ -198,22 +213,26 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   const random=await deriveStream(s.seed,RNG,s.universeId,'top14',f.fixtureId,'regular','rivals-v1');
   const roll=()=>random()/4294967296;
   const teams=[f.homeTeamId,f.awayTeamId];
-  const tries={},score={};
+  const tries={},score={},half={};
+  const timing=split?await deriveStream(s.seed,RNG,s.universeId,'top14',f.fixtureId,'regular','halves-v1'):null;
   for(const [index,id] of teams.entries()){
    const squad=squads.get(id).filter(p=>!(p.injury?.until>day));
    const attack=squad.reduce((sum,p)=>{const a=effective(p,0,morale(s,p.playerId));return sum+a.carry+a.passing},0)/(squad.length*2);
    const lift=summaryLift(s.finances,id,index===0);
    const opportunity=Math.max(.16,Math.min(.55,.34+(attack+clubEffect(s,id)-12)*.037+lift));
-   let scored=0,converted=0,goals=0;
-   for(let i=0;i<11;i++)if(roll()<opportunity){scored++;if(roll()<.68)converted++;}
-   for(let i=0;i<5;i++)if(roll()<.29)goals++;
-   tries[id]=scored;score[id]=5*scored+2*converted+3*goals;
+   let scored=0,total=0,first=0;
+   const add=points=>{
+    total+=points;
+    if(timing&&timing()<2147483648)first+=points;
+   };
+   for(let i=0;i<11;i++)if(roll()<opportunity){scored++;add(roll()<.68?7:5)}
+   for(let i=0;i<5;i++)if(roll()<.29)add(3);
+   tries[id]=scored;score[id]=total;half[id]=first;
   }
   const crowd=matchCrowd(s.finances,f);
-  next.rivalResults[f.fixtureId]={...(crowd?{crowd}:{}),fixtureId:f.fixtureId,resultRevision:f.resultRevision,tries,score,detail:'SUMMARY'};
+  results[f.fixtureId]={...(split?{half}:{}),...(crowd?{crowd}:{}),fixtureId:f.fixtureId,resultRevision:f.resultRevision,tries,score,detail:'SUMMARY'};
  }
- const digest=await canonicalHash({round,managedTeamId});
- return complete(next,'rivals:'+round,digest,{round,count:fixtures.length});
+ return results;
 }
 
 // Explicit projection: no potential, RNG seed, private profile or raw state.

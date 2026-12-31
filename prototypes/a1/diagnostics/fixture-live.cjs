@@ -61,6 +61,12 @@ async function test(){
     await page.getByText('Cambio programado',{exact:false}).first().waitFor({timeout:45000});
     await action('replay-half');await action('jump-confirm');
     await page.waitForSelector('.replay-checkpoint');
+    await shot('half-round');
+    const other=sel=>page.locator('.round-board ['+sel+'] > b').allTextContents();
+    const partial=await other('data-half');
+    console.log('Parciales',partial);
+    assert.equal(partial.length,6);
+    assert.equal((await other('data-final')).length,0);
     assert.equal(await page.locator('[data-action=report-back]').count(),0);
     assert.match(await page.locator('.match-drawer').textContent(),/Cambios realizados/);
     assert.equal(await page.locator('.final-gate').innerText(),gate+' espectadores');
@@ -71,12 +77,20 @@ async function test(){
     await page.waitForSelector('#final-score');
     assert.equal(await page.locator('.final-gate').innerText(),gate+' espectadores');
     assert.equal(await page.locator('.crowd-report strong').textContent(),gate+' espectadores');
+    const totals=await other('data-final');
+    console.log('Finales',totals);
+    assert.equal(totals.length,6);
+    for(const [i,line] of partial.entries()){
+      const end=totals[i].split(' – ').map(Number);
+      assert.ok(line.split(' – ').every((x,j)=>Number(x)<=end[j]));
+    }
     await shot('publico');
     await action('report-back');
     assert.equal(await page.locator('#replay-clock').count(),0);
     await page.reload({waitUntil:'domcontentloaded'});
     await action('slot');
     await tab('Calendario');
+    assert.equal(await page.locator('[data-result]').count(),7);
     await tap('[data-action=report]');
     await page.waitForSelector('.crowd-report',{state:'attached'});
     assert.equal(await page.locator('.crowd-report strong').textContent(),gate+' espectadores');

@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+Jornada · `PLAY.matchday` identifica los comandos nuevos. Separar el RNG del tanteador y de las mitades. Preservar `life.journeyFrom` al reconstruir y excluir las decisiones privadas del diario deportivo. El tablero se prueba con el banco abierto a los 40 y después de recargar el cierre.
+
 Living Rugby · Respetar finances.livingFrom al reconstruir comandos anteriores. Usar el fixture completo para la puerta y confirmed para liquidar. El DT se conserva con LIFE director. La proyección H/69 penalizó el dibujo de cancha completa en Chromium. Medir con diagnostics/graphics.cjs y consultar docs/LIVING-RUGBY.md antes de cambiar el zoom.
 
 Noticias · `life.pressFrom` fija la revisión que activa la redacción de toda la fecha. Respetar esa marca al verificar carreras anteriores. Registrar el contexto antes de actualizar la racha. La nota conserva la tabla previa al partido aunque se cierre la semana.

@@ -171,7 +171,8 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
   const freeLean=dive*8+slump*4+(isSide?cutLoad*3.4:0)+.45+styleLean+cutLoad*1.6+cutDrive*2.8+setLoad*1.7+scoop*7.5+(power?4.1:0)+run*1.58+driveOff*2.1+burst*4.5-goose*4.7-paceCheck*(isStopGo?4.2:2.5)-wrong*3.1-kick*3-brake*2.5;
   const contactLean=counter?10.4+drive:maul?5.3+drive:8.5+drive;
   const bindAngle=impact?(carrier?(driven?-4.8:chaseHit?9.2:5.8):driven?11.7:chaseHit?13.5:8.8):contactLean;
-  const lean=compression*(carrier?-3.2:2.5)+blend(blend(freeLean-recoil*11+(bump?3.6:0),bindAngle,braceAmt),driven&&carrier?-9:10,ground);
+  const address=gesture?.kind==='DIRECT'?gesture.amount:0;
+  const lean=address*2.5+compression*(carrier?-3.2:2.5)+blend(blend(freeLean-recoil*11+(bump?3.6:0),bindAngle,braceAmt),driven&&carrier?-9:10,ground);
   const chest=pelvis-scoop*4.3-(power?2:0)+blend(blend(9.2,maul?7:bind?2.7:4.4,braceAmt),0,ground);
   const point=(f,s,z)=>[f*forward-s*lateral,(f*lateral+s*forward)*.6-z*model.height];
   const shift=compression*shoulder*(carrier?1.6:-1.6)+(gesture?.kind==='HIPS'?gesture.amount*1.7:0)+turnHip*.55+shoulder*(carrier?2.3:-1.4)+cutDir*(cutDrive*3.15-cutLoad*2.5);
@@ -325,7 +326,11 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
     if(gesture?.amount>0&&!armsBusy&&!brace&&!fall){
       const {kind,amount}=gesture;
       let reach=null,bend=null;
-      if(kind==='HIPS'){
+      if(kind==='DIRECT'&&side===1){
+        // Lead with a bent elbow, then extend and point across the line.
+        reach=point(lean+9,side*(3+3*amount),chest+7-10*amount);
+        bend=point(lean+4,side*7,chest+2-4*amount);
+      }else if(kind==='HIPS'){
         reach=point(1,side*4,pelvis+1);bend=point(-1,side*9,chest-4);
       }else if(kind==='BOTH'||side===1&&kind==='RAISE'){
         reach=point(lean+2,side*8,chest+11);bend=point(lean+1,side*8,chest+5);
@@ -362,7 +367,29 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
     limbs.push({side,origin,knee,toe,shoulder,elbow,hand});
   }
   if(forward<0)limbs.reverse();
-  return {signal,hip,neck,head,limbs,grip,forward,lateral,ground,lift:liftY,burst,boot:limbs.find(l=>l.side===foot).toe};
+  return {signal,address,hip,neck,head,limbs,grip,forward,lateral,ground,lift:liftY,burst,boot:limbs.find(l=>l.side===foot).toe};
+}
+
+// Project the neighbouring shoulder into this player's local coordinates.
+// Only link settled neighbours, never pull a runner into the circle.
+export function linkShoulders(actors,huddle,scale){
+  const ring=huddle.ring.map(n=>actors.find(a=>a.team===huddle.side&&a.runner.number===n));
+  for(const [i,a] of ring.entries()){
+    if(!a?.joined)continue;
+    for(const arm of a.pose.limbs){
+      if(a.runner.captain&&arm.side===1)continue;
+      const step=arm.side*(huddle.x>50?-1:1);
+      const b=ring[(i+step+ring.length)%ring.length];
+      if(!b?.joined||Math.hypot(a.runner.x-b.runner.x,a.runner.y-b.runner.y)>1.22)continue;
+      const weight=Math.min(a.joined,b.joined);
+      for(let j=0;j<2;j++){
+        const target=(b.xy[j]-a.xy[j])/scale+b.pose.neck[j]-(j?1:0);
+        const joint=blend(arm.shoulder[j],target,.54)-(j?2.1:0);
+        arm.elbow[j]=blend(arm.elbow[j],joint,weight);
+        arm.hand[j]=blend(arm.hand[j],target,weight);
+      }
+    }
+  }
 }
 
 function jersey(c,kit,x,y,w,h){
@@ -496,6 +523,15 @@ export function drawBody(c,pose,model,kit,number,captain=false,small=false){
     c.fillStyle=face;c.fillRect(-2+forward,-.5,4,3.2);
   }else{
     c.rotate(angle*.48);drawHead(c,model,forward,lateral);
+    if(pose.address&&lateral>.65){
+      c.fillStyle='#4b2124';
+      c.beginPath();c.ellipse(forward,2.2,1.12,.18+.78*pose.address,0,0,Math.PI*2);c.fill();
+      c.fillStyle=ink;
+      for(const side of [-1,1]){
+        c.save();c.translate(forward+side*1.32,-.34);c.rotate(-side*.32);
+        c.fillRect(-.81,-.24,1.62,.48);c.restore();
+      }
+    }
   }
   c.restore();arm(limbs[1],true);
   if(!small&&ground<.5&&h>7){

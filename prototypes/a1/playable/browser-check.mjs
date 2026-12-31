@@ -282,6 +282,13 @@ try {
   await t.click('input[value="urba-buenos-aires-crc-first"]');
   await load(t,'biei-top14',true);
   assert.match(await text(t,'.club-identity'),/Buenos Aires Cricket/);
+  assert.equal(await t.evaluate("document.querySelectorAll('.dashboard .front-story').length"),7);
+  await t.click('.front-news [data-step="1"]');
+  await t.wait("document.querySelector('.front-tools small').textContent==='2 / 7'");
+  await t.click('.front-story:nth-child(2)');await t.idle();
+  await t.wait("!!document.querySelector('.reading')");
+  await t.action('news-back');
+  assert.match(await text(t,'.archive'),/6 sin leer/);
   await t.go('Vestuario');
   assert.match(await text(t,'.club-life'),/Padres externos/);
   await t.click('[data-op="answer"][data-value="1"]');await t.idle();
@@ -397,7 +404,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16b');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){

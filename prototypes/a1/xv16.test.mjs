@@ -87,3 +87,39 @@ test('XV16 targeted practice persists on replay without granting front-row eligi
  assert.deepEqual(p.frontRowEligibility,[]);
  await createVerifier()(envelope);
 });
+
+test('Conversion: two chasers wait independently, the captain and neighbours stay linked',async()=>{
+ const {simulateMatch}=await import('./match/engine.mjs');
+ const {trackedMotion}=await import('./playable/match-motion.mjs');
+ const m=setup(0,'16b','pair-coached',true);
+ const match=await simulateMatch(m,{capture:true,continuous:true});
+ const directions=new Set();
+ let waits=0,runs=0;
+ for(const clip of match.segments)for(const s of trackedMotion(clip).samples){
+  const h=s.motion?.huddle;
+  if(!h)continue;
+  const goal=h.x>50?100:0,sign=goal?1:-1;
+  const team=s.dots.filter(p=>!p.absent&&p.key.startsWith(h.side+'-'));
+  const locate=n=>team.find(p=>p.number===n);
+  assert.equal(h.chasers.length,2);
+  assert.equal(new Set([...h.chasers,...h.ring]).size,team.length);
+  assert.ok(locate(h.ring[0]).captain);
+  const tick=s.playMs/200;
+  if(tick===h.run-1){
+   directions.add(sign);waits++;
+   const mates=h.ring.map(locate);
+   for(const [i,p] of mates.entries()){
+    const q=mates[(i+1)%mates.length];
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<1.16);
+   }
+   for(const p of h.chasers.map(locate))assert.ok((p.x-goal)*sign>=0&&(p.x-goal)*sign<.5);
+  }
+  if(tick===h.run+4){
+   runs++;
+   for(const p of h.chasers.map(locate))assert.ok((p.x-goal)*sign<0);
+   for(const p of h.ring.map(locate))assert.ok((p.x-goal)*sign>1.8);
+  }
+ }
+ assert.equal(directions.size,2);
+ assert.equal(waits,runs);
+});

@@ -1,3 +1,4 @@
+import {previews,matchStory} from './press.mjs';
 import {academyLeague} from '../players/academy-league.mjs';
 import {academyReadModel} from '../players/academy.mjs';
 import {seasonDays} from '../competition/catalog.mjs';
@@ -10,12 +11,13 @@ const squad=(s,id)=>Object.values(s.players).filter(p=>p.teamId===id);
 const includes=(f,id)=>f.homeTeamId===id||f.awayTeamId===id;
 const avg=o=>mean(Object.values(o));
 const nextRound=(s,e)=>seasonDays(e).filter(d=>d+1<=s.day).length+1;
-function publish(l,date,source,type,teams,title,deck,body,player=null,relevance=2){
+function publish(l,date,source,type,teams,title,deck,body,player=null,relevance=2,score=null){
  const articleId=date+'|'+source;
  if(l.articles.some(x=>x.articleId===articleId))return;
- l.articles.unshift({articleId,date,source,type,teams,title,deck,body,player,relevance,read:false});
+ l.articles.unshift({articleId,date,source,type,teams,title,deck,body,player,relevance,read:false,...(score?{score:{...score}}:{})});
 }
 function preview(s,e,id){
+ if(s.life.pressFrom)return previews(s,e,id,dateAt(e,s.day));
  const l=s.life,f=e.fixtures.find(x=>x.round===l.round&&includes(x,id));
  if(!f||s.confirmed[f.fixtureId]||s.closedFixtures[f.fixtureId])return;
  const rival=f.homeTeamId===id?f.awayTeamId:f.homeTeamId,c=l.clubs[id];
@@ -29,6 +31,7 @@ function preview(s,e,id){
 }
 function report(n,e,f,score,events,own){
  const l=n.life,a=f.homeTeamId,b=f.awayTeamId,win=score[a]>score[b]?a:b;
+ const story=l.pressFrom?matchStory(n,f,score,own):null;
  for(const id of [a,b]){
   const c=l.clubs[id],out=score[a]===score[b]?'E':win===id?'G':'P';
   c.run=[...c.run,out].slice(-5);
@@ -40,6 +43,12 @@ function report(n,e,f,score,events,own){
   scorers[pid]=(scorers[pid]??0)+ev.payload.points;
  }
  const top=Object.keys(scorers).sort((x,y)=>scorers[y]-scorers[x])[0];
+ if(story){
+  publish(l,f.localDate,'partido-'+f.fixtureId,'URBA',[a,b],story.title,
+   name(e,a)+' '+score[a]+' – '+score[b]+' '+name(e,b)+' · Fecha '+f.round,
+   story.body+(top?' [nombre] aportó '+scorers[top]+' puntos.':''),top??null,story.relevance,score);
+  return;
+ }
  const total=score[a]+score[b],gap=Math.abs(score[a]-score[b]);
  publish(l,f.localDate,'partido-'+f.fixtureId,'URBA',[a,b],
   !gap?name(e,a)+' y '+name(e,b)+' terminaron iguales':name(e,win)+(gap<=7?' ganó por poco ante ':win===a?' se hizo fuerte en casa ante ':' ganó de visitante ante ')+name(e,win===a?b:a),
@@ -131,14 +140,20 @@ function newYear(n,e,own){
  for(const {teamId:id,strength} of e.clubs){
   const c=l.clubs[id]??={union:pct(60+roll(n.seed,id)*18),leadership:60,results:60,youth:{}};
   c.run=[];c.offers=0;
+  if(l.pressFrom)c.streak=0;
   checkLeaders(n,e,id,own);
   if(id!==own)rivalStaff(c,n.seed,e.season,id,n.finances?.clubs?.[id]?.overall??strength??80);
  }
  vacancies(n,e,l.round===1);opportunities(n,e,own);preview(n,e,own);
 }
-export function withLife(s,e,own){
- if(s.life)return s;
- const life={from:s.revision+1,round:nextRound(s,e),week:0,tier:'TOP14',clubs:{},people:{},pending:[],later:[],history:[],articles:[],exits:[],archive:[],
+export function withLife(s,e,own,press=true){
+ if(s.life){
+  if(!press||s.life.pressFrom)return s;
+  const n={...s,life:{...s.life,articles:s.life.articles.slice(),pressFrom:s.revision+1}};
+  preview(n,e,own);
+  return n;
+ }
+ const life={...(press?{pressFrom:s.revision+1}:{}),from:s.revision+1,round:nextRound(s,e),week:0,tier:'TOP14',clubs:{},people:{},pending:[],later:[],history:[],articles:[],exits:[],archive:[],
   academyMood:{},academyWeeks:{},youth:Object.fromEntries(levels.map(k=>[k,65]))};
  const n={...s,life};
  for(const p of Object.values(s.players))life.people[p.playerId]=personal(s.seed,p);

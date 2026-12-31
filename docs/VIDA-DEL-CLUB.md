@@ -1,6 +1,6 @@
 # Vida del club · Carrera Top 14
 
-En Inicio, Agenda abre el último artículo y muestra si hay decisiones pendientes. El indicador verde en el menú distingue Vestuario y Noticias. En Plantel se puede ordenar por motivación y abrir la pestaña Vestuario de cada ficha. Entrenamiento → Progreso y salud muestra prácticas, minutos y motivos. Staff → Juveniles permite revisar la dupla que quedó a cargo. Las decisiones no detienen el calendario.
+En Inicio, deslizá las noticias sobre Agenda o usá las flechas. Tocá el título para abrir el archivo completo o la tarjeta para leer la nota. Agenda conserva las decisiones pendientes. El indicador verde en el menú distingue Vestuario y Noticias. En Plantel se puede ordenar por motivación y abrir la pestaña Vestuario de cada ficha. Entrenamiento → Progreso y salud muestra prácticas, minutos y motivos. Staff → Juveniles permite revisar la dupla que quedó a cargo. Las decisiones no detienen el calendario.
 
 ## Reglas de la partida
 
@@ -12,6 +12,12 @@ En Inicio, Agenda abre el último artículo y muestra si hay decisiones pendient
 - Los conflictos de horario fijos y restricciones explícitas ya existían. Adaptar permite salvar un choque habitual. Lesiones y restricciones explícitas siguen vigentes. Top 14 tiene riesgo voluntario cero. Primera A e inferiores solo tienen parámetros y pruebas. El cálculo de minutos alimenta las prácticas, el aprendizaje y las jugadas una sola vez.
 - En las primeras seis fechas se admite como máximo una propuesta por club. El interés es privado. La propuesta se resuelve por semilla, vínculo y preferencias. Si se ofrece protagonismo y se queda, el compromiso se revisa a las tres fechas. Se publican continuidades confirmadas del club y salidas efectivas. No se inventan clubes, ligas, contratos ni pagos. Una salida efectiva en pretemporada conserva el perfil anterior y libera el lugar para una reserva ficticia del mismo puesto. Los partidos resumidos de rivales no atribuyen estadísticas individuales inexistentes.
 - Noticias conserva lectura y procedencia por partida. El archivo muestra 24 artículos por página. La historia corresponde a la simulación. Las lesiones, empleos, preferencias, decisiones y ofertas son ficción del juego.
+
+## Noticias del Top 14
+
+Cada fecha tiene siete previas y una crónica por resultado confirmado. En Inicio se destacan los últimos siete resultados y las últimas siete previas junto con hasta tres notas del club. Los filtros y la lectura siguen disponibles en Noticias. Las notas usan el puesto y los puntos al cierre de la fecha anterior, la racha previa a jugar y el último cruce registrado en la partida. Las derrotas y victorias consecutivas vuelven a cero al cambiar de temporada.
+
+La denominación de los clásicos sigue el archivo de la URBA. Se incluyen [CASI y SIC](https://urba.org.ar/noticias/sic-gano-el-clasico-e-hindu-que-supero-a-newman-es-puntero-del-top-13), [La Plata y Los Tilos](https://urba.org.ar/noticias/triunfo-de-la-plata-en-el-clasico-ante-los-tilos-por-la-definicion-de-primera-a-de-la-urba), [San Luis y Los Tilos](https://urba.org.ar/noticias/cinco-equipos-mas-clasificaron-al-top-14-3) y [San Luis y La Plata](https://urba.org.ar/noticias/mira-todos-los-videos-de-espn-de-la-fecha-del-urba-top-12). Los marcadores y las posiciones publicados son los de la simulación.
 
 ## Validación reproducible
 

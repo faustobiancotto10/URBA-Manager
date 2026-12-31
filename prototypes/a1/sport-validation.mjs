@@ -1,4 +1,4 @@
-import {isSpatialModel} from './match/spatial-laws.mjs';
+import {isSpatialModel,contactModel} from './match/spatial-laws.mjs';
 import {validateSpatialLog} from './match/spatial-validation.mjs';
 // Experimental sport layer. Synthetic profile only; no official-law claims.
 export const STRICT_SPORT_PROFILE='synthetic-match-v2';
@@ -22,7 +22,7 @@ const due=(s,p,ms)=>s.period<p||(s.period===p&&s.notBeforeClockMs<=ms);
 // selection shape matches runtime.mjs; additional fixture pins are explicit maps.
 // No assumption that snapshotRevision and selectionRevision are equal.
 export function validateSportSelection(input,pins){
-  const eligible=(p,n)=>p.eligiblePositions.includes(n)&&(input.phaseModel==='rugby-spatial-v16'||n>3||p.frontRowEligibility.includes(n));
+  const eligible=(p,n)=>p.eligiblePositions.includes(n)&&(contactModel(input.phaseModel)||n>3||p.frontRowEligibility.includes(n));
   const {universeId,fixtureId,windowId,teams,snapshots}=input;
   ok([universeId,fixtureId,windowId].every(id)&&Array.isArray(teams)&&teams.length===2&&Array.isArray(snapshots)&&snapshots.length===46,'SPORT_SCOPE');
   const tids=teams.map(t=>t.teamId);

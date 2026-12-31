@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+Noticias · `life.pressFrom` fija la revisión que activa la redacción de toda la fecha. Respetar esa marca al verificar carreras anteriores. Registrar el contexto antes de actualizar la racha. La nota conserva la tabla previa al partido aunque se cierre la semana.
+
+Conversiones · Para XV16b el motor decide quién espera en la línea y el orden de los brazos en la ronda. El render toma `motion.huddle` de las muestras y anima los hombros de vecinos ya detenidos. Mantener XV16 disponible para reproducir informes anteriores.
+
 Vida del club · Respetar `cycle.life.from` al reproducir guardados. En divisiones con tabla calculada al leer, fijar calidad de la dupla en `academyWeeks` al llegar al día de partido. Aplicar la dupla actual a encuentros anteriores altera resultados y contradice el archivo. El caso de M15 en life.test.mjs cambia de staff después de la primera fecha y comprueba la invariancia.
 
 XV16 · Distinguir puesto natural (primer valor de eligiblePositions en la instantánea), puesto en cancha y autorización para primera línea. El dorsal nuevo no habilita a disputar el scrum. Los XP se acumulan al confirmar el partido y en sesiones posteriores, nunca en la vista previa. El catálogo histórico mantiene su identidad. Ver players/positions.mjs y match/contact.mjs.

@@ -14,7 +14,10 @@ export const CONSOLIDATED='rugby-spatial-v13';
 export const LIVE_SPACE='rugby-spatial-v14';
 export const BALANCED_XV='rugby-spatial-v15';
 export const CONTACT_XV='rugby-spatial-v16';
-export const variedModel=model=>model===BALANCED_XV||model===CONTACT_XV;
+// Pin new conversion movement separately. Existing XV16 reports replay unchanged.
+export const HUDDLE_XV='rugby-spatial-v16b';
+export const contactModel=model=>model===CONTACT_XV||model===HUDDLE_XV;
+export const variedModel=model=>model===BALANCED_XV||contactModel(model);
 export const liveSpaceModel=model=>model===LIVE_SPACE||variedModel(model);
 export const consolidated=model=>model===CONSOLIDATED||liveSpaceModel(model);
 export const identityModel=model=>model===IDENTITY||consolidated(model);

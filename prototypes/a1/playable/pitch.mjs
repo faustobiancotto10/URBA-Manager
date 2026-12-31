@@ -2,7 +2,7 @@ import {groundLayer,paintGround} from './ground.mjs';
 import {consolidated,liveSpaceModel,variedModel} from '../match/spatial-laws.mjs';
 import {cycle as skillDurations} from '../match/stride.mjs';
 import {clubMedia} from './club-media.mjs';
-import {buildAthlete,uniform,drawBody,followThrough,drawBall,plantFeet,poseAt} from './athlete.mjs';
+import {buildAthlete,uniform,linkShoulders,drawBody,followThrough,drawBall,plantFeet,poseAt} from './athlete.mjs';
 
 const W=960,H=560;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -403,6 +403,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const motion=sample.motion,delivery=motion?.line,finish=motion?.finish;
     const linePhase=delivery?clamp((playing/200-delivery.start)/(delivery.end-delivery.start),0,1):0;
     const before=next?.events[0];
+    const huddle=motion?.huddle;
+    const toRun=huddle?(huddle.run*200-playing)/1000:Infinity;
     const onTee=before?.type==='POSTS_KICK'&&before.kind!=='DROP'&&
       playing>(frame.tick!=null?frame.tick*200:frame.clockMs)+5400;
     const airborne=event.type==='POSTS_KICK';
@@ -430,8 +432,15 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       project=p=>[W*.5+(p.y-middle)*unit*shotDir,H*(.35+travel*.15)+(goal-p.x)*shotDir*unit*.58];
     }else camera.goal=null;
     priorView=view;
+    // A short cut to the actual defenders. Restore the kicker's angle
+    // before the approach, with both chargers still behind the try line.
+    const closeRing=inGoal&&onTee&&toRun>2.8&&toRun<8.8;
+    if(closeRing){
+      const unit=camera.goal.unit=Math.min(H/7.8,W/11.2);
+      project=p=>[W*.5+(p.y-35)*unit*shotDir,H*.596+(huddle.x-p.x)*shotDir*unit*.64];
+    }
     const visualUnit=inGoal?camera.goal.unit:camera.unit;
-    const scale=clamp(visualUnit*.078,.48,2.32);
+    const scale=clamp(visualUnit*.078,.48,closeRing?7.5:2.32);
     const age=Math.max(0,((sample.playMs??sample.clockMs)-(frame.tick!=null?frame.tick*200:frame.clockMs))/1000);
     canvas.dataset.active=sample.dots.length;
     // Use the actual pickup (not necessarily shirt 9). Bend before the
@@ -494,6 +503,9 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
       }
       if(runner.hold==='drive'&&!runner.active&&holder)
         desired=Math.atan2(holder.y-runner.y,holder.x-runner.x);
+      const member=huddle?.side===team&&huddle.ring.includes(runner.number);
+      const joined=member?clamp((.85-speed)/.62,0,1)*clamp((2.55-Math.hypot(huddle.x-runner.x,35-runner.y))/.42,0,1):0;
+      if(joined)desired=Math.atan2(35-runner.y,huddle.x-runner.x);
       const turn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
       // Keep the chest over the plant while the hips lead the cut.
       const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?
@@ -607,6 +619,11 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
             amount:Math.sin(Math.PI*local/1.85)**2};
         }
       }
+      if(joined){
+        const beat=(playing-huddle.started*200)/1000;
+        const emphasis=Math.max(0,Math.sin(beat*4.3))**2;
+        gesture=runner.captain?{kind:'DIRECT',amount:joined*(.28+.72*emphasis)}:null;
+      }
       const pod=(delivery||motion?.descent!=null)&&['lift','jump'].includes(runner.hold);
       const liftPhase=motion?.descent!=null?clamp(1-(playing/200-motion.descent)/3,0,1):pod?clamp((linePhase-.12-(team===side?0:delivery.delay))/.76,0,1):0;
       const pose=poseAt({gesture,air,tap,finish:style,stretch,liftPhase:pod?liftPhase:null,
@@ -624,8 +641,9 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
         followThrough(pose,track.releasePose,(clock-track.releaseTime)/1000);
       }
       const absolute=point=>point.map((value,index)=>xy[index]+value*scale);
-      return {id,model,team,runner,xy,pose,action,tap,drop,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
+      return {id,model,team,runner,xy,pose,joined,action,tap,drop,skill,skillFx,skillDir,release:kick?1-until/.34:0,grip:absolute(pose.grip),boot:absolute(pose.boot)};
     }).filter(Boolean).sort((a,b)=>a.xy[1]-b.xy[1]);
+    if(huddle)linkShoulders(actors,huddle,scale);
     field(c,project,W,H,end,venue());
     flags(c,project,end,visualUnit*.72,kits[0],W,H);
     const goals=goalLayers(c,project,visualUnit*.72,kits[0],W,H);

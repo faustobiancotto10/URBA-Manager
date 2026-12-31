@@ -388,7 +388,7 @@ function dashboard(ctx) {
   const metric=(heading,value,link,k)=>nav(ctx,icon(k)+'<span>'+esc(heading)+'</span><b>'+esc(value)+'</b>',link,'quick-stat');
   return `<div class="dashboard">
     ${section('Próximo partido',upcoming,'next-match')}
-    ${section('Agenda',latest(ctx)+notes.slice(0,4).map(([k,title,v,tab])=>nav(ctx,icon(k)+'<span><b>'+esc(title)+'</b><small>'+esc(v)+'</small></span>',tab,'notice')).join(''),'schedule')}
+    <div class="schedule panel">${latest(ctx)}<h2>Agenda</h2>${notes.slice(0,4).map(([k,title,v,tab])=>nav(ctx,icon(k)+'<span><b>'+esc(title)+'</b><small>'+esc(v)+'</small></span>',tab,'notice')).join('')}</div>
     ${section(view.mode==='TOP14'?'Top 14 · Posiciones':'Posiciones',table(ctx,true)+nav(ctx,'Tabla completa '+icon('arrow'),'Competencias'),'standings')}
     <div class="quick-stats">
       ${metric('Disponibles',players.filter(available).length+' / '+players.length,'Plantel','people')}

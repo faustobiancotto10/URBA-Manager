@@ -4,7 +4,7 @@ import {referee,matchPolicy} from './discipline.mjs';
 import {moves,repertoire,rugbyProfile} from '../players/rugby-profile.mjs';
 import {touchMark} from './unit.mjs';
 import {penaltyPlanAllowed} from './penalty.mjs';
-import {coordinates,identityModel,consolidated,liveSpaceModel,BALANCED_XV,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {coordinates,identityModel,consolidated,liveSpaceModel,variedModel,duelsModel,phasePlayModel,TEMPO_MODEL,withinPosts,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,isTacticalModel,isSpatialModel,TICK_MS,HALF_MS,metres,direction,progress,distance,passIsLegal,fiftyTwentyTwo} from './spatial-laws.mjs';
 import {passReleaseLegal} from './ball-physics.mjs';
 
 const ok=(value,code)=>{if(!value)throw Error('SPATIAL_'+code);};
@@ -152,7 +152,7 @@ export function validateSpatialLog(input,pins,scope,events,{rosters,players,nomi
       case 'SKILL':{
         unchanged();
         const profile=players.get(carrier),book=duelsModel(input.phaseModel)?repertoire:moves;
-        const stars=profile&&(profile.rugby??rugbyProfile({...profile,position:roster?.active.get(carrier)},input.phaseModel===BALANCED_XV)).stars;
+        const stars=profile&&(profile.rugby??rugbyProfile({...profile,position:roster?.active.get(carrier)},variedModel(input.phaseModel))).stars;
         ok(isTacticalModel(input.phaseModel)&&actors.length===1&&actor(carrier)&&t===before&&
           roster&&teamOf(p.defenderId)===nextTeam(t,home,away)&&Object.hasOwn(book,p.move)&&p.stars===stars&&
           stars>=book[p.move].stars,'SKILL');

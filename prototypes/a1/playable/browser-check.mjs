@@ -386,7 +386,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v15');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){

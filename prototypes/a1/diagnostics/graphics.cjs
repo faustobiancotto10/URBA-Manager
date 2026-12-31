@@ -8,7 +8,8 @@ async function run(){
   const {simulateMatch}=await import('../match/engine.mjs');
   const {makeServer}=await import('../playable/server.mjs');
   const {officiate,trackedMotion,motionAt}=await import('../playable/match-motion.mjs');
-  const match=setup(0,15,process.argv[3]||'pair-coached',true);
+  const version=Number(process.argv[4]||15);
+  const match=setup(0,version,process.argv[3]||'pair-coached',true);
   const {teams,phaseModel}=match.input;
   const {events,segments}=await simulateMatch(match,{capture:true,continuous:true});
   const frames=events.map(e=>({period:e.period,clockMs:e.clockMs,tick:e.payload.tick,x:e.fieldAfter.x,y:e.fieldAfter.y,fromX:e.fieldBefore.x,
@@ -33,7 +34,17 @@ async function run(){
   take('pass',first('PASS'),1);
   take('full',first('PASS'),1,'full');
   take('kick',first('KICK'),3,'auto');
-  take('dive',events.find(e=>e.payload.finish?.includes('DIVE')&&e.type==='SCORE'));
+  const dive=events.find(e=>e.payload.finish?.includes('DIVE')&&e.type==='SCORE');
+  if(dive)take('dive',dive);
+  if(version===16){
+    const tackle=events.find(e=>e.type==='TACKLE'&&e.payload.contact?.shock>.5);
+    for(const n of [0,2,5,10])take('contact-'+n,tackle,n);
+    const attempt=events.find(e=>e.type==='POSTS_KICK'&&e.payload.kind==='CONVERSION');
+    take('huddle',attempt,-9,'full');
+    take('restart',attempt,65,'full');
+    const partial=events.find(e=>e.type==='EVASION'&&e.payload.response==='PARTIAL');
+    if(partial)take('partial',partial,2);
+  }
   take('conversion',first('POSTS_KICK'),5);
   const server=makeServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

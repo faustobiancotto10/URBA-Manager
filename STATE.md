@@ -1,3 +1,7 @@
+# XV16 · 31 de diciembre de 2026
+
+Candidato en `corcho/xv16-contacto` sobre `9013058`. Motor de contacto e inercia, cobertura, penales, conversión y polivalencia. Mantener el modelo de cada partido archivado. Validación con `prototypes/a1/xv16.test.mjs`, `diagnostics/xv16.mjs` y `diagnostics/graphics.cjs /tmp/frames pair-coached 16`.
+
 # Estado actual · 30 de diciembre de 2026
 
 Fichas de club · Rama `corcho/fichas-top14` sobre `559ad9fafd72`. Tocá una fila de Posiciones para consultar plantel, socios, historia, ídolos y calendario. La ficha también se abre desde Inicio, las tablas juveniles y Club. Los referentes son elecciones del juego con fuentes de la UAR. La salida del informe queda disponible al terminar y guardar el partido o al abrir el archivo.

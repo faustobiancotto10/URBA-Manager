@@ -17,7 +17,7 @@ const edition=makeEdition({mode:TOP14_SQUADS}),base=await createPlayerCycle(edit
 const pair=edition.fixtures.filter(f=>[f.homeTeamId,f.awayTeamId].every(id=>
   ['urba-sic-first','urba-regatas-bella-vista-first'].includes(id)));
 assert.equal(pair.length,2);
-export function setup(i,version,sample='league',support=false){
+export function setup(i,version,sample='league',support=false,selection){
   const phaseModel='rugby-spatial-v'+version;
   if(sample==='legacy'){
     const m=scenario(Math.floor(i/4)%6,['wide','balanced','territory','carries'][i%4],13);
@@ -41,7 +41,7 @@ export function setup(i,version,sample='league',support=false){
     const home=edition.clubs.find(c=>c.teamId===f.homeTeamId);
     state.coach=opposition(home.tactics,home.players,f.round);
   }
-  const prepared=preparePlayerFixture(state,edition,f.fixtureId,{teamId:f.homeTeamId,phaseModel,penalty:'AUTO'});
+  const prepared=preparePlayerFixture(state,edition,f.fixtureId,{teamId:f.homeTeamId,phaseModel,penalty:'AUTO',selection});
   assert.equal(prepared.status,'READY');
   const seed=(paired?9000+Math.floor(i/2):sample==='coached'?5000+i:1000+i).toString(16).padStart(32,'0');
   return {...prepared.match,seed};

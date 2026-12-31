@@ -9,7 +9,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {shell, resumeButton, savedGames, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame} from './replay.mjs';
-import {consolidated,BALANCED_XV} from '../match/spatial-laws.mjs';
+import {consolidated,CONTACT_XV} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
 const workerURL=new URL(import.meta.url);
@@ -612,7 +612,7 @@ async function selectFixture(fixtureId) {
     const squad=ctx.view.players.filter(p=>p.teamId===ctx.club);
     if(draft?.fixtureId===fixtureId&&Array.isArray(draft.starters)&&draft.starters.length===15&&Array.isArray(draft.bench)&&draft.bench.length===bench.length){
       const ids=new Set([...draft.starters,...draft.bench]);
-      if(ids.size===15+bench.length&&[...starters,...bench].every(id=>ids.has(id))&&draft.starters.every((id,i)=>squad.find(p=>p.playerId===id)?.position===i+1)){
+      if(ids.size===15+bench.length&&[...starters,...bench].every(id=>ids.has(id))){
         ctx.lineup={...leadership(draft.starters,draft),fixtureId,starters:draft.starters,bench:draft.bench,minutes:draft.minutes??{},launcher:draft.launcher??10};
         message('XV cargado.','ok');
         return;
@@ -1007,7 +1007,7 @@ function buildMatchPayload(f,manual){
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=BALANCED_XV;
+    payload.phaseModel=CONTACT_XV;
     if(ctx.view.mode==='TOP14')payload.medical=1;
     if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=5;
     payload.penalty=ctx.penalty;
@@ -1330,9 +1330,11 @@ app.addEventListener('change',event=>{
   if(input.dataset.slot!==undefined&&ctx.lineup){
     const index=Number(input.dataset.slot);
     const benchIndex=ctx.lineup.bench.indexOf(input.value);
-    if(benchIndex<0)return;
+    const source=benchIndex<0?ctx.lineup.starters:ctx.lineup.bench;
+    const origin=source.indexOf(input.value);
+    if(origin<0)return;
     delete ctx.lineup.minutes[input.value];
-    [ctx.lineup.starters[index],ctx.lineup.bench[benchIndex]]=[input.value,ctx.lineup.starters[index]];
+    [ctx.lineup.starters[index],source[origin]]=[input.value,ctx.lineup.starters[index]];
     Object.assign(ctx.lineup,leadership(ctx.lineup.starters,ctx.lineup));
     saveDraft();
     render('[data-slot="'+index+'"]');
@@ -1372,7 +1374,7 @@ app.addEventListener('click',async event=>{
       const f=status(ctx).own;
       if(!f)throw Error('Abrí la siguiente fecha para ensayar.');
       const payload=ctx.lineup?.fixtureId===f.fixtureId?buildMatchPayload(f,true):
-        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:BALANCED_XV,penalty:ctx.penalty};
+        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:CONTACT_XV,penalty:ctx.penalty};
       return game.previewMatch(ctx.view.universeId,payload,{book,seed,system});
     },playerName);
     return;

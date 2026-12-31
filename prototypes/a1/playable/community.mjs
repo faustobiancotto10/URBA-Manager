@@ -1,3 +1,4 @@
+import {portrait} from './portraits.mjs';
 // Shared desk helpers keep player labels, club crests and navigation consistent.
 export function community({esc,btn,nav,playerName,crest,section,date}){
  const person=pid=>esc(playerName(pid));
@@ -46,7 +47,7 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
  }
  function dressing(ctx){
   const l=ctx.view.life;
-  const player=pid=>btn(ctx,person(pid),'profile',`data-player="${esc(pid)}"`,'player-link');
+  const player=pid=>btn(ctx,portrait(pid,ctx.club)+person(pid),'profile',`data-player="${esc(pid)}"`,'player-link');
   return `<div class="club-life">
    <div>${section('Primera · '+l.mean+'% '+arrow(l.trend),`
     <p>Unión <b>${l.union}% ${arrow(l.unionDelta)}</b> · Resultados ${l.results}%</p>
@@ -89,7 +90,7 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
   const opened=l.articles.find(a=>a.articleId===ctx.article);
   if(opened)return `<article class="panel reading">${btn(ctx,'‹ Noticias','news-back')}
    <div class="press-image">${opened.teams.map(id=>crest(id)).join('')}<span>${opened.type} · ${date(opened.date)}</span></div>
-   <h1>${headline(opened)}</h1><h3>${esc(opened.deck)}</h3>
+   <h1>${opened.player?portrait(opened.player,opened.teams[0]):''}${headline(opened)}</h1><h3>${esc(opened.deck)}</h3>
    <p>${esc(opened.body.replace('[nombre]',opened.player?playerName(opened.player):''))}</p>
    <small>Partida simulada · ${opened.type==='Historia'?'Archivo de la temporada':['URBA','Previa'].includes(opened.type)?'Redacción del Top 14':'Redacción del club'}</small></article>`;
   const articles=l.articles.filter(a=>filter==='Todas'||(filter==='Mi club'?a.teams.includes(ctx.club):filter==='URBA'?['URBA','Previa'].includes(a.type):a.type===filter)).sort(byDate);

@@ -1,3 +1,7 @@
+# Living Rugby · 31/12/2026
+
+Rama corcho/living-rugby. [Registro y próximos pasos](docs/LIVING-RUGBY.md). Punto B, reputación y asistencia versionadas, DT, retratos, gestos, banco, tribunas y ambiente. Ver PR de la rama y comprobar la revisión publicada antes de continuar. Pendientes priorizados al final del documento.
+
 # Noticias y conversiones · 31 de diciembre de 2026
 
 Rama `corcho/noticias-ronda` sobre `35cdd0d`. [Noticias del torneo](docs/VIDA-DEL-CLUB.md) en el carrusel de Inicio y en el archivo. La ronda de XV16b reserva dos defensores detrás de la línea y muestra al capitán dando indicaciones. Los informes anteriores conservan su versión.

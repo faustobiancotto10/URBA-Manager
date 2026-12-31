@@ -1,3 +1,4 @@
+import {portrait} from './portraits.mjs';
 import {grade} from '../players/ratings.mjs';
 import {youthQuality,jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month,vacancy,paidThisMonth,retainsDuties} from '../club/staff.mjs';
 import {drills,days,shifts,units,proposal,forecast,playableMoves,canLead} from '../club/week.mjs';
@@ -14,7 +15,7 @@ const row=(name,detail,key,id,on)=>button(`<b>${esc(name)}</b><small>${esc(detai
 const options=(people,empty='Sin asignar')=>[[-1,empty],...people.map(p=>[p.id,p.name])];
 const smallDate=d=>d.slice(8)+'/'+d.slice(5,7);
 const scope=(st,p)=>[...Object.keys(st.roles).filter(k=>st.roles[k]===p.id).map(k=>roles[k]),...levels.filter(k=>st.youth[k].includes(p.id))].join(' · ');
-const bio=p=>`<h2>${p.name}</h2><p>${p.bond} · ${p.origin} · ${p.years} años de experiencia</p>
+const bio=p=>`<h2>${portrait("staff:"+p.id)}${p.name}</h2><p>${p.bond} · ${p.origin} · ${p.years} años de experiencia</p>
  <div class="staff-badges">${Object.entries(p.skills).map(([r,v])=>`<span>${roles[r]} <b>${grade(v)}/99</b></span>`).join('')}</div>
  <p>${fee(p)} · ${capacity(p)/60} h semanales</p>`;
 function profile(p,st,v){
@@ -98,7 +99,7 @@ function people(ctx,st,v){
   (p.skills.youth?button('Juveniles','staffTab',2):'');
  const stats=[['Enseñanza',grade(p.teaching),99],['Potencial',grade(p.potential),99],['Compromiso',p.commitment,100],['Satisfacción',p.satisfaction,100]];
  return split(left,`<div class="staff-card">
-  <div class="staff-id"><span aria-hidden="true">${p.name.split(' ').map(w=>w[0]).slice(0,2).join('')}</span>
+  <div class="staff-id"><span aria-hidden="true">${portrait('staff:'+p.id)}</span>
   <div><small>${label}</small><h2>${p.name}</h2></div>
   <strong>${grade(p.skills[key]??p.skills.youth??p.teaching)}<small>/99</small></strong></div>
   <div class="staff-facts"><span>${p.bond} · ${p.years} años de experiencia</span><b>${fee(p)}</b></div>

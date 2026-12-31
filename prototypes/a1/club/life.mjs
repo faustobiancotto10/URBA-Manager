@@ -1,3 +1,4 @@
+import {readCoach} from './identity.mjs';
 import {previews,matchStory} from './press.mjs';
 import {academyLeague} from '../players/academy-league.mjs';
 import {academyReadModel} from '../players/academy.mjs';
@@ -205,7 +206,10 @@ function answer(n,e,id,x,i,expired=false){
 export function lifeCommand(s,e,id,x){
  if(!x||Object.keys(x).sort().join()!=='key,op,value'||typeof x.key!=='string'||typeof x.op!=='string')throw Error('LIFE_INVALID');
  const n={...s,revision:s.revision+1,life:structuredClone(s.life)},l=n.life,c=l.clubs[id],pid=x.key;
- if(x.op==='read'){
+ if(x.op==='director'){
+  if(x.value!==0||pid.length>480)throw Error('LIFE_INVALID');
+  l.director=readCoach(pid);
+ }else if(x.op==='read'){
   const a=l.articles.find(v=>v.articleId===pid);
   if(!a||a.read||x.value!==0)throw Error('LIFE_INVALID');
   a.read=true;
@@ -460,7 +464,7 @@ export function lifeView(n,id){
   return [p.playerId,{...h,availability,planned:planned.length,attended:planned.filter(x=>x[1]).length}];
  }));
  const summaries=Object.values(people);
- return {people,week:l.week,mean:pct(mean(summaries.map(p=>p.m))),trend:Math.round(mean(summaries.map(p=>p.delta))*10)/10,
+ return {director:l.director??null,people,week:l.week,mean:pct(mean(summaries.map(p=>p.m))),trend:Math.round(mean(summaries.map(p=>p.delta))*10)/10,
   ...c,leadership:influence(c,l.people,n.players),unionDelta:c.delta??0,youth:l.youth,mentor:l.mentor??null,
   history:l.history,pending:l.pending.map(x=>x.pairs?{...x,pairs:x.pairs.map(pair=>pair.map(({potential,...p})=>({...p,ceiling:potential})))}:x),articles:l.articles,exits:l.exits.filter(x=>x.id===id),
   archive:l.archive.filter(x=>x.profile.teamId===id).map(({date,dest,profile:p,games})=>({date,dest,pid:p.playerId,position:p.position,games,minutes:Math.round(p.matchMs/60000)}))};

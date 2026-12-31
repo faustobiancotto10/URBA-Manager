@@ -1,8 +1,7 @@
 import {strideAt,cycle} from '../match/stride.mjs';
 import {playerVariation,buildTraits,playerStyle} from '../players/rugby-profile.mjs';
 
-const skin=['#f1bd91','#cb895d','#a56a47','#75472f','#e2a374'];
-const hair=['#282015','#39271c','#553021','#181923','#ab7747'];
+import {identity,palette} from '../club/identity.mjs';
 const ink='#11252a';
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const blend=(a,b,t)=>a+(b-a)*t;
@@ -17,7 +16,7 @@ export function uniform(kit){
   return {base,accent,pattern,trim,bright,light:dye(base,32),shade:dye(base,-34),
     shorts:bright?'#172a42':'#edf0e8',socks:pattern==='solid'?base:accent};
 }
-export function buildAthlete(id,position,code=null,varied=false){
+export function buildAthlete(id,position,code=null,varied=false,director=null){
   const seed=playerVariation(id);
   const build=buildTraits(id,position,varied);
   const power=clamp((build.width-.93)*2.55,0,1);
@@ -30,7 +29,8 @@ export function buildAthlete(id,position,code=null,varied=false){
     lift:.73+.33*quick+.29*fast-.17*power,
     drive:.78+.33*quick+.21*power,
     sway:.5+.63*power+.35*agile};
-  return {face:skin[seed%5],shadow:dye(skin[seed%5],-38),tape:seed%7===0,bootColor:['#263745','#151e32','#eee8d2','#1c2836'][seed%4],hair:hair[(seed>>>8)%5],cut:(seed>>>20)%4,
+  const d=identity(id,director?0:position,director),face=palette.skin[d.skin];
+  return {...d,face,shadow:dye(face,-38),hair:palette.hair[d.hair],eyes:palette.eyes[d.eyes],
     style,rhythm,idle:seed%997,...build};
 }
 
@@ -171,13 +171,15 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
   const freeLean=dive*8+slump*4+(isSide?cutLoad*3.4:0)+.45+styleLean+cutLoad*1.6+cutDrive*2.8+setLoad*1.7+scoop*7.5+(power?4.1:0)+run*1.58+driveOff*2.1+burst*4.5-goose*4.7-paceCheck*(isStopGo?4.2:2.5)-wrong*3.1-kick*3-brake*2.5;
   const contactLean=counter?10.4+drive:maul?5.3+drive:8.5+drive;
   const bindAngle=impact?(carrier?(driven?-4.8:chaseHit?9.2:5.8):driven?11.7:chaseHit?13.5:8.8):contactLean;
-  const address=gesture?.kind==='DIRECT'?gesture.amount:0;
-  const lean=address*2.5+compression*(carrier?-3.2:2.5)+blend(blend(freeLean-recoil*11+(bump?3.6:0),bindAngle,braceAmt),driven&&carrier?-9:10,ground);
-  const chest=pelvis-scoop*4.3-(power?2:0)+blend(blend(9.2,maul?7:bind?2.7:4.4,braceAmt),0,ground);
+  const address=['DIRECT','PUMP','COUNT'].includes(gesture?.kind)?gesture.amount:0;
+  const nod=gesture?.kind==='NOD'?gesture.beat*gesture.amount:0;
+  const rest=gesture?.kind==='REST'?gesture.amount:0;
+  const lean=rest*5.8+address*2.5+compression*(carrier?-3.2:2.5)+blend(blend(freeLean-recoil*11+(bump?3.6:0),bindAngle,braceAmt),driven&&carrier?-9:10,ground);
+  const chest=pelvis-rest*3.5-scoop*4.3-(power?2:0)+blend(blend(9.2,maul?7:bind?2.7:4.4,braceAmt),0,ground);
   const point=(f,s,z)=>[f*forward-s*lateral,(f*lateral+s*forward)*.6-z*model.height];
   const shift=compression*shoulder*(carrier?1.6:-1.6)+(gesture?.kind==='HIPS'?gesture.amount*1.7:0)+turnHip*.55+shoulder*(carrier?2.3:-1.4)+cutDir*(cutDrive*3.15-cutLoad*2.5);
   const hip=point(0,shift,pelvis),neck=point(lean,sweep*3.1+roll,chest);
-  const head=point(lean+1.3+(gesture?.kind==='LOOK'?gesture.amount*1.8:0)+weight*fatigue*1.6-rise*.8-recoil*1.4+ground*3.5+burst*.8+effort*.5,sweep*3.2+roll*.85-cutLoad*cutDir*1.5+fake*sidePass*2.2,chest+5.1*(1-ground)+.9-fatigue*.35);
+  const head=point(lean+1.3+nod*1.5+(gesture?.kind==='LOOK'?gesture.amount*1.8:0)+weight*fatigue*1.6-rise*.8-recoil*1.4+ground*3.5+burst*.8+effort*.5,sweep*3.2+roll*.85-cutLoad*cutDir*1.5+fake*sidePass*2.2,chest-nod*1.4+5.1*(1-ground)+.9-fatigue*.35);
   const single=fend?1:carrier&&!scoop&&!fake&&action!=='TRY'&&!brace?Math.abs(tuck):0;
   const armsBusy=scoop||carrier||['PASS','OFFLOAD','CATCH','THROW','LINEOUT','TRY','DUMMY_PASS'].includes(action);
   const overhead=action==='THROW'||action==='LINEOUT'||highCatch;
@@ -326,7 +328,22 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
     if(gesture?.amount>0&&!armsBusy&&!brace&&!fall){
       const {kind,amount}=gesture;
       let reach=null,bend=null;
-      if(kind==='DIRECT'&&side===1){
+      if(kind==='REST'){
+        reach=point(3,side*2.8,pelvis-4.7);
+        bend=point(lean+1,side*5.2,chest-4);
+      }else if(kind==='CROSS'){
+        reach=point(lean+3,-side*3,chest-2);bend=point(lean+3,side*4.6,chest-5);
+      }else if(kind==='CLAP'){
+        reach=point(lean+8,side*(.48+4*(1-gesture.beat)),chest+1);
+        bend=point(lean+4,side*6,chest-3);
+      }else if(kind==='MOUTH'&&side===gesture.hand){
+        reach=point(lean+4,side*.6,chest+3);bend=point(lean+3,side*6,chest-2);
+      }else if(kind==='SETTLE'){
+        reach=point(lean+8,side*5,chest+2-5*gesture.beat);bend=point(lean+4,side*6,chest-2);
+      }else if((kind==='PUMP'||kind==='COUNT')&&side===gesture.hand){
+        reach=point(lean+5,side*6,chest+3+gesture.beat*(kind==='PUMP'?7:2));
+        bend=point(lean+3,side*8,chest+gesture.beat*3-1);
+      }else if(kind==='DIRECT'&&side===(gesture.hand??1)){
         // Lead with a bent elbow, then extend and point across the line.
         reach=point(lean+9,side*(3+3*amount),chest+7-10*amount);
         bend=point(lean+4,side*7,chest+2-4*amount);
@@ -377,11 +394,13 @@ export function linkShoulders(actors,huddle,scale){
   for(const [i,a] of ring.entries()){
     if(!a?.joined)continue;
     for(const arm of a.pose.limbs){
-      if(a.runner.captain&&arm.side===1)continue;
+      const cue=a.gesture;
+      const free=cue&&(['BOTH','CLAP','SETTLE'].includes(cue.kind)||
+        !['NOD','LOOK'].includes(cue.kind)&&arm.side===(['CALL','SHIRT'].includes(cue.kind)?1:cue.hand));
       const step=arm.side*(huddle.x>50?-1:1);
       const b=ring[(i+step+ring.length)%ring.length];
       if(!b?.joined||Math.hypot(a.runner.x-b.runner.x,a.runner.y-b.runner.y)>1.22)continue;
-      const weight=Math.min(a.joined,b.joined);
+      const weight=Math.min(a.joined,b.joined)*(free?1-cue.amount:1);
       for(let j=0;j<2;j++){
         const target=(b.xy[j]-a.xy[j])/scale+b.pose.neck[j]-(j?1:0);
         const joint=blend(arm.shoulder[j],target,.54)-(j?2.1:0);
@@ -450,6 +469,7 @@ export function followThrough(pose,previous,elapsed){
 function drawHead(c,model,forward,lateral){
   const {face,hair,cut,shadow}=model;
   const look=forward*1.15;
+  c.scale(model.jaw===2?.92:model.jaw===1?1.09:1,1);
   c.beginPath();c.ellipse(0,0,3.55,4.05,0,0,2*Math.PI);
   c.fillStyle=shadow;c.fill();c.lineWidth=1.12;c.strokeStyle=ink;c.stroke();
   c.beginPath();c.ellipse(look*.36,-.28,3.05,3.63,0,0,2*Math.PI);
@@ -458,14 +478,26 @@ function drawHead(c,model,forward,lateral){
   c.beginPath();c.moveTo(-3.6,.1);
   c.bezierCurveTo(-4,-4.8-cut*.35,2.3,-5.5-cut*.23,3.5,-2.1);
   c.lineTo(3.5,fringe+1);c.quadraticCurveTo(look,fringe-1.5,-3.6,fringe+1);
-  c.fillStyle=hair;c.fill();
+  c.fillStyle=hair;
+  if(cut<4)c.fill();
+  if(cut===4)c.fillRect(-2.65,-3.6,5.3,1);
+  if(cut===2)for(let i=-2;i<=2;i++){
+    c.beginPath();c.arc(i*1.36,-3.7+.25*i*i,1.46,0,2*Math.PI);c.fill();
+  }
   if(lateral>=-.52){
-    c.fillStyle=ink;
+    c.fillStyle=model.eyes;
     if(lateral>.68){c.fillRect(-1.9+look,.1,1,1);c.fillRect(.9+look,.1,1,1)}
     else c.fillRect(look*2-.5,.1,1.1,1);
-    if(cut===2){c.fillStyle=hair;c.fillRect(-1.7+look,2.1,3.5,1.4)}
+    if(model.beard){
+      c.fillStyle=hair;
+      if(model.beard===4)c.fillRect(-1.7+look,1.4,3.5,.8);
+      else c.fillRect(-2.05+look,2.1,4.1,.6+model.beard*.45);
+    }
   }
-  if(cut===3){c.fillStyle='#fff8df';c.fillRect(-3.6,-2.5,7.2,1.05)}
+  if(model.headgear==='cap'){
+    c.strokeStyle='#132033';c.lineWidth=2.35;c.beginPath();c.arc(0,-.58,3.68,2.76,6.69);c.stroke();
+    c.fillStyle='#8ba4af';for(let i=-1;i<=1;i++)c.fillRect(2*i,-5,1,1.6);
+  }else if(model.headgear){c.fillStyle='#fff8df';c.fillRect(-3.6,-2.3,7.2,model.headgear==='ears'?1.85:1.05)}
 }
 
 export function drawBody(c,pose,model,kit,number,captain=false,small=false){
@@ -487,6 +519,7 @@ export function drawBody(c,pose,model,kit,number,captain=false,small=false){
     segment(shoulder,part(shoulder,cuff,.42),3.3*model.width,kit.light);
     segment(cuff,part(cuff,elbow,.15),3.75*model.width,kit.accent);
     if(captain&&side===1)segment(cuff,part(cuff,elbow,.36),4.2,'#ffda54');
+    if(model.outfit>=2)segment(cuff,part(elbow,hand,.78),3.64,kit.base);
     if(model.tape)segment(part(elbow,hand,.65),part(elbow,hand,.76),3.15,'#eae7de');
     segment(hand,part(hand,elbow,.08),3.1,near?face:shadow);
   };
@@ -498,6 +531,8 @@ export function drawBody(c,pose,model,kit,number,captain=false,small=false){
     joint(origin,knee,4.6*model.width,near?face:shadow);
     segment(origin,part(origin,knee,.49),5.65*model.width,kit.shorts);
     joint(knee,toe,3.15,kit.socks);
+    if(model.thigh&&!small)segment(part(origin,knee,.62),part(origin,knee,.8),4.88,'#f7eed9');
+    if(model.outfit===3){segment(origin,knee,5.1,kit.shorts);segment(knee,toe,3.52,kit.shorts)}
     if(!small){
       segment(knee,part(knee,toe,.24),3.42,near?face:shadow);
       segment(part(knee,toe,.32),part(knee,toe,.39),3.4,kit.trim);
@@ -514,12 +549,18 @@ export function drawBody(c,pose,model,kit,number,captain=false,small=false){
   if(small){
     c.fillStyle=kit.base;c.fillRect(-w/2,-h,w,h);
     c.fillStyle=kit.accent;c.fillRect(-w/2,-h*.7,w,h*.35);
-  }else jersey(c,kit,-w/2,-h,w,h);
+  }else{
+    jersey(c,kit,-w/2,-h,w,h);
+    if(model.outfit>=2)segment([0,-h],[0,0],.72,kit.accent);
+    if(model.outfit===0||model.outfit>=2){
+      segment([-3,-h],[0,-h+2],1.25,kit.accent);segment([3,-h],[0,-h+2],1.25,kit.accent);
+    }
+  }
   c.fillStyle=kit.shorts;c.fillRect(-w/2+.5,0,w-1,2.4);
   c.restore();
   c.save();c.translate(...head);
   if(small){
-    c.beginPath();c.arc(0,0,3.75,0,Math.PI*2);c.fillStyle=model.hair;c.fill();
+    c.beginPath();c.arc(0,0,3.75,0,Math.PI*2);c.fillStyle=model.headgear==='cap'?ink:model.cut===5?face:model.hair;c.fill();
     c.fillStyle=face;c.fillRect(-2+forward,-.5,4,3.2);
   }else{
     c.rotate(angle*.48);drawHead(c,model,forward,lateral);
@@ -534,7 +575,7 @@ export function drawBody(c,pose,model,kit,number,captain=false,small=false){
     }
   }
   c.restore();arm(limbs[1],true);
-  if(!small&&ground<.5&&h>7){
+  if(number!=null&&!small&&ground<.5&&h>7){
     // Keep the shirt number readable through a lean, without rotating it upside down.
     c.save();c.translate(...hip);c.rotate(angle);c.translate(0,-h*.47);c.rotate(-angle*.62);
     c.font='900 7.4px sans-serif';c.lineWidth=1.65;c.lineJoin='round';
@@ -584,4 +625,29 @@ export function drawBall(c,x,y,angle,scale,spin=0,spinType='FLAT'){
   c.fillStyle='#392e2c';
   c.fillRect(-rx*.27,Math.sin(spin)*ry*.58-.46,rx*.54,.92);
   c.restore();
+}
+
+// Congratulate only if the existing track brings two available players
+// within reach. No authored translation or attached ball.
+export function salute(actors,id,age,scale){
+  const ready=a=>a.action==='RUN'&&a.gesture&&!a.runner.active&&!a.joined;
+  const a=actors.find(x=>x.id===id&&ready(x));
+  if(!a)return;
+  const b=actors.find(x=>x!==a&&x.team===a.team&&ready(x)&&
+    Math.hypot(a.runner.x-x.runner.x,a.runner.y-x.runner.y)<1.12);
+  if(!b)return;
+  const arms=[a,b].map((player,i)=>{
+    const delta=(i?a:b).xy[0]-player.xy[0];
+    return player.pose.limbs.reduce((l,r)=>delta*(r.shoulder[0]-l.shoulder[0])>0?r:l);
+  });
+  const points=arms.map((arm,i)=>arm.shoulder.map((v,j)=>v+[a,b][i].xy[j]/scale));
+  const target=points[0].map((v,j)=>(v+points[1][j])*.5-(j?3.6:0));
+  const reach=Math.max(...points.map(([x,y])=>Math.hypot(target[0]-x,target[1]-y)));
+  if(reach>10)return;
+  const mix=clamp(Math.min((age-1.28)/.39,(2.45-age)/.42,(10-reach)/1.5),0,1);
+  for(const [i,arm] of arms.entries())for(const j of [0,1]){
+    const next=target[j]-[a,b][i].xy[j]/scale;
+    arm.hand[j]=blend(arm.hand[j],next,mix);
+    arm.elbow[j]=blend(arm.elbow[j],(next+arm.shoulder[j])*.5+(j?2:0),mix);
+  }
 }

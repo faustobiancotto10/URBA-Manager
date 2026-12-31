@@ -4,7 +4,7 @@ let cached;
 const left=-26,top=-16,width=152,height=102;
 export function groundLayer(home,away,localName,crowd,end,battery){
   const res=battery?6:11;
-  const key=[home.base,home.accent,away.base,localName,crowd?.total,crowd?.visitors,end,res].join('/');
+  const key=[home.base,home.accent,away.base,localName,crowd?.total,crowd?.visitors,crowd?.other,crowd?.capacity,end,res].join('/');
   if(cached?.key===key)return cached.surface;
   const map=document.createElement('canvas');
   map.width=width*res;map.height=height*res;
@@ -55,7 +55,7 @@ export function groundLayer(home,away,localName,crowd,end,battery){
     c.fillStyle='#f4ffeb47';c.fillText(localName,0,0,16);c.restore();
   }
   const gate=crowd?.total??0;
-  const occupancy=Math.min(.99,Math.sqrt(gate/3600));
+  const occupancy=Math.min(.99,Math.sqrt(gate/(crowd?.capacity??3600)));
   for(const side of [-1,1]){
     const edge=side===-1?0:70;
     const rail=edge+side*4.4;
@@ -68,8 +68,11 @@ export function groundLayer(home,away,localName,crowd,end,battery){
       for(let i=-end+.5;i<100+end;i+=.73){
         if(Math.abs(i%18)<1||random()>=occupancy)continue;
         const x=i+random()*.18,head=y+.15+random()*.21;
-        const visiting=random()*gate<(crowd?.visitors??0);
-        const shirt=random()<.5?(visiting?away.base:random()<.6?home.base:home.accent):
+        const seat=(x+end)/(100+end*2)*gate;
+        const visiting=seat>=gate-(crowd?.visitors??0);
+        const neutral=!visiting&&seat>=(crowd?.local??gate);
+        const colors=visiting?away:home;
+        const shirt=!neutral&&random()<.71?(random()<.65?colors.base:colors.accent):
           ['#758795','#213345','#84918d','#c2c7b7'][Math.floor(random()*4)];
         oval(shirt,x,head+.32,.31,.29);
         oval(random()<.6?'#312b27':'#a87c59',x,head,.175,.2);

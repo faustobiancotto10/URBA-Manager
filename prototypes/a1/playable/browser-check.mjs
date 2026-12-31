@@ -305,7 +305,7 @@ try {
   assert.match(await text(t,'.club-identity'),/San Cirano/);
   await t.go('Finanzas');await t.click('[data-decision="SCHOOL"]');await t.idle();
   assert.match(await text(t,'#app'),/ARS\s+76\.000\.000/g);
-  assert.match(await text(t,'#app'),/47\/100/);
+  assert.match(await text(t,'#app'),/50\/100/);
   await t.go('Staff');assert.match(await text(t,'#app'),/Preparación física/);
   await t.go('Instalaciones');assert.match(await text(t,'#app'),/Mejorar el predio/);
   await t.go('Juveniles');

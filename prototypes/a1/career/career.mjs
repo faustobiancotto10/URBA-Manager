@@ -1,3 +1,4 @@
+import {withLiving} from '../club/evolution.mjs';
 import {withLife,lifeCommand,afterLife,lifeView} from '../club/life.mjs';
 import {learn,natural} from '../players/positions.mjs';
 import {publicAcademy} from '../players/ratings.mjs';
@@ -121,7 +122,8 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
   const support=!archive||archive.state.cycle.finances?.supportFrom<=b.revision+1;
   const clubState=enabled?withClubs(currentWeek,dateFor(e,currentWeek.day),teamId,support):currentWeek;
   const business=enabled&&(!archive||archive.state.cycle.finances?.businessFrom<=b.revision+1);
-  const managed=business?withManagement(clubState,dateFor(e,currentWeek.day)):clubState;
+  const living=business&&(!archive||archive.state.cycle.finances?.livingFrom<=b.revision+1);
+  const managed=business?withManagement(living?withLiving(clubState):clubState,dateFor(e,currentWeek.day)):clubState;
   const settled=modern?await settleM19(managed,e,teamId):managed;
   const live=enabled&&(!archive||archive.state.cycle.life?.from<=b.revision+1);
   const press=!archive||archive.state.cycle.life?.pressFrom<=b.revision+1;
@@ -427,7 +429,7 @@ async function model({envelope:b,totals}){
   const aligned=settled.alignedAt?settled:{...settled,alignedAt:{through:cutoffRound(settled,e)}};
   const s=teamId&&isTop14(e)?withLife(aligned,e,teamId):aligned;
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,publicAcademy(academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e)))])):null;
-  const budget=teamId&&isTop14(e)?withManagement(withClubs(s,b.simDate,teamId),b.simDate):s;
+  const budget=teamId&&isTop14(e)?withManagement(withLiving(withClubs(s,b.simDate,teamId)),b.simDate):s;
   const calendar=[];
   if(budget.finances?.board){
     for(const f of e.fixtures.filter(f=>includesTeam(f,teamId))){
@@ -559,7 +561,7 @@ export async function openCareer(name,{signal}={}){
     if(!trial&&payload.medical===1)manager.medical=1;
     if(trial?.book?.library?.v===2)manager.execution=5;
     else if([3,4,5].includes(payload.execution))manager.execution=payload.execution;
-    let projected=!trial&&isTop14(e)?withLife(withClubs(s,b.simDate,teamId),e,teamId):s;
+    let projected=!trial&&isTop14(e)?withLife(withLiving(withClubs(s,b.simDate,teamId)),e,teamId):s;
     if(trial){
       ok(validBook(trial.book)&&Number.isSafeInteger(trial.seed)&&trial.seed>0&&[0,1,2,3].includes(trial.system),'DRILL');
       const book=trial.book,coach={book,practice:trained(s.coach,book),...transfer(s.coach,book)};
@@ -609,7 +611,7 @@ export async function openCareer(name,{signal}={}){
         return m?[{outPlayerId,inPlayerId,period:m<40?1:2,notBeforeClockMs:m%40*60000}]:[];
       })
     }));
-    return {segments:result.segments,live:true,crowd:matchCrowd(projected.finances,p.match.pins),payload:snapshot(payload),
+    return {segments:result.segments,live:true,crowd:matchCrowd(projected.finances,e.fixtures.find(x=>x.fixtureId===fixtureId)??p.match.pins),payload:snapshot(payload),
       ...snapshot({frames,teams,...bodySlots(p.match.input),phases:result.phases??[],coaching:p.match.coaching??null,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
         stats:summarize(result.events,p.match.pins),score:result.score,logHash:result.logHash,inputHash:result.inputHash})};
   }

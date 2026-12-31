@@ -282,6 +282,14 @@ try {
   await t.click('input[value="urba-buenos-aires-crc-first"]');
   await load(t,'biei-top14',true);
   assert.match(await text(t,'.club-identity'),/Buenos Aires Cricket/);
+  await t.go('Vestuario');
+  assert.match(await text(t,'.club-life'),/Padres externos/);
+  await t.click('[data-op="answer"][data-value="1"]');await t.idle();
+  assert.match(await text(t,'.club-life'),/Historial.*Gente del club/s);
+  await t.go('Noticias');await t.click('[data-filter="Juveniles"]');
+  assert.match(await text(t,'.archive'),/Nueva dupla/);
+  await t.action('article');assert.match(await text(t,'.reading'),/calidad formativa/);
+  await t.action('news-back');assert.match(await text(t,'.archive'),/0 sin leer/);
   await t.go('Competencias');
   assert.equal(await t.evaluate("document.querySelectorAll('[data-team-row]').length"),14);
   await t.action('leave');

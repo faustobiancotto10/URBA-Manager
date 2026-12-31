@@ -71,7 +71,7 @@ export function staffAction(s,e,id,x){
  const spend=(label,fee)=>{n.finances=charge(n.finances,date,label,fee)};
  const note=text=>log(st,date,text);
  if(x.op==='join'){
-  check(p&&(!available(p,date))&&[1,3,6,12].includes(x.duration));
+  check(p&&p.unavailableThrough!==e.season&&(!available(p,date))&&[1,3,6,12].includes(x.duration));
   if(p.term){
    const paid=p.term===1&&paidThisMonth(n.finances.ledger,date,p);
    check(n.finances.cash>=p.fee*(p.term===1?x.duration-Number(paid):1),'FINANCE_CASH');
@@ -223,7 +223,8 @@ export async function sessionDay(s,e,id,x,rivals){
   const [,,,targets,load]=drills[drill];
   const quality=lead?staffQuality(lead,task,b.drill,b.level):.55;
   const repeat=week.reports.flatMap(r=>r.sessions).concat(summary.sessions).filter(v=>v.drill===drill&&v.level===b.level).length;
-  const qualityFactor=(.7+quality*.55)*(n.finances.facilities?1.1:1)/(1+.3*repeat);
+  const teaching=!senior&&n.life?1+(n.life.youth[b.level]-65)*.001+(lead?.specialty===(task==='bk'?'Destrezas':'Contacto')?.04:0):1;
+  const qualityFactor=teaching*(.7+quality*.55)*(n.finances.facilities?1.1:1)/(1+.3*repeat);
   const minutes=new Map(people.map(p=>[p.id,p.mins]));
   let group;
   if(!senior){
@@ -266,7 +267,7 @@ export async function sessionDay(s,e,id,x,rivals){
   const familiarity=()=>n.coach?.work?.[b.move]?.together??0;
   const before=familiarity();
   if(senior)practice(n,id,{...row,b:{...b,drill}},minutes,.21*qualityFactor,stamp);
-  summary.sessions.push({...b,drill,lead:lead?.id??-1,absent,present:people.length-absent.length,total,
+  summary.sessions.push({...b,drill,...(s.life&&senior?{attendance:[...minutes]}:{}),lead:lead?.id??-1,absent,present:people.length-absent.length,total,
    gain:Math.round(gain*1000)/1000,changes:Object.fromEntries(Object.entries(changes).map(([k,v])=>[k,Math.round(v*1000)/1000])),
    familiarity:familiarity()-before,moveName:envMove(n,b)?.name??''});
  }

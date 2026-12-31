@@ -78,7 +78,7 @@ export function academyReadModel(state,edition,teamId,level='M19'){
       return {...player,promoted,minutes:player.minutes??player.appearances*70,
         fatigue:Math.max(0,(player.fatigue??0)-recovery),injured:(player.readyDay??0)>day,
         replacements:level==='M19'&&eligible(player)&&round&&!promoted&&(player.readyDay??0)<=day
-          ? Object.values(state.players).filter(senior=>senior.teamId===teamId&&senior.position===player.position&&senior.origin==='SYNTHETIC_ADULT').map(senior=>senior.playerId)
+          ? Object.values(state.players).filter(senior=>senior.teamId===teamId&&senior.position===player.position&&senior.origin==='SYNTHETIC_ADULT'&&!state.life?.exits.some(x=>x.pid===senior.playerId)).map(senior=>senior.playerId)
           : []};
     }),
   };
@@ -180,7 +180,7 @@ async function playM19(state,edition,teamId,fixture,focus,automatic){
   const actions=[];
   function attack(players,defenders,own){
     const strength=(average(players,'carry')+average(players,'passing')+average(players,'ruck'))/3;
-    const chance=.38+(own?youthQuality(state.staff,'M19')*.024:0)+.024*(strength-average(defenders,'defense'))+(own===home?.035:0)
+    const chance=.38+(own?youthQuality(state.staff,'M19')*.024:(state.life?.clubs[opponent]?.youth.M19.skills.youth??0)*.0012)+.024*(strength-average(defenders,'defense'))+(own===home?.035:0)
       +(own&&focus==='CONTACT'?.04:0)-(!own&&focus==='DEFENSE'?.05:0)+(own?-1:1)*replacements*.012;
     const kicker=players.reduce((best,p)=>!best||p.attributes.goalKicking>best.attributes.goalKicking?p:best,null);
     const accuracy=Math.min(.92,.23+(kicker?.attributes.goalKicking??7)*.037+(own&&focus==='SKILLS'?.06:0));

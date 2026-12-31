@@ -12,7 +12,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {esc,shell, resumeButton, savedGames, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame} from './replay.mjs';
-import {consolidated,HUDDLE_XV} from '../match/spatial-laws.mjs';
+import {consolidated,HUDDLE_XV,COVER_XV} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
 const workerURL=new URL(import.meta.url);
@@ -113,8 +113,8 @@ function resizePitch(){
 function reveal(){
   document.body.classList.remove('controls-hidden');
   clearTimeout(hideControls);
-  if(cinema&&ctx.report?.running)hideControls=setTimeout(()=>{
-    if(ctx.report?.running&&!document.activeElement?.matches('.clip-controls select,.clip-controls urba-choice,.choice-sheet button'))
+  if(cinema&&ctx.report?.running&&!ctx.report.review)hideControls=setTimeout(()=>{
+    if(ctx.report?.running&&!ctx.report.review&&!document.activeElement?.matches('.clip-controls select,.clip-controls urba-choice,.choice-sheet button'))
       document.body.classList.add('controls-hidden');
   },3500);
 }
@@ -983,7 +983,7 @@ function startReplay(){
       upcoming.clockMs-clock>3500;
     // The run-up starts 1.8–2.4 seconds before the kick. Protect the
     // whole camera sequence from director compression, including entry.
-    const sequence=report.phaseModel===HUDDLE_XV&&ctx.cinema&&!ctx.reduced&&ctx.replaySpeed<=2&&
+    const sequence=(report.phaseModel===COVER_XV||report.phaseModel===HUDDLE_XV)&&ctx.cinema&&!ctx.reduced&&ctx.replaySpeed<=2&&
       action?.kind==='TRY'&&upcoming?.events[0].type==='POSTS_KICK';
     const left=sequence?(upcoming.clockMs-clock)/1000:Infinity;
     const ring=sequence&&left<=14.5&&left>3.5&&ctx.replayMode!=='full';
@@ -1053,7 +1053,7 @@ function buildMatchPayload(f,manual){
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=HUDDLE_XV;
+    payload.phaseModel=COVER_XV;
     if(ctx.view.mode==='TOP14')payload.medical=1;
     if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=5;
     payload.penalty=ctx.penalty;
@@ -1455,7 +1455,7 @@ app.addEventListener('click',async event=>{
       const f=status(ctx).own;
       if(!f)throw Error('Abrí la siguiente fecha para ensayar.');
       const payload=ctx.lineup?.fixtureId===f.fixtureId?buildMatchPayload(f,true):
-        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:HUDDLE_XV,penalty:ctx.penalty};
+        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:COVER_XV,penalty:ctx.penalty};
       return game.previewMatch(ctx.view.universeId,payload,{book,seed,system});
     },playerName);
     return;
@@ -1582,6 +1582,10 @@ app.addEventListener('click',async event=>{
   if(action==='claim'){await execute(command('MANAGE',{teamId:ctx.teamChoice}));return}
   if(action==='refresh'){await task('Verificando guardado',async()=>{const saved=await refresh();message(saved.kind==='NONE'?'Vista actualizada.':'Hay una operación pendiente o dañada.',saved.kind==='NONE'?'ok':'warn')});return}
   if(action==='menu'){ctx.menu=!(ctx.menu??!ctx.compact);render('[data-action="menu"]');return}
+  if((action==='tab'&&button.dataset.tab==='Noticias'||action==='article'||action==='news-back')&&
+     ctx.view?.life?.articles.some(a=>!a.read)){
+    if(!await execute(command('LIFE',{op:'readEdition',key:'',value:0})))return;
+  }
   if(action==='tab'){
     if(button.dataset.tab==='Táctica'&&status(ctx).own&&!ctx.lineup)await selectFixture(status(ctx).own.fixtureId);
     else toTab(button.dataset.tab);
@@ -1589,7 +1593,7 @@ app.addEventListener('click',async event=>{
   }
   if(action==='article'){
     const key=button.dataset.id,article=ctx.view.life.articles.find(a=>a.articleId===key);
-    if(!article||!article.read&&!await execute(command('LIFE',{op:'read',key,value:0})))return;
+    if(!article)return;
     if(ctx.tab==='Inicio'){ctx.pressFilter='Todas';ctx.pressPage=1}
     ctx.article=key;ctx.tab='Noticias';ctx.menu=false;render();return;
   }

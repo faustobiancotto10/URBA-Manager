@@ -288,12 +288,12 @@ try {
   await t.click('.front-story:nth-child(2)');await t.idle();
   await t.wait("!!document.querySelector('.reading')");
   await t.action('news-back');
-  assert.match(await text(t,'.archive'),/6 sin leer/);
+  assert.match(await text(t,'.archive'),/0 sin leer/);
   await t.go('Vestuario');
   assert.match(await text(t,'.club-life'),/Padres externos/);
   await t.click('[data-op="answer"][data-value="1"]');await t.idle();
   assert.match(await text(t,'.club-life'),/Historial.*Gente del club/s);
-  await t.go('Noticias');await t.click('[data-filter="Juveniles"]');
+  await t.go('Noticias');await t.idle();assert.match(await text(t,'.archive'),/0 sin leer/);await t.click('[data-filter="Juveniles"]');
   assert.match(await text(t,'.archive'),/Nueva dupla/);
   await t.action('article');assert.match(await text(t,'.reading'),/calidad formativa/);
   await t.action('news-back');assert.match(await text(t,'.archive'),/0 sin leer/);
@@ -404,7 +404,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16b');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16c');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){

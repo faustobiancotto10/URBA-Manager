@@ -4,7 +4,7 @@ const round=n=>Math.round(n*100)/100;
 
 // Choose the strike, not the score. Quantise time to a simulation tick, then
 // solve for the horizontal component that crosses the line on that tick.
-export function strike(from,sign,kicker,kind,random,blocked=false,wind=null,approach=null){
+export function strike(from,sign,kicker,kind,random,blocked=false,wind=null,approach=null,senior=false){
   const dx=100-progress(from.x,sign),dy=35-from.y;
   const distance=Math.hypot(dx,dy);
   const noise=()=>random()+random()+random()-1.5;
@@ -22,8 +22,11 @@ export function strike(from,sign,kicker,kind,random,blocked=false,wind=null,appr
   const drift=wind?wind.y*(distance/19)**2*.091:0;
   const targetY=round(clamp(from.y+dx*Math.tan(heading)+drift,1,69));
   const range=Math.hypot(dx,targetY-from.y);
-  const power=16.2+(wind?sign*wind.x*.17:0)+kicker.skill.kicking*.5+noise()*2.1-kicker.load*3+(drop?-1.4:0)-Math.abs(offset)*3.2;
-  const elevation=clamp(.52+.004*(distance-25)+noise()*.10+offset*.21,.34,.85);
+  // Place kicks off the tee use the trained strike. Preserve the draw
+  // order, crosswind, fatigue and the old drop kick and archive models.
+  const tee=senior&&!drop;
+  const power=(tee?19.5:16.2)+(wind?sign*wind.x*.17:0)+kicker.skill.kicking*.5+noise()*(tee?1.55:2.1)-kicker.load*(tee?2.35:3)+(drop?-1.4:0)-Math.abs(offset)*3.2;
+  const elevation=tee?clamp(.66+.002*(distance-25)+noise()*.065,.56,.81):clamp(.52+.004*(distance-25)+noise()*.10+offset*.21,.34,.85);
   const ticks=Math.max(2,Math.round(range/(power*Math.cos(elevation))/.2));
   const seconds=ticks*.2,vz=power*Math.sin(elevation);
   const z0=drop?.18:.12;

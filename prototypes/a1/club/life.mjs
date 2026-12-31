@@ -226,6 +226,9 @@ export function lifeCommand(s,e,id,x){
  }else if(x.op==='director'){
   if(x.value!==0||pid.length>480)throw Error('LIFE_INVALID');
   l.director=readCoach(pid);
+ }else if(x.op==='readEdition'){
+  if(pid!==''||x.value!==0||!l.articles.some(a=>!a.read))throw Error('LIFE_INVALID');
+  for(const a of l.articles)a.read=true;
  }else if(x.op==='read'){
   const a=l.articles.find(v=>v.articleId===pid);
   if(!a||a.read||x.value!==0)throw Error('LIFE_INVALID');

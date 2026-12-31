@@ -168,7 +168,8 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
   const stepDrop=compression*3.1+(bump?2.6:0)+(impact&&!carrier&&chaseHit?3.5:0)+(isSide?cutLoad*2.1:0)+(isStopGo?paceCheck*3.9:0)+setLoad*1.45+cutLoad*(isFeint?1.3:4.4)+cutDrive*2.2+goosePlant*4.1+burst*1.3+paceCheck*1.4+wrong*1.7+recover*3.6+fatigue*.75;
   const pelvis=blend(15.4+liftY-load*1.6-rise*.9-scoop*6.9-(power?2.45:0)-(counter?1.8:0)-(maul?2:5)*braceAmt-Math.abs(sweep)*.55-stepDrop-settle*3-brake-lowCatch*2.4,3,ground);
   const styleLean=load*1.85+rise*2.35+weight*fatigue*1.8-stStyle.upright*.7+effort*1.85+chase*2.05-support*.45-fatigue*.55;
-  const freeLean=dive*8+slump*4+(isSide?cutLoad*3.4:0)+.45+styleLean+cutLoad*1.6+cutDrive*2.8+setLoad*1.7+scoop*7.5+(power?4.1:0)+run*1.58+driveOff*2.1+burst*4.5-goose*4.7-paceCheck*(isStopGo?4.2:2.5)-wrong*3.1-kick*3-brake*2.5;
+  const focus=atBoot!==null?clamp((-atBoot-.7)/1.1,0,1)*clamp((atBoot+5)/1.4,0,1):0;
+  const freeLean=focus*3.8+dive*8+slump*4+(isSide?cutLoad*3.4:0)+.45+styleLean+cutLoad*1.6+cutDrive*2.8+setLoad*1.7+scoop*7.5+(power?4.1:0)+run*1.58+driveOff*2.1+burst*4.5-goose*4.7-paceCheck*(isStopGo?4.2:2.5)-wrong*3.1-kick*3-brake*2.5;
   const contactLean=counter?10.4+drive:maul?5.3+drive:8.5+drive;
   const bindAngle=impact?(carrier?(driven?-4.8:chaseHit?9.2:5.8):driven?11.7:chaseHit?13.5:8.8):contactLean;
   const address=['DIRECT','PUMP','COUNT'].includes(gesture?.kind)?gesture.amount:0;
@@ -253,9 +254,9 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
       }
     }
     if(placing){
-      const plant=front?contact+wind:clamp(contact+wind*.65+kick,0,1);
-      const ankle=front?point(5-14*wind,foot*2.2,1+6*wind):point(-kick*5,-foot*2.6,1);
-      const joint=front?point(4-6*wind,foot*2,pelvis-6):point(2-kick*3,-foot*2.6,pelvis-6);
+      const plant=front?Math.max(contact,wind,kick):clamp(contact+wind*.65+kick,0,1);
+      const ankle=front?point(5-14*wind+9*kick,foot*(2.2-5*kick),1+6*wind+12*kick):point(-kick*5,-foot*2.6,1);
+      const joint=front?point(4-6*wind+4*kick,foot*(2-2*kick),pelvis-6+6*kick):point(2-kick*3,-foot*2.6,pelvis-6);
       for(let j=0;j<2;j++){
         toe[j]=blend(toe[j],ankle[j],plant);
         knee[j]=blend(knee[j],joint[j],plant);
@@ -324,6 +325,15 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
       const extend=.54+.46*Math.sin(Math.PI*clamp(age/.6,0,1));
       elbow.splice(0,2,...point(lean+4.5*extend,side*7.8,chest-2));
       hand=point(lean+10*extend,side*(5+extend*4.8),chest-1.6);
+    }
+    if(placing){
+      const spread=clamp(wind+contact+kick,0,1);
+      const balance=side===-foot;
+      const aim=point(lean+(balance?3-8*kick:7*kick-4),side*(balance?12:7),chest+(balance?2:0)-3*kick);
+      const bend=point(lean+(balance?1-4*kick:3*kick-3),side*(balance?8:6),chest-2);
+      for(let j=0;j<2;j++){
+        elbow[j]=blend(elbow[j],bend[j],spread);hand[j]=blend(hand[j],aim[j],spread);
+      }
     }
     if(gesture?.amount>0&&!armsBusy&&!brace&&!fall){
       const {kind,amount}=gesture;

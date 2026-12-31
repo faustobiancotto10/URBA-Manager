@@ -1214,8 +1214,8 @@ function reportView(ctx) {
   const controls=clip?`<div class="clip-controls clip-review">
     <span class="clip-source">${esc(clip.title)}${clip.team?' · '+esc(clubMedia[clip.team]?.short??teamName(ctx,clip.team)):''}</span>
     ${clip.automatic?'':`<label>Ritmo <select id="review-speed">${[.5,1,2].map(n=>`<option value="${n}" ${n===(clip.speed??1)?'selected':''}>${n}×</option>`).join('')}</select></label>`}
-    ${btn(ctx,playLabel,'replay-toggle')}
-    ${btn(ctx,clip.automatic?'Seguir en vivo':'Cerrar repetición','review-back','','primary')}
+    ${clip.automatic?'':btn(ctx,playLabel,'replay-toggle')}
+    ${btn(ctx,clip.automatic?'Saltar repetición':'Cerrar repetición','review-back','','primary')}
     ${cinemaButton}</div>`:`<div class="clip-controls">
     <label class="replay-speed">Vista <select aria-label="Vista" id="replay-mode"><option value="director" ${ctx.replayMode==='director'?'selected':''}>Automática</option><option value="full" ${ctx.replayMode==='full'?'selected':''}>Partido completo</option><option value="highlights" ${ctx.replayMode==='highlights'?'selected':''}>Destacados</option><option value="quick">Resultado directo</option></select></label>
     <label class="replay-speed">Ritmo <select aria-label="Ritmo" id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>

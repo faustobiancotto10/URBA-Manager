@@ -179,8 +179,55 @@ export function touchMark(from,exit,sign,bounced,clear,penalty){
 // Keep a sweeping defender between a break and the posts. When the line
 // is beaten, choosing the nearest jersey often assigns a trailing forward.
 // Find a reachable meeting point with a running start instead.
-export function coverBreak(plan,group,runner,tick,send){
+// Project in the carrier's frame. Use a finite lateral horizon, since a
+// runner moving across the field can straighten before the cover arrives.
+export function pursuit(plan,group,p,tick,send){
+  const {sign}=plan,room=Math.max(0,100-progress(p.x,sign));
+  const forward=Math.max(0,sign*p.vx),paths=[];
+  for(const d of group){
+    if(!ready(d,tick)||plan.bound.has(d)||d.falseRead?.until>tick)continue;
+    const depth=(d.x-p.x)*sign;
+    if(depth< -5||Math.abs(p.y-d.y)>32)continue;
+    const read=clamp((d.profile.decisions+d.skill.defense)/36-.3*d.load,.25,1);
+    const lag=.36-.23*read,speed=d.speed*(1-.29*d.load);
+    const stop=Math.max(1,d.brake*(1-.3*d.load)),accel=Math.max(1,d.acceleration*(1-.3*d.load));
+    const horizon=Math.min(4,room/Math.max(2,forward));
+    let best;
+    for(let i=1;i<=Math.max(1,Math.ceil(horizon*5));i++){
+      const t=Math.min(horizon,i*.2),coast=Math.min(lag,t);
+      const x=p.x+sign*Math.min(room,forward*t);
+      const y=clamp(p.y+p.vy*t/(1+.54*t*t),.5,69.5);
+      const dx=x-d.x-d.vx*coast,dy=y-d.y-d.vy*coast,dist=Math.hypot(dx,dy)||.001;
+      const along=(dx*d.vx+dy*d.vy)/dist,cross=(dx*d.vy-dy*d.vx)/dist;
+      const moving=Math.max(0,t-coast),drive=Math.min(moving,Math.max(0,(speed-along)/accel));
+      const reach=along*drive+.5*accel*drive*drive+speed*(moving-drive);
+      const miss=dist-1.35-reach+Math.abs(cross)*Math.min(.5,Math.abs(cross)/stop)*.34;
+      // Do not let a trailing pursuer displace a defender in front.
+      const cost=t+Math.max(0,miss)*.65+(depth<-.6&&forward>2?1.3:0);
+      if(!best||cost<best.cost)best={d,x,y,cost,stop,read};
+      if(miss<=0)break;
+    }
+    paths.push(best);
+  }
+  paths.sort((a,b)=>a.cost-b.cost);
+  for(const [i,{d,x,y,stop,read}] of paths.slice(0,2).entries()){
+    // Match lateral speed before planting. Keep the second tackler inside.
+    const delta=y-d.y,closing=(d.vy-p.vy)*Math.sign(delta);
+    const braking=closing>0&&closing*closing/(2*stop)>.65*Math.abs(delta);
+    const inside=i?(y<35?1.55:-1.55):0;
+    const aim=braking?delta*.38+p.vy*.18:delta;
+    // Stay square just outside contact range when a runner can step
+    // either way. Accelerate again once the target has committed.
+    const depth=sign*(d.x-p.x);
+    const set=depth>2&&depth<7&&Math.abs(delta)<2.8&&forward<4;
+    const pace=set?.55:braking?.78:1;
+    const cushion=clamp((sign*(d.x-p.x)-1)/5,0,1)*(.45+read*.5);
+    send(d,pitch(x+sign*(cushion+i*.9),d.y+aim+inside),pace,1+.25*read);
+  }
+}
+export function coverBreak(plan,group,runner,tick,send,track=false){
   if(!runner||plan.released===null)return;
+  if(track)return pursuit(plan,group,runner,tick,send);
   if(plan.launcher){
     const sign=plan.sign,pace=sign*runner.vx;
     if(pace<2.6)return;

@@ -1,3 +1,7 @@
+# XV16c · correcciones del 31/12
+
+Rama corcho/vivo-xv sobre e88feae. [Alcance y avance](docs/LIVING-RUGBY-FOLLOWUP.md). Bloque C, en validación.
+
 # Jornada viva · 31/12/2026
 
 Rama `corcho/jornada-viva` sobre `9fef1a8`. [Guía de prueba y límites](docs/JORNADA.md). Parciales a los 40, consolidación de la tanda, personalización por jugador, planos de conversión, tribunas y asuntos privados. Verificar CI y el build servido por Pages antes de anunciar la publicación.

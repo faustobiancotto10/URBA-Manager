@@ -1,0 +1,126 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {initialEnvelope,prepareCommand,prepareNext} from './persistence/envelope.mjs';
+import {createCareerInitial,createVerifier,MANIFEST,transition} from './career/career.mjs';
+import {TOP14_SQUADS} from './competition/top14-squads.mjs';
+import {seasonDays} from './competition/catalog.mjs';
+import {academyLeague} from './players/academy-league.mjs';
+import {academyReadModel} from './players/academy.mjs';
+import {preparePlayerFixture} from './players/cycle.mjs';
+import {CONTACT_XV} from './match/spatial-laws.mjs';
+import {weekly,absence,candidates,renew,influence} from './club/community.mjs';
+import {withLife,lifeView} from './club/life.mjs';
+
+const id='urba-san-cirano-first',universeId='life-test';
+async function start(index){
+ const seed=index.toString(16).padStart(32,'0');
+ let b=await initialEnvelope(MANIFEST,universeId,await createCareerInitial({edition:{mode:TOP14_SQUADS,universeId},managedTeamId:id,seed,constraints:[]}));
+ async function step(type,payload,invalid=false){
+  const p=await prepareCommand({universeId,type,payload,commandId:'cmd-'+b.revision,expectedRevision:b.revision});
+  const d=await transition(b,p.command);
+  if(invalid){assert.equal(d.accepted,false);return}
+  assert.equal(d.accepted,true,JSON.stringify(d.reasonCodes));
+  b=(await prepareNext(b,p,d,MANIFEST)).envelope;
+ }
+ const act=(op,key,value=0,invalid=false)=>step('LIFE',{op,key,value},invalid);
+ return {step,act,get b(){return b},get n(){return b.state.cycle},get e(){return b.state.edition},
+  get l(){return lifeView(withLife(this.n,this.e,id),id)},
+  async close(round){
+   const dispositions=this.e.fixtures.filter(f=>f.round===round&&!this.n.confirmed[f.fixtureId]&&!this.n.rivalResults[f.fixtureId])
+    .map(f=>({fixtureId:f.fixtureId,status:'NOT_PLAYED',reason:'prueba aislada de calendario'}));
+   await step('CLOSE_WEEK',{day:seasonDays(this.e)[round-1]+1,dispositions});
+  }};
+}
+test('Motivation, presence, deterministic training, distinct tiers and recovery',()=>{
+ const h={m:8,roots:50,priority:'Estudio',load:60,until:3,duty:'Exámenes',practices:[],missed:0};
+ const c={union:74,leadership:65,results:10,captain:'a',vice:'b'};
+ const people={a:{lead:90,practices:[]},b:{lead:65,practices:[]}};
+ assert.ok(influence(c,people,{a:{},b:{}})>influence(c,people,{a:{injury:{}},b:{}}));
+ const counts=new Set();
+ for(let week=0;week<100;week++){
+  const attendance=tier=>[0,1,2].map(i=>absence('seed',tier,'a',week,i,h));
+  assert.deepEqual(attendance('TOP14'),['','','']);
+  assert.deepEqual(attendance('PRIMERA_A'),attendance('PRIMERA_A'));
+  counts.add(attendance('PRIMERA_A').filter(x=>!x).length);
+  const prior=h.m;weekly(h,c,week);
+  assert.ok(Math.abs(h.m-prior)<=6&&h.m>=0&&h.m<=100);
+ }
+ assert.ok(counts.has(0)&&counts.has(1)&&counts.has(3));
+});
+test('Juveniles: retention and teaching over five seasons, two routes',()=>{
+ const outcomes=[0,1].map(route=>{
+  const retained=[0,0,0,0,0],quality=retained.slice();
+  for(let i=0;i<200;i++){
+   const p=candidates('seed'+i,2027,'M15',1)[route][0];
+   for(let year=0;year<5;year++){
+    retained[year]++;quality[year]+=p.skills.youth;
+    if(!renew(p,'seed'+i,2028+year,false))break;
+   }
+  }
+  return [0,2,4].map(k=>[retained[k],quality[k]/retained[k]]);
+ });
+ console.log('Cohortes de 200 · temporadas 1/3/5 · [presentes, capacidad]',JSON.stringify(outcomes));
+ const [outside,local]=outcomes;
+ assert.ok(outside[0][1]>local[0][1]&&local[2][1]>local[0][1]&&outside[2][0]>0&&local[2][0]<200&&local[2][0]>outside[2][0]);
+});
+test('Private interest, independent decision, real score, read state and replay',async()=>{
+ const g=await start(8);
+ assert.ok(!g.n.life);
+ assert.ok(g.l.articles.every(a=>a.type==='Previa'));
+ const interest=g.l.pending.find(x=>x.kind==='Interés'),pid=interest.subject;
+ await g.act('answer',interest.uid,0);
+ await g.act('answer',interest.uid,0,true);
+ await g.act('talk',pid);await g.act('talk',pid,0,true);
+ await g.act('rest',g.l.vice);
+ await g.step('TRAIN',{day:1,plan:{focus:'SKILLS',minutes:55}});
+ assert.equal(g.l.people[g.l.vice].practices[0][1],0);
+ const f=g.e.fixtures.find(x=>[x.homeTeamId,x.awayTeamId].includes(id));
+ await g.step('PLAY',{fixtureId:f.fixtureId});
+ const article=g.l.articles.find(x=>x.type==='URBA');
+ assert.equal(article.date,f.localDate);
+ const {totals}=await createVerifier()(g.b),score=totals.results[0].score;
+ assert.ok(article.deck.includes(score[f.homeTeamId]+' – '+score[f.awayTeamId]));
+ await g.act('read',article.articleId);
+ await g.step('RIVALS',{round:1});await g.close(1);
+ await g.act('answer',g.l.pending.find(x=>x.kind==='Propuesta').uid,1);
+ assert.equal(g.l.history.at(-1).result,'Continúa');
+ const loaded=await createVerifier()(JSON.parse(JSON.stringify(g.b)));
+ assert.equal(loaded.envelope.state.cycle.life.articles.find(a=>a.articleId===article.articleId).read,true);
+ assert.equal(new Set(g.l.articles.map(a=>a.articleId)).size,g.l.articles.length);
+});
+test('Decision -> vacancy or renewal, external exit, two seasons, valid XV and cold reload',async()=>{
+ const g=await start(22);
+ const initial=g.l.pending,interest=initial.find(x=>x.kind==='Interés');
+ await g.act('answer',initial.find(x=>x.kind==='Formación').uid,0);
+ assert.ok(g.n.staff.youth.M15.every(i=>g.n.staff.people[i].source==='externos'));
+ await g.act('answer',interest.uid,1);
+ await g.close(1);
+ await g.act('answer',g.l.pending.find(x=>x.kind==='Propuesta').uid,3);
+ assert.equal(g.l.exits[0].pid,interest.subject);
+ for(let year=0;year<2;year++){
+  for(let round=year?1:2;round<=26;round++)await g.close(round);
+  await g.step('NEXT_SEASON',{});
+  assert.equal(g.n.players[interest.subject],undefined);
+  assert.equal(g.l.archive[0].pid,interest.subject);
+  assert.equal(Object.keys(g.n.players).length,14*23);
+  for(const f of g.e.fixtures.filter(x=>x.round===1)){
+   const ready=preparePlayerFixture(g.n,g.e,f.fixtureId,{teamId:id,phaseModel:CONTACT_XV,penalty:'AUTO'});
+   assert.equal(ready.status,'READY');
+   for(const t of ready.match.input.teams)assert.equal(new Set([...t.starters,...t.bench].map(x=>x.playerId)).size,23);
+  }
+ }
+ await createVerifier()(JSON.parse(JSON.stringify(g.b)));
+});
+test('A later M15 appointment cannot rewrite an existing result or its news',async()=>{
+ const g=await start(12);
+ await g.close(1);
+ const result=()=>academyLeague(g.n,g.e,id,'M15',academyReadModel(g.n,g.e,id,'M15'),true).squads.A.results[0];
+ const first=result(),article=g.l.articles.find(a=>a.source==='M15-1');
+ assert.ok(article.title.includes(first.score+' – '+first.against));
+ const quality=g.n.life.academyWeeks[1].M15[id];
+ await g.act('answer',g.l.pending.find(x=>x.kind==='Formación').uid,1);
+ await g.close(2);
+ assert.notEqual(g.n.life.academyWeeks[2].M15[id],quality);
+ assert.deepEqual(result(),first);
+ assert.ok(g.l.articles.some(a=>a.articleId===article.articleId&&a.title===article.title));
+});

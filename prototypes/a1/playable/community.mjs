@@ -1,0 +1,88 @@
+// Shared desk helpers keep player labels, club crests and navigation consistent.
+export function community({esc,btn,nav,playerName,crest,section,date}){
+ const person=pid=>esc(playerName(pid));
+ const arrow=n=>n>0?'↑':n<0?'↓':'→';
+ const band=m=>m<30?'Muy baja':m<55?'Baja':m<80?'Estable':'Alta';
+ const control=(ctx,label,op,key,value=0,style='')=>btn(ctx,label,'life',`data-op="${op}" data-key="${esc(key)}" data-value="${value}"`,style);
+ function distribution(ctx){
+  const l=ctx.view.life;if(!l)return '';
+  const all=Object.values(l.people);
+  return nav(ctx,`<b>${l.mean}% ${arrow(l.trend)} · Vestuario</b> ${['Muy baja','Baja','Estable','Alta'].map(t=>t+' '+all.filter(x=>band(x.m)===t).length).join(' · ')}`,'Vestuario','morale-strip');
+ }
+ function personal(ctx,pid){
+  const l=ctx.view.life,h=l?.people[pid];if(!h)return '';
+  const rows=h.practices.length?h.practices:h.last??[];
+  const options={talk:'Charla',plan:'Adaptar horarios',rest:'Descanso justificado',follow:'Seguimiento',integrate:'Integrar al grupo'};
+  return `<h3>Motivación · ${h.m}% ${arrow(h.delta)} · ${band(h.m)}</h3>
+   <p>Unión ${l.union}% · Influencia ${l.leadership}% · Resultados ${l.results}% · Ajuste personal ${h.adjustment??0}</p>
+   <p>Arraigo ${h.roots}% · Liderazgo ${h.lead}% · Prioridad ${h.priority} · Carga externa ${h.load}% · Disponibilidad ${h.availability}</p>
+   ${h.until>=l.week?'<p>'+h.duty+' hasta dentro de '+(1+h.until-l.week)+' semana(s)</p>':''}
+   <p>${h.practices.length?'Esta semana':'Última semana con prácticas'} · ${rows.filter(r=>r[1]).length} de ${rows.length} asistencias</p>
+   ${rows.map(([when,m,reason])=>`<small>${date(when)} · ${m?m+' min':reason}</small>`).join(' / ')}
+   ${h.record?.length?`<details><summary>Prácticas de la temporada</summary>${h.record.slice().reverse().map(([d,m,r])=>'<p>'+date(d)+' · '+(m?m+' min':r)+'</p>').join('')}</details>`:''}
+   <div class="actions">${h.cooldown>l.week?'Nueva intervención en '+(h.cooldown-l.week)+' semana(s)':Object.entries(options).map(([op,label])=>control(ctx,label,op,pid)).join('')}
+   ${l.captain===pid?'Capitán':l.cooldown>l.week?'Capitanía en adaptación':control(ctx,'Dar la cinta','captain',pid)}</div>
+   <small>La charla acompaña dos semanas. Adaptar libera horarios habituales por dos semanas y el descanso exime de las prácticas restantes. El seguimiento dura tres semanas. Integrar mejora el arraigo.</small>`;
+ }
+ const guidance={
+  Formación:'La dirección propone dos duplas ad honorem. Los externos llegan con más experiencia y pueden seguir a sus hijos. Los del club necesitan formación.',
+  Renovación:'Acompañar a los entrenadores mejora sus chances de renovar y les da formación. Primera recibe menos atención.',
+  Sucesión:'El capitán atraviesa un momento difícil. El subcapitán puede tomar su lugar. El cambio requiere adaptación.',
+  Desacuerdo:'El jugador cuestiona su lugar. Respaldarlo tensiona al grupo. La mediación se revisará en dos semanas.',
+  Disponibilidad:'Una obligación personal coincide con las prácticas. Podés reorganizar horarios o liberar al jugador esta semana.',
+  Exámenes:'Semana de exámenes. Reprogramar permite practicar. Descansar sacrifica preparación.',
+  Asistencia:'Acumula ausencias en semanas consecutivas. Revisá en su ficha el motivo de cada falta.',
+  Interés:'Consulta privada por su nivel y proyección. Una charla temprana puede reforzar el vínculo antes de que llegue la propuesta.',
+  Propuesta:'La decisión es del jugador. Ofrecer protagonismo exige 80 minutos en tres fechas si se queda. El proyecto requiere dedicarle atención del grupo.'
+ };
+ function decision(ctx,x){
+  const isGroup=['Formación','Renovación'].includes(x.kind);
+  return `<article class="panel choice"><span class="eyebrow">${x.kind} · vence ${date(x.deadline)}</span>
+   <h2>${isGroup?x.subject:person(x.subject)} ${x.dest?' · '+esc(x.dest.region):''}</h2>
+   <p>${guidance[x.kind]}</p><div class="alternatives">${x.options.map((label,i)=>{
+    const pair=x.pairs?.[i];
+    return `<div>${pair?pair.map(p=>`<p><b>${esc(p.name)}</b> · ${p.specialty}<br>${p.years} años · ${p.hours} h/sem · nivel ${p.skills.youth}/20 → ${p.ceiling}<br>Arraigo ${p.roots}% · ${p.child?'hijo en '+p.child+' · ':''}${p.horizon} año(s) · renovación ${p.renewal}%</p>`).join(''):''}${control(ctx,label,'answer',x.uid,i,pair?'primary':'')}</div>`;
+   }).join('')}</div></article>`;
+ }
+ function dressing(ctx){
+  const l=ctx.view.life;
+  const player=pid=>btn(ctx,person(pid),'profile',`data-player="${esc(pid)}"`,'player-link');
+  return `<div class="club-life">
+   <div>${section('Primera · '+l.mean+'% '+arrow(l.trend),`
+    <p>Unión <b>${l.union}% ${arrow(l.unionDelta)}</b> · Resultados ${l.results}%</p>
+    Capitán ${player(l.captain)}<br>Subcapitán ${player(l.vice)}
+    <p>Influencia conjunta ${l.leadership}%</p>
+    <small>Unión por división</small><p>${Object.entries(l.youth).map(([k,v])=>k+' '+v+'%').join(' · ')}</p>
+    ${nav(ctx,'Ver plantel','Plantel')} ${nav(ctx,'Staff','Staff')}`)}
+   ${section('Historial',l.history.slice().reverse().map(x=>`<p>${date(x.date)} · ${x.kind} · ${x.subject.startsWith('M')?esc(x.subject):person(x.subject)}<br><b>${esc(x.choice)}</b> ${x.expired?'· venció':''} ${esc(x.result)}</p>`).join('')||'Sin decisiones todavía.')}
+   </div><div>${l.pending.map(x=>decision(ctx,x)).join('')||section('Al día','No quedan decisiones pendientes para esta fecha.')}
+   ${section('Movimientos',l.exits.map(x=>`<p>${person(x.pid)} · ${x.dest.region} · próxima pretemporada</p>`).join('')+l.archive.map(x=>`<p>${person(x.pid)} · ${date(x.date)} · ${x.dest.region} · puesto ${x.position} · ${x.games} PJ · ${x.minutes} min en su última temporada</p>`).join('')||'Sin salidas confirmadas.')}
+   </div></div>`;
+ }
+ const headline=a=>esc(a.title.replace('[nombre]',a.player?playerName(a.player):''));
+ const byDate=(a,b)=>b.date.localeCompare(a.date)||b.relevance-a.relevance;
+ const card=(ctx,a,style='bulletin')=>btn(ctx,`${crest(a.teams[0],'tiny')}<span><small>${a.read?'':'● NUEVA · '}${a.type} · ${date(a.date)}</small><b>${headline(a)}</b>${style==='notice press-link'?'':esc(a.deck)}</span>`,'article',`data-id="${esc(a.articleId)}"`,style);
+ function latest(ctx){
+  const a=ctx.view.life?.articles[0];
+  return a?card(ctx,a,'notice press-link'):'';
+ }
+ function press(ctx){
+  const l=ctx.view.life,filter=ctx.pressFilter??'Todas';
+  const opened=l.articles.find(a=>a.articleId===ctx.article);
+  if(opened)return `<article class="panel reading">${btn(ctx,'‹ Noticias','news-back')}
+   <div class="press-image">${opened.teams.map(id=>crest(id)).join('')}<span>${opened.type} · ${date(opened.date)}</span></div>
+   <h1>${headline(opened)}</h1><h3>${esc(opened.deck)}</h3>
+   <p>${esc(opened.body.replace('[nombre]',opened.player?playerName(opened.player):''))}</p>
+   <small>Partida simulada · ${opened.type==='Historia'?'Archivo de la temporada':'Redacción del club'}</small></article>`;
+  const articles=l.articles.filter(a=>filter==='Todas'||(filter==='Mi club'?a.teams.includes(ctx.club):filter==='URBA'?['URBA','Previa'].includes(a.type):a.type===filter)).sort(byDate);
+  const max=(ctx.pressPage??1)*24;
+  const featured=articles.slice(0,16).sort((a,b)=>b.relevance-a.relevance).slice(0,5);
+  return `<div class="press"><div class="press-tools">${['Todas','Mi club','URBA','Juveniles','Lesiones','Mercado','Historia'].map(k=>btn(ctx,k,'news-filter',`data-filter="${k}" aria-pressed="${k===filter}"`)).join('')}</div>
+  ${!articles.length?'<p>Sin noticias en esta sección.</p>':`
+  <div class="press-grid"><div><div class="press-tools"><b>Destacadas</b>${btn(ctx,'‹','slide','data-step="-1" aria-label="Anterior"')}${btn(ctx,'›','slide','data-step="1" aria-label="Siguiente"')}</div>
+  <div class="press-slider">${featured.map(a=>card(ctx,a,'bulletin lead-story')).join('')}</div></div>
+  <div class="archive"><h2>Archivo · ${articles.filter(a=>!a.read).length} sin leer</h2>${articles.slice(0,max).map(a=>card(ctx,a)).join('')}
+  ${max<articles.length?btn(ctx,'Ver anteriores','news-more'):''}</div></div>`}</div>`;
+ }
+ return {press,dressing,personal,distribution,latest,arrow};
+}

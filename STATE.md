@@ -1,3 +1,7 @@
+# Vida del club · 31 de diciembre de 2026
+
+Rama `corcho/vida-del-club` sobre XV16 `cbd95b8`. [Modelo, recorridos y validación](docs/VIDA-DEL-CLUB.md). Vestuario, motivación, decisiones, staff por división, asistencia, continuidad de talentos y diario de la carrera. La migración arranca en la primera orden aceptada. Primera A no se agregó al calendario.
+
 # XV16 · 31 de diciembre de 2026
 
 Candidato en `corcho/xv16-contacto` sobre `9013058`. Motor de contacto e inercia, cobertura, penales, conversión y polivalencia. Mantener el modelo de cada partido archivado. Validación con `prototypes/a1/xv16.test.mjs`, `diagnostics/xv16.mjs` y `diagnostics/graphics.cjs /tmp/frames pair-coached 16`.

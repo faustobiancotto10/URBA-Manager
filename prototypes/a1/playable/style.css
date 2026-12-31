@@ -1296,3 +1296,32 @@ button.club-link{display:block;max-width:100%;min-height:28px;padding:0;border:0
   .club-tabs .player-link{font-size:13px}
   .club-tabs .pane-switch button{min-height:34px}
 }
+
+/* Club life. Keep the horizontal headlines inside the reading column. */
+.nav-link{position:relative}
+.news-dot{position:absolute;right:6px;top:7px;width:7px;height:7px;background:var(--mint);border-radius:50%}
+.morale-strip{flex:none;align-self:flex-start;font-size:.88em;min-height:30px;padding:4px 8px;margin-bottom:5px;flex-wrap:wrap}
+.morale-strip b,.bulletin small,.press-link small,.club-life .eyebrow{color:var(--mint)}
+.club-life,.press-grid{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:start}
+.club-life .panel,.archive h2{margin:0 0 var(--gap);overflow-wrap:anywhere}
+.club-life p,.reading p{margin:.7em 0;color:#caddef}
+.club-life small,.reading small{color:var(--muted)}
+.alternatives,.press-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}
+.alternatives>div:has(p){flex:1 0 140px;border:1px solid var(--line);background:#091a30;border-radius:8px;padding:8px;font-size:.96em}
+.alternatives p:first-child{margin-top:0}
+.press-tools b{margin-right:auto}
+.press-tools button[aria-pressed=true]{background:var(--mint);color:#041727}
+.press-tools button{min-height:34px;padding:6px 9px}
+.press-slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+.bulletin{width:100%;display:flex;justify-content:flex-start;line-height:1.4;font-size:.95em;color:var(--muted);font-weight:500;padding:12px;margin-bottom:6px;overflow-wrap:anywhere}
+.bulletin b,.bulletin small,.press-link small,.press-link b{display:block}
+.bulletin b{font-size:1.14em;color:#fff;margin:4px 0}
+.press-image,.bulletin.lead-story,.bulletin.lead-story:hover:not(:disabled){display:flex;gap:10px;background:linear-gradient(165deg,#09122566,#071631f7 80%),url(./media/club.webp) center/cover;align-items:center;padding:16px}
+.bulletin.lead-story{min-height:175px;flex:0 0 100%;scroll-snap-align:start;flex-direction:column;align-items:flex-start;justify-content:space-between;font-size:1.06em}
+.reading{max-width:780px;margin:auto}
+.press-image{margin:10px 0;border-radius:6px}
+.reading h1{font-size:clamp(20px,3vw,32px);line-height:1.2;margin:12px 0}
+@media(min-width:1000px){.press-grid>div:first-child{position:sticky;top:0}}
+.notice.press-link>.tiny{flex:0 0 19px}
+.press-link>span:last-child b{font-size:13px}
+.press-link>span:last-child small{font-size:11px}

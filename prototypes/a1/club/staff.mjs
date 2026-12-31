@@ -98,7 +98,7 @@ export function rotateStaff(old,date){
   }
   p.experience=0;
   const from=levels.findIndex(k=>s.youth[k].includes(p.id));
-  if(p.bond==='Padre'&&from>0)s.requests.push({id:p.id,from:levels[from],to:levels[from-1]});
+  if(!p.source&&p.bond==='Padre'&&from>0)s.requests.push({id:p.id,from:levels[from],to:levels[from-1]});
  }
  return s;
 }

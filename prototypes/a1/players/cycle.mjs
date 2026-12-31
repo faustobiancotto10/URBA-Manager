@@ -1,3 +1,4 @@
+import {absence,morale} from '../club/community.mjs';
 import {natural,roleProfile,adaptation,versatility,learn,coversFor} from './positions.mjs';
 import {gymFactor} from '../club/business.mjs';
 import {publicPlayer,seniorRatings} from './ratings.mjs';
@@ -83,7 +84,14 @@ export async function createPlayerCycle(edition,{seed='00112233445566778899aabbc
  return freeze({...(isTop14(e)?{rivalResults:{}}:{}),version:VERSION,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,catalogVersion:e.catalogVersion,catalogIdentity,catalogHash,seed,day:0,revision:0,players,constraints,receipts:{},confirmed:{},closedFixtures:{}});
 }
 function constraint(s,p,day){return s.constraints.find(x=>x.playerId===p.playerId&&x.day===day)}
-export function trainingCap(s,p,day){if(p.injury?.until>day)return 0;const x=constraint(s,p,day);return x?x.allowedMinutes:p.blockedTrainingDays.includes(day%7)?0:100}
+export function trainingCap(s,p,day){
+ if(p.injury?.until>day)return 0;
+ const l=s.life,h=l?.people[p.playerId],x=constraint(s,p,day);
+ if(h&&absence(s.seed,l.tier,p.playerId,l.week,day,h))return 0;
+ if(x)return x.allowedMinutes;
+ // A standing timetable conflict predates the attendance model.
+ return p.blockedTrainingDays.includes(day%7)&&!(h&&h.plan>=l.week)?0:100;
+}
 function availability(s,p,day){
  if(p.injury?.until>day)return {availability:'UNAVAILABLE',allowedMinutes:0,reasonCodes:['INJURY']};
  const x=constraint(s,p,day);const cap=x?x.allowedMinutes:100;
@@ -164,7 +172,7 @@ export function teamTrainingAvailability(s,edition,teamId){
  return [nextMatch-4,nextMatch-2].filter(day=>day>s.day).map(day=>({
   day, players:roster.map(player=>{
    const allowedMinutes=trainingCap(s,player,day);
-   const reason=player.injury?.until>day?'INJURY':constraint(s,player,day)?.kind??(allowedMinutes===0&&player.job==='STUDENT'?'STUDY':allowedMinutes===0?'WORK':null);
+   const reason=player.injury?.until>day?'INJURY':s.life&&s.life.people[player.playerId]?.rest===s.life.week?'REST':constraint(s,player,day)?.kind??(allowedMinutes===0&&player.job==='STUDENT'?'STUDY':allowedMinutes===0?'WORK':null);
    return {playerId:player.playerId,position:player.position,allowedMinutes,reason};
   })
  }));
@@ -193,7 +201,7 @@ export async function playRivalRound(s,edition,round,managedTeamId){
   const tries={},score={};
   for(const [index,id] of teams.entries()){
    const squad=squads.get(id).filter(p=>!(p.injury?.until>day));
-   const attack=squad.reduce((sum,p)=>{const a=effective(p);return sum+a.carry+a.passing},0)/(squad.length*2);
+   const attack=squad.reduce((sum,p)=>{const a=effective(p,0,morale(s,p.playerId));return sum+a.carry+a.passing},0)/(squad.length*2);
    const lift=summaryLift(s.finances,id,index===0);
    const opportunity=Math.max(.16,Math.min(.55,.34+(attack+clubEffect(s,id)-12)*.037+lift));
    let scored=0,converted=0,goals=0;
@@ -365,7 +373,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
     seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength,varied?matchPriorWeight:undefined):p;
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected,varied);
-  const energy=motivation(s.finances,p.teamId,p.teamId===f.homeTeamId);
+  const energy=morale(s,id)+motivation(s.finances,p.teamId,p.teamId===f.homeTeamId);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected,clubEffect(s,p.teamId),energy),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   if(free){
    const slot=assignment(m.input,p);

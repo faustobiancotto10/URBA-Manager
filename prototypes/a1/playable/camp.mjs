@@ -1,5 +1,5 @@
 import {grade} from '../players/ratings.mjs';
-import {jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month,vacancy,paidThisMonth,retainsDuties} from '../club/staff.mjs';
+import {youthQuality,jobs,modes,roles,levels,terms,priorities,available,capacity,competent,month,vacancy,paidThisMonth,retainsDuties} from '../club/staff.mjs';
 import {drills,days,shifts,units,proposal,forecast,playableMoves,canLead} from '../club/week.mjs';
 const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const ars=n=>'ARS '+(n*100000).toLocaleString('es-AR');
@@ -37,7 +37,7 @@ function target(st,ui){
 function offers(ui,st,v){
  const {key,level,slot,out}=target(st,ui);
  const current=st.people[out],duration=ui.duration??3;
- const list=st.people.filter(q=>q.skills[key]&&!available(q,v.simDate)&&q.id!==out&&
+ const list=st.people.filter(q=>q.unavailableThrough!==v.season&&q.skills[key]&&!available(q,v.simDate)&&q.id!==out&&
   (!level||st.youth[level][1-slot]!==q.id)).sort((a,b)=>b.skills[key]-a.skills[key]||a.fee-b.fee);
  const p=list.find(q=>q.id===ui.person)??list[0];
  const left=choose('Especialidad','filter',Object.entries(roles).slice(1),key)+
@@ -145,6 +145,7 @@ function academy(ctx,st,v){
  const names=ids=>ids.map(i=>st.people[i]?.name??'Vacante').join(' + ');
  return split(levels.map(l=>row(l,names(st.youth[l]),'level',l,l===k)).join('')+tab('Ver juveniles','Juveniles'),
  `<h2>${k} · Temporada ${v.season}</h2>
+ ${v.life?'<p>Unión '+v.life.youth[k]+'% · Calidad '+Math.round(youthQuality(st,k)*100)+'% '+tab('Decisiones','Vestuario')+'</p>'+ids.map(i=>st.people[i]).filter(p=>p?.source).map(p=>'<small>'+esc(p.name)+' · '+p.specialty+' · '+p.years+' años · arraigo '+p.roots+'% · renovación base '+p.renewal+'%</small><br>').join(''):''}
  ${st.requests.map(r=>`<p class="medical">${st.people[r.id].name} quiere seguir de ${r.from} a ${r.to}.</p><div class="camp-line">${['Seguir como asistente','Negociar permanencia','Buscar reemplazo'].map((x,i)=>button(x,'request',r.id,'','data-choice="'+['follow','stay','replace'][i]+'"')).join('')}</div>`).join('')}
  <div class="camp-fields">${choose('Entrenador','head',options(pool),ids[0])}${choose('Asistente','helper',options(pool),ids[1])}</div>
  <div class="camp-line">${button('Confirmar dupla','youth',k,'primary')}${button('Buscar reemplazo','search','youth')}</div>
@@ -182,7 +183,9 @@ function progress(ctx,name){
   '<h3>Semanas cerradas</h3>'+pager+(history||'<p>El informe se archiva al cerrar la fecha.</p>'),
   '<h2>Estado y carga · Primera</h2>'+list.map(p=>{
    const fatigue=Math.round(Object.values(p.fatigue).reduce((a,x)=>a+x,0)*100/3);
+   const h=ctx.view.life?.people[p.playerId],sessions=h?.practices.length?h.practices:h?.last??[];
    return `<div class="camp-result"><b>${esc(name(p.playerId))}</b> · ${p.trainingMinutes} min
+   ${h?`<p>${h.practices.length?'Esta semana':'Última semana con prácticas'} · ${sessions.filter(x=>x[1]).length}/${sessions.length} · ${h.priority}</p><small>${sessions.map(([d,m,r])=>smallDate(d)+' '+(m?m+' min':r)).join(' / ')}</small>`:''}
    <p>Fatiga ${fatigue}% <meter max="100" value="${fatigue}"></meter></p>
    ${p.injury?`<span class="medical">${p.injury.kind} · alta ${smallDate(p.injury.returnDate)}</span>`:''}</div>`;
   }).join(''));

@@ -27,6 +27,7 @@ const validId=id=>/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(id);
 const errorLabels={
   CAREER_TIMEOUT:'El guardado tardó demasiado. Volvé al inicio y revisá las partidas antes de crear otra.',
   DB_CANCELLED:'El navegador no respondió. Volvé a abrir el juego para consultar tus partidas.',
+  LIFE_INVALID:'La decisión ya no está disponible. Revisá el vestuario.',
   STAFF_INVALID:'Revisá el grupo, los responsables y los bloques de la semana',
   STAFF_DATE:'Terminá primero los días pendientes del plan semanal',
   CAREER_REPLAY_MISMATCH:'No pudimos verificar la partida. El guardado sigue intacto. No borres los datos del juego.',
@@ -88,7 +89,7 @@ function storedAttempt(id) {
     const c=JSON.parse(raw);
     const valid=c&&typeof c==='object'&&Object.keys(c).sort().join(',')==='commandId,expectedRevision,payload,type,universeId'&&
       c.universeId===id&&typeof c.commandId==='string'&&c.commandId.length>0&&Number.isInteger(c.expectedRevision)&&c.expectedRevision>=0&&
-      ['STAFF','SESSION_DAY','COACH','NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
+      ['LIFE','STAFF','SESSION_DAY','COACH','NEXT_SEASON','TRAIN','PLAY','CLOSE_WEEK','MANAGE','RIVALS','ACADEMY_PLAY','ACADEMY_PROMOTE','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION'].includes(c.type)&&c.payload&&typeof c.payload==='object'&&!Array.isArray(c.payload);
     return valid?{kind:'PENDING',command:c}:{kind:'INVALID'};
   }catch{return {kind:'INVALID'}}
 }
@@ -434,6 +435,7 @@ function updateCareer(view) {
   if(ctx.view?.universeId!==view.universeId||ctx.view?.season!==view.season||ctx.view?.week!==view.week)ctx.camp={};
   else if(view.agenda?.done!==ctx.view?.agenda?.done)delete ctx.camp.draft;
   if(ctx.view?.universeId!==view.universeId||ctx.view?.season!==view.season){
+    ctx.article=null;ctx.pressFilter='Todas';ctx.pressPage=1;
     ctx.reviewRound=null;
     ctx.panels.youth=0;
     ctx.academyLevel='M19';
@@ -588,6 +590,7 @@ function toTab(tab,focus=true) {
   ctx.inspectedClub=null;
   ctx.report=null;
   ctx.inspectSlot=null;
+  ctx.article=null;
   ctx.tab=tab;
   ctx.calendarRound=null;
   if(ctx.compact)ctx.menu=false;
@@ -618,7 +621,7 @@ async function selectFixture(fixtureId) {
         return;
       }
     }
-    ctx.lineup={...leadership(starters,draft),fixtureId,starters,bench,minutes:{}};
+    ctx.lineup={...leadership(starters,ctx.view.life??draft),fixtureId,starters,bench,minutes:{}};
     saveDraft();
     message('XV sugerido listo para editar.','ok');
   });
@@ -1493,6 +1496,30 @@ app.addEventListener('click',async event=>{
   if(action==='tab'){
     if(button.dataset.tab==='Táctica'&&status(ctx).own&&!ctx.lineup)await selectFixture(status(ctx).own.fixtureId);
     else toTab(button.dataset.tab);
+    return;
+  }
+  if(action==='article'){
+    const key=button.dataset.id,article=ctx.view.life.articles.find(a=>a.articleId===key);
+    if(!article||!article.read&&!await execute(command('LIFE',{op:'read',key,value:0})))return;
+    ctx.article=key;ctx.tab='Noticias';ctx.menu=false;render();return;
+  }
+  if(action==='news-filter'){ctx.pressFilter=button.dataset.filter;ctx.pressPage=1;render();return}
+  if(action==='news-back'){ctx.article=null;render();return}
+  if(action==='news-more'){
+    const page=app.querySelector('.page-content'),scroll=page.scrollTop;
+    ctx.pressPage=(ctx.pressPage??1)+1;render();app.querySelector('.page-content').scrollTop=scroll;return;
+  }
+  if(action==='slide'){
+    const rail=app.querySelector('.press-slider'),step=Number(button.dataset.step);
+    const count=rail.children.length;
+    rail.children[(Math.round(rail.scrollLeft/rail.clientWidth)+step+count)%count].scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});return;
+  }
+  if(action==='life'){
+    const {op,key,value}=button.dataset;
+    const captain=ctx.view.life.captain;
+    if(await execute(command('LIFE',{op,key,value:Number(value)}))&&ctx.lineup&&ctx.view.life.captain!==captain){
+      Object.assign(ctx.lineup,leadership(ctx.lineup.starters,ctx.view.life));saveDraft();
+    }
     return;
   }
   if(action==='advance'){await advance();return}

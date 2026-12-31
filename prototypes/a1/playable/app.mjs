@@ -70,7 +70,7 @@ document.body.classList.toggle('reverse-landscape',ctx.reverseLandscape);
 const quality=getPref('urba-graphics');
 ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
 ctx.cinema=getPref('urba-cinema')!=='off';
-ctx.gains=[0,1,2,3,4].map(i=>Math.max(0,Math.min(100,Number(getPref('urba-gain'+i)??70)||0)));
+ctx.gains=[0,1,2,3,4,5,6].map(i=>Math.max(0,Math.min(100,Number(getPref('urba-gain'+i)??70)||0)));
 ctx.audio=getPref('urba-audio')==='on';
 ctx.autoTries=getPref('urba-try-replays')!=='off';
 ctx.reduced=getPref('urba-reduce')==='1';
@@ -361,7 +361,7 @@ function render(focus) {
   }
   if(ctx.report?.motion){
     drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality,resizePitch,{life:ctx.view?.life,club:ctx.club,
-      gains:ctx.gains,pace:()=>ctx.replaySpeed,assistant:ctx.view?.staff?.roles?.fw,cinema:ctx.cinema&&!ctx.reduced,audio:ctx.audio});
+      gains:ctx.gains,pace:()=>ctx.replaySpeed,staff:ctx.view?.staff,cinema:ctx.cinema&&!ctx.reduced,audio:ctx.audio});
     displayedCue=null;
     paintReplay();
   }

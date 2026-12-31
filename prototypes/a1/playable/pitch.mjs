@@ -452,11 +452,11 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     const showBench=tryView==='bench';
     if(options.audio&&report.review)silence();
     if(options.audio&&report.running&&!report.review){
-      volume(report.crowd,[0,1].map(i=>onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains);
+      volume(report.crowd,[0,1].map(i=>onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains,beat.last);
     }
     canvas.dataset.scene=showBench?'bench':closeRing?'huddle':'field';
     if(showBench){
-      const side=benchSide<0?0:benchSide,unit=Math.min(W/16,H/8.9);
+      const side=benchSide<0?0:(benchSide+Math.floor(beat.tries/2))%2,unit=Math.min(W/16,H/8.9);
       const viewPoint=p=>[W*.5+(p.x-(side?61:41))*unit,H*.81+(p.y+1.46)*unit*.76];
       field(c,viewPoint,W,H,end,venue());
       bench(c,viewPoint,unit,W,H,beat,playing,frame.period,false,side);

@@ -450,7 +450,7 @@ try {
     window.cancelAnimationFrame=id=>pending.delete(id);
     window.runReplay=()=>{
       let time=performance.now(),late=false,fast=false,normal=false,tries=[];
-      let frozen=null;
+      let frozen=null,skipped=false;
       for(let i=0;pending.size&&i<7500;i++){
         time+=100;
         for(const id of [...pending.keys()]){
@@ -464,6 +464,15 @@ try {
         if(frozen&&frozen!==board)throw Error('Replay changed live score or clock');
         frozen=instant?board:null;
         if(instant&&document.querySelector('#replay-jump,[data-action=rewind],[data-action=confirm-live],[data-action=live-sub]'))throw Error('Replay is not read-only');
+        if(instant&&!skipped){
+          const jump=document.querySelector('[data-action=review-back]');
+          if(jump?.textContent.trim()!=='Saltar repetición'||document.querySelector('.clip-review [data-action=replay-toggle]'))throw Error('Controles de replay automático');
+          const r=jump.getBoundingClientRect();
+          if(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==jump)throw Error('Saltar repetición tapado');
+          jump.click();
+          if(document.querySelector('.clip-review')||document.querySelector('#replay-clock').textContent!==clock)throw Error('Retorno en vivo incorrecto');
+          frozen=null;skipped=true;
+        }
         const seconds=Number(clock.split(':')[0]);
         late||=seconds>=70&&seconds<80;
         fast||=document.querySelector('#replay-pace')?.textContent==='Cámara rápida';

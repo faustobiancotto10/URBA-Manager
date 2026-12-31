@@ -333,3 +333,44 @@ export const clubFigures={
   'san-luis-2':['Agustín Creevy','https://uar.com.ar/wp-content/uploads/2022/09/pumas_vs_sudafrica.pdf#page=26'],
   'san-cirano':['Agustín Moyano','https://uar.com.ar/wp-content/uploads/2025/PROGRAMA_LOS_PUMAS_VS_ALL_BLACKS_CORDOBA.pdf#page=44']
 };
+
+// Public first-team appointments. A reference is not a contract in the save.
+// The first entry drives the touchline identity, additional coaches join it.
+const opening='https://cordobaxv.com.ar/arranca-el-nuevo-urba-top-14/';
+const platenses='https://capitalrugby.com.ar/2026/12/04/casi-todos-los-clubes-tienen-sus-staffs-confirmados/';
+const conde='https://www.rugbychampagneweb.com/urba/primera-division-a/diego-conde-el-camino-a-la-gloria-es-la-gloria';
+export const directors={
+  'san-cirano':['Diego Conde',2026,conde],
+  'san-luis-2':['Andrés Albina',2027,platenses],
+  'los-tilos':['Mateo Tuculet',2027,platenses],
+  'la-plata':['Hugo Montenegro',2027,platenses],
+  newman:['Santiago Piccaluga',2026,'https://clubnewman.com.ar/rugby/plantel-superior/'],
+  casi:['Oscar Murgier',2026,'https://www.casi.org.ar/rugby-plantel-superior/'],
+  sic:['Rolando Martin',2026,opening],
+  alumni:['Guillermo Ibáñez',2026,'https://www.pilaradiario.com/la-liga/alumni-comenzo-el-ano-nuevo-entrenador-n5466981'],
+  'atletico-del-rosario':['Juan Manuel Queirolo',2026,opening],
+  'hindu-club':['Santiago Fernández',2026,opening],
+  'regatas-bella-vista':['Joaquín Fernández Gill',2026,opening],
+  cuba:['Juan Capdepont',2026,opening],
+  'belgrano-athletic':['Francisco Gradín',2026,'https://www.youtube.com/watch?v=p1PuCKBOoXw','Guillermo Tramezzani'],
+  'buenos-aires-crc':['Javier Rodríguez',2026,opening,'Juan García Iturralde']
+};
+export const directorFor=id=>directors[id.slice(5,-6)];
+export const directorKey=id=>'staff:dt:'+ (directorFor(id)?.[0]??id);
+const winners='https://www.rugbychampagneweb.com/urba/top-14/newman-repitio-el-logro-del-2025-repasamos-todos-los-campeones-de-la-urba';
+export const archiveNotes={
+ 'san-cirano':['En 2026 San Cirano volvió al Top 14 después de diez años en el ascenso. Diego Conde condujo el plantel que consiguió el regreso.',conde],
+ 'san-luis-2':['Tras recuperar su lugar en el Top 14, San Luis apostó por la continuidad del grupo de Andrés Albina para 2027.',platenses],
+ 'los-tilos':['El ciclo de Bernal, Fioravanti y Albina se cerró después de dos temporadas. Para 2027 Los Tilos eligió a Mateo Tuculet al frente del plantel superior.',platenses],
+ 'la-plata':['En Gonnet, Hugo Montenegro tomó la posta de Francisco Albarracín para 2027 tras casi cuatro años de trabajo del cuerpo técnico anterior.',platenses],
+ 'atletico-del-rosario':['Plaza consiguió el segundo ascenso de Primera A en 2025. Terminó a un punto del campeón, Los Matreros, y regresó a la máxima categoría.',opening],
+ sic:['En 2025 el SIC dejó afuera al CASI en semifinales. La temporada siguiente comenzó con el relevo de Lalo Victorica por Rolando Martin.',opening],
+ casi:['Hasta el cierre de 2026 el CASI encabezaba el historial de Buenos Aires con 33 campeonatos. Su rival de San Isidro lo seguía con 27.',winners],
+ 'belgrano-athletic':['Belgrano y el CASI pelearon la punta durante 2025. La campaña del equipo de Virrey del Pino terminó en semifinales ante Newman.',opening],
+ 'regatas-bella-vista':['Tras afianzarse en la categoría en 2025, Regatas afrontó el comienzo de 2026 con varias bajas por cesiones a las franquicias.',opening],
+ newman:['Newman repitió en 2026 el título de 2025. La segunda vuelta olímpica se decidió por un punto ante Hindú en el CASI, 33 a 32.',winners],
+ 'hindu-club':['Hindú llegó a la final de 2026 con Santiago Fernández al frente. Un punto lo separó del título ante Newman, en una definición que terminó 33 a 32.',winners],
+ 'buenos-aires-crc':['Buenos Aires inició 2026 con una nueva conducción. Javier Rodríguez y Juan García Iturralde asumieron juntos el desafío de sostener al club en Primera.',opening],
+ cuba:['CUBA suma 15 títulos en la historia del torneo hasta 2026. Sólo los dos clubes de San Isidro superaban esa marca.',winners],
+ alumni:['El ciclo de cuatro temporadas de Rodrigo Jiménez Salice incluyó el título de 2024. En 2026 Guillermo Ibáñez asumió la conducción en Tortuguitas.',directors.alumni[2]]
+};

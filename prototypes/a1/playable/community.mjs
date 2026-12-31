@@ -1,3 +1,5 @@
+import {archiveNotes} from './club-media.mjs';
+import {urbaForm} from '../competition/urba-ratings.mjs';
 import {portrait} from './portraits.mjs';
 // Shared desk helpers keep player labels, club crests and navigation consistent.
 export function community({esc,btn,nav,playerName,crest,section,date}){
@@ -89,6 +91,27 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
       <b>${headline(a)}</b><span class="front-deck">${esc(a.deck)}</span>`,
       'article',`data-id="${esc(a.articleId)}"`,'front-story')).join('')}</div></section>`;
  }
+ // Compose from immutable public seasons and the article's own score.
+ // Never enrich an old preview with standings or results from the future.
+ function background(ctx,a){
+  if(!['Previa','URBA'].includes(a.type)||a.teams.length!==2)return '';
+  const [home,away]=a.teams,score=a.score;
+  const name=id=>esc(ctx.view.clubs.find(c=>c.teamId===id)?.name??id);
+  const rows=a.teams.map(id=>urbaForm(id).find(r=>r[0]===2026));
+  const picked=score&&score[away]>score[home]?away:score?home:away;
+  const note=archiveNotes[picked.slice(5,-6)];
+  if(!note||rows.some(r=>!r||!r[4]))return '';
+  const same=rows[0][1]===rows[1][1];
+  const margin=Math.abs((score?.[home]??0)-(score?.[away]??0));
+  const report=score&&margin?margin<=3?'La diferencia final fue de apenas '+margin+(margin===1?' punto.':' puntos.')+' Un penal valía al menos el empate.':
+    margin<=7?'El partido se definió por un margen de un try convertido o menos.':
+    'La diferencia final fue de '+margin+' puntos, más de una anotación completa.':'';
+  const line=([year,league,,pos,g,w,d,forPts,against],i)=>
+   name(a.teams[i])+' terminó '+pos+'º en la fase regular, con '+w+' triunfos en '+g+' fechas y un saldo de '+(forPts-against>0?'+':'')+(forPts-against)+' puntos.';
+  return `<p>${report}</p><h3>Archivo real · 2026</h3><p>${esc(note[0])}</p>
+    <p>${same?'':'Ese año compitieron en divisiones distintas. '}${rows.map(line).join(' ')}</p>
+    <small><a href="${note[1]}" target="_blank" rel="noopener noreferrer">Leer antecedente ↗</a> · Tablas URBA ${[...new Set(rows.map(r=>r[1]))].join(' / ')}</small>`;
+ }
  function press(ctx){
   const l=ctx.view.life,filter=ctx.pressFilter??'Todas';
   const opened=l.articles.find(a=>a.articleId===ctx.article);
@@ -96,7 +119,7 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
    <div class="press-image">${opened.teams.map(id=>crest(id)).join('')}<span>${opened.type} · ${date(opened.date)}</span></div>
    <h1>${opened.player?portrait(opened.player,opened.teams[0]):''}${headline(opened)}</h1><h3>${esc(opened.deck)}</h3>
    <p>${esc(opened.body.replace('[nombre]',opened.player?playerName(opened.player):''))}</p>
-   <small>Partida simulada · ${opened.type==='Historia'?'Archivo de la temporada':['URBA','Previa'].includes(opened.type)?'Redacción del Top 14':'Redacción del club'}</small></article>`;
+   ${background(ctx,opened)}<small>Partida simulada · ${opened.type==='Historia'?'Archivo de la temporada':['URBA','Previa'].includes(opened.type)?'Redacción del Top 14':'Redacción del club'}</small></article>`;
   const articles=l.articles.filter(a=>filter==='Todas'||(filter==='Mi club'?a.teams.includes(ctx.club):filter==='URBA'?['URBA','Previa'].includes(a.type):a.type===filter)).sort(byDate);
   const max=(ctx.pressPage??1)*24;
   const featured=articles.slice(0,16).sort((a,b)=>b.relevance-a.relevance).slice(0,5);

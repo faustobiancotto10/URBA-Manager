@@ -47,7 +47,7 @@ export function matchBeats(report){
       diff+=(side?-1:1)*(e.points??0);goals++;if(e.kind==='TRY')tries++;
     }
     const type=e.card||e.ruling?.card?'CARD':e.type;
-    if(side>=0&&['SCORE','CARD','SUBSTITUTION','PENALTY','KNOCK_ON','TACKLE'].includes(type)){
+    if(side>=0&&['SCORE','CARD','SUBSTITUTION','PENALTY','KNOCK_ON','TACKLE','LINE_BREAK'].includes(type)){
       last={type,side,time:f.tick==null?f.clockMs:f.tick*200,period:f.period};
     }
     return {diff,goals,tries,last,tight:Math.abs(diff)<=7,late:f.period===2&&f.clockMs>1800000};
@@ -55,8 +55,8 @@ export function matchBeats(report){
 }
 export function reaction(beat,playing,period,side){
   const e=beat.last,age=e&&period===e.period?(playing-e.time)/1000:Infinity;
-  const big=e?.type==='SCORE',positive=big||e?.type==='SUBSTITUTION'||e?.type==='TACKLE';
-  const energy=age<0?0:Math.exp(-age/(big?3.8:1.4))*(big?1:.42);
+  const big=e?.type==='SCORE',breakout=e?.type==='LINE_BREAK',positive=big||breakout||e?.type==='SUBSTITUTION'||e?.type==='TACKLE';
+  const energy=age<0?0:Math.exp(-age/(big?3.8:1.4))*(big?1:breakout?.67:.42);
   const edge=(side?-1:1)*beat.diff;
   const mood=(positive===(side===e?.side)?1:-1)*energy;
   return {mood,age,level:clamp(.25+Math.max(-.18,Math.min(.13,edge*.006))+(beat.late&&beat.tight?.15:0)+mood*.67)};

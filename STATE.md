@@ -1,6 +1,6 @@
 # XV16c · correcciones del 31/12
 
-Rama corcho/vivo-xv sobre e88feae. [Alcance y avance](docs/LIVING-RUGBY-FOLLOWUP.md). Bloque C, en validación.
+Rama corcho/vivo-xv sobre e88feae. [Alcance y avance](docs/LIVING-RUGBY-FOLLOWUP.md). Bloques C y D. Ver pruebas, evidencia gráfica y límites en el registro antes de retomar. Pendiente verificar integración y SHA pública en Pages.
 
 # Jornada viva · 31/12/2026
 

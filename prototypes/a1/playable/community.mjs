@@ -63,8 +63,26 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
  const byDate=(a,b)=>b.date.localeCompare(a.date)||b.relevance-a.relevance;
  const card=(ctx,a,style='bulletin')=>btn(ctx,`${crest(a.teams[0],'tiny')}<span><small>${a.read?'':'● NUEVA · '}${a.type} · ${date(a.date)}</small><b>${headline(a)}</b>${style==='notice press-link'?'':esc(a.deck)}</span>`,'article',`data-id="${esc(a.articleId)}"`,style);
  function latest(ctx){
-  const a=ctx.view.life?.articles[0];
-  return a?card(ctx,a,'notice press-link'):'';
+  const articles=ctx.view.life?.articles;
+  if(!articles?.length)return '';
+  // Reserve space for results even when a new batch of previews arrives.
+  const sorted=articles.slice().sort(byDate);
+  const results=sorted.filter(a=>a.type==='URBA').slice(0,7);
+  const previews=sorted.filter(a=>a.type==='Previa').slice(0,7);
+  const local=sorted.filter(a=>!['URBA','Previa'].includes(a.type)).slice(0,3);
+  const feed=[...results,...previews,...local].sort(byDate);
+  const lead=results.find(a=>a.relevance>=7);
+  if(lead&&Date.parse(feed[0].date)-Date.parse(lead.date)<=3*86400000){
+   feed.splice(feed.indexOf(lead),1);feed.unshift(lead);
+  }
+  const move=(step,label)=>btn(ctx,step<0?'‹':'›','slide',`data-step="${step}" aria-label="${label}"`,'front-arrow');
+  return `<section class="front-news" aria-label="Noticias del Top 14">
+    <div class="front-tools">${btn(ctx,'Noticias ›','tab','data-tab="Noticias" aria-label="Ver todas las noticias"','front-title')}
+    ${move(-1,'Noticia anterior')}<small aria-live="polite">1 / ${feed.length}</small>${move(1,'Noticia siguiente')}</div>
+    <div class="press-slider" tabindex="0">${feed.map(a=>btn(ctx,
+      `<span class="front-clubs">${a.teams.map(id=>crest(id)).join('')}<small>${a.read?'':'● '}${a.type} · ${date(a.date)}</small></span>
+      <b>${headline(a)}</b><span class="front-deck">${esc(a.deck)}</span>`,
+      'article',`data-id="${esc(a.articleId)}"`,'front-story')).join('')}</div></section>`;
  }
  function press(ctx){
   const l=ctx.view.life,filter=ctx.pressFilter??'Todas';
@@ -73,7 +91,7 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
    <div class="press-image">${opened.teams.map(id=>crest(id)).join('')}<span>${opened.type} · ${date(opened.date)}</span></div>
    <h1>${headline(opened)}</h1><h3>${esc(opened.deck)}</h3>
    <p>${esc(opened.body.replace('[nombre]',opened.player?playerName(opened.player):''))}</p>
-   <small>Partida simulada · ${opened.type==='Historia'?'Archivo de la temporada':'Redacción del club'}</small></article>`;
+   <small>Partida simulada · ${opened.type==='Historia'?'Archivo de la temporada':['URBA','Previa'].includes(opened.type)?'Redacción del Top 14':'Redacción del club'}</small></article>`;
   const articles=l.articles.filter(a=>filter==='Todas'||(filter==='Mi club'?a.teams.includes(ctx.club):filter==='URBA'?['URBA','Previa'].includes(a.type):a.type===filter)).sort(byDate);
   const max=(ctx.pressPage??1)*24;
   const featured=articles.slice(0,16).sort((a,b)=>b.relevance-a.relevance).slice(0,5);

@@ -1,3 +1,9 @@
+# Noticias y conversiones · 31 de diciembre de 2026
+
+Rama `corcho/noticias-ronda` sobre `35cdd0d`. [Noticias del torneo](docs/VIDA-DEL-CLUB.md) en el carrusel de Inicio y en el archivo. La ronda de XV16b reserva dos defensores detrás de la línea y muestra al capitán dando indicaciones. Los informes anteriores conservan su versión.
+
+Validación local con Node 22.16.0, TypeScript, 330 pruebas, 11 escenarios de navegador y gestos táctiles en ambos sentidos de pantalla. Para revisar la conversión con Chromium ejecutar `node --experimental-strip-types diagnostics/graphics.cjs /tmp/ronda pair-coached 16b` desde `prototypes/a1` con CHROME_BIN definido.
+
 # Vida del club · 31 de diciembre de 2026
 
 Rama `corcho/vida-del-club` sobre XV16 `cbd95b8`. [Modelo, recorridos y validación](docs/VIDA-DEL-CLUB.md). Vestuario, motivación, decisiones, staff por división, asistencia, continuidad de talentos y diario de la carrera. La migración arranca en la primera orden aceptada. Primera A no se agregó al calendario.

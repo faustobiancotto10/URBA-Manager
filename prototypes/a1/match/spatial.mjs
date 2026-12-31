@@ -16,7 +16,7 @@ import {captain,matchCaptain,fieldTarget,secondPenalty} from './penalty.mjs';
 import {cleanRun,breakRead,chooseDuel,fend,approach} from './duels.mjs';
 import {conditions,aerialRead,classifyPass,classifyKick,passReleaseLegal,createBall3D,stepBall3D} from './ball-physics.mjs';
 import {chargeDown,probableTry,zone,corridor,compareOutlet,considerDrop} from './reading.mjs';
-import {consolidated,liveSpaceModel,CONTACT_XV,variedModel,IDENTITY,DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {consolidated,liveSpaceModel,contactModel,HUDDLE_XV,variedModel,IDENTITY,DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const dt=TICK_MS/1000;
 const podSlots=[1,2,3,4,5,6,7,8];
@@ -71,7 +71,7 @@ export function moveAthlete(p,target,pace,boost=1,outside=false){
 
 export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,tactics,coaching,capture,trace}){
   const intelligent=isTacticalModel(input.phaseModel);
-  const v16=input.phaseModel===CONTACT_XV,v15=variedModel(input.phaseModel);
+  const v16=contactModel(input.phaseModel),v15=variedModel(input.phaseModel);
   const v14=liveSpaceModel(input.phaseModel),separate=v14&&makeSeparation();
   const v13=consolidated(input.phaseModel);
   const v12=v13||input.phaseModel===IDENTITY;
@@ -3220,6 +3220,33 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const side=kicker.side;
       attempt.chasers=kind==='CONVERSION'?own(1-side).sort((a,b)=>b.acceleration-a.acceleration).slice(0,2):[];
       attempt.line=own(1-side).sort((a,b)=>a.y-b.y);
+      if(input.phaseModel===HUDDLE_XV&&kind==='CONVERSION'){
+        const captain=leaders[1-side];
+        // Reserve the two fastest available defenders before forming the ring.
+        attempt.chasers=attempt.line.filter(p=>p!==captain)
+          .sort((a,b)=>b.acceleration-a.acceleration).slice(0,2).sort((a,b)=>a.y-b.y);
+        const mates=attempt.line.filter(p=>p!==captain&&!attempt.chasers.includes(p));
+        const ring=attempt.line.includes(captain)?[captain]:[];
+        // The captain faces the field from the back of the ring. Match
+        // the others by lateral position to avoid crossing on the way in.
+        const slots=mates.map((_,i)=>i+ring.length);
+        const count=slots.length+ring.length,lane=i=>Math.sin(2*Math.PI*i/count);
+        slots.sort((a,b)=>lane(a)-lane(b)).forEach((slot,i)=>ring[slot]=mates[i]);
+        const x=into(side,104.15),radius=Math.max(1.05,ring.length*.145);
+        attempt.spots=new Map();
+        for(const [i,p] of ring.entries()){
+          const theta=2*Math.PI*i/ring.length;
+          attempt.spots.set(p,point(x+dir(side)*radius*Math.cos(theta),35+radius*Math.sin(theta)));
+        }
+        const y=clamp(where.y,2.6,67.4);
+        for(const [i,p] of attempt.chasers.entries()){
+          let lane=y+(i?1.2:-1.2);
+          for(const post of [32.2,37.8])if(Math.abs(lane-post)<.78)lane=post+(lane<post?-.78:.78);
+          attempt.spots.set(p,point(into(side,100.26),lane));
+        }
+        attempt.huddle={side:1-side,x,ring:ring.map(p=>p.number),chasers:attempt.chasers.map(p=>p.number),
+          started:tick,run:attempt.startRun};
+      }
     }
     mark=where;carrier=kind==='DROP'?kicker:null;
     contest=null;mode='POSTS';
@@ -3250,6 +3277,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
           const rank=attempt.chasers.indexOf(p);
           const y=rank<0?35+(i-7)*1.85:clamp(where.y+(rank?1.3:-1.3),2,68);
           if(rank>=0&&tick>=attempt.startRun&&attempt.ready?.has(p))send(p,where,1);
+          else if(attempt.spots)send(p,attempt.spots.get(p),.82);
           else if(v16){
             const theta=2*Math.PI*i/attempt.line.length;
             const radius=3+(p.number%4)*.12;
@@ -3416,6 +3444,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const frame=[events.length-1,axis(ball.x),axis(ball.y),axis(ball.z),contest?.mark?.x??null,contest?.mark?.y??null,clock];
     if(v14){
       const detail={};
+      if(mode==='POSTS'&&attempt.huddle)detail.huddle=attempt.huddle;
       if(landing&&tick>=landing.start&&tick<landing.start+3)detail.descent=landing.start;
       if(mode==='FINISH'&&finish&&carrier)detail.finish={id:carrier.id,style:finish.style,start:finish.start,due:finish.due,marker:finish.marker};
       if(mode==='SETUP'&&restart.kind==='LINEOUT'&&restart.holder){

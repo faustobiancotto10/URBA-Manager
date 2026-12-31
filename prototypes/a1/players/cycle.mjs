@@ -5,7 +5,7 @@ import {publicPlayer,seniorRatings} from './ratings.mjs';
 import {motivation,matchCrowd,summaryLift} from '../club/support.mjs';
 import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
-import {CONTACT_XV,variedModel,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
+import {contactModel,variedModel,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {TOP14_SQUADS,squadBias,squads as initialRatings} from '../competition/top14-squads.mjs';
 import {isRatedTop14,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
@@ -306,7 +306,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   }
   if(manager.redCardMode==='RED_20_MIN')m.input.redCardMode='RED_20_MIN';
  }
- const varied=variedModel(manager?.phaseModel),free=manager?.phaseModel===CONTACT_XV;
+ const varied=variedModel(manager?.phaseModel),free=contactModel(manager?.phaseModel);
  const seniorId=id=>n.academy?.seniorSlots[id]??id;
  for(const team of m.input.teams){
   const c=e.clubs.find(x=>x.teamId===team.teamId);
@@ -431,7 +431,7 @@ export async function applyPlayerMatch(s,edition,match,result,manager){
    running=Math.min(1,minutes/100*(p.position<=8?.40:.75)+x.runningActions/150),mental=Math.min(1,minutes/100);
   const load=vector(contact,running,mental);
   for(const k of DOMAINS){p.fatigue[k]=unit(p.fatigue[k]+.40*load[k]);p.fitness[k]=unit(p.fitness[k]+.004*load[k])}
-  if(match.input.phaseModel===CONTACT_XV){
+  if(contactModel(match.input.phaseModel)){
    const slot=assignment(match.input,p);
    if(slot!==natural(p)){learn(p,slot,minutes);p.practiceSlot=slot}
    else delete p.practiceSlot;

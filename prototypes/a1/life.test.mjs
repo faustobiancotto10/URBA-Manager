@@ -124,3 +124,43 @@ test('A later M15 appointment cannot rewrite an existing result or its news',asy
  assert.deepEqual(result(),first);
  assert.ok(g.l.articles.some(a=>a.articleId===article.articleId&&a.title===article.title));
 });
+
+test('League-wide previews, stable migration and seven match reports per round',async()=>{
+ const g=await start(2);
+ const previews=g.l.articles.filter(a=>a.type==='Previa');
+ assert.equal(previews.length,7);
+ assert.equal(new Set(previews.flatMap(a=>a.teams)).size,14);
+ const legacy=withLife(g.n,g.e,id,false);
+ assert.equal(legacy.life.articles.length,1);
+ const upgraded=withLife(legacy,g.e,id);
+ assert.equal(upgraded.life.articles.length,7);
+ assert.equal(legacy.life.articles.length,1);
+ const away=previews.find(a=>!a.teams.includes(id));
+ await g.act('read',away.articleId);
+ await g.step('PLAY',{fixtureId:g.e.fixtures.find(f=>[f.homeTeamId,f.awayTeamId].includes(id)).fixtureId});
+ await g.step('RIVALS',{round:1});await g.close(1);
+ assert.equal(g.l.articles.filter(a=>a.type==='URBA').length,7);
+ assert.equal(g.l.articles.filter(a=>a.type==='Previa').length,14);
+ const {envelope}=await createVerifier()(JSON.parse(JSON.stringify(g.b)));
+ assert.equal(envelope.state.cycle.life.articles.find(a=>a.articleId===away.articleId).read,true);
+});
+
+test('Headlines use pre-match standings, streaks, derbies and only previous results',async()=>{
+ const {matchStory}=await import('./club/press.mjs');
+ const [home,away,casi]=['sic','cuba','casi'].map(k=>'urba-'+k+'-first');
+ const fixture={round:6,homeTeamId:home,awayTeamId:away};
+ const table=[home,'b','c','d','e',away,casi].map((teamId,i)=>({teamId,points:21-i*3}));
+ const state={life:{table,articles:[],clubs:{[home]:{run:['G','G','G']},[away]:{run:Array(5).fill('P')},[casi]:{run:[]}}}};
+ const s=matchStory(state,fixture,{[home]:19,[away]:20},id);
+ assert.match(s.title,/CUBA.*5 derrotas en cancha de SIC/);
+ assert.match(s.body,/por un punto como visitante/);
+ assert.match(s.body,/SIC \(1º, 21 pts\).*CUBA \(6º, 6 pts\)/);
+ assert.ok(s.relevance>6);
+ assert.equal(state.life.clubs[away].streak,1);
+ const derby={...fixture,awayTeamId:casi};
+ state.life.articles=[{teams:[home,casi],score:{[home]:14,[casi]:7}}];
+ const classic=matchStory(state,derby,{[home]:20,[casi]:31},id);
+ assert.match(classic.title,/CASI ganó el clásico de San Isidro de visitante/);
+ assert.match(classic.body,/SIC 14 – 7 CASI/);
+ assert.match(matchStory(state,derby,{[home]:20,[casi]:20},id).title,/empataron el clásico/);
+});

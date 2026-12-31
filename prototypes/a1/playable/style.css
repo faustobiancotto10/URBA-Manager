@@ -1325,3 +1325,32 @@ button.club-link{display:block;max-width:100%;min-height:28px;padding:0;border:0
 .notice.press-link>.tiny{flex:0 0 19px}
 .press-link>span:last-child b{font-size:13px}
 .press-link>span:last-child small{font-size:11px}
+
+/* Inicio · el carrusel mueve solo la tira, sin desplazar la agenda. */
+.front-news{margin-bottom:14px}
+.front-tools,.front-clubs{display:flex;align-items:center;gap:5px}
+.front-tools{margin-bottom:6px}
+.front-tools button{min-height:33px;padding:0 6px}
+.front-title{margin-right:auto;font:700 clamp(15px,1.45vmax,21px) var(--display);text-transform:uppercase;color:var(--mint);background:none;border:0}
+.front-tools .front-arrow{width:33px;justify-content:center;font:600 22px/1 var(--font);padding-bottom:3px}
+.front-tools small{font-size:11px;font-variant-numeric:tabular-nums;color:#b9cede}
+.front-news .press-slider{scrollbar-width:none;border-radius:7px}
+.front-news .press-slider::-webkit-scrollbar{display:none}
+.front-news .front-story,.front-news .front-story:hover:not(:disabled){
+  flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;min-width:0;white-space:normal;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:6px;
+  text-align:left;padding:clamp(9px,1vmax,16px);min-height:clamp(134px,22vh,210px);
+  background:linear-gradient(180deg,#03132c77,#07192cf5 80%),url(./media/club.webp) center/cover;
+  border:1px solid #37526b;border-radius:7px;
+}
+.front-clubs{margin-bottom:auto}
+.front-clubs .real-crest{width:26px;height:28px}
+.front-clubs small{font:650 11px/1.3 var(--font);color:var(--mint);margin-left:auto;text-align:right}
+.front-story>b{font:700 clamp(18px,1.8vmax,28px)/1.08 var(--display);color:white}
+.front-deck{font:500 clamp(11px,1vmax,14px)/1.28 var(--font);color:#c7d9eb}
+@media (max-height:450px),(orientation:portrait) and (max-width:450px){
+  .front-news{margin-bottom:9px}
+  .front-news .front-story{min-height:125px}
+  .front-tools{gap:3px;margin-bottom:4px}
+  .front-tools button{padding-inline:2px}
+}

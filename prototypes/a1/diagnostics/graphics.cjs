@@ -8,7 +8,7 @@ async function run(){
   const {simulateMatch}=await import('../match/engine.mjs');
   const {makeServer}=await import('../playable/server.mjs');
   const {officiate,trackedMotion,motionAt}=await import('../playable/match-motion.mjs');
-  const version=Number(process.argv[4]||15);
+  const version=process.argv[4]==='16b'?'16b':Number(process.argv[4]||15);
   const match=setup(0,version,process.argv[3]||'pair-coached',true);
   const {teams,phaseModel}=match.input;
   const {events,segments}=await simulateMatch(match,{capture:true,continuous:true});
@@ -36,11 +36,17 @@ async function run(){
   take('kick',first('KICK'),3,'auto');
   const dive=events.find(e=>e.payload.finish?.includes('DIVE')&&e.type==='SCORE');
   if(dive)take('dive',dive);
-  if(version===16){
+  if(version===16||version==='16b'){
     const tackle=events.find(e=>e.type==='TACKLE'&&e.payload.contact?.shock>.5);
     for(const n of [0,2,5,10])take('contact-'+n,tackle,n);
     const attempt=events.find(e=>e.type==='POSTS_KICK'&&e.payload.kind==='CONVERSION');
     take('huddle',attempt,-9,'full');
+    if(version==='16b'){
+      take('talk',attempt,-36,'auto');
+      take('talk-signal',attempt,-32,'auto');
+      take('line-up',attempt,-17,'auto');
+      take('charge',attempt,-1,'auto');
+    }
     take('restart',attempt,65,'full');
     const partial=events.find(e=>e.type==='EVASION'&&e.payload.response==='PARTIAL');
     if(partial)take('partial',partial,2);

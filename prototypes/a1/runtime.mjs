@@ -1,4 +1,5 @@
 // Isolated A1 runtime prototype; not a full contract or persistent adapter.
+import {contactModel} from './match/spatial-laws.mjs';
 import { canonicalJSON } from './deterministic.ts';
 function ensure(ok,reason){if(!ok)throw Error(reason);}
 
@@ -28,7 +29,7 @@ function validateSelection(input){
     ensure(Array.isArray(t.starters)&&t.starters.length===15&&Array.isArray(t.bench)&&t.bench.length===8&&Array.isArray(t.plannedSubstitutions)&&t.plannedSubstitutions.length<=8,"ROSTER_SIZE");
     const positions=new Set(),active=new Map(),bench=new Map();
     const player=(pid)=>{const p=byPlayer.get(pid);ensure(p&&p.teamId===t.teamId&&!selected.has(pid),"PLAYER_DUPLICATE_OR_FOREIGN");selected.add(pid);return p;};
-    const eligible=(p,pos)=>p.eligiblePositions.includes(pos)&&(input.phaseModel==='rugby-spatial-v16'||pos>3||p.frontRowEligibility.includes(pos));
+    const eligible=(p,pos)=>p.eligiblePositions.includes(pos)&&(contactModel(input.phaseModel)||pos>3||p.frontRowEligibility.includes(pos));
     for(const s of t.starters){const p=player(s.playerId);ensure(Number.isInteger(s.position)&&s.position>=1&&s.position<=15&&!positions.has(s.position)&&eligible(p,s.position),"STARTER_POSITION");positions.add(s.position);active.set(s.playerId,s.position);}
     for(const b of t.bench){const p=player(b.playerId);ensure(Array.isArray(b.eligiblePositions)&&b.eligiblePositions.length>0&&b.eligiblePositions.every(pos=>eligible(p,pos)),"BENCH_POSITION");bench.set(b.playerId,b.eligiblePositions);}
     let last=-1;

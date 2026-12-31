@@ -9,7 +9,7 @@ import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {shell, resumeButton, savedGames, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
 import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame} from './replay.mjs';
-import {consolidated,CONTACT_XV} from '../match/spatial-laws.mjs';
+import {consolidated,HUDDLE_XV} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
 const workerURL=new URL(import.meta.url);
@@ -945,12 +945,14 @@ function startReplay(){
     const placing=!report.review&&report.segments&&ctx.replayMode!=='full'&&upcoming?.events[0].type==='POSTS_KICK'&&
       (action?.kind==='TRY'||action?.type==='PENALTY_DECISION')&&clock-current.clockMs>1800&&
       upcoming.clockMs-clock>3500;
+    const ring=report.phaseModel===HUDDLE_XV&&placing&&action.kind==='TRY'&&
+      upcoming.clockMs-clock<10700&&upcoming.clockMs-clock>4800;
     const fast=!report.review&&ctx.replayMode==='director'&&report.segment.fast;
     // Don't multiply director compression by the user's full speed again.
     const review=report.review;
     const slow=review?.automatic&&(report.motion.samples[0].playMs/1000+report.elapsed)>=review.slowFrom;
     const clipSpeed=review?.automatic?(slow ? .55 : 1):review?.speed??1;
-    const speed=review?clipSpeed:report.celebration ? .56 :fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
+    const speed=review?clipSpeed:report.celebration ? .56 :ring?Math.min(6,ctx.replaySpeed*3):fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
       placing?Math.min(16,ctx.replaySpeed*8):ctx.replaySpeed;
     const step=placing?Math.min(elapsed*speed,(upcoming.clockMs-clock-3000)/1000):elapsed*speed;
     report.elapsed=Math.min(report.motion.duration,report.elapsed+step);
@@ -1010,7 +1012,7 @@ function buildMatchPayload(f,manual){
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
     payload.selection={starters,bench,...leadership(starters,ctx.lineup),launcher:ctx.lineup.launcher??10,...(minutes.some(Boolean)||Object.keys(ctx.lineup.minutes).length?{minutes}:{})};
     payload.tactic=ctx.tactic;
-    payload.phaseModel=CONTACT_XV;
+    payload.phaseModel=HUDDLE_XV;
     if(ctx.view.mode==='TOP14')payload.medical=1;
     if(ctx.view.coach?.book.library?.v===2&&ctx.view.coach.book.library.moves.length)payload.execution=5;
     payload.penalty=ctx.penalty;
@@ -1346,6 +1348,15 @@ app.addEventListener('change',event=>{
   }
 });
 
+app.addEventListener('scroll',event=>{
+  const rail=event.target;
+  if(rail.matches?.('.front-news .press-slider')&&rail.clientWidth){
+    const current=1+Math.round(rail.scrollLeft/rail.clientWidth);
+    const indicator=rail.parentElement.querySelector('.front-tools small');
+    const label=current+' / '+rail.children.length;
+    if(indicator.textContent!==label)indicator.textContent=label;
+  }
+},true);
 app.addEventListener('click',async event=>{
   const button=event.target.closest('button[data-action]')??
     event.target.closest('tr[data-team-row],tr[data-youth-team]')?.querySelector('[data-action="club-inspect"]');
@@ -1379,7 +1390,7 @@ app.addEventListener('click',async event=>{
       const f=status(ctx).own;
       if(!f)throw Error('Abrí la siguiente fecha para ensayar.');
       const payload=ctx.lineup?.fixtureId===f.fixtureId?buildMatchPayload(f,true):
-        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:CONTACT_XV,penalty:ctx.penalty};
+        {fixtureId:f.fixtureId,tactic:ctx.tactic,phaseModel:HUDDLE_XV,penalty:ctx.penalty};
       return game.previewMatch(ctx.view.universeId,payload,{book,seed,system});
     },playerName);
     return;
@@ -1501,6 +1512,7 @@ app.addEventListener('click',async event=>{
   if(action==='article'){
     const key=button.dataset.id,article=ctx.view.life.articles.find(a=>a.articleId===key);
     if(!article||!article.read&&!await execute(command('LIFE',{op:'read',key,value:0})))return;
+    if(ctx.tab==='Inicio'){ctx.pressFilter='Todas';ctx.pressPage=1}
     ctx.article=key;ctx.tab='Noticias';ctx.menu=false;render();return;
   }
   if(action==='news-filter'){ctx.pressFilter=button.dataset.filter;ctx.pressPage=1;render();return}
@@ -1512,7 +1524,8 @@ app.addEventListener('click',async event=>{
   if(action==='slide'){
     const rail=app.querySelector('.press-slider'),step=Number(button.dataset.step);
     const count=rail.children.length;
-    rail.children[(Math.round(rail.scrollLeft/rail.clientWidth)+step+count)%count].scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'});return;
+    const index=(Math.round(rail.scrollLeft/rail.clientWidth)+step+count)%count;
+    rail.scrollTo({left:index*rail.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return;
   }
   if(action==='life'){
     const {op,key,value}=button.dataset;

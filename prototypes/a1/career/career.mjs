@@ -7,7 +7,7 @@ import {currentStaff,staffLabel,rotateStaff} from '../club/staff.mjs';
 import {allocation,share,pairPractice,maintain,transfer,rehearse} from '../match/playbook.mjs';
 import {penaltyPlanAllowed} from '../match/penalty.mjs';
 import {validBook,trained,validChanges} from '../match/strategy.mjs';
-import {CONTACT_XV,consolidated,isSpatialModel} from '../match/spatial-laws.mjs';
+import {HUDDLE_XV,contactModel,consolidated,isSpatialModel} from '../match/spatial-laws.mjs';
 import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 // Experimental career composition. UI never supplies pins, logs, reducers or decisions.
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
@@ -124,7 +124,8 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
   const managed=business?withManagement(clubState,dateFor(e,currentWeek.day)):clubState;
   const settled=modern?await settleM19(managed,e,teamId):managed;
   const live=enabled&&(!archive||archive.state.cycle.life?.from<=b.revision+1);
-  const s=live?withLife(settled,e,teamId):settled;
+  const press=!archive||archive.state.cycle.life?.pressFrom<=b.revision+1;
+  const s=live?withLife(settled,e,teamId,press):settled;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null,edition=e,confirmedScore;
   let claimedTeam=b.state.managedTeamId;
@@ -508,7 +509,7 @@ export async function openCareer(name,{signal}={}){
   async function selection(id,fixtureId){
     const {envelope:b}=await checked(id),teamId=managedTeam(b.state);
     const p=preparePlayerFixture(teamId&&isTop14(b.state.edition)?withLife(b.state.cycle,b.state.edition,teamId):b.state.cycle,b.state.edition,fixtureId,
-      teamId?{teamId,phaseModel:CONTACT_XV,penalty:'AUTO'}:undefined);
+      teamId?{teamId,phaseModel:HUDDLE_XV,penalty:'AUTO'}:undefined);
     if(p.status!=='READY')return snapshot({status:p.status,fixtureId,reason:p.reason,blocked:p.blocked});
     return snapshot({status:'READY',fixtureId,revision:b.revision,teams:p.match.input.teams.map(({teamId,starters,bench,plannedSubstitutions})=>({teamId,starters,bench,plannedSubstitutions}))});
   }
@@ -681,6 +682,6 @@ export async function openCareer(name,{signal}={}){
 
 // A change of shirt should never change body proportions on a replay.
 function bodySlots(input){
-  return input.phaseModel===CONTACT_XV?{buildSlots:Object.fromEntries(
+  return contactModel(input.phaseModel)?{buildSlots:Object.fromEntries(
     input.snapshots.map(s=>[s.playerId,s.eligiblePositions[0]]))}:{};
 }

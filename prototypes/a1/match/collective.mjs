@@ -200,7 +200,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   plan.guard=guard;
 }
 
-export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send,connected=false,physical=false){
+export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send,connected=false,physical=false,track=false){
   if(tick>=plan.readAt||plan.guard!==guard)organiseLine(plan,group,attack,ref,tick,guard);
   const {sign,mark}=plan,pressure=tactic.defensivePressure;
   const gain=sign*(ref.x-mark.x);
@@ -326,7 +326,7 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
        !attack.some(a=>a!==runner&&available(a,tick)&&Math.abs(a.y-p.y)<2.7&&sign*(a.x-ref.x)>-5))
       closeSeam(plan,p,runner,ref,depth,read,send);
   }
-  if(plan.routes&&!guard&&(!plan.wave||broken||!plan.press||sign*(plan.press.x-ref.x)<-.5))coverBreak(plan,group,runner,tick,send);
+  if(plan.routes&&!guard&&(!plan.wave||broken||!plan.press||sign*(plan.press.x-ref.x)<-.5))coverBreak(plan,group,runner,tick,send,track);
 }
 
 // Flight duration is quantised like the match. Lead a moving receiver by

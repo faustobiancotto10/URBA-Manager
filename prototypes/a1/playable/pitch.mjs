@@ -452,11 +452,11 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     const showBench=tryView==='bench';
     if(options.audio&&report.review)silence();
     if(options.audio&&report.running&&!report.review){
-      volume(report.crowd,[0,1].map(i=>onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains);
+      volume(report.crowd,[0,1].map(i=>onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains,beat.last);
     }
     canvas.dataset.scene=showBench?'bench':closeRing?'huddle':'field';
     if(showBench){
-      const side=benchSide<0?0:benchSide,unit=Math.min(W/16,H/8.9);
+      const side=benchSide<0?0:(benchSide+Math.floor(beat.tries/2))%2,unit=Math.min(W/16,H/8.9);
       const viewPoint=p=>[W*.5+(p.x-(side?61:41))*unit,H*.81+(p.y+1.46)*unit*.76];
       field(c,viewPoint,W,H,end,venue());
       bench(c,viewPoint,unit,W,H,beat,playing,frame.period,false,side);
@@ -508,12 +508,12 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
       const accel=mix(prev?.accel??0,rawAccel,dt>0?Math.min(1,dt*12):1);
       const facing=prev?.heading??(forward(team)>0?0:Math.PI);
       const set=['maul','ruck','drive','scrum','lineout','lift'].includes(runner.hold);
-      const slide=side>=0&&team!==side&&!set&&speed<4.1&&Math.abs(dy)>Math.abs(dx)*1.4&&speed>.6;
-      const retreat=!set&&side>=0&&team!==side&&speed<3.6&&dx*forward(team)<-.015*dt;
+      const slide=!runner.active&&side>=0&&team!==side&&!set&&speed<4.1&&Math.abs(dy)>Math.abs(dx)*1.4&&speed>.6;
+      const retreat=!runner.active&&!set&&side>=0&&team!==side&&speed<3.6&&dx*forward(team)<-.015*dt;
       const scoop=scoopFrame?.events[0].actorIds[0]===id?bend*bend*(3-2*bend):0;
       const place=onTee&&strike?.actorIds[0]===id;
       const atBoot=place?(playing-kicking.tick*200)/1000:airborne&&event.kind!=='DROP'&&event.actorIds[0]===id?age:null;
-      const align=atBoot!==null&&atBoot>=-2.7&&atBoot<.6;
+      const align=atBoot!==null&&atBoot>=-12&&atBoot<.6;
       let desired=align?Math.atan2(35-shot.from.y,goal-shot.from.x):runner.signal==='PENALTY'?(runner.sign>0?0:Math.PI):scoop>.1?(forward(team)>0?0:Math.PI):team===2?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):slide||retreat?Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x):set?(forward(team)>0?0:Math.PI):event.kind==='TRY'&&event.actorIds[0]===id&&age<1?facing:
         speed>.65?Math.atan2(dy,dx):runner.active||runner.hold==='down'?facing:
           Math.atan2(sample.ball.y-runner.y,sample.ball.x-runner.x);
@@ -523,7 +523,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
       const skillFx=skill??(team===2?null:activeSkillFor(report.frames,sample.index,id,playing,runner,true));
       if(skill&&['SIDE_STEP','DOUBLE_STEP','IN_OUT','OUT_IN'].includes(skill.move)){
         const square=forward(team)>0?0:Math.PI;
-        const allow=.09+.91*clamp((skill.age-.56)/.35,0,1);
+        const allow=(runner.active&&speed>3?.62:.09)+(runner.active&&speed>3?.38:.91)*clamp((skill.age-.56)/.35,0,1);
         desired=square+allow*Math.atan2(Math.sin(desired-square),Math.cos(desired-square));
       }
       if(runner.hold==='drive'&&!runner.active&&holder)
@@ -535,7 +535,13 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
       // Keep the chest over the plant while the hips lead the cut.
       const turnRate=skill&&['SIDE_STEP','DOUBLE_STEP','GOOSE_STEP','BODY_FEINT'].includes(skill.move)?
         (skill.age<.31?3.4:7.2):9;
-      const heading=skipped||runner.signal==='PENALTY'?desired:facing+turn*Math.min(1,dt*turnRate);
+      // During a fast carry keep shoulders within a plant of the velocity.
+      if(runner.active&&speed>3&&!set&&!align&&!throwing&&scoop<.1){
+        const path=Math.atan2(dy,dx);
+        desired=path+clamp(Math.atan2(Math.sin(desired-path),Math.cos(desired-path)),-.38,.38);
+      }
+      const faceTurn=Math.atan2(Math.sin(desired-facing),Math.cos(desired-facing));
+      const heading=skipped||runner.signal==='PENALTY'?desired:facing+faceTurn*Math.min(1,dt*(runner.active&&speed>3?14:turnRate));
       const seed=(slot*.618)%1;
       const priorSteps=skipped?{
         x:runner.x-dx,y:runner.y-dy,angle:heading,moving:true,feet:[],
@@ -852,14 +858,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
       c.beginPath();c.ellipse(ball.x,ball.y,8.5*scale,4.2*scale,0,0,Math.PI*2);c.stroke();c.restore();
     }
     if(!painted)paintBall();
-    if(owner&&playerName&&view!=='full'){
-      const label=owner.runner.number+'  '+playerName(owner.id);
-      c.font=W<800?'bold 21px system-ui':'bold 17px system-ui';
-      const w=c.measureText(label).width+22;
-      fill(c,'#0b2539e3',12,H-46,w,33);
-      fill(c,kits[owner.team].base,12,H-46,5,33);
-      c.textAlign='left';c.fillStyle='white';c.fillText(label,24,H-23);
-    }
+    // The responsive phase-title is the single carrier label.
     canvas.dataset.model=report.phaseModel??"legacy";
     canvas.dataset.players=String(sample.dots.length);
     canvas.dataset.official=sample.official?.signal??(sample.official?'RUN':'');

@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+XV16c · Mantener los modelos históricos y el orden de las extracciones de azar. Revisar el cierre de cobertura junto con la separación entre compañeros. La prueba de repetición usa elementFromPoint además de click. Las referencias de entrenadores son fechadas y el DT del usuario conserva su identidad.
+
 Jornada · `PLAY.matchday` identifica los comandos nuevos. Separar el RNG del tanteador y de las mitades. Preservar `life.journeyFrom` al reconstruir y excluir las decisiones privadas del diario deportivo. El tablero se prueba con el banco abierto a los 40 y después de recargar el cierre.
 
 Living Rugby · Respetar finances.livingFrom al reconstruir comandos anteriores. Usar el fixture completo para la puerta y confirmed para liquidar. El DT se conserva con LIFE director. La proyección H/69 penalizó el dibujo de cancha completa en Chromium. Medir con diagnostics/graphics.cjs y consultar docs/LIVING-RUGBY.md antes de cambiar el zoom.

@@ -16,7 +16,7 @@ import {captain,matchCaptain,fieldTarget,secondPenalty} from './penalty.mjs';
 import {cleanRun,breakRead,chooseDuel,fend,approach} from './duels.mjs';
 import {conditions,aerialRead,classifyPass,classifyKick,passReleaseLegal,createBall3D,stepBall3D} from './ball-physics.mjs';
 import {chargeDown,probableTry,zone,corridor,compareOutlet,considerDrop} from './reading.mjs';
-import {consolidated,liveSpaceModel,contactModel,HUDDLE_XV,variedModel,IDENTITY,DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
+import {consolidated,liveSpaceModel,contactModel,COVER_XV,HUDDLE_XV,variedModel,IDENTITY,DUELS,PHASE_PLAY,metres,withinPosts,TEMPO_MODEL,FOOTWORK_MODEL,isFlowLawsModel,isLawsModel,LAWS_MODEL,CONTINUITY_MODEL,isUnitModel,COLLECTIVE_MODEL,isTacticalModel,TICK_MS,HALF_MS,WIDTH,clamp,distance,progress,point,pitch,coordinates,direction,passIsLegal,kickOffside,kickRetreat,fiftyTwentyTwo} from './spatial-laws.mjs';
 
 const dt=TICK_MS/1000;
 const podSlots=[1,2,3,4,5,6,7,8];
@@ -71,6 +71,7 @@ export function moveAthlete(p,target,pace,boost=1,outside=false){
 
 export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,tactics,coaching,capture,trace}){
   const intelligent=isTacticalModel(input.phaseModel);
+  const coverXV=input.phaseModel===COVER_XV;
   const v16=contactModel(input.phaseModel),v15=variedModel(input.phaseModel);
   const v14=liveSpaceModel(input.phaseModel),separate=v14&&makeSeparation();
   const v13=consolidated(input.phaseModel);
@@ -941,7 +942,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
   function defensiveTargets(side,reference,ruck=false){
     if(collective&&plan?.side===1-side&&mode!=='LOOSE'&&flight?.kind!=='KICK'){
       const waiting=mode==='CONTACT'||mode==='PICKUP';
-      shapeDefence(plan,own(side),own(1-side),reference,carrier??flight?.receiver,tick,tacticsOf(side),waiting,send,v15,v16);
+      shapeDefence(plan,own(side),own(1-side),reference,carrier??flight?.receiver,tick,tacticsOf(side),waiting,send,v15,v16,coverXV&&mode==='OPEN');
       return;
     }
     const sign=dir(side),attack=1-side,otherSign=dir(attack);
@@ -1461,6 +1462,12 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     }
     if(v14){
       if(range>=100){ownGoal(p);return}
+      // Resolve contact swept through the last tick before committing to
+      // grounding, but never award a tackle after crossing the goal line.
+      if(coverXV&&range>0&&range<=1.1&&tick>openAt){
+        const marker=closest(defenders.filter(d=>d.down<=tick&&d.checked<=tick&&!d.offside&&wrapDistance(p,d)<1.42),p);
+        if(marker){collision(p,marker);return}
+      }
       if(range<=1.1&&goalRace(p,range))return;
       if(range>2)p.finishY=null;
     }else if(p.x===(axisDir===1?100:0)){
@@ -3220,7 +3227,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       const side=kicker.side;
       attempt.chasers=kind==='CONVERSION'?own(1-side).sort((a,b)=>b.acceleration-a.acceleration).slice(0,2):[];
       attempt.line=own(1-side).sort((a,b)=>a.y-b.y);
-      if(input.phaseModel===HUDDLE_XV&&kind==='CONVERSION'){
+      if((coverXV||input.phaseModel===HUDDLE_XV)&&kind==='CONVERSION'){
         const captain=leaders[1-side];
         // Reserve the two fastest available defenders before forming the ring.
         attempt.chasers=attempt.line.filter(p=>p!==captain)
@@ -3298,7 +3305,15 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       if(v10&&tick>=attempt.startRun){
         // Accelerate through the tee. Never steer back to it after striking.
         const run=(tick-attempt.startRun)/(at-attempt.startRun);
-        send(kicker,attempt.route?.through??pitch(where.x+sign*1.9,where.y-sideStep*.92),.38+.48*run,1.24);
+        send(kicker,attempt.route?.through??pitch(where.x+sign*1.9,where.y-sideStep*.92),coverXV?Math.min(.96,.22+.88*run):.38+.48*run,1.24);
+      }else if(coverXV&&behind){
+        const {back}=attempt.route;
+        const angle=Math.atan2(35-where.y,(sign>0?100:0)-where.x);
+        const along=(back.x-where.x)*Math.cos(angle)+(back.y-where.y)*Math.sin(angle);
+        const straight=physical(where.x+along*Math.cos(angle),where.y+along*Math.sin(angle));
+        // Back up along the posts axis, step out on the non-kicking side and settle.
+        const remaining=attempt.startRun-tick;
+        send(kicker,remaining>36?straight:back,remaining>36?.35:.27);
       }else send(kicker,behind?attempt.route?.back??pitch(where.x-sign*4.65,where.y+sideStep*2.25):where,behind?.43:.85);
     }else if(collective&&kind!=='DROP'&&tick<at-7){
       send(kicker,pitch(where.x-sign*3.6,where.y+(where.y<35?1:-1)*1.6),.78);
@@ -3316,7 +3331,7 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
     const metresToPosts=Math.hypot(depth,from.y-goalY);
     if(laws){
       const charger=attempt.chasers?.find(p=>attempt.ready?.has(p)&&distance(p,where)<1.6);
-      const shot=strike(from,sign,kicker,kind,rand,!!charger,weather(),v13&&kind==='DROP'?attempt:null);
+      const shot=strike(from,sign,kicker,kind,rand,!!charger,weather(),v13&&kind==='DROP'?attempt:null,coverXV);
       const land=shot.land,end=tick+shot.ticks;
       const info={kind,kickerId:kicker.id,tryEventId,from,to:spot(land),height:land.z,impact:shot.impact,
         ...(attempt.foot?{foot:attempt.foot}:{}),chargeId:charger?.id??null,airMs:shot.ticks*TICK_MS};
@@ -3420,7 +3435,11 @@ export function simulateSpatial({input,pins,rosters,snapshots,scope,prefix,rand,
       mode==='CONTACT'&&distance(p,mark)<(v7?1.8:4)||mode==='PICKUP'&&contest.p===p||mode==='SETUP'||
       mode==='LOOSE'||mode==='QUICK'||mode==='FLIGHT'&&flight.kind==='KICK')return target;
     let y=target.target.y;
-    const mateGap=v11?3.0:2.7;
+    // At tackle range the cover must not get pushed out of the lane by
+    // the same three metre spacing used to fan out after a breakdown.
+    const closing=coverXV&&mode==='OPEN'&&carrier&&p.side!==carrier.side&&
+      !p.offside&&p.checked<=tick&&distance(p,carrier)<5;
+    const mateGap=closing?1.04:v11?3.0:2.7;
     for(const q of activeSides[p.side]){
       if(q===p||q.down>tick||Math.abs(q.x-p.x)>mateGap)continue;
       const gap=p.y-q.y;

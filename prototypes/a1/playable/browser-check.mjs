@@ -288,12 +288,12 @@ try {
   await t.click('.front-story:nth-child(2)');await t.idle();
   await t.wait("!!document.querySelector('.reading')");
   await t.action('news-back');
-  assert.match(await text(t,'.archive'),/6 sin leer/);
+  assert.match(await text(t,'.archive'),/0 sin leer/);
   await t.go('Vestuario');
   assert.match(await text(t,'.club-life'),/Padres externos/);
   await t.click('[data-op="answer"][data-value="1"]');await t.idle();
   assert.match(await text(t,'.club-life'),/Historial.*Gente del club/s);
-  await t.go('Noticias');await t.click('[data-filter="Juveniles"]');
+  await t.go('Noticias');await t.idle();assert.match(await text(t,'.archive'),/0 sin leer/);await t.click('[data-filter="Juveniles"]');
   assert.match(await text(t,'.archive'),/Nueva dupla/);
   await t.action('article');assert.match(await text(t,'.reading'),/calidad formativa/);
   await t.action('news-back');assert.match(await text(t,'.archive'),/0 sin leer/);
@@ -404,7 +404,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16b');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16c');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){
@@ -450,7 +450,7 @@ try {
     window.cancelAnimationFrame=id=>pending.delete(id);
     window.runReplay=()=>{
       let time=performance.now(),late=false,fast=false,normal=false,tries=[];
-      let frozen=null;
+      let frozen=null,skipped=false;
       for(let i=0;pending.size&&i<7500;i++){
         time+=100;
         for(const id of [...pending.keys()]){
@@ -464,6 +464,15 @@ try {
         if(frozen&&frozen!==board)throw Error('Replay changed live score or clock');
         frozen=instant?board:null;
         if(instant&&document.querySelector('#replay-jump,[data-action=rewind],[data-action=confirm-live],[data-action=live-sub]'))throw Error('Replay is not read-only');
+        if(instant&&!skipped){
+          const jump=document.querySelector('[data-action=review-back]');
+          if(jump?.textContent.trim()!=='Saltar repetición'||document.querySelector('.clip-review [data-action=replay-toggle]'))throw Error('Controles de replay automático');
+          const r=jump.getBoundingClientRect();
+          if(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==jump)throw Error('Saltar repetición tapado');
+          jump.click();
+          if(document.querySelector('.clip-review')||document.querySelector('#replay-clock').textContent!==clock)throw Error('Retorno en vivo incorrecto');
+          frozen=null;skipped=true;
+        }
         const seconds=Number(clock.split(':')[0]);
         late||=seconds>=70&&seconds<80;
         fast||=document.querySelector('#replay-pace')?.textContent==='Cámara rápida';

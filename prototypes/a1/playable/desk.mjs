@@ -9,7 +9,7 @@ import {styleOf} from '../players/rugby-profile.mjs';
 import {urbaForm,urbaRating} from '../competition/urba-ratings.mjs';
 import {squads,squadPlayers} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
-import {clubMedia,clubFigures,documentedPlayers} from './club-media.mjs';
+import {directorFor,directorKey,clubMedia,clubFigures,documentedPlayers} from './club-media.mjs';
 import {pitchMarkup} from './pitch.mjs';
 import {realClubs, directorySource, fixtureSource, officialRounds} from './reference.mjs';
 import {ACADEMY_LEVELS,academyName} from '../players/academy.mjs';
@@ -222,7 +222,7 @@ function settings(ctx){
     <label>Cámara<select id="default-camera">${[['auto','Jugada'],['close','Cercana'],['full','Cancha entera']].map(([k,v])=>`<option value="${k}" ${ctx.replayCamera===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Planos de ronda y banco<input type="checkbox" id="cinema" ${ctx.cinema?'checked':''}></label>
     <label>Sonido de tribunas<input type="checkbox" id="audio" ${ctx.audio?'checked':''}></label>
-    ${['Local','Visita','General','Ambiente','Reacciones'].map((label,i)=>`<label>Volumen · ${label}<input aria-label="Volumen ${label}" type="range" min="0" max="100" data-gain="${i}" value="${ctx.gains[i]}"></label>`).join('')}
+    ${['Local','Visita','General','Voces','Reacciones','Percusión','Trompetas'].map((label,i)=>`<label>Volumen · ${label}<input aria-label="Volumen ${label}" type="range" min="0" max="100" data-gain="${i}" value="${ctx.gains[i]}"></label>`).join('')}
     <label>Repetir tries automáticamente<input type="checkbox" id="auto-tries" ${ctx.autoTries?'checked':''}></label>
     <label class="locked-side">Invertir horizontal con rotación bloqueada<input type="checkbox" id="reverse-landscape" ${ctx.reverseLandscape?'checked':''}></label>
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
@@ -314,6 +314,9 @@ function clubFile(ctx){
   const roster=`<div class="tablewrap"><table><thead><tr><th>#</th><th>Jugador</th><th>Puesto</th><th>GRL</th></tr></thead>
     <tbody>${squad.sort((a,b)=>(number(a)??99)-(number(b)??99)||a.position-b.position).map(p=>
       `<tr><td>${number(p)??'–'}</td><td>${player(p)}</td><td>${positions[p.position]}</td><td><b class="grade">${p.overall}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const ref=directorFor(id);
+  const coach=id===ctx.club?coachBadge(view.life?.director??undefined,id,esc):ref?
+    portrait(directorKey(id),id)+' '+esc([ref[0],ref[3]].filter(Boolean).join(' y ')):'';
   const members=c?`<h3>Socios activos</h3><div class="metrics">${label('Padrón',gate(c.count))}${label('Último mes',signed(c.change))}</div>
     <p>${1+Object.values(clubs).filter(t=>t.count>c.count).length}° en cantidad de socios · Reputación ${c.reputation}/100</p>
     <progress value="${c.reputation}" max="100" aria-label="Reputación"></progress>${c.baseline?`<p>Base ${c.baseline} · ${c.cups} títulos hasta 2026 · Rendimiento 2024–26 y socios</p>`:''}`:'<p class="muted">Sin padrón en esta partida.</p>';
@@ -328,6 +331,8 @@ function clubFile(ctx){
       ${btn(ctx,'‹ '+back,'club-return','','subtle')}
       <div class="club-lockup">${crest(id,'large')}<div><small>PRIMERA · ${view.season}</small><h2>${esc(row.name)}</h2></div></div>
       ${squads[id]?ratingStrip(id,clubs):''}
+      ${coach?`<p>DT · ${coach}</p>`:''}
+      ${ref?`<small><a target="_blank" rel="noopener noreferrer" href="${ref[2]}">Conducción de referencia · ${ref[1]} ↗</a> · ${esc([ref[0],ref[3]].filter(Boolean).join(' y '))}</small>`:''}
       <p>${pos+1}° en la tabla · ${row.points} pts · ${row.played} PJ</p>
       ${c?`<strong class="file-count">${gate(c.count)} socios</strong>`:''}
       ${media?`<div class="kits">${shirt(media.kits[0],'Titular')}${shirt(media.kits[1],'Alternativa',media.historicalAlternateSource?'Histórica':'Alternativa')}</div>`:''}
@@ -1188,7 +1193,8 @@ function otherPitches(ctx,report,finished){
 function scoreSheet(ctx,report,cue,finished){
   const others=otherPitches(ctx,report,finished);
   const {homeTeamId:h,awayTeamId:a}=report.f;
-  const coach=id=>id===ctx.club&&ctx.view.life?`<small class="coach-result">${coachBadge(ctx.view.life.director??undefined,id,esc)}</small>`:'';
+  const coach=id=>id===ctx.club&&ctx.view.life?`<small class="coach-result">${coachBadge(ctx.view.life.director??undefined,id,esc)}</small>`:directorFor(id)?
+    `<small class="coach-result">${portrait(directorKey(id),id)} ${esc(directorFor(id)[0])}</small>`:'';
   const first=replayScores(report,report.timeline[report.halfIndex].frameIndex);
   const row=(label,home,away)=>`<div class="split-score"><b>${home}</b><small>${label}</small><b>${away}</b></div>`;
   return `<div class="replay-checkpoint match-result${others?' with-round':''}">
@@ -1214,8 +1220,8 @@ function reportView(ctx) {
   const controls=clip?`<div class="clip-controls clip-review">
     <span class="clip-source">${esc(clip.title)}${clip.team?' · '+esc(clubMedia[clip.team]?.short??teamName(ctx,clip.team)):''}</span>
     ${clip.automatic?'':`<label>Ritmo <select id="review-speed">${[.5,1,2].map(n=>`<option value="${n}" ${n===(clip.speed??1)?'selected':''}>${n}×</option>`).join('')}</select></label>`}
-    ${btn(ctx,playLabel,'replay-toggle')}
-    ${btn(ctx,clip.automatic?'Seguir en vivo':'Cerrar repetición','review-back','','primary')}
+    ${clip.automatic?'':btn(ctx,playLabel,'replay-toggle')}
+    ${btn(ctx,clip.automatic?'Saltar repetición':'Cerrar repetición','review-back','','primary')}
     ${cinemaButton}</div>`:`<div class="clip-controls">
     <label class="replay-speed">Vista <select aria-label="Vista" id="replay-mode"><option value="director" ${ctx.replayMode==='director'?'selected':''}>Automática</option><option value="full" ${ctx.replayMode==='full'?'selected':''}>Partido completo</option><option value="highlights" ${ctx.replayMode==='highlights'?'selected':''}>Destacados</option><option value="quick">Resultado directo</option></select></label>
     <label class="replay-speed">Ritmo <select aria-label="Ritmo" id="replay-speed">${[1,2,4,8].map(speed=>`<option value="${speed}" ${ctx.replaySpeed===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>

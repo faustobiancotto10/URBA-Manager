@@ -1,3 +1,4 @@
+import {learn,natural} from '../players/positions.mjs';
 import {publicAcademy} from '../players/ratings.mjs';
 import {matchCrowd} from '../club/support.mjs';
 import {agenda,staffAction,sessionDay,automated,closeStaff} from '../club/microcycle.mjs';
@@ -5,7 +6,7 @@ import {currentStaff,staffLabel,rotateStaff} from '../club/staff.mjs';
 import {allocation,share,pairPractice,maintain,transfer,rehearse} from '../match/playbook.mjs';
 import {penaltyPlanAllowed} from '../match/penalty.mjs';
 import {validBook,trained,validChanges} from '../match/strategy.mjs';
-import {consolidated,isSpatialModel} from '../match/spatial-laws.mjs';
+import {CONTACT_XV,consolidated,isSpatialModel} from '../match/spatial-laws.mjs';
 import {academyLeague,setYouthPath} from '../players/academy-league.mjs';
 // Experimental career composition. UI never supplies pins, logs, reducers or decisions.
 import {canonicalJSON,canonicalHash} from '../deterministic.ts';
@@ -182,15 +183,27 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       if(teamId){
         const {study}=c.payload;
         const practice=plan&&s.coach&&(Number.isInteger(study)||s.coach.book.library?.v===2)&&allocation(study)&&exact(c.payload,['day','plan','study']);
-        if(!(practice||exact(c.payload,['day','plan']))||(plan!==null&&!exact(plan,['focus','minutes'])))return reject('MANAGER_SCOPE');
+        const targeted=exact(plan,['focus','minutes','playerId','slot'])&&
+          s.players[plan.playerId]?.teamId===teamId&&Number.isInteger(plan.slot)&&plan.slot>=1&&plan.slot<=15&&plan.focus!=='RECOVERY';
+        if(!(practice||exact(c.payload,['day','plan']))||(plan!==null&&!targeted&&!exact(plan,['focus','minutes'])))return reject('MANAGER_SCOPE');
         plans=rivalPlans(s,e,day,teamId);
-        if(plan) plans.push({...plan,teamId});
+        if(plan) plans.push({focus:plan.focus,minutes:plan.minutes,teamId});
         if(!plans.length)return reject('TRAINING_PLAN');
       }else{
         if(!exact(c.payload,['day','plans'])||!Array.isArray(c.payload.plans))return reject('INVALID_CAREER_COMMAND');
         plans=c.payload.plans;
       }
       next=await applyTraining(s,e,makeTrainingWindow(s,e,day,plans));
+      if(teamId&&plan?.playerId){
+        const id=plan.playerId,p=structuredClone(next.players[id]);
+        const attended=p.trainingMinutes-s.players[id].trainingMinutes;
+        if(attended>0){
+          learn(p,plan.slot,attended*(s.coach?.individual?.[id]?.length?.8:.65));
+          if(plan.slot!==natural(p))p.practiceSlot=plan.slot;
+          else delete p.practiceSlot;
+          next={...next,players:{...next.players,[id]:p}};
+        }
+      }
       if(teamId&&own(c.payload,'study')){
         const {study}=c.payload,coach=structuredClone(s.coach),row=coach.practice[coach.book.active];
         const squad=Object.values(next.players).filter(p=>p.teamId===teamId);
@@ -485,7 +498,9 @@ export async function openCareer(name,{signal}={}){
   }
   async function read(id){return model(await checked(id))}
   async function selection(id,fixtureId){
-    const {envelope:b}=await checked(id),p=preparePlayerFixture(b.state.cycle,b.state.edition,fixtureId);
+    const {envelope:b}=await checked(id),teamId=managedTeam(b.state);
+    const p=preparePlayerFixture(b.state.cycle,b.state.edition,fixtureId,
+      teamId?{teamId,phaseModel:CONTACT_XV,penalty:'AUTO'}:undefined);
     if(p.status!=='READY')return snapshot({status:p.status,fixtureId,reason:p.reason,blocked:p.blocked});
     return snapshot({status:'READY',fixtureId,revision:b.revision,teams:p.match.input.teams.map(({teamId,starters,bench,plannedSubstitutions})=>({teamId,starters,bench,plannedSubstitutions}))});
   }
@@ -586,7 +601,7 @@ export async function openCareer(name,{signal}={}){
       })
     }));
     return {segments:result.segments,live:true,crowd:matchCrowd(projected.finances,p.match.pins),payload:snapshot(payload),
-      ...snapshot({frames,teams,phases:result.phases??[],coaching:p.match.coaching??null,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
+      ...snapshot({frames,teams,...bodySlots(p.match.input),phases:result.phases??[],coaching:p.match.coaching??null,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
         stats:summarize(result.events,p.match.pins),score:result.score,logHash:result.logHash,inputHash:result.inputHash})};
   }
   async function matchReport(id,fixtureId){
@@ -624,7 +639,7 @@ export async function openCareer(name,{signal}={}){
       segments=replay?.segments;
       lastTape=null;
     }
-    return {...(segments?{segments}:{}),replaySource,...snapshot({frames,teams,crowd:confirmed.crowd??null,phases:confirmed.phases??[],coaching:confirmed.coaching??null,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};
+    return {...(segments?{segments}:{}),replaySource,...snapshot({frames,teams,...bodySlots(confirmed.pinned.input),crowd:confirmed.crowd??null,phases:confirmed.phases??[],coaching:confirmed.coaching??null,phaseModel:pins.phaseModel??null,tactic:play?.payload?.tactic??'balanced',managedTeamId:managedTeam(b.state),stats:summarize(events,pins)})};
   }
   async function execute(input,fault='NONE'){
     let tape;
@@ -654,4 +669,10 @@ export async function openCareer(name,{signal}={}){
       season:edition.season,simDate:e.simDate,revision:e.revision};
   });
   return {slots,remove:store.remove,create,read,selection,previewMatch,matchReport,execute,close:()=>store.close()};
+}
+
+// A change of shirt should never change body proportions on a replay.
+function bodySlots(input){
+  return input.phaseModel===CONTACT_XV?{buildSlots:Object.fromEntries(
+    input.snapshots.map(s=>[s.playerId,s.eligiblePositions[0]]))}:{};
 }

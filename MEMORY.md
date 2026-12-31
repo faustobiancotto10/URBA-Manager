@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+XV16 · Distinguir puesto natural (primer valor de eligiblePositions en la instantánea), puesto en cancha y autorización para primera línea. El dorsal nuevo no habilita a disputar el scrum. Los XP se acumulan al confirmar el partido y en sesiones posteriores, nunca en la vista previa. El catálogo histórico mantiene su identidad. Ver players/positions.mjs y match/contact.mjs.
+
 Fichas del Top 14 · Mantener separado el equipo consultado del dirigido. Al reconstruir la interfaz hay que restaurar la posición de la tabla y del plantel por separado. En los informes, `canBrowse` habilita la salida una vez confirmado el resultado. El minuto 80 por sí solo no garantiza que se haya guardado un encuentro en vivo. La calibración de Primera opera sobre la vista pública y conserva el estado original del motor.
 
 Gráficos XV15 · El fondo está en metros y se proyecta con la misma transformación afín de los jugadores. Mantener líneas, postes y pelota dinámicos. El público usa el informe guardado, sin sortear asistencia ni consumir el generador de la simulación. En `prototypes/a1`, con Playwright y Chromium, ejecutar `CHROME_BIN=... node --experimental-strip-types diagnostics/graphics.cjs /tmp/sic pair-coached` o cambiar a `/tmp/lp coached`. El diagnóstico fija 1.730 espectadores para aislar el render y guarda ocho vistas por cruce. El reloj virtual de `live-broadcast.cjs` no mide FPS.

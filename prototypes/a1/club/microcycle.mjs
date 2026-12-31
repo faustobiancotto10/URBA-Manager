@@ -1,3 +1,4 @@
+import {learn} from '../players/positions.mjs';
 import {gymFactor} from './business.mjs';
 import {seasonDays} from '../competition/catalog.mjs';
 import {advance,trainingCap,makeTrainingWindow,applyTraining} from '../players/cycle.mjs';
@@ -248,6 +249,9 @@ export async function sessionDay(s,e,id,x,rivals){
      p.fitness[d]=clamp(p.fitness[d]+Math.max(0,k)*.01*qualityFactor*gymFactor(n.finances,id));
     }
     p.trainingMinutes+=m;p.attendedSessions++;
+    // The existing staff block supplies actual attendance and coach quality.
+    if(p.practiceSlot&&['week','def',...(p.practiceSlot<=8?['fw','line']:['bk'])].includes(task))
+      learn(p,p.practiceSlot,m*qualityFactor*(b.unit===pid?.75:.35));
    }else{
     p.fatigue=clamp(tired+effort*(load[0]+load[1])*.012);p.lastPlayedDay=day;
     p.trainingMinutes=(p.trainingMinutes??0)+m;

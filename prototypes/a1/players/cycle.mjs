@@ -1,9 +1,10 @@
+import {natural,roleProfile,adaptation,versatility,learn,coversFor} from './positions.mjs';
 import {gymFactor} from '../club/business.mjs';
 import {publicPlayer,seniorRatings} from './ratings.mjs';
 import {motivation,matchCrowd,summaryLift} from '../club/support.mjs';
 import {opposition} from '../match/strategy.mjs';
 import {rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
-import {BALANCED_XV,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
+import {CONTACT_XV,variedModel,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {TOP14_SQUADS,squadBias,squads as initialRatings} from '../competition/top14-squads.mjs';
 import {isRatedTop14,editionIdentity,validateEdition,buildMatch,pinned,freeze,fixtureDay,seasonDays,isTop14,requireThat as ok} from '../competition/catalog.mjs';
@@ -128,6 +129,10 @@ export async function applyTraining(s,edition,w){
    const delta=u<.22?0:Math.min(headroom,.045*m/100*(1-tired*.7)*(.3+u)*headroom/5);
    const next=skill(p.attributes[k]+delta);gains+=next-p.attributes[k];p.attributes[k]=next;
   }
+  if(p.practiceSlot&&x.focus!=='RECOVERY'){
+   const relevant=x.focus==='DEFENSE'||(p.practiceSlot<=8?x.focus==='SCRUM':x.focus==='SKILLS');
+   if(relevant)learn(p,p.practiceSlot,m*(.3+clubEffect(n,p.teamId)*.05));
+  }
   p.trainingMinutes+=m;p.attendedSessions++;minutes+=m;
  }
  return complete(n,key,digest,{minutes,absent,attributeGain:round(gains)});
@@ -205,7 +210,7 @@ export async function playRivalRound(s,edition,round,managedTeamId){
 
 // Explicit projection: no potential, RNG seed, private profile or raw state.
 export function playerReadModel(s){
- const players=values(s).map(p=>publicPlayer({playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
+ const players=values(s).map(roleProfile).map(p=>publicPlayer({versatility:versatility(p),positionXP:{...p.positionXP},playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
   attributes:Object.fromEntries(ATTRS.map(k=>[k,p.attributes[k]])),fitness:{...p.fitness},fatigue:{...p.fatigue},
   ...(p.injury?{injury:{...p.injury,remaining:p.injury.until-s.day}}:{}),rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000}));
  return freeze(isTop14(s)?seniorRatings(players,s.finances?.clubs??initialRatings):players);
@@ -221,7 +226,7 @@ function effective(p,bonus=0,energy=0){
  return Object.fromEntries(ATTRS.map(k=>{const w=weight[k],t=DOMAINS.reduce((a,d,i)=>a+w[i]*f[d],0),v=DOMAINS.reduce((a,d,i)=>a+w[i]*fit[d],0);return [k,skill((p.attributes[k]+bonus+(['carry','defense','passing','ruck'].includes(k)?energy:0))*(1-.30*t+.08*(v-.65))*(.90+.10*p.familiarity))]}));
 }
 // Pure adapter. Existing catalog has precisely 23 players: fail closed for a missing roster member.
-function selectedRoster(players, selection,modern) {
+function selectedRoster(players, selection,modern,free) {
  if (!selection) return null;
  const {starters, bench} = selection;
  if(modern&&own(selection,'minutes')){
@@ -232,7 +237,7 @@ function selectedRoster(players, selection,modern) {
  const ids = [...starters,...bench];
  ok(new Set(ids).size===players.length&&players.every(p=>ids.includes(p.playerId)),'MANAGER_LINEUP');
  const byId = new Map(players.map(p=>[p.playerId,p]));
- ok(starters.every((id,i)=>byId.get(id).position===i+1),'MANAGER_POSITION');
+ ok(free||starters.every((id,i)=>byId.get(id).position===i+1),'MANAGER_POSITION');
  return {starters,bench,minutes:selection.minutes};
 }
 
@@ -265,6 +270,12 @@ function medicalChange(state,fixture,team,changes){
  changes.push(change);
 }
 
+function assignment(input,p){
+ const team=input.teams.find(t=>t.teamId===p.teamId);
+ return team.starters.find(x=>x.playerId===p.playerId)?.position??
+   team.bench.find(x=>x.playerId===p.playerId)?.eligiblePositions[0]??natural(p);
+}
+
 export function preparePlayerFixture(s,edition,fixtureId,manager){
  const e=validateEdition(edition);scope(s,e);const f=e.fixtures.find(x=>x.fixtureId===fixtureId);ok(f,'UNKNOWN_FIXTURE');
  ok(!own(s.confirmed,fixtureId)&&!own(s.rivalResults??{},fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
@@ -287,7 +298,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   }
   if(manager.redCardMode==='RED_20_MIN')m.input.redCardMode='RED_20_MIN';
  }
- const varied=manager?.phaseModel===BALANCED_XV;
+ const varied=variedModel(manager?.phaseModel),free=manager?.phaseModel===CONTACT_XV;
  const seniorId=id=>n.academy?.seniorSlots[id]??id;
  for(const team of m.input.teams){
   const c=e.clubs.find(x=>x.teamId===team.teamId);
@@ -297,9 +308,11 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
    const a=availability(n,p,n.day);
    if(p.injury)(team.medicalAbsences??=[]).push(id);
    else if(a.allowedMinutes===0)blocked.push({playerId:p.playerId,reasonCodes:a.reasonCodes});
-   return p;
+   return free?roleProfile(p):p;
   }).filter(p=>!p.injury);
-  const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection,duelsModel(manager.phaseModel)):null;
+  const manual=team.teamId===manager?.teamId?selectedRoster(ps,manager.selection,duelsModel(manager.phaseModel),free):null;
+  const custom=free&&manual;
+  const cover=custom?coversFor(manual.bench.map(id=>ps.find(p=>p.playerId===id))):null;
   if (team.teamId===manager?.teamId&&manager.tactics) m.tactics[team.teamId]={...manager.tactics};
   if(blocked.length)continue;
   // For the three front-row positions and other duplicate positions use the fitter
@@ -307,7 +320,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const starters=[],bench=[],changes=[];
   const submitted=e.catalogVersion===TOP14_SQUADS&&e.season===2027&&f.round===1;
   for(let pos=1;pos<=15;pos++){
-   const candidates=ps.filter(p=>p.position===pos&&(pos>3||p.frontRowEligibility.includes(pos)));
+   const candidates=custom?ps.filter(p=>manual.starters[pos-1]===p.playerId||cover.get(p.playerId)===pos):ps.filter(p=>p.position===pos&&(pos>3||p.frontRowEligibility.includes(pos)));
    ok(candidates.length>0,'POSITION_OR_FRONT_ROW_SHORTFALL');
    candidates.sort((a,b)=>availability(n,b,n.day).allowedMinutes-availability(n,a,n.day).allowedMinutes||
     (submitted?ps.indexOf(a)-ps.indexOf(b):0)||
@@ -348,12 +361,21 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
  for(const x of m.input.snapshots){
   const id=seniorId(x.playerId);
   if(id!==x.playerId){delete m.pins.snapshotRevisions[x.playerId];x.playerId=id;}
-  const p=n.players[x.playerId],a=availability(n,p,n.day);
+  const p=free?roleProfile(n.players[id]):n.players[id],a=availability(n,p,n.day);
   const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
     seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength,varied?matchPriorWeight:undefined):p;
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected,varied);
   const energy=motivation(s.finances,p.teamId,p.teamId===f.homeTeamId);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected,clubEffect(s,p.teamId),energy),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
+  if(free){
+   const slot=assignment(m.input,p);
+   x.eligiblePositions=[...new Set([natural(p),slot,...p.frontRowEligibility])];
+   if(slot!==natural(p)){
+    const {factor}=adaptation(p,slot);
+    for(const k of ATTRS)x.attributes[k]=skill(1+(x.attributes[k]-1)*factor);
+    x.positionFamiliarity=unit(x.positionFamiliarity*factor);
+   }
+  }
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }
  if(s.coach&&consolidated(manager?.phaseModel)){
@@ -401,6 +423,11 @@ export async function applyPlayerMatch(s,edition,match,result,manager){
    running=Math.min(1,minutes/100*(p.position<=8?.40:.75)+x.runningActions/150),mental=Math.min(1,minutes/100);
   const load=vector(contact,running,mental);
   for(const k of DOMAINS){p.fatigue[k]=unit(p.fatigue[k]+.40*load[k]);p.fitness[k]=unit(p.fitness[k]+.004*load[k])}
+  if(match.input.phaseModel===CONTACT_XV){
+   const slot=assignment(match.input,p);
+   if(slot!==natural(p)){learn(p,slot,minutes);p.practiceSlot=slot}
+   else delete p.practiceSlot;
+  }
   p.matchMs+=x.ms;
  }
  for(const event of result.events){

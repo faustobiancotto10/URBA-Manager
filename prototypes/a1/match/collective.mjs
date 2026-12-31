@@ -1,3 +1,4 @@
+import {closeSeam} from "./contact.mjs";
 import {waveRoute,markChannels} from './continuity.mjs';
 import {runRoute,coverBreak} from './unit.mjs';
 import {clamp,distance,pitch,progress,passIsLegal} from './spatial-laws.mjs';
@@ -199,7 +200,7 @@ function organiseLine(plan,group,attack,ref,tick,guard){
   plan.guard=guard;
 }
 
-export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send,connected=false){
+export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send,connected=false,physical=false){
   if(tick>=plan.readAt||plan.guard!==guard)organiseLine(plan,group,attack,ref,tick,guard);
   const {sign,mark}=plan,pressure=tactic.defensivePressure;
   const gain=sign*(ref.x-mark.x);
@@ -210,7 +211,7 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
   const threat=group.filter(p=>available(p,tick)&&!plan.bound?.has(p));
   if(plan.routes&&!guard&&plan.bound.size&&live>=7)plan.bound.clear();
   if(guard){plan.press=null;plan.cover=null;}
-  else if(!threat.includes(plan.press)||tick>=plan.nextRead||distance(plan.press,ref)>11){
+  else if(!threat.includes(plan.press)||physical&&(sign*(plan.press.x-ref.x)<-.6||!threat.includes(plan.cover)&&plan.cover)||tick>=plan.nextRead||distance(plan.press,ref)>11){
     // Estimate a meeting point rather than following the carrier from behind.
     const cost=p=>{
       const depth=sign*(p.x-ref.x);
@@ -218,7 +219,9 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       const far=plan.defence.get(p)?.job==='safety'&&depth>8;
       const role=plan.defence.get(p);
       const reserve=plan.routes&&!broken&&role&&['safety','pendulum','sweeper'].includes(role.job)?10:0;
-      return reserve+Math.hypot(depth-lead*.45,p.y-lane)+(behind?6:0)+(far?3:0)-
+      const reaction=physical?clamp(.5-p.profile.decisions*.02+p.load*.24,.12,.55):0;
+      const miss=physical?Math.hypot(depth+(sign*p.vx-lead)*reaction,p.y+p.vy*reaction-lane):0;
+      return reserve+(physical?miss*7/p.speed:Math.hypot(depth-lead*.45,p.y-lane))+(behind?6:0)+(far?3:0)-
         (p===plan.press?1.8:0)-(p.skill.defense-10)*.07;
     };
     const ranked=threat.sort((a,b)=>cost(a)-cost(b));
@@ -319,6 +322,9 @@ export function shapeDefence(plan,group,attack,ref,runner,tick,tactic,guard,send
       pace=clamp(pace+j.press*.035,.48,1.05);
     }
     send(p,pitch(x,y),pace*(.84+.16*read));
+    if(physical&&!guard&&!broken&&!plan.bound?.has(p)&&Math.abs(p.y-lane)<6&&
+       !attack.some(a=>a!==runner&&available(a,tick)&&Math.abs(a.y-p.y)<2.7&&sign*(a.x-ref.x)>-5))
+      closeSeam(plan,p,runner,ref,depth,read,send);
   }
   if(plan.routes&&!guard&&(!plan.wave||broken||!plan.press||sign*(plan.press.x-ref.x)<-.5))coverBreak(plan,group,runner,tick,send);
 }

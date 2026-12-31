@@ -130,7 +130,7 @@ export function scrumPack(group,cover,fill=false){
     const n=cover.get(p.id)?.front??p.slot;
     if(n<=8)bySlot.set(n,p);
   }
-  const uncontested=[1,2,3].some(n=>!bySlot.has(n));
+  const uncontested=[1,2,3].some(n=>!bySlot.has(n)||bySlot.get(n).qualified===false);
   if(uncontested||fill){
     const spare=group.filter(p=>p.slot>9).sort((a,b)=>b.skill.ruck-a.skill.ruck);
     for(let n=1;n<=8&&spare.length;n++)if(!bySlot.has(n))bySlot.set(n,spare.shift());

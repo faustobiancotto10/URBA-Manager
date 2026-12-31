@@ -12,7 +12,7 @@ const weights=[
   [32,24,19,12,3,10], // three-quarters
   [24,22,17,22,10,5] // fullback
 ];
-function technical(i,a){
+export function technical(i,a){
   const w=weights[i<=8?0:i===9?1:i===10?2:i===15?4:3];
   return [a.carry,a.defense,a.passing,a.kicking,a.goalKicking,a.ruck]
     .reduce((sum,v,k)=>sum+w[k]*v,0)/100;

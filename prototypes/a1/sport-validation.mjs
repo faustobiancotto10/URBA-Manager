@@ -14,7 +14,6 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const keys=(v,ks)=>object(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
 const unique=v=>Array.isArray(v)&&new Set(v).size===v.length&&Array.from(v).every(id);
 const positions=v=>Array.isArray(v)&&v.length>0&&new Set(v).size===v.length&&Array.from(v).every(n=>int(n,1,15));
-const eligible=(p,n)=>p.eligiblePositions.includes(n)&&(n>3||p.frontRowEligibility.includes(n));
 const point=p=>keys(p,['x','y'])&&int(p.x,0,10000)&&int(p.y,0,10000);
 const samePoint=(a,b)=>a.x===b.x&&a.y===b.y;
 const at=(p,ms)=> (p-1)*HALF+ms;
@@ -23,6 +22,7 @@ const due=(s,p,ms)=>s.period<p||(s.period===p&&s.notBeforeClockMs<=ms);
 // selection shape matches runtime.mjs; additional fixture pins are explicit maps.
 // No assumption that snapshotRevision and selectionRevision are equal.
 export function validateSportSelection(input,pins){
+  const eligible=(p,n)=>p.eligiblePositions.includes(n)&&(input.phaseModel==='rugby-spatial-v16'||n>3||p.frontRowEligibility.includes(n));
   const {universeId,fixtureId,windowId,teams,snapshots}=input;
   ok([universeId,fixtureId,windowId].every(id)&&Array.isArray(teams)&&teams.length===2&&Array.isArray(snapshots)&&snapshots.length===46,'SPORT_SCOPE');
   const tids=teams.map(t=>t.teamId);

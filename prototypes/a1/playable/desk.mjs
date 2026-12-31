@@ -1,3 +1,4 @@
+import {adaptation,coversFor} from '../players/positions.mjs';
 import {treasury} from './treasury.mjs';
 import {gyms} from '../club/business.mjs';
 import {grade} from '../players/ratings.mjs';
@@ -216,7 +217,7 @@ function settings(ctx){
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
     ${document.fullscreenEnabled?btn(ctx,icon('screen')+(document.fullscreenElement?'Salir de pantalla completa':'Pantalla completa'),'fullscreen','','subtle'):''}
     ${ctx.view?btn(ctx,icon('save')+' Verificar guardado','save-local',ctx.blocked?'disabled':'','subtle')+btn(ctx,icon('exit')+' Cambiar partida','leave','','subtle'):''}
-    <small>URBA Manager · XV15 · ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Local')}</small>
+    <small>URBA Manager · XV16 · ${esc(document.querySelector('meta[name="urba-build"]')?.content??'Local')}</small>
     </div>`,'preferences');
 }
 
@@ -699,15 +700,23 @@ function pitch(ctx,xv) {
   }).join('')}</div>`).join('')}</div>`;
 }
 
+function fitLabel(p,slot){
+  const fit=adaptation(p,slot);
+  const color=fit.label==='Natural'?'inherit':fit.familiarity>=78?'#87d8f6':fit.familiarity>=50?'#f4cf77':'#f59988';
+  return `<strong style="color:${color}" title="${fit.label} · ${fit.familiarity}%">${fit.effective}</strong>`;
+}
 function starterCard(ctx,p,i,change){
+  const fit=adaptation(p,i+1);
+  const options=Array.from({length:15},(_,j)=>j+1).filter(n=>n!==p.position&&adaptation(p,n).familiarity>=75);
   const id=p.playerId;
   return `<div class="starter-card">
     <div class="starter-head">
       ${btn(ctx,'‹ XV','pane','data-group="lineup" data-index="0" aria-label="Volver al XV"','subtle')}
       <div><strong>${esc(playerName(id))}</strong><small>${i+1} · ${positions[i+1]}${badge(ctx,id)}</small></div>
-      <div class="starter-rating"><small>Valoración</small><b>${rating(p)}</b>/99</div>
+      <div class="starter-rating"><small>Valoración ${rating(p)} · Puesto</small>${fitLabel(p,i+1)}/99</div>
     </div>
     <div class="starter-tools">${ctx.view.mode==='TOP14'?btn(ctx,'Roles personales','roles',`data-position="${i+1}"`):''}${change}</div>
+    <div class="starter-state">${fit.label} · Familiaridad ${fit.familiarity}% · Versatilidad ${p.versatility}/99 · Natural ${p.position} · Alternativas ${options.join(', ')||'—'}${i<3&&p.position!==i+1?' · Scrum sin oposición':''}</div>
     <div class="starter-state">★ ${p.rugby.stars}/5 · Físico ${Math.round(mean(p.fitness)*100)}% · Fatiga ${Math.round(mean(p.fatigue)*100)}% · ${playerStatus(p)}</div>
     <div class="starter-attributes">${attributes(Object.fromEntries(Object.entries(p.attributes).map(([key,v])=>[attributeLabels[key],v])))}
       ${attributes(traits(p,physical))}${attributes(traits(p,mental))}</div>
@@ -752,14 +761,14 @@ function tactics(ctx) {
   // The reference XV is read-only. Only a confirmed selection can start a match.
   const xv=Array.from({length:15},(_,i)=>lineup?byId.get(lineup.starters[i]):squad.find(p=>p.position===i+1&&!p.injury));
   const change=i=>lineup?`<div class="swap-starter"><span aria-hidden="true">⇄ Cambiar</span>
-    <select data-slot="${i}" aria-label="Cambiar titular ${i+1} · ${positions[i+1]}" ${ctx.busy?'disabled':''}>${squad.filter(p=>p.position===i+1&&(p===xv[i]||lineup.bench.includes(p.playerId))).map(p=>`<option value="${esc(p.playerId)}" ${xv[i]===p?'selected':''}>${esc(playerName(p.playerId))}${available(p)?'':' · '+availabilityLabels[p.availability.availability]}</option>`).join('')}</select></div>`:'';
+    <select data-slot="${i}" aria-label="Cambiar titular ${i+1} · ${positions[i+1]}" ${ctx.busy?'disabled':''}>${squad.filter(p=>lineup.starters.includes(p.playerId)||lineup.bench.includes(p.playerId)).map(p=>`<option value="${esc(p.playerId)}" ${xv[i]===p?'selected':''}>${adaptation(p,i+1).effective} · ${esc(playerName(p.playerId))} · ${p.position}${available(p)?'':' · '+availabilityLabels[p.availability.availability]}</option>`).join('')}</select></div>`:'';
   const inspected=xv[ctx.inspectSlot];
   const players=inspected?starterCard(ctx,inspected,ctx.inspectSlot,change(ctx.inspectSlot)):
-    lineupUnits.map(([unitTitle,indices])=>`<div class="unit-group"><div class="unit-title">${unitTitle}</div>${indices.map(i=>{
+    (xv.slice(0,3).some((p,i)=>p&&p.position!==i+1)?'<p class="muted">Primera línea sin especialista · Scrum sin oposición</p>':'')+lineupUnits.map(([unitTitle,indices])=>`<div class="unit-group"><div class="unit-title">${unitTitle}</div>${indices.map(i=>{
       const cur=xv[i];
       if(!cur)return `<p>${positions[i+1]} · Vacante</p>`;
       const id=cur.playerId;
-      const info=`<b>${i+1}</b><span>${esc(playerName(id))}<small>${positions[i+1]}${badge(ctx,id)} ${fatigueTag(cur)}${available(cur)?'':' · '+availabilityLabels[cur.availability.availability]}</small></span><strong>${rating(cur)}</strong>`;
+      const info=`<b>${i+1}</b><span>${esc(playerName(id))}<small>${positions[i+1]}${badge(ctx,id)} ${fatigueTag(cur)}${available(cur)?'':' · '+availabilityLabels[cur.availability.availability]}</small></span>${fitLabel(cur,i+1)}`;
       return `<div class="starter-row">${btn(ctx,info,'attributes',`data-position="${i+1}"`,'starter-info')}${change(i)}</div>`;
     }).join('')}</div>`).join('');
   const trainingPending=status(ctx).training.length>0;
@@ -774,10 +783,11 @@ function tactics(ctx) {
         <div class="field"><label for="red-card-mode">Reglamento de tarjeta roja</label><select id="red-card-mode" ${ctx.busy?'disabled':''}>${Object.entries(redCardLabels).map(([id,name])=>`<option value="${id}" ${(ctx.redCardMode??'PERMANENT')===id?'selected':''}>${name}</option>`).join('')}</select><small class="muted">Expulsión definitiva por defecto. El reemplazo a los 20 min es una variante opcional sin confirmación para este torneo.</small></div>
       </div>
 `;
+  const covers=lineup?coversFor(lineup.bench.map(id=>byId.get(id))):null;
   const bench=lineup?`    <div class="bench-head"><h3>Banco · ${lineup.bench.length} suplentes</h3>${Object.keys(lineup.minutes??{}).length?btn(ctx,'Plan automático','bench-auto','','subtle'):''}</div>
     <p class="muted">${Object.keys(lineup.minutes??{}).length?'Plan manual · Entran en el próximo corte habilitado desde el minuto elegido.':'Plan automático · El cuerpo técnico administra el recambio si no elegís minutos ni cambios en vivo.'}</p>
     <ol class="bench">${lineup.bench.map((id,i)=>{
-      const p=byId.get(id),pos=p?.position;
+      const p=byId.get(id),pos=covers.get(id);
       return `<li><span><b>${16+i}</b> · ${esc(playerName(id))} <small>${positions[pos]}${pos<=3?' · 1ª línea':''}</small> ${fatigueTag(p)}</span>
         <select class="change-time" data-replace="${i}" aria-label="Ingreso de ${esc(playerName(id))}">${[0,40,45,50,55,60,65,70,75].map(m=>'<option value="'+m+'" '+(m===(lineup.minutes?.[id]??0)?'selected':'')+'>'+(m===0?(Object.keys(lineup.minutes??{}).length?'Reserva':'Auto'):m===40?'Entretiempo':m+' min')+'</option>').join('')}</select>
         ${btn(ctx,'↑','bench',`data-index="${i}" data-step="-1" aria-label="Subir a ${esc(playerName(id))}" ${i===0?'disabled':''}`)}
@@ -856,6 +866,13 @@ function quickTraining(ctx) {
      ${lesson(ctx)}<div class="field"><label for="training-day">Próxima sesión</label><select id="training-day" ${ctx.busy?'disabled':''}>${days.map(d=>`<option value="${d}" ${d===ctx.trainingDay?'selected':''}>${d%7===1?'Martes':'Jueves'}</option>`).join('')}</select></div>
      <div class="field"><label for="training-focus">Enfoque</label><select id="training-focus" ${ctx.busy?'disabled':''}>${Object.entries(focusLabels).map(([id,name])=>`<option value="${id}" ${ctx.focus===id?'selected':''}>${name}</option>`).join('')}</select></div>
    </div>
+   <details><summary>Adaptación a un puesto · opcional</summary>
+     <div class="plan-grid">
+       <div class="field"><label for="practice-player">Jugador</label><select id="practice-player"><option value="">Sin trabajo individual</option>${squad.filter(p=>!p.injury).map(p=>`<option value="${esc(p.playerId)}">${esc(playerName(p.playerId))} · ${p.position}</option>`).join('')}</select></div>
+       <div class="field"><label for="practice-slot">Puesto a practicar</label><select id="practice-slot">${positions.slice(1).map((name,i)=>`<option value="${i+1}">${i+1} · ${name}</option>`).join('')}</select></div>
+     </div>
+     <small>Requiere asistencia y una sesión activa. La adaptación no habilita a disputar el scrum en primera línea.</small>
+   </details>
    <div class="field"><label for="minutes">Duración en minutos</label>
      <div class="duration-row"><input type="number" id="minutes" min="1" max="100" step="1" value="${esc(ctx.minutes)}" ${ctx.busy?'disabled':''}>
        <div class="preset-chips">${[35,45,60,75].map(m=>btn(ctx,m+' min','train-preset',`data-minutes="${m}"`,Number(ctx.minutes)===m?'primary':'subtle')).join('')}</div>
@@ -1085,7 +1102,7 @@ export function liveBenchPanel(ctx,report,finished){
   const loads=new Map();
   for(const dot of report.currentDots??[])if(dot.fatigue!=null)loads.set(shirtId(report,dot),dot.fatigue*15/20);
   const rows=ctx.lineup.bench.map((benchId,i)=>{
-    const bp=squad.get(benchId),pos=bp?.position;
+    const bp=squad.get(benchId),pos=ownTeam?.bench.find(b=>b.playerId===benchId)?.eligiblePositions[0]??bp?.position;
     const starterId=ctx.lineup.starters[pos-1],sp=squad.get(starterId);
     const done=enteredIds.has(benchId);
     const pendingMin=pendingByBench.get(benchId);

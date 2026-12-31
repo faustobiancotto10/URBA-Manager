@@ -1,5 +1,5 @@
 import {groundLayer,paintGround} from './ground.mjs';
-import {consolidated,liveSpaceModel,BALANCED_XV} from '../match/spatial-laws.mjs';
+import {consolidated,liveSpaceModel,variedModel} from '../match/spatial-laws.mjs';
 import {cycle as skillDurations} from '../match/stride.mjs';
 import {clubMedia} from './club-media.mjs';
 import {buildAthlete,uniform,drawBody,followThrough,drawBall,plantFeet,poseAt} from './athlete.mjs';
@@ -355,7 +355,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     field(c,project,W,H,end,venue());
     let hand;
     for(const a of scene.actors){
-      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number,null,report.phaseModel===BALANCED_XV));
+      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number,null,variedModel(report.phaseModel)));
       const model=portraits.get(a.id);
       const pose=poseAt({...a,model,carrier:false,action:'RUN',age:scene.elapsed});
       if(a.side===2)hand=pose.limbs.find(l=>l.side===1).hand;
@@ -463,7 +463,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize){
     const actors=sample.dots.concat(officials).map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
-      if(!models.has(id))models.set(id,buildAthlete(id,slot,runner.fatigue==null?null:runner.motionCode,report.phaseModel===BALANCED_XV));
+      if(!models.has(id))models.set(id,buildAthlete(id,report.buildSlots?.[id]??slot,runner.fatigue==null?null:runner.motionCode,variedModel(report.phaseModel)));
       const model=models.get(id),last=tracks.get(id),prev=Math.abs(last?.time-(clock-dt*1000))<.01?last:null;
       const skipped=(!prev||dt>=.19)&&Number.isFinite(runner.vx)&&Number.isFinite(runner.vy);
       const step=skipped?.2:dt;

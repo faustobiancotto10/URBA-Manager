@@ -80,6 +80,7 @@ async function load(t,id,create=false){
 try {
  await start();
  const a=await tab();
+ assert.match(await text(a,'#app'),/URBA Manager · XV16/);
  const openLegacyCareer=async(t,id,club='fictional-club-01-first')=>{
   const options={edition:{universeId:id,clubCount:4},seed:'00112233445566778899aabbccddeeff',constraints:[],managedTeamId:club};
   await t.evaluate(`(async()=>{
@@ -360,7 +361,9 @@ try {
   await t.fill('[data-replace="0"]','40');
   await t.action('bench-auto');
   await t.fill('[data-replace="0"]','40');
-  await t.action('play');await t.wait("!!document.querySelector('#replay-score')");
+  await t.action('play');
+  assert.doesNotMatch(await text(t,'#feedback')??'',/No se pudo confirmar/);
+  await t.wait("!!document.querySelector('#replay-score')");
   assert.equal(await t.evaluate("Number(document.querySelector('.match-canvas').dataset.players)"),30);
   assert.deepEqual(await t.evaluate("[...document.querySelectorAll('.clip-controls button')].map(b=>b.dataset.action)"),
     ['replay-toggle','cinema','replay-half','replay-end']);
@@ -386,7 +389,7 @@ try {
   const paused=await text(t,'#replay-clock');
   await delay(180);
   assert.equal(await text(t,'#replay-clock'),paused);
-  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v15');
+  assert.equal(await t.evaluate("document.querySelector('.match-canvas').dataset.model"),'rugby-spatial-v16');
   await t.c.call('Page.bringToFront');
   assert.equal(await t.evaluate("document.fullscreenEnabled"),true);
   for(const mode of ['native','rejected','disabled']){

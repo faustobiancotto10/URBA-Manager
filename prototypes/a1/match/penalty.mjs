@@ -65,3 +65,35 @@ export function secondPenalty(advantage,mark,sign,margin,left,prevented,close){
   close(mark,earlier?'RETURN':'OVER',{resolution:'SECOND_PENALTY',selected:earlier?'FIRST':'SECOND'});
   return earlier?advantage.origin:mark;
 }
+
+// Estimated utility before the decision. Strike uses its own subsequent draws.
+export function matchCaptain({point,sign,kicker,score,left,tactic,attack,defence,history,lineout,wind,tries,random,preference}){
+  const depth=100-progress(point.x,sign),wide=Math.abs(point.y-35);
+  const dist=Math.hypot(depth,wide),cos=depth/Math.max(1,dist);
+  const range=clamp(17+2.18*kicker.skill.kicking+sign*wind.x*.64-8*kicker.load,24,55);
+  const quality=clamp(.97+.018*(kicker.skill.goalKicking-12)-.007*dist-.46*(1-cos)-
+    .012*Math.abs(wind.y)-.19*kicker.load-(wind.wet?.04:0)-.054*Math.max(0,dist+8-range),.03,.96);
+  const late=clamp((720-left)/600,0,1),finish=clamp((48-depth)/40,0,1);
+  const available=p=>p.down<=history.tick&&p.checked<=history.tick;
+  const help=attack.filter(p=>available(p)&&distance(p,point)<9).length;
+  const guards=defence.filter(p=>available(p)&&!p.offside&&sign*(p.x-point.x)>0&&distance(p,point)<12).length;
+  const pack=team=>team.reduce((v,p)=>v+(p.slot<=8?(p.skill.ruck+p.skill.carry)*(1-p.load*.4):0),0)/16;
+  const edge=clamp((pack(attack)-pack(defence))*.14,-.65,.65);
+  const gain=attack.length-defence.length;
+  const needTry=score < -3&&score>=-7;
+  const bonus=tries===2&&score>7?.42:0;
+  const swing=score>=-3&&score<=0?1.95:score>0&&score<=7?.85:score>=-10&&score<-7?.55:0;
+  const territory=.46+.55*tactic.kickBias+(.64+1.23*finish+clamp(history.drive*.13,-.32,.42))*
+    ((history.lines+3)/(history.throws+4))+.09*gain+bonus;
+  const values={
+    GOAL:withinPosts(point.x,point.y,sign)&&dist<=range&&cos>.37&&!(needTry&&left<180)?
+      quality*(3+late*swing)-late*(needTry?3:score< -10?1.8:0):-Infinity,
+    TOUCH:territory,LINEOUT:lineout?territory+.14:-Infinity,
+    SCRUM:depth<=26?.75+finish*.85+edge+history.scrum*.46+tactic.carryBias*.47+.08*gain+bonus:-Infinity,
+    TAP:help>0?.48+tactic.pace*.69+finish*.65+clamp((help-guards)*.35,-1,1.1)+late*(needTry?.39:0)+bonus:-Infinity,
+    FIELD:depth>52&&fieldTarget(point,sign,kicker,defence).room>16?.38+tactic.kickBias*.85:-Infinity
+  };
+  const error=clamp(.42-.015*kicker.profile.decisions+.08*kicker.load,.08,.36);
+  for(const key of Object.keys(values))values[key]+=(random()-.5)*error+(key===preference?.55:0);
+  return Object.keys(values).sort((a,b)=>values[b]-values[a])[0];
+}

@@ -1370,3 +1370,46 @@ svg.portrait{width:31px;height:35px;vertical-align:middle;margin-right:7px;flex:
 .dt-grid button{grid-column:2/-1}
 @media(max-width:600px){.dt-grid{grid-template-columns:82px 1fr}.dt-preview{grid-row:1/11}}
 .coach-result{font-size:12px;overflow-wrap:anywhere;max-width:140px}
+
+/* Descanso y cierre de la tanda */
+.replay-checkpoint.with-round{container-type:inline-size;overflow:auto}
+body:not(.cinema) .replay-checkpoint.with-round,body.cinema .replay-checkpoint.with-round{display:flex;align-items:center;justify-content:center;gap:8px;padding:6px}
+body.cinema .replay-checkpoint.with-round{position:absolute;inset:48px 0 55px;margin:0}
+.with-round .score-sheet{width:55%;gap:4px;padding:10px 4px;min-width:0}
+.with-round .team-sheet{font-size:clamp(11px,2cqw,17px);overflow-wrap:anywhere}
+.with-round .score-sheet>div:nth-child(2){font-size:clamp(13px,2.4cqw,20px)}
+.with-round .split-score{font-size:14px;gap:5px}
+.round-board{width:min(43%,363px);background:#071829ed;border:1px solid #36536d;border-radius:8px;text-align:center;overflow:hidden;flex-shrink:0}
+.round-board h3{background:#183751;font:700 13px/1.2 sans-serif;color:var(--mint);margin:0;padding:6px}
+.round-board ul{padding:0;margin:0}
+.round-board li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;border-top:1px solid #233a50;font-size:clamp(10px,1.8cqw,13px);height:clamp(21px,7.4vmin,34px)}
+.round-board li>span{display:flex;align-items:center;gap:5px;min-width:0}
+.round-board li>span:first-child{justify-content:flex-end}
+.round-board .real-crest{width:20px;height:20px;grid-template:100%/100%;font-size:8px;flex:none}
+.round-board li>b{color:#d3edff;min-width:49px;font-variant-numeric:tabular-nums}
+.round-board li[data-half]>b,.round-board li[data-final]>b{color:var(--mint)}
+@container (max-width: 590px){
+  .with-round .score-sheet{grid-template-columns:1fr 1fr;width:48%}
+  .with-round .score-sheet>div:nth-child(2){grid-column:1/-1;grid-row:2}
+  .with-round .team-sheet .real-crest.large{width:32px;height:32px}
+  .with-round .coach-result,.round-board .real-crest{display:none}
+  .with-round .team-sheet{gap:1px}
+  .round-board{width:48%}
+}
+svg[data-edit-face]{cursor:pointer;border-radius:6px;touch-action:manipulation}
+svg[data-edit-face]:focus-visible,svg[data-edit-face]:hover{outline:2px solid var(--mint)}
+.face-overlay{position:absolute;inset:0;background:#020b1acd;display:grid;place-items:center;padding:10px 4%;z-index:10200}
+.face-panel{width:min(100%,674px);max-height:100%;overflow:auto;border-radius:12px;border:1px solid #3a5671;background:#0c1b30}
+.face-panel header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 14px}
+.face-panel h2{margin:0;font-size:20px}
+.dt-grid{grid-template-columns:clamp(112px,18%,155px) minmax(0,1fr);gap:16px;padding:5px 14px 12px;align-items:start}
+.dt-grid aside{display:grid;gap:5px;text-align:center;min-width:0}
+.dt-grid .dt-preview{grid-row:auto;position:static}
+.dt-preview svg.portrait{width:auto;height:clamp(65px,22vmin,120px);margin:0 auto 4px}
+.dt-preview strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.dt-grid aside button{grid-column:auto;justify-content:center;width:100%;min-height:34px;font-size:13px;padding:4px}
+.look-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;max-height:clamp(155px,54vmin,330px);overflow:auto;overscroll-behavior:contain;padding:3px 5px}
+.look-fields urba-choice,.look-fields select{min-width:0;width:100%;font-size:14px}
+.dt-grid .look-fields :is(input,select){font:16px Arial,sans-serif;padding:4px 7px}
+.watching :is(urba-choice,select){font-family:Arial,sans-serif;line-height:normal}
+.dt-editor[open]{scroll-margin:6px}

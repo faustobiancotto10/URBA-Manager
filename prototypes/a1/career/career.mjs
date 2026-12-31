@@ -15,7 +15,7 @@ import {canonicalJSON,canonicalHash} from '../deterministic.ts';
 import {makeEdition,validateEdition,isTop14,seasonDays} from '../competition/catalog.mjs';
 import {award,DOCUMENTARY} from '../competition/rules.mjs';
 import {ENGINE_VERSION,RNG_VERSION,simulateMatch,recordedSpatialResult,summarize} from '../match/engine.mjs';
-import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayerFixture,applyPlayerMatch,restDay,playerReadModel,teamTrainingAvailability,playRivalRound} from '../players/cycle.mjs';
+import {VERSION,createPlayerCycle,makeTrainingWindow,applyTraining,preparePlayerFixture,applyPlayerMatch,restDay,playerReadModel,teamTrainingAvailability,playRivalRound,simultaneous} from '../players/cycle.mjs';
 import {reconstruct} from '../integration/confirm.mjs';
 import {snapshot,requireThat as ok,prepareCommand,classify,verifyEnvelope} from '../persistence/envelope.mjs';
 import {openPersistence} from '../persistence/indexeddb.mjs';
@@ -127,7 +127,10 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
   const settled=modern?await settleM19(managed,e,teamId):managed;
   const live=enabled&&(!archive||archive.state.cycle.life?.from<=b.revision+1);
   const press=!archive||archive.state.cycle.life?.pressFrom<=b.revision+1;
-  const s=live?withLife(settled,e,teamId,press):settled;
+  const initialized=live?withLife(settled,e,teamId,press):settled;
+  const journey=live&&(!archive||archive.state.cycle.life?.journeyFrom<=b.revision+1);
+  const s=journey&&!initialized.life.journeyFrom?
+    {...initialized,life:{...initialized.life,journeyFrom:b.revision+1}}:initialized;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null,edition=e,confirmedScore;
   let claimedTeam=b.state.managedTeamId;
@@ -254,17 +257,19 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       if(isTop14(e)&&(!f||!includesTeam(f,teamId)))return reject('MANAGER_SCOPE');
       if(isTop14(e)&&f.round!==seasonDays(e).findIndex(day=>day+1>s.day)+1)return reject('PENDING_WEEK_CLOSURE');
       let manager;
-      if(!exact(c.payload,['fixtureId'])){
+      const {matchday,...plan}=c.payload;
+      if(own(c.payload,'matchday')&&(matchday!==1||!isTop14(e)))return reject('INVALID_CAREER_COMMAND');
+      if(!exact(plan,['fixtureId'])){
         // Pin the release algorithm in new commands. Historical PLAY entries
         // and archived tapes keep their original inputs and decisions.
-        const {changes,execution,medical,...regular}=c.payload;
+        const {changes,execution,medical,...regular}=plan;
         if(own(c.payload,'medical')&&(medical!==1||!consolidated(phaseModel)||!isTop14(e)))return reject('MANAGER_TACTICS');
         if(own(c.payload,'execution')&&(![3,4,5].includes(execution)||!consolidated(phaseModel)||s.coach?.book.library?.v!==2))
           return reject('MANAGER_TACTICS');
         if(own(c.payload,'changes')&&(!s.coach||!consolidated(phaseModel)||!validChanges(changes)))return reject('MANAGER_TACTICS');
         const enhanced=exact(regular,['fixtureId','selection','tactic','phaseModel','penalty'])||
           exact(regular,['fixtureId','selection','tactic','phaseModel','penalty','redCardMode']);
-        if(!enhanced&&!exact(c.payload,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
+        if(!enhanced&&!exact(plan,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
         if(!teamId||!f||!includesTeam(f,teamId))return reject('MANAGER_SCOPE');
         if(typeof tactic!=='string'||!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
         manager={teamId,selection,tactics:TACTICS[tactic]};
@@ -295,6 +300,10 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       }
       if(result.status!=='COMPLETED')return reject('MATCH_INTERRUPTED');
       next=await applyPlayerMatch(s,e,p.match,result,manager);events=result.events;resultRef=fixtureId;confirmedScore=result.score;
+      if(matchday===1){
+        const batch=await simultaneous(s,e,f);
+        next={...next,rivalResults:{...next.rivalResults,...batch}};
+      }
     }else if(c.type==='CLOSE_WEEK'&&(exact(c.payload,['day','dispositions'])||
       exact(c.payload,['day','dispositions','clubManagement'])&&c.payload.clubManagement===true&&teamId)){
       next=await restDay(s,e,c.payload.day,c.payload.dispositions);
@@ -611,7 +620,9 @@ export async function openCareer(name,{signal}={}){
         return m?[{outPlayerId,inPlayerId,period:m<40?1:2,notBeforeClockMs:m%40*60000}]:[];
       })
     }));
-    return {segments:result.segments,live:true,crowd:matchCrowd(projected.finances,e.fixtures.find(x=>x.fixtureId===fixtureId)??p.match.pins),payload:snapshot(payload),
+    const simultaneousGames=!trial&&payload.matchday===1&&isTop14(e)?
+      await simultaneous(projected,e,e.fixtures.find(x=>x.fixtureId===fixtureId)):null;
+    return {segments:result.segments,live:true,simultaneousGames,crowd:matchCrowd(projected.finances,e.fixtures.find(x=>x.fixtureId===fixtureId)??p.match.pins),payload:snapshot(payload),
       ...snapshot({frames,teams,...bodySlots(p.match.input),phases:result.phases??[],coaching:p.match.coaching??null,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
         stats:summarize(result.events,p.match.pins),score:result.score,logHash:result.logHash,inputHash:result.inputHash})};
   }

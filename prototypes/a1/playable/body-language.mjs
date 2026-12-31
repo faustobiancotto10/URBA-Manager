@@ -40,17 +40,17 @@ export function huddleCue(id,p,seat,elapsed,duration,context,joined){
 }
 // Prefix state is computed once per report. No future score or final score enters the scene.
 export function matchBeats(report){
-  let diff=0,goals=0,last=null;
+  let diff=0,goals=0,tries=0,last=null;
   return report.frames.map(f=>{
     const e=f.events[0],side=report.teams.findIndex(t=>t.teamId===e.teamId);
     if(side>=0&&e.type==='SCORE'){
-      diff+=(side?-1:1)*(e.points??0);goals++;
+      diff+=(side?-1:1)*(e.points??0);goals++;if(e.kind==='TRY')tries++;
     }
     const type=e.card||e.ruling?.card?'CARD':e.type;
     if(side>=0&&['SCORE','CARD','SUBSTITUTION','PENALTY','KNOCK_ON','TACKLE'].includes(type)){
       last={type,side,time:f.tick==null?f.clockMs:f.tick*200,period:f.period};
     }
-    return {diff,goals,last,tight:Math.abs(diff)<=7,late:f.period===2&&f.clockMs>1800000};
+    return {diff,goals,tries,last,tight:Math.abs(diff)<=7,late:f.period===2&&f.clockMs>1800000};
   });
 }
 export function reaction(beat,playing,period,side){
@@ -60,4 +60,13 @@ export function reaction(beat,playing,period,side){
   const edge=(side?-1:1)*beat.diff;
   const mood=(positive===(side===e?.side)?1:-1)*energy;
   return {mood,age,level:clamp(.25+Math.max(-.18,Math.min(.13,edge*.006))+(beat.late&&beat.tight?.15:0)+mood*.67)};
+}
+
+// Only cut away when the entire shot fits after tee setup. The circle and
+// two chargers are simulated independently of these optional close-ups.
+export function tryScene(left,duration,beat,pace,view){
+  if(pace>2||view==='full'||duration<14.4)return 'field';
+  if(left>2.8&&left<8.8)return 'huddle';
+  const feature=beat.late&&beat.tight||beat.tries%2===1;
+  return pace===1&&view==='auto'&&duration>=17&&feature&&left>=8.8&&left<11.2?'bench':'field';
 }

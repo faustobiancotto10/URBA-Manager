@@ -16,7 +16,7 @@ export function uniform(kit){
   return {base,accent,pattern,trim,bright,light:dye(base,32),shade:dye(base,-34),
     shorts:bright?'#172a42':'#edf0e8',socks:pattern==='solid'?base:accent};
 }
-export function buildAthlete(id,position,code=null,varied=false,director=null){
+export function buildAthlete(id,position,code=null,varied=false,director=null,faceOverride=null){
   const seed=playerVariation(id);
   const build=buildTraits(id,position,varied);
   const power=clamp((build.width-.93)*2.55,0,1);
@@ -29,7 +29,7 @@ export function buildAthlete(id,position,code=null,varied=false,director=null){
     lift:.73+.33*quick+.29*fast-.17*power,
     drive:.78+.33*quick+.21*power,
     sway:.5+.63*power+.35*agile};
-  const d=identity(id,director?0:position,director),face=palette.skin[d.skin];
+  const d=identity(id,director?0:position,director,faceOverride),face=palette.skin[d.skin];
   return {...d,face,shadow:dye(face,-38),hair:palette.hair[d.hair],eyes:palette.eyes[d.eyes],
     style,rhythm,idle:seed%997,...build};
 }

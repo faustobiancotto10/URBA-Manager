@@ -222,7 +222,7 @@ function settings(ctx){
     <label>Cámara<select id="default-camera">${[['auto','Jugada'],['close','Cercana'],['full','Cancha entera']].map(([k,v])=>`<option value="${k}" ${ctx.replayCamera===k?'selected':''}>${v}</option>`).join('')}</select></label>
     <label>Planos de ronda y banco<input type="checkbox" id="cinema" ${ctx.cinema?'checked':''}></label>
     <label>Sonido de tribunas<input type="checkbox" id="audio" ${ctx.audio?'checked':''}></label>
-    ${['Local','Visita'].map((label,i)=>`<label>Volumen · ${label}<input aria-label="Volumen ${label}" type="range" min="0" max="100" data-gain="${i}" value="${ctx.gains[i]}"></label>`).join('')}
+    ${['Local','Visita','General','Ambiente','Reacciones'].map((label,i)=>`<label>Volumen · ${label}<input aria-label="Volumen ${label}" type="range" min="0" max="100" data-gain="${i}" value="${ctx.gains[i]}"></label>`).join('')}
     <label>Repetir tries automáticamente<input type="checkbox" id="auto-tries" ${ctx.autoTries?'checked':''}></label>
     <label class="locked-side">Invertir horizontal con rotación bloqueada<input type="checkbox" id="reverse-landscape" ${ctx.reverseLandscape?'checked':''}></label>
     <label>Reducir movimiento<input type="checkbox" id="reduce-motion" ${ctx.reduced?'checked':''}></label>
@@ -939,7 +939,7 @@ function calendar(ctx) {
       `<div class="day-strip">${ctx.allDates?'Fecha '+f.round+' · ':''}${esc(date(f.localDate))}</div>`:'';
     return heading+fixtureRow(ctx,f,true);
   }).join('');
-  const actions=!info.finished&&at===info.round?`<div class="actions">${info.pending.some(f=>!mine(f,ctx.club))?btn(ctx,'Simular rivales','simulate-rival',ctx.blocked?'disabled':'','subtle'):''}${btn(ctx,'Cerrar fecha','close',ctx.blocked?'disabled':'','subtle')}</div>`:info.finished?'':btn(ctx,'Fecha actual','round','data-round="'+info.round+'"');
+  const actions=!info.finished&&at===info.round?`<div class="actions">${(!info.own||ctx.view.mode!=='TOP14')&&info.pending.some(f=>!mine(f,ctx.club))?btn(ctx,'Simular rivales','simulate-rival',ctx.blocked?'disabled':'','subtle'):''}${btn(ctx,'Cerrar fecha','close',ctx.blocked?'disabled':'','subtle')}</div>`:info.finished?'':btn(ctx,'Fecha actual','round','data-round="'+info.round+'"');
   return `<div class="two-up calendar-board"><section class="panel"><h2 class="month-label">${first.toLocaleDateString('es-AR',{month:'long',year:'numeric',timeZone:'UTC'})}</h2>
     <div class="month">${[...'LMXJVSD'].map(d=>'<b>'+d+'</b>').join('')}${'<i></i>'.repeat((first.getUTCDay()+6)%7)}${months.join('')}</div>
     ${nav(ctx,'Calendario juvenil '+icon('arrow'),'Juveniles')}</section>
@@ -1168,17 +1168,35 @@ function attendanceReport(c){
     <div><span>Local <b>${gate(c.local)}</b></span><span>Visitante <b>${gate(c.visitors)}</b></span>${c.other?`<span>Neutrales <b>${gate(c.other)}</b></span>`:''}</div>
     <p>${c.classic?esc(c.classic)+' · ':''}${c.weather==='RAIN'?'Lluvia · ':''}${c.neutral?'Sede neutral.':c.homeSlump?'El local llegó con la confianza baja pese al aliento de su gente.':'El local tuvo el impulso de su hinchada.'}${c.awaySlump?' La visita llegó desmotivada.':''}</p></div>`;
 }
+function otherPitches(ctx,report,finished){
+  const own=report.f;
+  if(ctx.view.mode!=='TOP14')return '';
+  const rivals=ctx.view.fixtures.filter(f=>f.round===own.round&&f.fixtureId!==own.fixtureId);
+  const name=id=>esc(clubMedia[id]?.short??teamName(ctx,id));
+  const rows=rivals.map(f=>{
+    const {homeTeamId:h,awayTeamId:a}=f;
+    const game=report.simultaneousGames?.[f.fixtureId]??result(ctx,f);
+    const together=f.localDate===own.localDate&&f.localTime===own.localTime;
+    const points=together&&(finished?game?.score:game?.half);
+    const when=together?'—':(f.localDate===own.localDate?'':f.localDate.slice(5).split('-').reverse().join('/')+' ')+f.localTime.slice(0,5);
+    return `<li ${points?(finished?'data-final':'data-half'):''} aria-label="${esc(teamName(ctx,h))} ${points?points[h]+' a '+points[a]:esc(when)} ${esc(teamName(ctx,a))}">
+      <span>${name(h)}${crest(h)}</span><b>${points?points[h]+' – '+points[a]:esc(when)}</b><span>${crest(a)}${name(a)}</span></li>`;
+  });
+  if(!rows.length)return '';
+  return `<section class="round-board"><h3>${finished?'Resultados':'Parciales'} · Fecha ${own.round}</h3><ul>${rows.join('')}</ul></section>`;
+}
 function scoreSheet(ctx,report,cue,finished){
+  const others=otherPitches(ctx,report,finished);
   const {homeTeamId:h,awayTeamId:a}=report.f;
   const coach=id=>id===ctx.club&&ctx.view.life?`<small class="coach-result">${coachBadge(ctx.view.life.director??undefined,id,esc)}</small>`:'';
   const first=replayScores(report,report.timeline[report.halfIndex].frameIndex);
   const row=(label,home,away)=>`<div class="split-score"><b>${home}</b><small>${label}</small><b>${away}</b></div>`;
-  return `<div class="replay-checkpoint match-result">
+  return `<div class="replay-checkpoint match-result${others?' with-round':''}">
     <div class="score-sheet"><div class="team-sheet">${crest(h,'large')}<strong>${esc(displayNames[h.slice(5,-6)]??teamName(ctx,h))}</strong>${coach(h)}</div>
     <div><div ${finished?'id="final-score"':''}>${finished?'Final':'Entretiempo'} ${cue.score[h]} : ${cue.score[a]}</div>
     ${row('1.er tiempo',first[h],first[a])}${finished?row('2.º tiempo',cue.score[h]-first[h],cue.score[a]-first[a]):''}
     ${report.crowd?`<small class="final-gate">${gate(report.crowd.total)} espectadores</small>`:''}</div>
-    <div class="team-sheet">${crest(a,'large')}<strong>${esc(displayNames[a.slice(5,-6)]??teamName(ctx,a))}</strong>${coach(a)}</div></div></div>`;
+    <div class="team-sheet">${crest(a,'large')}<strong>${esc(displayNames[a.slice(5,-6)]??teamName(ctx,a))}</strong>${coach(a)}</div></div>${others}</div>`;
 }
 
 function reportView(ctx) {

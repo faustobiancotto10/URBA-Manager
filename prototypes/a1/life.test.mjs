@@ -7,7 +7,7 @@ import {TOP14_SQUADS} from './competition/top14-squads.mjs';
 import {seasonDays} from './competition/catalog.mjs';
 import {academyLeague} from './players/academy-league.mjs';
 import {academyReadModel} from './players/academy.mjs';
-import {preparePlayerFixture} from './players/cycle.mjs';
+import {simultaneous,preparePlayerFixture} from './players/cycle.mjs';
 import {CONTACT_XV} from './match/spatial-laws.mjs';
 import {weekly,absence,candidates,renew,influence} from './club/community.mjs';
 import {withLife,lifeView} from './club/life.mjs';
@@ -142,8 +142,21 @@ test('League-wide previews, stable migration and seven match reports per round',
  assert.equal(legacy.life.articles.length,1);
  const away=previews.find(a=>!a.teams.includes(id));
  await g.act('read',away.articleId);
- await g.step('PLAY',{fixtureId:g.e.fixtures.find(f=>[f.homeTeamId,f.awayTeamId].includes(id)).fixtureId});
- await g.step('RIVALS',{round:1});await g.close(1);
+ const f=g.e.fixtures.find(f=>[f.homeTeamId,f.awayTeamId].includes(id));
+ const expected=await simultaneous(g.n,g.e,f);
+ const keys=Object.keys(expected);
+ assert.equal(keys.length,6);
+ const staggered={...g.e,fixtures:g.e.fixtures.map(x=>x.fixtureId===keys[0]?{...x,localTime:'18:00'}:x)};
+ const { [keys[0]]:late,...others }=expected;
+ assert.deepEqual(await simultaneous(g.n,staggered,f),others);
+ for(const {score,half} of Object.values(expected))
+  for(const team of Object.keys(score))assert.ok(half[team]>=0&&half[team]<=score[team]);
+ assert.equal(Object.keys(g.n.rivalResults).length,0);
+ await g.step('PLAY',{fixtureId:f.fixtureId,matchday:1});
+ assert.deepEqual(g.n.rivalResults,expected);
+ assert.equal(g.l.articles.filter(a=>a.type==='URBA').length,7);
+ await g.step('RIVALS',{round:1},true);
+ await g.close(1);
  assert.equal(g.l.articles.filter(a=>a.type==='URBA').length,7);
  assert.equal(g.l.articles.filter(a=>a.type==='Previa').length,14);
  const {envelope}=await createVerifier()(JSON.parse(JSON.stringify(g.b)));
@@ -168,4 +181,72 @@ test('Headlines use pre-match standings, streaks, derbies and only previous resu
  assert.match(classic.title,/CASI ganó el clásico de San Isidro de visitante/);
  assert.match(classic.body,/SIC 14 – 7 CASI/);
  assert.match(matchStory(state,derby,{[home]:20,[casi]:20},id).title,/empataron el clásico/);
+});
+
+test('Appearance follows each player ID, validates options and resets independently',async()=>{
+ const g=await start(47);
+ const [a,b]=Object.keys(g.n.players);
+ const before=structuredClone(g.n.players[a]);
+ const face={skin:1,hair:5,eyes:0,jaw:0,cut:4,beard:3};
+ await g.act('face',a,face);
+ await g.act('face',b,{...face,skin:4});
+ await g.act('face',b,{...face,eyes:5},true);
+ await g.act('face','not-a-player',face,true);
+ assert.deepEqual(g.n.players[a],before);
+ assert.deepEqual(g.l.faces[a],face);
+ await g.act('face',a,null);
+ const {envelope}=await createVerifier()(JSON.parse(JSON.stringify(g.b)));
+ assert.deepEqual(envelope.state.cycle.life.faces,{[b]:{...face,skin:4}});
+});
+
+test('Private requests are rare, adult, temporary, deterministic and absent from the press',async()=>{
+ const {conversation}=await import('./club/community.mjs');
+ let count=0,example;
+ for(let i=1;i<=400;i++){
+  const seed=i.toString(16).padStart(32,'0');
+  const dates=Array.from({length:26},(_,j)=>conversation(seed,2027,id,j+1,26));
+  const personal=dates.filter(x=>x&&x.kind!=='Liderazgo');
+  assert.ok(personal.length<=1);
+  count+=personal.length;
+  if(personal.length&&dates[1]===personal[0])example=i;
+ }
+ console.log('Private requests in 400 seasons',count);
+ assert.ok(count>32&&count<120);
+ assert.ok(example);
+ const g=await start(example);
+ await g.close(1);
+ const x=g.l.pending.find(x=>['Casamiento','Mudanza','Paternidad'].includes(x.kind));
+ const p=g.n.players[x.subject];
+ assert.ok(p.age>=18&&p.teamId===id);
+ const prior=g.l.people[x.subject].m;
+ await g.act('answer',x.uid,1);
+ assert.equal(g.l.people[x.subject].availability,'Descanso');
+ assert.equal(g.l.people[x.subject].m,prior);
+ await g.close(2);
+ assert.ok(g.l.history.some(r=>r.subject===x.subject&&r.kind==='Regreso'));
+ assert.ok(!JSON.stringify(g.l.articles).includes(x.kind));
+ await createVerifier()(JSON.parse(JSON.stringify(g.b)));
+});
+
+test('Camera holds complete shots or omits them at high speeds',async()=>{
+ const {tryScene}=await import('./playable/body-language.mjs');
+ const scene=(t,pace=1,tries=1,length=30)=>tryScene(t,length,{tries},pace,'auto');
+ assert.equal(scene(10),'bench');
+ assert.equal(scene(10,2),'field');
+ assert.equal(scene(10,1,2),'field');
+ assert.equal(scene(10,1,1,15),'field');
+ assert.equal(scene(7,2),'huddle');
+ assert.equal(scene(7,8),'field');
+ assert.equal(scene(2),'field');
+});
+
+test('Crowd layers have headroom, non-identical sides and soft effect boundaries',async()=>{
+ const {standSamples}=await import('./playable/ambience.mjs');
+ const [home,away,cheer]=await Promise.all([standSamples(383),standSamples(384),standSamples(865,true)]);
+ assert.notDeepEqual(home,away);
+ for(const data of [home,away,cheer]){
+  const peak=data.reduce((a,b)=>Math.max(a,Math.abs(b)),0);
+  assert.ok(peak>.75&&peak<.81);
+ }
+ assert.equal(Math.abs(cheer[0])+Math.abs(cheer.at(-1)),0);
 });

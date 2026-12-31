@@ -1,3 +1,7 @@
+# Jornada viva · 31/12/2026
+
+Rama `corcho/jornada-viva` sobre `9fef1a8`. [Guía de prueba y límites](docs/JORNADA.md). Parciales a los 40, consolidación de la tanda, personalización por jugador, planos de conversión, tribunas y asuntos privados. Verificar CI y el build servido por Pages antes de anunciar la publicación.
+
 # Living Rugby · 31/12/2026
 
 Rama corcho/living-rugby. [Registro y próximos pasos](docs/LIVING-RUGBY.md). Punto B, reputación y asistencia versionadas, DT, retratos, gestos, banco, tribunas y ambiente. Ver PR de la rama y comprobar la revisión publicada antes de continuar. Pendientes priorizados al final del documento.

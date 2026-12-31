@@ -1,6 +1,6 @@
 import {touchline} from './touchline.mjs';
 import {volume,silence} from './ambience.mjs';
-import {reaction,matchBeats,temperament,huddleCue,pulse,phrase} from './body-language.mjs';
+import {tryScene,reaction,matchBeats,temperament,huddleCue,pulse,phrase} from './body-language.mjs';
 import {groundLayer,paintGround} from './ground.mjs';
 import {consolidated,liveSpaceModel,variedModel} from '../match/spatial-laws.mjs';
 import {cycle as skillDurations} from '../match/stride.mjs';
@@ -360,7 +360,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     field(c,project,W,H,end,venue());
     let hand;
     for(const a of scene.actors){
-      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number,null,variedModel(report.phaseModel)));
+      if(!portraits.has(a.id))portraits.set(a.id,models.get(a.id)??buildAthlete(a.id,a.number==='R'?9:a.number,null,variedModel(report.phaseModel),null,options.life?.faces?.[a.id]));
       const model=portraits.get(a.id);
       const pose=poseAt({...a,model,carrier:false,action:'RUN',age:scene.elapsed});
       if(a.side===2)hand=pose.limbs.find(l=>l.side===1).hand;
@@ -441,13 +441,15 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     priorView=view;
     // A short cut to the actual defenders. Restore the kicker's angle
     // before the approach, with both chargers still behind the try line.
-    const closeRing=options.cinema!==false&&inGoal&&onTee&&toRun>2.8&&toRun<8.8;
+    const tryView=options.cinema!==false&&inGoal&&onTee&&huddle&&!report.review?
+      tryScene(toRun,(huddle.run-huddle.started)*.2,beat,options.pace?.()??1,view):'field';
+    const closeRing=tryView==='huddle';
     if(closeRing){
       const unit=camera.goal.unit=Math.min(H/7.8,W/11.2);
       project=p=>[W*.5+(p.y-35)*unit*shotDir,H*.596+(huddle.x-p.x)*shotDir*unit*.64];
     }
     const benchSide=report.teams.findIndex(t=>t.teamId===options.club);
-    const showBench=options.cinema!==false&&view==='auto'&&huddle&&onTee&&toRun>=8.8&&toRun<11.2;
+    const showBench=tryView==='bench';
     if(options.audio&&report.review)silence();
     if(options.audio&&report.running&&!report.review){
       volume(report.crowd,[0,1].map(i=>onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains);
@@ -495,7 +497,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     const actors=sample.dots.concat(officials).map(runner=>{
       const [team,slot]=runner.key.split('-').map(Number);
       const id=runner.id??lineups[team].get(runner.number)??runner.key;
-      if(!models.has(id))models.set(id,buildAthlete(id,report.buildSlots?.[id]??slot,runner.fatigue==null?null:runner.motionCode,variedModel(report.phaseModel)));
+      if(!models.has(id))models.set(id,buildAthlete(id,report.buildSlots?.[id]??slot,runner.fatigue==null?null:runner.motionCode,variedModel(report.phaseModel),null,options.life?.faces?.[id]));
       const model=models.get(id),last=tracks.get(id),prev=Math.abs(last?.time-(clock-dt*1000))<.01?last:null;
       const skipped=(!prev||dt>=.19)&&Number.isFinite(runner.vx)&&Number.isFinite(runner.vy);
       const step=skipped?.2:dt;
@@ -629,9 +631,11 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
         if(ownTry&&age>1&&(event.actorIds[0]===id||distance<8)){
           const scorer=event.actorIds[0]===id;
           const big=beat.late&&beat.tight||report.crowd?.classic||report.crowd?.final;
-          const kind=scorer&&big?'BOTH':phrase(id,'try',['RAISE','BOTH','PUMP','CLAP'],beat.goals);
-          gesture=pulse(kind,age-1.18-(scorer?0:seed*.65),.85+event.celebration*.42,manner,
-            big?1:.58+.45*manner.expression);
+          const calm=!big&&Math.abs(beat.diff)>=25&&beat.tries>1;
+          const kind=calm?(scorer?'NOD':'CLAP'):scorer&&big?'BOTH':
+            phrase(id,'try',scorer?['RAISE','BOTH','PUMP']:['CLAP','RAISE','PUMP'],beat.tries);
+          gesture=pulse(kind,age-1.18-(scorer?0:seed*.5),big?2.6:calm?1.5:2.1,manner,
+            big?1:calm?.5:.58+.42*manner.expression);
         }else if(event.celebration&&!ownTry&&distance<12&&speed<1.3){
           gesture=pulse(manner.discipline>.5?'HIPS':'HEAD',age-1.2-manner.delay,1.7,manner);
         }else if(regroup&&organiser&&speed<2.2&&distance>4&&until>1&&age<4.5){

@@ -67,6 +67,7 @@ export function reaction(beat,playing,period,side){
 export function tryScene(left,duration,beat,pace,view){
   if(pace>2||view==='full'||duration<14.4)return 'field';
   if(left>2.8&&left<8.8)return 'huddle';
+  if(beat.supported&&pace===1&&view==='auto'&&duration>=18&&beat.tries%2===0&&left>=8.8&&left<11.7)return 'stand';
   const feature=beat.late&&beat.tight||beat.tries%2===1;
   return pace===1&&view==='auto'&&duration>=17&&feature&&left>=8.8&&left<11.2?'bench':'field';
 }

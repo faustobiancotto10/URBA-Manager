@@ -1,3 +1,7 @@
+# Trayectorias y tribunas · 31/12/2026
+
+Rama `corcho/tribunas` sobre `63c33a7`. Top 14 con proyección deportiva, Vestuario y animación por sector. [Pruebas, decisiones y límites](docs/TRIBUNAS.md). Verificar en Pages el SHA integrado y las pantallas de Vestuario y Plantel. Queda la escucha en parlantes físicos de iPhone.
+
 # XV16c · correcciones del 31/12
 
 Rama corcho/vivo-xv sobre e88feae. [Alcance y avance](docs/LIVING-RUGBY-FOLLOWUP.md). Bloques C y D. Ver pruebas, evidencia gráfica y límites en el registro antes de retomar. Pendiente verificar integración y SHA pública en Pages.

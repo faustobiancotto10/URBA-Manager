@@ -20,7 +20,7 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
    <p>Unión ${l.union}% · Influencia ${l.leadership}% · Resultados ${l.results}% · Ajuste personal ${h.adjustment??0}</p>
    <p>Arraigo ${h.roots}% · Liderazgo ${h.lead}% · Prioridad ${h.priority} · Carga externa ${h.load}% · Disponibilidad ${h.availability}</p>
    ${h.until>=l.week?'<p>'+h.duty+' hasta dentro de '+(1+h.until-l.week)+' semana(s)</p>':''}
-   <p>${h.practices.length?'Esta semana':'Última semana con prácticas'} · ${rows.filter(r=>r[1]).length} de ${rows.length} asistencias</p>
+   <p>${h.practices.length?'Esta semana':'Última semana con prácticas'} · ${rows.length?rows.filter(r=>r[1]).length+' de '+rows.length+' asistencias':'Sin prácticas registradas'}</p>
    ${rows.map(([when,m,reason])=>`<small>${date(when)} · ${m?m+' min':reason}</small>`).join(' / ')}
    ${h.record?.length?`<details><summary>Prácticas de la temporada</summary>${h.record.slice().reverse().map(([d,m,r])=>'<p>'+date(d)+' · '+(m?m+' min':r)+'</p>').join('')}</details>`:''}
    <div class="actions">${h.cooldown>l.week?'Nueva intervención en '+(h.cooldown-l.week)+' semana(s)':Object.entries(options).map(([op,label])=>control(ctx,label,op,pid)).join('')}
@@ -54,15 +54,34 @@ export function community({esc,btn,nav,playerName,crest,section,date}){
  function dressing(ctx){
   const l=ctx.view.life;
   const player=pid=>btn(ctx,portrait(pid,ctx.club)+person(pid),'profile',`data-player="${esc(pid)}"`,'player-link');
+  const list=Object.entries(l.people).sort((a,b)=>a[1].m-b[1].m);
+  const needs=list.filter(([,h])=>h.m<55||h.delta<=-3);
+  const absences=l.pending.filter(x=>x.kind==='Asistencia');
+  const decisions=l.pending.filter(x=>x.kind!=='Asistencia').sort((a,b)=>a.deadline.localeCompare(b.deadline));
+  const trend=n=>n===0?'Sin cambios':(n>0?'+':'')+String(n).replace('.',',')+' pts';
+  const gauge=(name,n)=>`<div class="mood-stat"><span>${name}</span><b>${n}%</b><i style="--fill:${n}%"></i></div>`;
+  const leader=(name,id)=>`<div class="leader-row"><small>${name}</small>${player(id)}<b>${l.people[id].m}%</b></div>`;
+  const watch=needs.length?section('Para conversar',needs.map(([pid,h])=>
+   `<div class="leader-row"><small>${h.m<55?'Baja':'En caída'}</small>${player(pid)} <b>${h.m}% ${arrow(h.delta)}</b></div>`).join('')):'';
+  const attendance=absences.length?section('Asistencia · '+absences.length,`<small>Dos semanas sin entrenar. Tocá el nombre para ver su ficha.</small>`+
+   absences.map(x=>{
+    const h=l.people[x.subject],reason=h.last?.find(row=>!row[1])?.[2]??'Sin asistencia';
+    return `<div class="attendance-case"><div>${player(x.subject)} <small>${esc(reason)} · vence ${date(x.deadline)}</small></div>
+     <div class="actions">${x.options.map((label,i)=>control(ctx,label,'answer',x.uid,i)).join('')}</div></div>`;
+   }).join('')):'';
   return `<div class="club-life">
-   <div>${section('Primera · '+l.mean+'% '+arrow(l.trend),`
-    <p>Unión <b>${l.union}% ${arrow(l.unionDelta)}</b> · Resultados ${l.results}%</p>
-    Capitán ${player(l.captain)}<br>Subcapitán ${player(l.vice)}
-    <p>Influencia conjunta ${l.leadership}%</p>
-    <small>Unión por división</small><p>${Object.entries(l.youth).map(([k,v])=>k+' '+v+'%').join(' · ')}</p>
-    ${nav(ctx,'Ver plantel','Plantel')} ${nav(ctx,'Staff','Staff')}`)}
+   <div><section class="panel spirit">
+    <div class="mood-total"><div><small>Motivación · Primera</small><h2>${l.mean}% <span>${band(l.mean)}</span></h2></div>
+     <span>${arrow(l.trend)} ${trend(l.trend)}</span></div>
+    <div class="mood-grid">${gauge('Unión',l.union)}${gauge('Liderazgo',l.leadership)}${gauge('Resultados',l.results)}</div>
+    ${leader('Capitán',l.captain)}${leader('Subcapitán',l.vice)}
+    <details><summary>Unión en juveniles</summary><div class="mood-grid">${Object.entries(l.youth).map(([k,v])=>gauge(k,v)).join('')}</div></details>
+    <div class="actions">${nav(ctx,'Ver plantel','Plantel')} ${nav(ctx,'Staff','Staff')}</div>
+   </section>
    ${section('Historial',l.history.slice().reverse().map(x=>`<p>${date(x.date)} · ${x.kind} · ${x.subject.startsWith('M')?esc(x.subject):person(x.subject)}<br><b>${esc(x.choice)}</b> ${x.expired?'· venció':''} ${esc(x.result)}</p>`).join('')||'Sin decisiones todavía.')}
-   </div><div>${l.pending.map(x=>decision(ctx,x)).join('')||section('Al día','No quedan decisiones pendientes para esta fecha.')}
+   </div><div><div class="case-count">Decisiones pendientes <b>${l.pending.length}</b></div>
+   ${attendance}${decisions.map(x=>decision(ctx,x)).join('')}${!l.pending.length?section('Al día','No quedan decisiones pendientes para esta fecha.'):''}
+   ${watch}
    ${section('Movimientos',l.exits.map(x=>`<p>${person(x.pid)} · ${x.dest.region} · próxima pretemporada</p>`).join('')+l.archive.map(x=>`<p>${person(x.pid)} · ${date(x.date)} · ${x.dest.region} · puesto ${x.position} · ${x.games} PJ · ${x.minutes} min en su última temporada</p>`).join('')||'Sin salidas confirmadas.')}
    </div></div>`;
  }

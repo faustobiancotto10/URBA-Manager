@@ -43,6 +43,10 @@ async function run(){
     take('huddle',attempt,-9,'full');
     if(['16b','16c'].includes(version)){
       take('bench',attempt,-56,'auto');
+      if(version==='16c'){
+        const second=events.filter(e=>e.type==='POSTS_KICK'&&e.payload.kind==='CONVERSION')[1];
+        if(second)take('stand',second,-57,'auto');
+      }
       take('talk',attempt,-36,'auto');
       take('talk-signal',attempt,-32,'auto');
       take('line-up',attempt,-17,'auto');
@@ -76,7 +80,7 @@ async function run(){
         draw.dispose();
         return {png,cost,scene:canvas.dataset.scene,state:canvas.dataset.ballState};
       };
-    },{frames,teams,phaseModel,crowd:{total:1730,local:1656,visitors:74}});
+    },{frames,teams,phaseModel,crowd:{total:1731,local:1656,visitors:75}});
     const folder=process.argv[2];
     fs.mkdirSync(folder,{recursive:true});
     for(const shot of shots){
@@ -84,6 +88,7 @@ async function run(){
       assert.ok(state&&png.length>10000,shot.name);
       fs.writeFileSync(folder+'/'+shot.name+'.png',Buffer.from(png.split(',')[1],'base64'));
       if(shot.name==='bench')assert.equal(scene,'bench');
+      if(shot.name==='stand')assert.equal(scene,'stand');
       if(shot.name==='talk')assert.equal(scene,'huddle');
       console.log('ms/frame',cost);
       console.log(shot.name,state);

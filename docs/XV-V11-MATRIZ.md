@@ -1,5 +1,7 @@
 # URBA Manager · V11 · Matriz de aceptación y continuidad
 
+31/12 · `corcho/tribunas` sobre `63c33a7`. [Pruebas de proyección, asistencia y tribuna](TRIBUNAS.md). Sin cambios de reglas de XV ni de actas históricas.
+
 Actualización del 25 de diciembre · `corcho/staff-ofertas-recuperacion` desde `db82fc8`. Actas espaciales verificadas en `bfe25f8` y personal más confirmación de saltos en `5fe48ba`. Pasaron 11 escenarios del navegador, contratación y reanudación con 3346 eventos. Ver STATE y MEMORY para repetirlos y verificar Pages. Pendiente la prueba en iOS físico.
 
 - **Rama vigente**: `corcho/xv-v11` (PR [#35](https://github.com/faustobiancotto10/URBA-Manager/pull/35) contra `corcho/playable-consolidation` `1323c0b`)

@@ -1,5 +1,5 @@
 import {touchline} from './touchline.mjs';
-import {volume,silence} from './ambience.mjs';
+import {volume,silence,standStyle} from './ambience.mjs';
 import {tryScene,reaction,matchBeats,temperament,huddleCue,pulse,phrase} from './body-language.mjs';
 import {groundLayer,paintGround} from './ground.mjs';
 import {consolidated,liveSpaceModel,variedModel} from '../match/spatial-laws.mjs';
@@ -341,6 +341,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
   const kits=matchKits(report.teams).map(uniform);
   const end=liveSpaceModel(report.phaseModel)?10:7;
   const venue=()=>groundLayer(kits[0],kits[1],clubMedia[report.teams[0].teamId]?.short??'',report.crowd,end,quality==='battery');
+  const styles=report.teams.map(team=>standStyle(team.teamId));
   const bench=touchline(report,kits,{...options,low:quality==='battery'});
   const beats=matchBeats(report),manners=new Map();
   const camera={x:50,y:35,unit:10};
@@ -441,8 +442,11 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     priorView=view;
     // A short cut to the actual defenders. Restore the kicker's angle
     // before the approach, with both chargers still behind the try line.
+    const scoringEnd=report.teams.findIndex(t=>t.teamId===strike?.teamId);
+    const supported=quality!=='battery'&&scoringEnd>=0&&
+      (scoringEnd?report.crowd?.visitors:report.crowd?.local)>=75;
     const tryView=options.cinema!==false&&inGoal&&onTee&&huddle&&!report.review?
-      tryScene(toRun,(huddle.run-huddle.started)*.2,beat,options.pace?.()??1,view):'field';
+      tryScene(toRun,(huddle.run-huddle.started)*.2,{...beat,supported},options.pace?.()??1,view):'field';
     const closeRing=tryView==='huddle';
     if(closeRing){
       const unit=camera.goal.unit=Math.min(H/7.8,W/11.2);
@@ -450,9 +454,16 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     }
     const benchSide=report.teams.findIndex(t=>t.teamId===options.club);
     const showBench=tryView==='bench';
-    if(options.audio&&report.review)silence();
+    if(options.audio&&(report.review||!report.running))silence();
     if(options.audio&&report.running&&!report.review){
-      volume(report.crowd,[0,1].map(i=>onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains,beat.last);
+      volume(report.crowd,[0,1].map(i=>tryView==='stand'?(i===scoringEnd?.95:.11):onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains,beat.last,styles);
+    }
+    if(tryView==='stand'){
+      canvas.dataset.scene='stand';
+      canvas.dataset.ballState=sample.ball.state??'tee';
+      bench(c,project,0,W,H,beat,playing,frame.period,false,null,scoringEnd);
+      lastTime=null;
+      return;
     }
     canvas.dataset.scene=showBench?'bench':closeRing?'huddle':'field';
     if(showBench){

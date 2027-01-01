@@ -81,7 +81,9 @@ test('Saved move, minutes, attendance and medical limits survive a full microcyc
  for(let day=0;day<5;day++)await c.step('SESSION_DAY',{day,start:0});
  await c.step('SESSION_DAY',{day:4,start:0},'STAFF_DATE');
  assert.equal(c.s.staff.week.reports.length,5);
- assert.ok(c.s.staff.week.reports[1].sessions.some(row=>row.absent.length));
+ const tuesday=c.s.staff.week.reports[1].sessions;
+ assert.ok(tuesday.length&&tuesday.every(row=>row.absent.length===0),'Top 14 has no study block');
+ assert.ok(c.s.staff.week.reports[3].sessions.some(row=>row.absent.length),'work conflicts remain');
  assert.ok(c.s.academy.players[0].trainingMinutes>0);
  assert.equal(c.s.finances.ledger.filter(x=>x.action==='STAFF').length,1);
  assert.deepEqual(c.s.coach.book,b);

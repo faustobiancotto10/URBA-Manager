@@ -33,7 +33,7 @@ function relativeProfile(p,overall){
     [key,key==='stars'?value:limit(overall+(value-centre)*factor)]));
   return {...p,overall,attributes:project(p.attributes,scale),rugby:project(p.rugby,.7)};
 }
-export function seniorRatings(players,clubs){
+export function seniorRatings(players,clubs,people){
   const teams=new Map();
   for(const p of players){
     if(!teams.has(p.teamId))teams.set(p.teamId,[]);
@@ -47,14 +47,17 @@ export function seniorRatings(players,clubs){
     centres.set(id,{mean,spread:Math.max(1,spread)});
   }
   return players.map(p=>{
+    const g=people?.[p.playerId]?.path;
+    if(g)return {...relativeProfile(p,g.overall),growth:g.delta,...(p.age<=23?{projected:g.ceiling}:{})};
     const team=centres.get(p.teamId);
     if(!team)return p;
     const offset=Math.max(-4,Math.min(4,Math.round(2*(p.overall-team.mean)/team.spread)));
     return relativeProfile(p,limit(clubs[p.teamId].overall+offset));
   });
 }
-export function publicAcademy(group){
+export function publicAcademy(group,estimate){
+  const project=p=>({...publicPlayer(p),...(estimate?{projected:estimate(p)}:{})});
   const squads=Object.fromEntries(Object.entries(group.squads??{}).map(([key,s])=>
-    [key,{...s,players:s.players.map(publicPlayer)}]));
-  return {...group,players:group.players.map(publicPlayer),squads};
+    [key,{...s,players:s.players.map(project)}]));
+  return {...group,players:group.players.map(project),squads};
 }

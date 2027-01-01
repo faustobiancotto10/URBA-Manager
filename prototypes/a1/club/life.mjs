@@ -1,3 +1,4 @@
+import {recordForm,reviewPath,promotePath} from '../players/development.mjs';
 import {readCoach,readFace} from './identity.mjs';
 import {previews,matchStory} from './press.mjs';
 import {academyLeague} from '../players/academy-league.mjs';
@@ -35,6 +36,12 @@ function report(n,e,f,score,events,own){
  const story=l.pressFrom?matchStory(n,f,score,own):null;
  for(const id of [a,b]){
   const c=l.clubs[id],out=score[a]===score[b]?'E':win===id?'G':'P';
+  if(l.growthFrom)for(const p of squad(n,id)){
+   const g=l.people[p.playerId].path;
+   g.fixtures++;
+   if(p.injury)g.rest++;
+   else if(n.rivalResults?.[f.fixtureId])g.quick=(g.quick??0)+1;
+  }
   c.run=[...c.run,out].slice(-5);
   c.results=pct(.75*c.results+.25*({E:58,G:92,P:32})[out]);
  }
@@ -289,7 +296,7 @@ function dilemmas(n,e,id){
  if(roll(n.seed,e.season,l.round,'cause')<.36){
   h.issue=-2;event(n,e,'Desacuerdo',pid,['Escuchar al jugador','Respaldar al grupo'],{},probability);
  }else{
-  h.duty=h.priority==='Estudio'||p.job==='STUDENT'?'Exámenes':'Disponibilidad';
+  h.duty=(!l.growthFrom&&(h.priority==='Estudio'||p.job==='STUDENT'))?'Exámenes':'Disponibilidad';
   h.until=l.week+1;
   event(n,e,h.duty,pid,['Adaptar horarios','Dar descanso'],{},probability);
  }
@@ -297,6 +304,8 @@ function dilemmas(n,e,id){
 function close(n,e,own,table){
  const l=n.life;
  for(const x of [...l.pending])if(x.end<=l.round)answer(n,e,own,x,x.options.length-1,true);
+ const review=l.growthFrom&&(l.round===Math.ceil(e.roundCount/2)||l.round===e.roundCount);
+ if(review)n.players={...n.players};
  for(const {teamId:id} of e.clubs){
   const team=l.clubs[id],group=squad(n,id);
   const before=team.union;
@@ -316,6 +325,7 @@ function close(n,e,own,table){
    if(id!==own&&old>=2)h.follow=l.week+1;
    if(id===own&&h.practices.length)(h.record??=[]).push(...h.practices);
    weekly(h,team,l.week);
+   if(review)n.players[pid]=reviewPath(n.players[pid],h,team,l.round===e.roundCount);
    if(id===own&&old===1&&h.missed===2&&l.round<e.roundCount&&!n.players[pid].injury){
     // Open the case next week, when a new training plan can actually be applied.
     l.later.push({kind:'Asistencia',pid,due:l.week+1});
@@ -355,7 +365,7 @@ function attendance(s,n,e,own,command){
   const h=l.people[pid],p=s.players[pid];
   const reason=minutes?'':p.injury?.until>day?'Lesión':absence(s.seed,l.tier,pid,l.week,day,h)||
    ({WORK:'Trabajo',STUDY:'Estudio'})[s.constraints.find(x=>x.day===day&&x.playerId===pid)?.kind]||
-   (p.blockedTrainingDays.includes(day%7)?p.job==='STUDENT'?'Estudio':'Trabajo':'Cupo diario');
+   (p.blockedTrainingDays.includes(day%7)&&!(l.growthFrom&&p.job==='STUDENT')?p.job==='STUDENT'?'Estudio':'Trabajo':'Cupo diario');
   h.practices.push([date,minutes,reason,session]);
  }
  const staff=command.type==='SESSION_DAY';
@@ -393,13 +403,19 @@ function rollover(s,n,e,edition,own){
    job:'FLEXIBLE',blockedTrainingDays:[],trainingMinutes:0,matchMs:0,attendedSessions:0,
    fatigue:{CONTACT:0,RUNNING:0,MENTAL:0},fitness:{CONTACT:.65,RUNNING:.65,MENTAL:.65}};
   n.players[replacement]=incoming;n.academy.seniorSlots[slot]=replacement;
-  l.people[replacement]=personal(n.seed,incoming);
+  const h=l.people[replacement]=personal(n.seed,incoming);
+  if(l.growthFrom){
+   h.path=promotePath(incoming,n.finances.clubs[id].overall);
+   if(h.priority==='Estudio')h.priority='Rugby';
+  }
   if(n.coach?.individual)delete n.coach.individual[pid];
   publish(l,date,'salida-'+pid,'Mercado',[id],'[nombre] dejó '+name(e,id),dest.region+' · Salida efectiva',
    'El jugador cerró su etapa con '+Math.round(p.matchMs/60000)+' minutos registrados en su última temporada. El puesto se cubrió con un jugador de reserva.',pid);
  }
  l.exits=[];
- for(const h of Object.values(l.people)){h.practices=[];delete h.last;delete h.record;h.missed=0}
+ for(const h of Object.values(l.people)){
+  if(h.path){h.path.work=0;h.path.delta=0}
+  h.practices=[];delete h.last;delete h.record;h.missed=0}
  newYear(n,edition,own);
 }
 // Pin the staff at kick-off. A later appointment cannot rewrite a youth table.
@@ -449,6 +465,11 @@ export function afterLife(s,next,e,edition,id,command,score,events,standings){
  if(type==='ACADEMY_PROMOTE'){
   const {prospectId:pid,replacesId:out}=command.payload;
   l.people[pid]={...personal(n.seed,n.players[pid]),...l.academyMood[pid]};
+  if(l.growthFrom){
+   const h=l.people[pid];
+   if(h.priority==='Estudio')h.priority='Rugby';
+   h.path=promotePath(n.players[pid],n.finances.clubs[id].overall,academyReadModel(s,e,id).players.find(p=>p.playerId===pid));
+  }
   delete l.academyMood[pid];delete l.people[out];
   l.pending=l.pending.filter(x=>x.subject!==out);l.later=l.later.filter(x=>x.pid!==out);
   c.union=pct(c.union+1);checkLeaders(n,e,id,id);
@@ -457,6 +478,7 @@ export function afterLife(s,next,e,edition,id,command,score,events,standings){
  if(type==='PLAY'){
   const f=e.fixtures.find(x=>x.fixtureId===command.payload.fixtureId);
   const game=n.confirmed[f.fixtureId],pair=game.pinned.input.leaders;
+  if(l.growthFrom)recordForm(n,game,events);
   if(pair)leaders(n,e,id,pair.captain,pair.vice,id);
   for(const [pid,x] of Object.entries(game.exposure))if(x.ms>0){
    const h=l.people[pid];
@@ -506,8 +528,9 @@ export function lifeView(n,id){
  const people=Object.fromEntries(squad(n,id).map(p=>{
   const h=l.people[p.playerId],planned=h.practices.length?h.practices:h.last??[];
   const availability=p.injury?'Baja médica':h.rest===l.week?'Descanso':h.plan>=l.week?'Adaptada':
-   h.until>=l.week||p.blockedTrainingDays.length?'Parcial':'Completa';
-  return [p.playerId,{...h,availability,planned:planned.length,attended:planned.filter(x=>x[1]).length}];
+   h.until>=l.week||p.blockedTrainingDays.length&&!(l.growthFrom&&p.job==='STUDENT')?'Parcial':'Completa';
+  const {path,...visible}=h;
+  return [p.playerId,{...visible,availability,planned:planned.length,attended:planned.filter(x=>x[1]).length}];
  }));
  const summaries=Object.values(people);
  return {faces:l.faces??{},director:l.director??null,people,week:l.week,mean:pct(mean(summaries.map(p=>p.m))),trend:Math.round(mean(summaries.map(p=>p.delta))*10)/10,

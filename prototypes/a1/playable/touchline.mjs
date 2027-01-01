@@ -1,3 +1,4 @@
+import {terraceTime,sectorPulse} from './ambience.mjs';
 import {buildAthlete,drawBody,poseAt,uniform} from './athlete.mjs';
 import {reaction,temperament,phrase,pulse} from './body-language.mjs';
 import {defaultCoach,coachColors} from '../club/identity.mjs';
@@ -39,10 +40,16 @@ export function touchline(report,kits,options){
   });
   const end=100+(report.phaseModel?10:7);
   const people=supporters(gate,kits,end,low);
+  const terraces=[];
   const ratio=gate?.total?(gate.visitors/gate.total):0;
   const split=end-(end*2-100)*ratio;
-  return (c,project,unit,W,H,beat,playing,period,tee,cut=null)=>{
-    const sec=playing/1000;
+  return (c,project,unit,W,H,beat,playing,period,tee,cut=null,stands=null)=>{
+    const sec=terraceTime(playing/1000,options.audio&&report.running&&!report.review);
+    if(stands!==null){
+      const {text,pattern}=sides[stands];
+      terraces[stands]??=standShot(gate,kits,stands,text,pattern);
+      return terraces[stands](c,W,H,sec);
+    }
     const levels=sides.map(({side})=>tee?.08:reaction(beat,playing,period,side).level);
     people(c,project,unit,W,H,sec,levels);
     for(const {side,text,pattern,staff} of sides){
@@ -133,7 +140,7 @@ export function touchline(report,kits,options){
 
 // A few rows in metres. The distant cached crowd stays available in
 // battery mode. Seat identities survive camera cuts, scoring and replay.
-function supporters(gate,kits,end,low){
+function supporters(gate,kits,end,low,close=false){
   if(!gate?.total)return ()=>{};
   let seed=gate.total+197;
   const roll=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -146,12 +153,12 @@ function supporters(gate,kits,end,low){
         const group=[];
         for(let i=0;i<11;i++){
           const x=start+.37+i*.81+(row%2)*.24;
-          if(x>end||Math.abs(x%18)<.65)continue;
+          if(x>end||!close&&Math.abs(x%18)<.65)continue;
           const index=(x+end-100)/(2*end-100)*gate.total;
           const side=index<gate.local?0:index>=gate.total-gate.visitors?1:2;
-          const band=row===2&&side!==2&&i%4===1&&density>.23;
+          const band=row===(close?4:2)&&side!==2&&i%4===1&&density>.23;
           if(roll()>density&&!band)continue;
-          const shirt=roll()<.76&&side<2?kits[side]:null;
+          const shirt=roll()<(close?.91:.76)&&side<2?kits[side]:null;
           const base=shirt?.base??['#315377','#b0b1a0','#35445b','#ac5042'][i%4];
           group.push({x,side,base,trim:shirt?.accent??'#94a5ad',
             hair:['#291f1f','#805034','#35292c','#503320'][Math.floor(roll()*4)],
@@ -165,25 +172,37 @@ function supporters(gate,kits,end,low){
   }
   return (c,project,unit,W,H,sec,levels)=>{
     if(low||unit<6)return;
-    const detail=unit>14,t=Math.floor(sec*(detail?22:12))/(detail?22:12);
+    const detail=unit>14,t=close?sec:Math.floor(sec*(detail?22:12))/(detail?22:12);
+    const rhythm=[sectorPulse(t,0),sectorPulse(t,1)];
     for(const {start,group,y,edge} of blocks){
+      if(close&&edge>0)continue;
       const [sx,sy]=project({x:start+4.5,y});
       if(sx< -6*unit||sx>W+6*unit||sy< -2*unit||sy>H+3*unit)continue;
       // Cover the cached row only inside this visible block.
       const [left,top]=project({x:start,y:y-.67});
       const [right,bottom]=project({x:Math.min(end,start+9),y:y+.57});
-      c.fillStyle='#274144';c.fillRect(left,top,right-left,bottom-top);
-      c.fillStyle='#506564';c.fillRect(left,bottom-unit*.09,right-left,unit*.09);
+      if(!close){
+        c.fillStyle='#274144';c.fillRect(left,top,right-left,bottom-top);
+        c.fillStyle='#506564';c.fillRect(left,bottom-unit*.09,right-left,unit*.09);
+      }
       for(const f of group){
         const [x0,y0]=project({x:f.x,y});
         if(x0< -unit||x0>W+unit)continue;
-        const a=levels[f.side]??.13;
-        const pulse=t*(5.6+f.style*.18)+f.phase+f.x*.12;
-        const lift=Math.max(0,Math.sin(pulse));
-        const jump=lift*lift*a*(f.prop?.12:.41);
+        const rhythmSide=rhythm[f.side];
+        const a=(levels[f.side]??.13)*(rhythmSide?.rest?.58:1);
+        const joined=rhythmSide&&(close||rhythmSide.call||a>.45)&&f.style!==0;
+        const pulse=joined?(rhythmSide.beat-.12*f.phase-.013*f.x)*Math.PI:
+          t*(5.6+f.style*.18)+f.phase+f.x*.12;
+        const step=(pulse/Math.PI%2+2)%2;
+        const lift=joined?Math.max(0,1-((step-.82)/.74)**2):Math.max(0,Math.sin(pulse))**2;
+        const jump=lift*a*(f.prop?.092:joined?.44:.26);
         const wave=Math.cos(pulse*.5)*.07;
         const x=x0+wave*unit,y1=y0-jump*unit;
         if(!detail){
+          if(joined&&lift>.32){
+            c.fillStyle=f.skin;
+            for(const d of [-.36,.25])c.fillRect(x+d*unit,y1-unit*(.55+.5*lift),.11*unit,.59*unit);
+          }
           c.fillStyle=f.base;c.fillRect(x-unit*.31,y1-unit*.51,unit*.62,unit*.76);
           c.fillStyle=f.skin;c.fillRect(x-unit*.18,y1-unit*.83,unit*.36,unit*.34);
           c.fillStyle=f.hair;c.fillRect(x-unit*.2,y1-unit*.91,unit*.4,unit*.12);
@@ -194,6 +213,11 @@ function supporters(gate,kits,end,low){
         const dot=(color,x,y,r)=>{c.beginPath();c.arc(x,y,r,0,6.284);c.fillStyle=color;c.fill()};
         const line=(color,x,y,u,v,w)=>{c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()};
         c.lineCap='round';
+        if(close)for(const d of [-1,1]){
+          const knee=d*(.16+.06*(1-lift));
+          line('#253049',d*.13,0,knee,.34,.215);
+          line('#152239',knee,.34,d*.16,.64,.185);
+        }
         rect('#142436',-.24,.02,.47,.25);
         rect(f.base,-.26,-.54,.52,.66);
         rect(f.trim,-.26,-.44,.52,f.style===2?.28:.095);
@@ -201,19 +225,27 @@ function supporters(gate,kits,end,low){
         dot(f.skin,0,-.7,.207);
         dot(f.hair,-.015,-.814,.164);
         rect(f.skin,-.16,-.77,.32,.167);
+        if(close){
+          if(f.style===2)for(const d of [-1,1])dot(f.hair,.12*d,-.812,.099);
+          if(f.style===3)rect(f.hair,-.16,-.909,.32,.108);
+          if(f.style===4)for(const d of [-1,1])rect(f.trim,.11*d-.037,-.645,.074,.028);
+        }
         if(f.style===1){rect(f.trim,-.22,-.87,.43,.13);rect(f.base,-.26,-.78,.53,.05)}
         if(unit>25){
           for(const s of [-1,1])dot('#322426',s*.082,-.697,.025);
           rect('#722f26',-.05,-.594,.1,.027+a*.052);
         }
         for(const s of [-1,1]){
-          const up=a>.45||f.style===3,clap=f.style%2===0&&!up;
-          const dx=s*(f.prop?.2:up?.34:clap?.045+.16*lift:.29);
-          const dy=f.prop==='horn'?-.54:f.prop?-.18-.16*Math.sin(pulse*2+s):
-            up?-.81-a*.4*lift:clap?-.35:-.04-.32*a*lift;
-          const elbow=s*.32,h=(dy-.36)*.5+.09;
+          const up=a>.45||f.style===3,clap=f.style%2===0&&!f.prop;
+          const strike=1-Math.cos((rhythmSide?.beat??t)*Math.PI*(f.prop==='snare'?2:1)+
+            (s>0?Math.PI:0));
+          const dx=s*(f.prop?.2:clap?.047+.19*lift:up?.36:.29);
+          const dy=f.prop==='horn'?-.54:f.prop?-.22-.115*strike:
+            clap?up&&f.style===2?-1.09-.1*lift:-.33:up?-.81-a*.4*lift:-.04-.32*a*lift;
+          const elbow=s*.32,h=dy< -1?-.8:(dy-.36)*.5+.09;
           line(f.base,s*.19,-.46,elbow,h,.16);line(f.skin,elbow,h,dx,dy,.094);
-          if(f.prop&&f.prop!=='horn')line('#ffedd0',dx,dy,dx*.4,dy+.12,.042);
+          if(close)dot(f.skin,dx,dy,.063);
+          if(f.prop&&f.prop!=='horn')line('#ffedd0',dx,dy,dx*.4,dy+.16-.14*strike,.042);
         }
         if(f.prop==='horn'){
           line('#eba634',0,-.58,.45,-.5,.077);line('#f7c65c',.12,-.51,.36,-.43,.06);
@@ -223,9 +255,75 @@ function supporters(gate,kits,end,low){
           dot('#172337',0,-.04,big?.32:.255);
           dot(big?'#f4ead6':'#bdc6ca',0,-.04,big?.27:.22);
           dot(f.trim,0,-.04,.115);
+          if(close){
+            c.strokeStyle=f.base;c.lineWidth=.025;c.beginPath();c.arc(0,-.04,big?.22:.17,0,6.284);c.stroke();
+          }
         }
         c.restore();
       }
     }
+  };
+}
+
+// Reverse angle after a try. Frame the scoring section only, using the same
+// clothes and animation as the touchline. No imported footage or crowd tracks.
+function standShot(gate,kits,side,text,pattern){
+  if(!gate?.total)return;
+  const number=side?gate.visitors:gate.local,kit=kits[side];
+  const crowd=supporters({total:number,local:side?0:number,visitors:side?number:0,capacity:Math.min(430,gate.capacity??430)},kits,100,false,true);
+  const ink=kit.bright?'#102032':'#fff';
+  return (c,W,H,t)=>{
+    const u=H/6.45;
+    const focus=48.5+Math.sin(t*.74)*.29;
+    const camera=p=>[W*.5+(p.x-focus)*u,H*.767+(p.y+5.54)*u*.76];
+    c.save();
+    const shade=c.createLinearGradient(0,0,0,H);
+    shade.addColorStop(0,'#111d2a');shade.addColorStop(1,'#445260');
+    c.fillStyle=shade;c.fillRect(0,0,W,H);
+    for(let y=0;y<6;y++){
+      c.fillStyle='#182534';c.fillRect(0,H*.23+y*u*.75,W,u*.15);
+    }
+    crowd(c,camera,u,W,H,t,[.95,.95]);
+    c.translate(W*.5,H*.82);c.scale(u,u);
+    const span=W/u;
+    // Small alternating panels turn around the shaft, like a club umbrella.
+    for(const d of [-1,1]){
+      c.save();c.translate(d*span*.28,-3.85+.14*Math.sin(t*5+d));c.rotate(.15*Math.sin(t*3+d));
+      c.fillStyle='#d8e0e4';c.fillRect(-.035,-.19,.07,1.12);
+      for(let i=-4;i<4;i++){
+        const edge=k=>1.31*Math.sin((k+.45*Math.sin(t*3+d))*Math.PI/8);
+        const x=edge(i),z=edge(i+1);
+        c.beginPath();c.moveTo(0,-.83);
+        c.quadraticCurveTo(x*.78,-.67,x,0);
+        c.quadraticCurveTo((x+z)*.5,.19,z,0);
+        c.quadraticCurveTo(z*.78,-.67,0,-.83);
+        c.fillStyle=i%2?kit.base:kit.accent;c.fill();
+      }
+      c.restore();
+    }
+    // Flexing flags at the edges keep the front row and drums unobstructed.
+    for(const d of [-1,1]){
+      c.save();c.translate(d*span*.45,.02);c.scale(-d,1);
+      c.rotate(.24*Math.sin(t*2.8+d));
+      c.fillStyle='#dfdfdd';c.fillRect(-.04,-4.36,.08,4.7);
+      const edge=x=>-4.36+.24*Math.sin(t*5.2-x*2+d)*x/3;
+      const stripe=(color,offset,height)=>{
+        c.beginPath();c.moveTo(0,edge(0)+offset);
+        for(let i=1;i<=32;i++)c.lineTo(i/10,edge(i/10)+offset);
+        for(let i=32;i>=0;i--)c.lineTo(i/10,edge(i/10)+offset+height);
+        c.closePath();c.fillStyle=color;c.fill();
+      };
+      stripe(kit.base,0,1.86);
+      stripe(kit.accent,pattern===1?.49:.95,pattern===1?.72:.91);
+      const folds=c.createLinearGradient(0,0,3.2,0);
+      for(let i=0;i<=12;i++)folds.addColorStop(i/12,'rgba(2,8,25,'+(.13+.11*Math.cos(t*5.2-i*.54+d))+')');
+      stripe(folds,0,1.86);
+      c.restore();
+    }
+    c.fillStyle='#0c151f';c.fillRect(-span/2,0,span,1.4);
+    c.fillStyle=kit.base;c.fillRect(-span/2,.04,span,1.12);
+    c.fillStyle=kit.accent;c.fillRect(-span/2,.04,span,.09);c.fillRect(-span/2,1.02,span,.09);
+    c.fillStyle=ink;c.font='900 .79px sans-serif';c.textAlign='center';c.fillText(text,0,.86,span*.8);
+    c.restore();
   };
 }

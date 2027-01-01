@@ -89,6 +89,7 @@ export function trainingCap(s,p,day){
  const l=s.life,h=l?.people[p.playerId],x=constraint(s,p,day);
  if(h&&absence(s.seed,l.tier,p.playerId,l.week,day,h))return 0;
  if(x)return x.allowedMinutes;
+ if(l?.growthFrom&&p.job==='STUDENT')return 100;
  // A standing timetable conflict predates the attendance model.
  return p.blockedTrainingDays.includes(day%7)&&!(h&&h.plan>=l.week)?0:100;
 }
@@ -240,7 +241,7 @@ export function playerReadModel(s){
  const players=values(s).map(roleProfile).map(p=>publicPlayer({versatility:versatility(p),positionXP:{...p.positionXP},playerId:p.playerId,teamId:p.teamId,position:p.position,age:p.age,origin:p.origin,
   attributes:Object.fromEntries(ATTRS.map(k=>[k,p.attributes[k]])),fitness:{...p.fitness},fatigue:{...p.fatigue},
   ...(p.injury?{injury:{...p.injury,remaining:p.injury.until-s.day}}:{}),rugby:rugbyProfile(p),availability:availability(s,p,s.day),trainingMinutes:p.trainingMinutes,matchMinutes:p.matchMs/60000}));
- return freeze(isTop14(s)?seniorRatings(players,s.finances?.clubs??initialRatings):players);
+ return freeze(isTop14(s)?seniorRatings(players,s.finances?.clubs??initialRatings,s.life?.people):players);
 }
 // Apply only the change from the starting rating, never stack permanent
 // bonuses on players or overwrite training progress.

@@ -1,31 +1,45 @@
 // Distant speech-like syllables with independently drifting glottal pulses
 // and two vowel resonances. Only handclaps use short, decaying transients.
 const rate=16000;
-export async function standSamples(seed,cheer=false){
-  const out=new Float32Array(rate*(cheer?3:9));
+export async function standSamples(seed,cheer=false,sector=null){
+  const response=sector!==null;
+  const out=new Float32Array(rate*(response?24:cheer?3:9));
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const tau=Math.PI*2;
-  for(let j=0;j<(cheer?80:210);j++){
+  const calls=[[.04,1,1.52],[.1,.61,1.34],[.32,1.48,1.98],[.06,.84,1.81]];
+  for(let j=0;j<(response?288:cheer?80:210);j++){
     // Yield in small batches so first use doesn't stall match animation.
     if(j%8===0)await new Promise(done=>setTimeout(done,0));
-    const base=cheer?random()*.85:random()*9;
+    // Nonverbal shouts, with a scattered onset and a gap for the away end.
+    const call=Math.floor(j/24),reply=call%3;
+    const base=response?(sector*3+Math.floor(call/3)*6+calls[(Math.floor(call/3)+sector)%4][reply]+random()*.118):
+      cheer?random()*.85:random()*9;
     const start=Math.floor(rate*base);
-    const count=Math.floor(rate*(cheer?.4+random()*1.65:.18+random()*.52));
-    const pitch=(cheer?150:98)+random()**2*(cheer?210:145);
+    const count=Math.floor(rate*(response?(reply===1?.23:.48)+random()*.27:cheer?.4+random()*1.65:.18+random()*.52));
+    const pitch=(response?194:cheer?150:110)+random()**2*(cheer?210:response?143:129);
     const slope=(random()-.65)*.43;
-    const f1=320+random()*465,f2=920+random()*1120;
+    const f1=response?(reply===0?520:730)+random()*173:438+random()*391;
+    const f2=response?(reply===0?1040:1550)+random()*310:920+random()*1120;
+    const c=1.82*Math.cos(tau*(2500+random()*540)/rate);
     const a=1.88*Math.cos(tau*f1/rate),b=1.84*Math.cos(tau*f2/rate);
     const weight=.2+random()*.8;
-    let phase=random(),u=0,v=0,w=0,z=0;
+    let phase=random(),u=0,v=0,w=0,z=0,r=0,q=0;
     for(let i=0;i<count;i++){
       const t=i/count;
-      phase+=pitch*(1+slope*t+.023*Math.sin(i*.0021+j))/rate;
+      phase+=pitch*(1+slope*t+.023*Math.sin(i*.0021+j)+(response?.104*Math.sin(4.35*t)-.085:0))/rate;
       const pulse=phase>=1?1:0;
       phase-=pulse;
       const low=pulse+a*u-.8836*v,high=pulse+b*w-.8464*z;
-      v=u;u=low;z=w;w=high;
-      out[(start+i)%out.length]+=(low+.6*high)*weight*Math.min(1,t*7,(1-t)*3);
+      const air=pulse+c*r-.8281*q;
+      v=u;u=low;z=w;w=high;q=r;r=air;
+      const tone=low+1.14*high+1.16*air;
+      out[(start+i)%out.length]+=tone*weight*Math.min(1,t*10,(1-t)*3);
+
     }
+  }
+  // Reflections in the grandstand carry the call into the next row.
+  if(response)for(let i=out.length-1;i>=0;i--){
+    out[i]+=.36*(out[i-1187]??0)+.21*(out[i-2413]??0)+.126*(out[i-4377]??0);
   }
   if(cheer)for(let j=0;j<78;j++){
     const start=Math.floor(rate*(.18+random()*2.45));
@@ -80,7 +94,7 @@ export function unlock(){
         const bed=audio.createGain(),fx=audio.createGain();
         bed.gain.value=fx.gain.value=0;
         bed.connect(output);fx.connect(output);
-        const instruments=[0,1].map(()=>{
+        const instruments=[0,1,2].map(()=>{
           const bus=audio.createGain();bus.gain.value=0;bus.connect(output);
           return {bus};
         });
@@ -94,10 +108,23 @@ export function unlock(){
 }
 async function warm(c){
   await Promise.all(c.instruments.map(async(layer,i)=>{
-    layer.buffer=asBuffer(await terrace(3801+c.side*303,!!i));
+    layer.buffer=i===2?await sampleChants(c.side):asBuffer(await terrace(3801+c.side*303,!!i));
   }));
   c.murmur=await sample(383+c.side,false);
   c.cheer=await sample(865+c.side,true);
+}
+async function sampleChants(side){
+  return asBuffer(await standSamples(8129+side,false,side));
+}
+// Use Web Audio time even in accelerated play. Pauses and silent replays
+// fall back to the recorded match time without scheduling any new sound.
+export function terraceTime(seconds,live){
+  return live&&audio&&last>=0?audio.currentTime:seconds;
+}
+export function sectorPulse(seconds,side){
+  const beat=(seconds-(side?.032:0))*2;
+  const bar=Math.floor(beat/4);
+  return {beat,rest:(bar+12)%12===7,call:((seconds+6-side*3)%6)<2.36};
 }
 function source(c,cheer){
   const node=audio.createBufferSource();
@@ -109,8 +136,16 @@ function source(c,cheer){
   node.start(0,cheer?0:last%8);
   return node;
 }
-export function volume(crowd,levels,gains=[70,70],event=null){
-  if(!audio||!crowd?.total||audio.currentTime-last<.085)return;
+// Simulated styles, independent of home/away status.
+export function standStyle(id){
+  let n=0;
+  for(const ch of id)n=(n*31+ch.charCodeAt(0))>>>0;
+  return [[1.16,.62,.92],[.9,1.24,.95],[.85,.78,1.2],[1,.94,1]][n%4];
+}
+export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
+  if(!audio)return;
+  if(!crowd?.total){silence();return}
+  if(audio.currentTime-last<.085&&(event?.type!=='SCORE'||channels[event.side]?.goal===event))return;
   last=audio.currentTime;
   const multiplier=i=>(gains[i]??80)/100;
   for(const c of channels){
@@ -119,14 +154,17 @@ export function volume(crowd,levels,gains=[70,70],event=null){
     const level=levels[side];
     const amount=multiplier(2)*multiplier(side)*Math.sqrt(ratio*Math.min(1,crowd.total/2400));
     const mood=Math.min(1,level);
-    const base=amount*multiplier(3)*(.023+.095*mood);
+    const base=amount*multiplier(3)*(.11+.18*mood);
     const cheers=amount*multiplier(4)*.78;
     for(const [i,layer] of c.instruments.entries()){
-      const gain=amount*multiplier(5+i)*(i?.24:.46)*Math.min(1,mood*2.4);
+      const playing=Math.min(1,Math.max(0,(mood-.07)*3.7));
+      const intensity=playing*(.8+.2*Math.min(1,ratio*2));
+      const gain=amount*intensity*(styles[side]?.[i]??1)*(i===2?multiplier(3)*.82:
+        i===1?multiplier(6)*.205:multiplier(5)*.55);
       if(!layer.node&&gain&&layer.buffer){
         const node=audio.createBufferSource();
         node.buffer=layer.buffer;node.loop=true;node.connect(layer.bus);
-        node.onended=()=>node.disconnect();node.start(0,last%layer.buffer.duration);
+        node.onended=()=>node.disconnect();node.start(last,last%layer.buffer.duration);
         layer.node=node;
       }
       layer.bus.gain.setTargetAtTime(gain,last,.12);
@@ -162,49 +200,69 @@ export function silence(){
   last=-1;
 }
 
-// Single, non-melodic brass calls and percussion. Render once off the draw
-// path, then loop short mono buffers. No timers or oscillators per spectator.
+// A short ensemble of original stadium sounds. Bass membrane and shell,
+// snare with a damped wire, bright cymbals and two unpitched-in-time brass
+// calls. Rendered once off the animation path, with no per-frame audio nodes.
 export async function terrace(seed,brass=false){
+  const side=seed%2===0?1:0;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  const beat=.47+random()*.07;
-  const out=new Float32Array(Math.round(rate*beat*48));
+  const out=new Float32Array(rate*24);
   const tau=2*Math.PI;
-  function hit(at,kind,velocity){
-    const begin=Math.floor(rate*(at*beat+.012*random()));
-    const duration=[.52,.15,.55,.64][kind],pitch=kind===3?371+random()*32:56+random()*8;
-    let prev=0,phase=0;
+  function hit(at,kind,velocity,span){
+    const begin=Math.floor(rate*(at*.5+.032*side+.009*random()));
+    const duration=span??[.54,.2,.49,.74][kind],pitch=kind===3?265+random()*63:74+random()*10;
+    let prev=0,phase=0,mid=0;
     for(let i=0;i<rate*duration;i++){
       const t=i/rate,u=t/duration,s=random()*2-1;
-      const fizz=(s-prev)*.6;prev=s;
+      mid+=.52*(s-mid);
+      const fizz=(s-prev)*.55;prev=s;
       let value;
       if(kind===0){
-        const a=tau*(pitch*t+1.05*(1-Math.exp(-t*47)));
-        value=(Math.sin(a)+.42*Math.sin(1.53*a)+.47*fizz*Math.exp(-130*t))*Math.exp(-8.6*t);
+        const a=tau*(pitch*t+.81*(1-Math.exp(-t*69)));
+        value=(.83*Math.sin(a)+.59*Math.sin(1.62*a)+.38*Math.sin(2.32*a)+
+          (.68*mid+.27*fizz)*Math.exp(-67*t))*Math.exp(-8.3*t);
       }else if(kind===1){
-        value=(s+.55*Math.sin(tau*185*t))*Math.exp(-32*t);
+        const shell=Math.sin(tau*(190*t+.55*(1-Math.exp(-t*75))));
+        value=(.67*shell*Math.exp(-13*t)+.7*mid+.54*fizz)*Math.exp(-22*t);
       }else if(kind===2){
-        value=(fizz+.17*Math.sin(tau*3690*t)+.12*Math.sin(tau*5550*t))*Math.exp(-9*t);
+        value=(fizz+.13*Math.sin(tau*3620*t)+.11*Math.sin(tau*5530*t))*Math.exp(-8*t);
       }else{
-        phase+=tau*pitch*(1-.08*Math.exp(-t*32)+.008*Math.sin(34*t)-.06*u**6)/rate;
-        value=(Math.sin(phase)+.52*Math.sin(phase*2)+.37*Math.sin(phase*3)+.14*Math.sin(phase*5))*
-          Math.min(1,t*16,(1-u)*4)*(.81+.13*Math.sin(23*t));
+        // Lip attack, moving brightness and a second, slightly detuned bell.
+        phase+=tau*pitch*(1-.086*Math.exp(-t*29)+.007*Math.sin(31*t)-.048*u**5)/rate;
+        const rise=Math.min(1,t*16,(1-u)*5);
+        const bell=phi=>Math.tanh((.97+rise)*Math.sin(phi+.58*Math.sin(phi)))+
+          rise*(.32*Math.sin(3*phi)+.22*Math.sin(4*phi)+.13*Math.sin(5*phi));
+        value=(bell(phase)+.65*bell(phase*1.009+.6)+.068*mid)*rise*(.81+.13*Math.sin(23*t));
       }
-      out[(begin+i)%out.length]+=velocity*value*Math.min(1,t*550,(1-u)*12);
+      out[(begin+i)%out.length]+=velocity*value*Math.min(1,t*610,(1-u)*14);
     }
   }
   for(let bar=0;bar<12;bar++){
     if(bar%2===0)await new Promise(done=>setTimeout(done,0));
     const b=4*bar;
     if(brass){
-      if(bar%3===1||bar===9)hit(b+random()*.42,3,.36);
+      if(bar%4===side*2){
+        hit(b+.12,3,.39,.85);
+        if(bar!==4)hit(b+2.5,3,.32,.25);
+      }
       continue;
     }
-    hit(b,0,.76);hit(b+2,0,.6);
-    if(random()<.72)hit(b+1.5,0,.42);
-    hit(b+1,1,.45);hit(b+3,1,.54);
-    if(bar%2===0)hit(b+1,2,.29);
-    if(bar%3===2)for(let k=1;k<8;k++)hit(b+2+k/4,1,.18+.20*random());
-    else if(random()<.6)hit(b+3.5,0,.49);
+    if(bar===7){hit(b,0,.89);hit(b,2,.28);continue}
+    const accent=(bar+side)%3===0;
+    hit(b,0,.74);hit(b+2,0,.62);
+    if(accent)hit(b+1.5,0,.52);
+    if(!side||bar%2)hit(b+3.5,0,.48);
+    hit(b+1,1,.52);hit(b+3,1,.62);
+    if(bar%2===side)hit(b+1,2,.28);
+    if(bar%3===2||bar===6){
+      for(let k=1;k<8;k++)if(k!==4)hit(b+2+k/4,1,.19+.24*random());
+    }else if(accent){
+      hit(b+.75,1,.28);hit(b+2.5,1,.28);
+    }
+  }
+  // Very short reflections soften transients without a continuous hiss.
+  for(let i=out.length-1;i>=0;i--){
+    out[i]+=.18*out[(i+out.length-971)%out.length]+.09*out[(i+out.length-1784)%out.length];
   }
   for(let i=0;i<out.length;i++)out[i]=.88*Math.tanh(out[i]);
   return out;

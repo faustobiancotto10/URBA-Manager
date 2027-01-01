@@ -58,17 +58,28 @@ export function influence(c,people,players){
  return pct(a?.82*a+.18*b:.86*b);
 }
 export function weekly(h,c,week){
- const target=.45*c.union+.35*c.leadership+.2*c.results;
+ const modern=!!h.path;
+ const target=modern?.42*c.union+.27*c.leadership+.18*c.results+.13*72:
+  .45*c.union+.35*c.leadership+.2*c.results;
  const personal=(h.roots-60)*.023+(h.talk>=week?2:0)+(h.follow>=week?1:0)+(h.until>=week?-1:0)+(h.issue??0);
  const before=h.m;
- h.m=pct(h.m+Math.max(-6,Math.min(6,.15*(target-h.m)+personal)));
+ const adjustment=modern?personal*.8+(h.form>=7?.45:0):personal;
+ if(modern){
+  // Carry fractional changes across weeks instead of rounding small gains away.
+  const shift=Math.max(-4,Math.min(4,.16*(target-h.m)+adjustment+(h.carry??0)));
+  h.m=pct(h.m+shift);
+  h.carry=h.m===0||h.m===100?0:Math.round((shift+before-h.m)*100)/100;
+ }else h.m=pct(h.m+Math.max(-6,Math.min(6,.15*(target-h.m)+personal)));
  h.delta=h.m-before;
- h.adjustment=Math.round(personal*10)/10;
+ h.adjustment=Math.round(adjustment*10)/10;
  delete h.issue;
  if(h.practices.length){
-  h.missed=h.practices.every(x=>x[1]>0)?0:h.missed+1;
+  if(modern){
+   const available=h.practices.filter(x=>!['Descanso acordado','Lesión','Cupo diario'].includes(x[2]));
+   h.missed=available.length&&available.every(x=>!x[1])?h.missed+1:0;
+  }else h.missed=h.practices.every(x=>x[1]>0)?0:h.missed+1;
   h.last=h.practices;h.practices=[];
- }
+ }else if(modern)h.missed=0;
 }
 export function candidates(seed,season,level,serial){
  return ['externos','club'].map((source,i)=>[0,1].map(slot=>{

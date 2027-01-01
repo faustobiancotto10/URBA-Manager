@@ -1,3 +1,5 @@
+import {squads as startingRatings} from '../competition/top14-squads.mjs';
+import {withProgression,prospect} from '../players/development.mjs';
 import {withLiving} from '../club/evolution.mjs';
 import {withLife,lifeCommand,afterLife,lifeView} from '../club/life.mjs';
 import {learn,natural} from '../players/positions.mjs';
@@ -129,8 +131,10 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
   const press=!archive||archive.state.cycle.life?.pressFrom<=b.revision+1;
   const initialized=live?withLife(settled,e,teamId,press):settled;
   const journey=live&&(!archive||archive.state.cycle.life?.journeyFrom<=b.revision+1);
-  const s=journey&&!initialized.life.journeyFrom?
+  const ready=journey&&!initialized.life.journeyFrom?
     {...initialized,life:{...initialized.life,journeyFrom:b.revision+1}}:initialized;
+  const growth=journey&&(!archive||archive.state.cycle.life?.growthFrom<=b.revision+1);
+  const s=growth&&!ready.life.growthFrom?withProgression(ready,playerReadModel(ready)):ready;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null,edition=e,confirmedScore;
   let claimedTeam=b.state.managedTeamId;
@@ -436,8 +440,10 @@ async function model({envelope:b,totals}){
   // signed history. The next accepted command persists the exact projection.
   const settled=await settleM19(cycle,e,teamId);
   const aligned=settled.alignedAt?settled:{...settled,alignedAt:{through:cutoffRound(settled,e)}};
-  const s=teamId&&isTop14(e)?withLife(aligned,e,teamId):aligned;
-  const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,publicAcademy(academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e)))])):null;
+  const ready=teamId&&isTop14(e)?withLife(aligned,e,teamId):aligned;
+  const s=ready.life&&!ready.life.growthFrom?withProgression(ready,playerReadModel(ready)):ready;
+  const clubGrade=s.finances?.clubs?.[teamId]?.overall??startingRatings[teamId]?.overall??80;
+  const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,publicAcademy(academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e)),s.life?p=>prospect(p,clubGrade):null)])):null;
   const budget=teamId&&isTop14(e)?withManagement(withLiving(withClubs(s,b.simDate,teamId)),b.simDate):s;
   const calendar=[];
   if(budget.finances?.board){

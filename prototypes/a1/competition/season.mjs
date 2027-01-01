@@ -26,7 +26,7 @@ function resolutionsFor(e,games,decisions){
   g.effectivePoints=[...d.points];g.cedingTeamIds=[...d.cedingTeamIds].sort(cmp);g.resolutionId=d.resolutionId;g.resolutionSource=d.sourceRef;seen.add(d.resolutionId);affected.add(d.fixtureId);
  }
 }
-function ranking(rows,games,r,priorRank){
+function ranking(rows,games,r,priorRank,resolvePartial=false){
  const diagnostics=[],groups=[];
  for(const tied of split(rows,x=>[x.points])){
   if(tied.length===1){groups.push(tied);continue}
@@ -36,7 +36,7 @@ function ranking(rows,games,r,priorRank){
   const partitions=split(tied,x=>values(mini.get(x.teamId),true));
   for(const group of partitions){
    if(group.length===1){groups.push(group);continue}
-   if(tied.length>2&&partitions.length>1){groups.push(group);diagnostics.push({reason:'PARTIAL_MULTIWAY_MINITABLE_INTERPRETATION',teamIds:group.map(x=>x.teamId)});continue}
+   if(!resolvePartial&&tied.length>2&&partitions.length>1){groups.push(group);diagnostics.push({reason:'PARTIAL_MULTIWAY_MINITABLE_INTERPRETATION',teamIds:group.map(x=>x.teamId)});continue}
    for(const global of split(group,x=>values(x,false))){
     if(global.length===1){groups.push(global);continue}
     const ranks=global.map(x=>priorRank?.[x.teamId]);
@@ -46,6 +46,19 @@ function ranking(rows,games,r,priorRank){
   }
  }
  let position=1;const ranked=[];for(const g of groups){for(const x of g)ranked.push({...x,rank:position,tied:g.length>1});position+=g.length}return {rows:ranked,diagnostics};
+}
+// Confirmed career results and the live checkpoint share the same ranking.
+// Continue with global stats for any residual multi-way tie, per the 2027 brief.
+export function top14Table(clubs,results,priorRank){
+ const rows=new Map(clubs.map(c=>[c.teamId,{...row(c.teamId),name:c.name}]));
+ const games=results.map(result=>{
+  const teams=Object.keys(result.score),score=teams.map(id=>result.score[id]),tries=teams.map(id=>result.tries[id]??0);
+  const awards=award(DOCUMENTARY,score,tries);
+  const g={teams,score,tries,awards,effectivePoints:result.effectivePoints??awards.map(a=>a.points),cedingTeamIds:result.cedingTeamIds??[]};
+  addRows(rows,g);
+  return g;
+ });
+ return ranking([...rows.values()],games,ruleset(DOCUMENTARY),priorRank,true).rows.map(r=>({...r,bonus:r.bo+r.bd}));
 }
 function blocks(log){
  requireThat(Array.isArray(log),'COMPETITION_LOG');const out=[],seen=new Set();

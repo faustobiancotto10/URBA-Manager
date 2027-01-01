@@ -71,7 +71,7 @@ const quality=getPref('urba-graphics');
 ctx.quality=['high','balanced','battery'].includes(quality)?quality:'auto';
 ctx.cinema=getPref('urba-cinema')!=='off';
 ctx.gains=[0,1,2,3,4,5,6].map(i=>Math.max(0,Math.min(100,Number(getPref('urba-gain'+i)??70)||0)));
-ctx.audio=getPref('urba-audio')==='on';
+ctx.audio=getPref('urba-audio')!=='off';
 ctx.autoTries=getPref('urba-try-replays')!=='off';
 ctx.reduced=getPref('urba-reduce')==='1';
 document.body.classList.toggle('reduced',ctx.reduced);
@@ -1047,7 +1047,7 @@ function startReplay(){
 }
 
 function buildMatchPayload(f,manual){
-  const payload={fixtureId:f.fixtureId,...(ctx.view.mode==='TOP14'?{matchday:1}:{})};
+  const payload={fixtureId:f.fixtureId,...(ctx.view.mode==='TOP14'&&!f.stage?{matchday:1}:{})};
   if(manual){
     const {starters,bench}=ctx.lineup;
     const minutes=bench.map(id=>ctx.lineup.minutes[id]??0);
@@ -1182,6 +1182,14 @@ async function confirmLiveMatch() {
 }
 
 async function playRivals(info) {
+  if(info.knockout){
+    const f=info.pending[0];
+    if(f&&!info.own&&await execute(command('PLAY',{fixtureId:f.fixtureId}))){
+      ctx.panels.competition=3;
+      toTab('Competencias');
+    }
+    return;
+  }
   if(ctx.view.mode!=='TOP14'){await play(info.pending[0],false);return}
   if(info.own){message('Disputá primero el partido de tu club.');return}
   await execute(command('RIVALS',{round:info.round}));
@@ -1189,7 +1197,7 @@ async function playRivals(info) {
 
 async function closeRound() {
   const info=status(ctx);
-  if(info.finished||ctx.pending||ctx.blocked)return;
+  if(info.finished||info.knockout||ctx.pending||ctx.blocked)return;
   if(info.pending.length&&!confirm('¿Cerrar la fecha con '+info.pending.length+' partidos pendientes? Quedarán sin resultado.'))return;
   const dispositions=info.pending.map(f=>({fixtureId:f.fixtureId,status:'NOT_PLAYED',reason:'Cierre explícito de fecha'}));
   await execute(command('CLOSE_WEEK',{day:info.closeDay,dispositions,clubManagement:true}));
@@ -1259,7 +1267,8 @@ async function advance() {
   stopReplay();
   ctx.report=null;
   await closeRound();
-  toTab('Inicio');
+  if(ctx.view.cup){ctx.panels.competition=3;toTab('Competencias')}
+  else toTab('Inicio');
 }
 
 function updateAttendance() {
@@ -1415,7 +1424,7 @@ app.addEventListener('scroll',event=>{
   }
 },true);
 app.addEventListener('click',async event=>{
-  if(ctx.audio)unlock();
+  if(ctx.audio&&(ctx.report||ctx.tab==='Táctica'||ctx.tab==='Configuración'||ctx.tab==='Calendario'||ctx.tab==='Competencias'))unlock();
   const face=event.target.closest('[data-edit-face]');
   if(face&&!ctx.busy&&!ctx.pending&&!ctx.blocked){
     event.preventDefault();

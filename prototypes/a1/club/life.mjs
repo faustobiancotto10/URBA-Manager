@@ -475,6 +475,13 @@ export function afterLife(s,next,e,edition,id,command,score,events,standings){
   c.union=pct(c.union+1);checkLeaders(n,e,id,id);
   publish(l,date,'ascenso-'+pid,'Juveniles',[id],'[nombre] sube a Primera','De la M19 al plantel superior','El juvenil ocupará el puesto '+n.players[pid].position+'. Puede empezar a entrenar con el plantel.',pid);
  }
+ if(type==='PLAY'&&s.cup){
+  const game=n.cup.games.at(-1),f=n.cup.fixtures[n.cup.games.length-1];
+  const winner=name(e,game.winner),home=f.homeTeamId,away=f.awayTeamId;
+  publish(l,date,f.fixtureId,'URBA',[home,away],n.cup.champion?winner+' es campeón del Top 14':winner+' se metió en la final',
+    f.label+' · '+game.reason,name(e,home)+' '+game.score[home]+' – '+game.score[away]+' '+name(e,away),null,6,game.score);
+  return n;
+ }
  if(type==='PLAY'){
   const f=e.fixtures.find(x=>x.fixtureId===command.payload.fixtureId);
   const game=n.confirmed[f.fixtureId],pair=game.pinned.input.leaders;

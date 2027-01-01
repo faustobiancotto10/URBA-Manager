@@ -1,5 +1,9 @@
 # Memoria continua de Corcho
 
+## Continuidad del Top 14
+
+31/12/2026 · corcho/formato-top14 sobre c7c1b0dc. [Tabla, eliminatorias y grabaciones de cancha](docs/TOP14-FORMATO.md). life.formatFrom marca el inicio del nuevo cálculo. Conservar los prefijos anteriores de la partida y sus noticias. El orden de la fase regular y el ranking de cierre son distintos.
+
 Tribunas · Registrar los módulos de carrera tanto en playable/server.mjs como en career/browser-check.mjs. El segundo servidor rechazaba players/development.mjs en fb9da68. Se reprodujo localmente y pasaron los diez escenarios después de habilitarlo.
 
 Tribunas · `life.growthFrom` fija la primera operación con evolución. No modificar la génesis ni las fechas bloqueadas en recibos previos. Una partida de prueba del 63c33a7 con 11 operaciones y un partido se verificó antes y después de pasar a la revisión 12, con idéntico log. No usar datos finales para decidir planos de público. El tiempo de audio manda en vivo y el reloj del partido en modo silencioso.

@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+Tribunas · Registrar los módulos de carrera tanto en playable/server.mjs como en career/browser-check.mjs. El segundo servidor rechazaba players/development.mjs en fb9da68. Se reprodujo localmente y pasaron los diez escenarios después de habilitarlo.
+
 Tribunas · `life.growthFrom` fija la primera operación con evolución. No modificar la génesis ni las fechas bloqueadas en recibos previos. Una partida de prueba del 63c33a7 con 11 operaciones y un partido se verificó antes y después de pasar a la revisión 12, con idéntico log. No usar datos finales para decidir planos de público. El tiempo de audio manda en vivo y el reloj del partido en modo silencioso.
 
 XV16c · Mantener los modelos históricos y el orden de las extracciones de azar. Revisar el cierre de cobertura junto con la separación entre compañeros. La prueba de repetición usa elementFromPoint además de click. Las referencias de entrenadores son fechadas y el DT del usuario conserva su identidad.

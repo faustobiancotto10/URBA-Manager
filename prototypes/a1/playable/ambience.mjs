@@ -69,6 +69,40 @@ export async function standSamples(seed,cheer=false,sector=null){
 
 let audio,last=-1;
 const channels=[];
+// Fan recordings are fetched only after enabling stadium audio. Keep
+// their tempos intact. Only one band plays at a time across the two ends.
+const tracks=['tribuna-metales','tribuna-bombos'];
+let stage=null,offset=0;
+async function recordings(){
+  const parts=await Promise.all(tracks.map(async name=>{
+    const response=await fetch(new URL('./media/'+name+'.mp3',import.meta.url));
+    if(!response.ok)throw Error('STAND_MEDIA');
+    return audio.decodeAudioData(await response.arrayBuffer());
+  }));
+  const loop=audio.createBuffer(1,parts[0].length+parts[1].length,audio.sampleRate);
+  parts.forEach((p,i)=>loop.copyToChannel(p.getChannelData(0),0,i?parts[0].length:0));
+  return {loop,split:parts[0].duration};
+}
+function band(now,levels,ratios,styles,multiplier){
+  if(!stage)return false;
+  if(!stage.node){
+    const node=audio.createBufferSource();
+    node.loop=true;node.buffer=stage.loop;
+    for(const c of channels)node.connect(c.recording);
+    node.onended=()=>node.disconnect();
+    stage.since=now-offset;
+    node.start(now,offset);
+    stage.node=node;
+  }
+  const brass=(now-stage.since)%stage.loop.duration<stage.split;
+  const instrument=brass?1:0;
+  for(const c of channels){
+    const i=c.side,mood=Math.max(0,Math.min(1,(levels[i]-.065)*4.5));
+    const amount=ratios[i]*multiplier(5+instrument)*(styles[i]?.[instrument]??1);
+    c.recording.gain.setTargetAtTime(amount*(.12+1.34*mood),now,.11);
+  }
+  return true;
+}
 async function sample(seed,cheer){
   const data=await standSamples(seed,cheer);
   return asBuffer(data);
@@ -91,6 +125,8 @@ export function unlock(){
         const output=audio.createStereoPanner?.()??audio.createGain();
         if(output.pan)output.pan.value=side?.45:-.45;
         output.connect(master);
+        const recording=audio.createGain();
+        recording.gain.value=0;recording.connect(output);
         const bed=audio.createGain(),fx=audio.createGain();
         bed.gain.value=fx.gain.value=0;
         bed.connect(output);fx.connect(output);
@@ -98,20 +134,26 @@ export function unlock(){
           const bus=audio.createGain();bus.gain.value=0;bus.connect(output);
           return {bus};
         });
-        const channel={side,bed,fx,instruments,active:false};
+        const channel={side,bed,fx,recording,instruments,active:false};
         channels.push(channel);
         void warm(channel).catch(silence);
       }
+      void recordings().then(result=>{stage=result}).catch(()=>{
+        // A failed download still leaves the existing procedural mix.
+        for(const c of channels)void fallback(c).catch(silence);
+      });
     }
     if(audio.state==='suspended')audio.resume().catch(()=>{});
   }catch{silence()}
 }
 async function warm(c){
+  c.murmur=await sample(383+c.side,false);
+  c.cheer=await sample(865+c.side,true);
+}
+async function fallback(c){
   await Promise.all(c.instruments.map(async(layer,i)=>{
     layer.buffer=i===2?await sampleChants(c.side):asBuffer(await terrace(3801+c.side*303,!!i));
   }));
-  c.murmur=await sample(383+c.side,false);
-  c.cheer=await sample(865+c.side,true);
 }
 async function sampleChants(side){
   return asBuffer(await standSamples(8129+side,false,side));
@@ -148,15 +190,20 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
   if(audio.currentTime-last<.085&&(event?.type!=='SCORE'||channels[event.side]?.goal===event))return;
   last=audio.currentTime;
   const multiplier=i=>(gains[i]??80)/100;
+  const ratios=channels.map(({side})=>{
+    const fans=(side?crowd.visitors:crowd.local)+(crowd.other??0)*.5;
+    return multiplier(2)*multiplier(side)*Math.sqrt(fans/Math.max(1650,crowd.total));
+  });
+  const recorded=band(last,levels,ratios,styles,multiplier);
   for(const c of channels){
     const {side,bed,fx}=c;
     const ratio=((side?crowd.visitors:crowd.local)+(crowd.other??0)*.5)/crowd.total;
     const level=levels[side];
     const amount=multiplier(2)*multiplier(side)*Math.sqrt(ratio*Math.min(1,crowd.total/2400));
     const mood=Math.min(1,level);
-    const base=amount*multiplier(3)*(.11+.18*mood);
+    const base=amount*multiplier(3)*(recorded?.045:.11+.18*mood);
     const cheers=amount*multiplier(4)*.78;
-    for(const [i,layer] of c.instruments.entries()){
+    if(!recorded)for(const [i,layer] of c.instruments.entries()){
       const playing=Math.min(1,Math.max(0,(mood-.07)*3.7));
       const intensity=playing*(.8+.2*Math.min(1,ratio*2));
       const gain=amount*intensity*(styles[side]?.[i]??1)*(i===2?multiplier(3)*.82:
@@ -185,8 +232,12 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
 export function silence(){
   if(!audio||last<0)return;
   const now=audio.currentTime;
+  if(stage?.node){
+    offset=(now-stage.since)%stage.loop.duration;
+    stage.node.stop(now+.08);stage.node=null;
+  }
   for(const c of channels){
-    for(const {gain} of [c.bed,c.fx]){
+    for(const {gain} of [c.bed,c.fx,c.recording]){
       gain.cancelScheduledValues(now);gain.setTargetAtTime(0,now,.018);
     }
     for(const layer of c.instruments){

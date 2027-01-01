@@ -1441,3 +1441,32 @@ svg[data-edit-face]:focus-visible,svg[data-edit-face]:hover{outline:2px solid va
 .attendance-case{margin-top:.5em}
 .attendance-case .actions{margin:.3em 0}
 @media(max-width:690px) and (orientation:landscape){.club-life{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.leader-row{flex-wrap:wrap}.leader-row small{flex-basis:100%}}
+
+/* Top 14 · the position rail stays visible on the selected club. */
+.league-panel{display:flex;flex-direction:column;height:100%;min-height:0;gap:6px}
+.league-panel .tablewrap{min-height:0;flex:1}
+.zone-key,.cup-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.zone-key{padding:5px 6px;font-size:clamp(12px,1.45vmax,19px)}
+.zone-key b{display:flex;align-items:center;gap:.45em}
+.zone-key b:before{content:"";width:.3em;height:1em;background:currentColor;border-radius:1em}
+.zone-key span{font-weight:400;color:var(--muted)}
+.zone-key b:first-child,.league [data-zone=qualified] td:first-child,.cup-grid .through{color:#53e7a4}
+.zone-key b:last-child,.league [data-zone=relegation] td:first-child{color:#ff8088}
+.league [data-zone=qualified]{--tint:#39cd8610}
+.league [data-zone=relegation]{--tint:#ff4a6012}
+.league tr[data-zone]:not([data-zone=""]){background-image:linear-gradient(90deg,var(--tint),transparent 80%)}
+.league tr[data-zone]:not([data-zone=""]) td:first-child{box-shadow:inset 4px 0;font-weight:800;position:relative}
+.league :is(tr:nth-child(1),tr:nth-child(4),tr:nth-child(13),tr:nth-child(14))[data-zone]:not([data-zone=""]) td:first-child:before{content:"";position:absolute;left:0;top:0;width:10px;height:3px;background:currentColor}
+.league :is(tr:nth-child(4),tr:nth-child(14))[data-zone]:not([data-zone=""]) td:first-child:before{top:auto;bottom:0}
+.league :is(th,td):not(:nth-child(2)){text-align:center}
+.league th{position:sticky;top:0;background:#112338;z-index:1}
+.league :is(th,td):first-child{width:3.2em;min-width:2.3em}
+.league td:last-child{font-weight:800;color:#f3fcff}
+.cup-head{padding:8px 0}
+.cup-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1vw}
+.cup-grid+p{margin-top:12px}
+.cup-grid article{padding:clamp(8px,1.1vw,18px);background:#122942;border-radius:8px;border:1px solid #294966}
+.cup-grid article:last-child{border-color:#579776;background:#102d34}
+.cup-grid article>div{display:flex;align-items:center;gap:6px;padding:8px 0;min-height:2.4em}
+.cup-grid b{margin-left:auto}
+.cup-grid small{font-weight:600;color:#b9d2e5}

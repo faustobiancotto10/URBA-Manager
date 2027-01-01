@@ -1,10 +1,11 @@
+import {scheduled,nextCup} from '../competition/playoffs.mjs';
 import {absence,morale} from '../club/community.mjs';
 import {natural,roleProfile,adaptation,versatility,learn,coversFor} from './positions.mjs';
 import {gymFactor} from '../club/business.mjs';
 import {publicPlayer,seniorRatings} from './ratings.mjs';
 import {motivation,matchCrowd,summaryLift} from '../club/support.mjs';
 import {opposition} from '../match/strategy.mjs';
-import {rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
+import {playerVariation,rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
 import {contactModel,variedModel,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
 import {TOP14_SQUADS,squadBias,squads as initialRatings} from '../competition/top14-squads.mjs';
@@ -42,7 +43,7 @@ const scope=(s,e)=>{
  ok(s.catalogIdentity===editionIdentity(e)&&typeof s.catalogHash==='string'&&/^[0-9a-f]{64}$/.test(s.catalogHash),'PLAYER_CATALOG_PIN');
  ok(values(s).length===e.clubs.length*23,'PLAYER_CATALOG');
 };
-const fixturePin=(s,e,f)=>({catalogHash:s.catalogHash,universeId:e.universeId,editionId:e.editionId,stageId:e.stageId,fixtureId:f.fixtureId,windowId:f.fixtureId+'-window',localDate:f.localDate,localTime:f.localTime,timezone:f.timezone,scheduleRevision:f.scheduleRevision,resultRevision:f.resultRevision,round:f.round});
+const fixturePin=(s,e,f)=>({catalogHash:s.catalogHash,universeId:e.universeId,editionId:e.editionId,stageId:f.stageId??e.stageId,fixtureId:f.fixtureId,windowId:f.fixtureId+'-window',localDate:f.localDate,localTime:f.localTime,timezone:f.timezone,scheduleRevision:f.scheduleRevision,resultRevision:f.resultRevision,round:f.round});
 const unresolvedBefore=(s,e,day)=>e.fixtures.filter(f=>fixtureDay(e,f)<day&&!own(s.confirmed,f.fixtureId)&&!own(s.closedFixtures,f.fixtureId)&&!own(s.rivalResults??{},f.fixtureId));
 const receiptKey=(kind,id)=>kind+':'+id;
 function prior(s,key,digest){const p=s.receipts[key];if(!p)return null;ok(p.requestHash===digest,'PLAYER_IDEMPOTENCY_CONFLICT');return p}
@@ -214,24 +215,30 @@ async function summaryResults(s,fixtures,day,split){
   const random=await deriveStream(s.seed,RNG,s.universeId,'top14',f.fixtureId,'regular','rivals-v1');
   const roll=()=>random()/4294967296;
   const teams=[f.homeTeamId,f.awayTeamId];
-  const tries={},score={},half={};
+  const tries={},score={},half={},halfTries={},actions=[];
   const timing=split?await deriveStream(s.seed,RNG,s.universeId,'top14',f.fixtureId,'regular','halves-v1'):null;
   for(const [index,id] of teams.entries()){
    const squad=squads.get(id).filter(p=>!(p.injury?.until>day));
    const attack=squad.reduce((sum,p)=>{const a=effective(p,0,morale(s,p.playerId));return sum+a.carry+a.passing},0)/(squad.length*2);
    const lift=summaryLift(s.finances,id,index===0);
    const opportunity=Math.max(.16,Math.min(.55,.34+(attack+clubEffect(s,id)-12)*.037+lift));
-   let scored=0,total=0,first=0;
+   let scored=0,total=0,first=0,early=0;
    const add=points=>{
     total+=points;
-    if(timing&&timing()<2147483648)first+=points;
+    const before=timing&&timing()<2147483648;
+    if(before){first+=points;if(points>=5)early++}
+    if(s.life?.formatFrom){
+     const minute=(timing&&!before?41:1)+playerVariation(f.fixtureId+'|'+id+'|'+total+'|time')%(timing?40:80);
+     actions.push({teamId:id,minute,kind:points===3?'PENALTY_GOAL':'TRY',points:points===3?3:5});
+     if(points===7)actions.push({teamId:id,minute,kind:'CONVERSION',points:2});
+    }
    };
    for(let i=0;i<11;i++)if(roll()<opportunity){scored++;add(roll()<.68?7:5)}
    for(let i=0;i<5;i++)if(roll()<.29)add(3);
-   tries[id]=scored;score[id]=total;half[id]=first;
+   tries[id]=scored;score[id]=total;half[id]=first;halfTries[id]=early;
   }
   const crowd=matchCrowd(s.finances,f);
-  results[f.fixtureId]={...(split?{half}:{}),...(crowd?{crowd}:{}),fixtureId:f.fixtureId,resultRevision:f.resultRevision,tries,score,detail:'SUMMARY'};
+  results[f.fixtureId]={...(split?{half}:{}),...(s.life?.formatFrom?{halfTries,actions:actions.sort((a,b)=>a.minute-b.minute)}:{}),...(crowd?{crowd}:{}),fixtureId:f.fixtureId,resultRevision:f.resultRevision,tries,score,detail:'SUMMARY'};
  }
  return results;
 }
@@ -305,9 +312,9 @@ function assignment(input,p){
 }
 
 export function preparePlayerFixture(s,edition,fixtureId,manager){
- const e=validateEdition(edition);scope(s,e);const f=e.fixtures.find(x=>x.fixtureId===fixtureId);ok(f,'UNKNOWN_FIXTURE');
+ const e=validateEdition(edition);scope(s,e);const f=scheduled(s,e,fixtureId);ok(f&&(!f.stage||nextCup(s.cup)?.fixtureId===fixtureId),'UNKNOWN_FIXTURE');
  ok(!own(s.confirmed,fixtureId)&&!own(s.rivalResults??{},fixtureId),'FIXTURE_ALREADY_APPLIED');ok(!own(s.closedFixtures,fixtureId),'FIXTURE_CLOSED_UNPLAYED');
- const n=advance(s,fixtureDay(e,f),e,true),m=buildMatch(e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
+ const n=advance(s,fixtureDay(e,f),e,true),m=buildMatch(f.stage?{...e,fixtures:[f]}:e,fixtureId,s.seed),rev=s.revision+1,blocked=[];
  const pin=fixturePin(s,e,f);m.input.catalogPin=pin;m.pins.catalogPin={...pin};
  if(manager?.phaseModel){
   m.input.phaseModel=manager.phaseModel;m.pins.phaseModel=manager.phaseModel;
@@ -393,7 +400,7 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   const projected=consolidated(manager?.phaseModel)&&isRatedTop14(e)?
     seniorProjection(p,e.catalogVersion===TOP14_SQUADS?squadBias(p.teamId,p.position):e.clubs.find(c=>c.teamId===p.teamId).strength,varied?matchPriorWeight:undefined):p;
   if(isTacticalModel(manager?.phaseModel))x.rugby=rugbyProfile(projected,varied);
-  const energy=morale(s,id)+motivation(s.finances,p.teamId,p.teamId===f.homeTeamId);
+  const energy=morale(s,id)+motivation(s.finances,p.teamId,!f.neutral&&p.teamId===f.homeTeamId);
   Object.assign(x,{snapshotRevision:rev,attributes:effective(projected,clubEffect(s,p.teamId),energy),baseAttributes:undefined,fitness:{...p.fitness},fatigueByDomain:{...p.fatigue},positionFamiliarity:p.familiarity,asOf:windowDate(e,n.day),...a,frontRowEligibility:[...p.frontRowEligibility]});
   if(free){
    const slot=assignment(m.input,p);
@@ -464,7 +471,7 @@ export async function applyPlayerMatch(s,edition,match,result,manager){
    n.players[outPlayerId].injury={...injury,until:n.day+injury.days,returnDate:windowDate(e,n.day+injury.days)};
   }
  }
- const crowd=matchCrowd(s.finances,e.fixtures.find(x=>x.fixtureId===fixtureId)??match.pins);
+ const crowd=matchCrowd(s.finances,scheduled(s,e,fixtureId)??match.pins);
  n.confirmed[fixtureId]={...(crowd?{crowd}:{}),...(match.coaching?{coaching:match.coaching,phases:result.phases}:{}),resultRevision:match.resultRevision,logHash:result.logHash,inputHash:result.inputHash,day:prepared.day,pinned:pinned(match),exposure:exp};
  return complete(n,key,digest,{fixtureId,resultRevision:match.resultRevision,logHash:result.logHash,totalMs:Object.values(ms).reduce((a,b)=>a+b,0)});
 }

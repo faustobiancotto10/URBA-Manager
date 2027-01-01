@@ -1,3 +1,7 @@
+# Top 14 · definición y cancha · 31/12/2026
+
+31/12/2026 · corcho/formato-top14 sobre c7c1b0dc. [Tabla, eliminatorias y grabaciones de cancha](docs/TOP14-FORMATO.md). Cambios en Primera. Clasificación y descenso informativo en Posiciones. Cuadro en Playoffs. Verificar la revisión integrada y ambos MP3 en Pages.
+
 # Trayectorias y tribunas · 31/12/2026
 
 Rama `corcho/tribunas` sobre `63c33a7`. Top 14 con proyección deportiva, Vestuario y animación por sector. [Pruebas, decisiones y límites](docs/TRIBUNAS.md). Verificar en Pages el SHA integrado y las pantallas de Vestuario y Plantel. Queda la escucha en parlantes físicos de iPhone.

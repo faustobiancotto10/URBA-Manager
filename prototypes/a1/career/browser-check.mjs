@@ -20,7 +20,7 @@ const served=new Set([
   '/sport-validation.mjs','/match/playbook.mjs','/match/strategy.mjs','/match/spatial-laws.mjs','/match/decision.mjs','/match/contact.mjs','/match/collective.mjs','/match/unit.mjs','/match/continuity.mjs','/match/place-kick.mjs','/match/discipline.mjs','/match/penalty.mjs','/match/pods.mjs','/match/set-play.mjs','/match/world.mjs','/match/ball-physics.mjs','/match/duels.mjs','/match/reading.mjs','/match/stride.mjs','/players/rugby-profile.mjs','/match/spatial-validation.mjs','/match/spatial.mjs','/match/highlights.mjs',
   '/integration/confirm.mjs',
   '/competition/catalog.mjs','/competition/urba-ratings.mjs','/competition/urba-results-2024-26.mjs',
-  '/competition/rules.mjs',
+  '/competition/playoffs.mjs','/competition/season.mjs','/competition/rules.mjs',
   '/competition/top14-data.mjs','/competition/top14-squads.mjs',
   '/match/versions.mjs','/match/engine.mjs',
   '/players/cycle.mjs',

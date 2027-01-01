@@ -1,3 +1,5 @@
+import {drawCup,nextCup,previousOrder,priorRanks,recordCup,scheduled,chronology} from '../competition/playoffs.mjs';
+import {top14Table} from '../competition/season.mjs';
 import {squads as startingRatings} from '../competition/top14-squads.mjs';
 import {withProgression,prospect} from '../players/development.mjs';
 import {withLiving} from '../club/evolution.mjs';
@@ -101,8 +103,8 @@ async function startNextSeason(s,e,teamId,log){
   const settled=settleFinances(s,dateFor(e,s.day),dateFor(edition,0)).finances;
   const finances=settled.clubs?renewClubs(settled):settled;
   const {table,results}=aggregates(e,s,log);
-  const history=[...(s.history??[]),{season:e.season,table,results,m19:s.academy?.results??[]}];
-  return {edition,cycle:{...fresh,players,finances,academy,youthPaths,history,
+  const history=[...(s.history??[]),{season:e.season,table,results,...(s.cup?{cup:s.cup}:{}),m19:s.academy?.results??[]}];
+  return {edition,cycle:{...fresh,players,finances,academy,youthPaths,history,...(s.life?.formatFrom?{priorOrder:previousOrder(e.clubs,history)}:{}),
     revision:s.revision+1,academyFrom:s.academyFrom??s.revision+1}};
 }
 // Capture caller-owned inputs before the transition can await.
@@ -134,7 +136,9 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
   const ready=journey&&!initialized.life.journeyFrom?
     {...initialized,life:{...initialized.life,journeyFrom:b.revision+1}}:initialized;
   const growth=journey&&(!archive||archive.state.cycle.life?.growthFrom<=b.revision+1);
-  const s=growth&&!ready.life.growthFrom?withProgression(ready,playerReadModel(ready)):ready;
+  const developed=growth&&!ready.life.growthFrom?withProgression(ready,playerReadModel(ready)):ready;
+  const rules=growth&&(!archive||archive.state.cycle.life?.formatFrom<=b.revision+1);
+  const s=rules?withFormat(developed,e,history,b.log):developed;
   ok(c.universeId===e.universeId&&c.expectedRevision===b.revision&&s.revision===b.revision,'CAREER_SCOPE');
   let next,events=[],resultRef=null,edition=e,confirmedScore;
   let claimedTeam=b.state.managedTeamId;
@@ -147,6 +151,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       next=c.type==='STAFF'?staffAction(s,e,teamId,c.payload):await sessionDay(s,e,teamId,c.payload,rivalPlans);
     }else if(c.type==='NEXT_SEASON'&&exact(c.payload,[])){
       if(!modern||!teamId||!isTop14(e)||e.season>=2099)return reject('INVALID_CAREER_COMMAND');
+      if(nextCup(s.cup))return reject('PENDING_FIXTURES');
       if(s.day<=seasonDays(e).at(-1))return reject('PENDING_WEEK_CLOSURE');
       ({edition,cycle:next}=await startNextSeason(s,e,teamId,b.log));
       if(s.staff){
@@ -257,9 +262,15 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       next=await playRivalRound(s,e,current,teamId);
     }else if(c.type==='PLAY'&&typeof c.payload.fixtureId==='string'){
       const {fixtureId,selection,tactic,phaseModel,penalty,redCardMode}=c.payload;
-      const f=e.fixtures.find(x=>x.fixtureId===fixtureId);
-      if(isTop14(e)&&(!f||!includesTeam(f,teamId)))return reject('MANAGER_SCOPE');
-      if(isTop14(e)&&f.round!==seasonDays(e).findIndex(day=>day+1>s.day)+1)return reject('PENDING_WEEK_CLOSURE');
+      const f=scheduled(s,e,fixtureId);
+      const knockout=!!f?.stage;
+      if(knockout){
+        if(nextCup(s.cup)?.fixtureId!==fixtureId)return reject('PENDING_FIXTURES');
+        if(!includesTeam(f,teamId)&&!exact(c.payload,['fixtureId']))return reject('MANAGER_SCOPE');
+      }else{
+        if(isTop14(e)&&(!f||!includesTeam(f,teamId)))return reject('MANAGER_SCOPE');
+        if(isTop14(e)&&f.round!==seasonDays(e).findIndex(day=>day+1>s.day)+1)return reject('PENDING_WEEK_CLOSURE');
+      }
       let manager;
       const {matchday,...plan}=c.payload;
       if(own(c.payload,'matchday')&&(matchday!==1||!isTop14(e)))return reject('INVALID_CAREER_COMMAND');
@@ -304,7 +315,9 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       }
       if(result.status!=='COMPLETED')return reject('MATCH_INTERRUPTED');
       next=await applyPlayerMatch(s,e,p.match,result,manager);events=result.events;resultRef=fixtureId;confirmedScore=result.score;
-      if(matchday===1){
+      if(knockout){
+        next={...next,cup:recordCup(s,e,f,result.score,events)};
+      }else if(matchday===1){
         const batch=await simultaneous(s,e,f);
         next={...next,rivalResults:{...next.rivalResults,...batch}};
       }
@@ -321,7 +334,7 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
     }else return reject('INVALID_CAREER_COMMAND');
   }catch(error){if(businessErrors.has(error.message))return reject(error.message);throw error;}
   if(enabled&&next.day!==s.day)next=settleFinances(next,dateFor(e,s.day),dateFor(edition,next.day));
-  if(business&&c.type==='PLAY'){
+  if(business&&c.type==='PLAY'&&!s.cup){
     const match=e.fixtures.find(f=>f.fixtureId===resultRef);
     next=settleMatch(next,dateFor(e,next.day),match,confirmedScore);
   }
@@ -339,12 +352,29 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
     // reproduce their original results, including manual M19 selections.
     if(!next.academyFrom)next={...next,academyFrom:next.revision,academyAfter:original.day};
   }
-  if(live)next=afterLife(s,next,e,edition,teamId,c,confirmedScore,events,()=>aggregates(e,{...next,history:[]},b.log).table);
+  if(live){
+    let totals;
+    const standings=()=> (totals??=aggregates(e,{...next,history:[]},b.log)).table;
+    next=afterLife(s,next,e,edition,teamId,c,confirmedScore,events,standings);
+    if(rules&&c.type==='CLOSE_WEEK'&&next.day>seasonDays(e).at(-1)&&totals.results.length===e.fixtures.length)
+      next={...next,cup:drawCup(e,totals.table)};
+  }
   if(s.alignedAt)next={...next,alignedAt:edition===e?s.alignedAt:{revision:s.alignedAt.revision,through:0}};
   if(original!==cycle)next={...next,history};
   const state={...b.state,edition,cycle:next,journal:[...journal,c]};
   if(claimedTeam)state.managedTeamId=claimedTeam;
   return {accepted:true,state,simDate:dateFor(edition,next.day),appendEvents:events,cursors:{commands:next.revision,fixtureEvents:b.log.length+events.length},resultRef};
+}
+// Old command prefixes must keep their own table order and news. A completed
+// 26-round save receives its draw on read and pins it on its next command.
+function withFormat(state,e,history,log){
+  if(state.life.formatFrom)return state;
+  const s={...state,life:{...state.life,formatFrom:state.revision+1},priorOrder:previousOrder(e.clubs,history)};
+  if(s.day>seasonDays(e).at(-1)){
+    const totals=aggregates(e,s,log.filter(x=>own(s.confirmed,x.fixtureId)));
+    if(totals.results.length===e.fixtures.length)s.cup=drawCup(e,totals.table);
+  }
+  return s;
 }
 function rankTeams(a,b){
   return b.points-a.points||(b.pointsFor-b.pointsAgainst)-(a.pointsFor-a.pointsAgainst)||b.pointsFor-a.pointsFor||(a.teamId<b.teamId?-1:1);
@@ -359,15 +389,29 @@ function aggregates(e,s,log){
     table.sort(rankTeams);
     return {table,results:rebuilt.results.map(({fixtureId,resultRevision,score})=>({fixtureId,resultRevision,score}))};
   }
-  const tries = {};
+  const tries = {},actions={};
   for(const event of log){
-    if(event.type==='SCORE'&&event.payload.kind==='TRY'){
+    if(s.life?.formatFrom&&(event.type==='SCORE'||event.payload.ruling?.card))
+      (actions[event.fixtureId]??=[]).push(...chronology([event]));
+    if(event.type==='SCORE'&&(event.payload.kind==='TRY'||s.life?.formatFrom&&event.payload.kind==='PENALTY_TRY')){
       const byTeam=tries[event.fixtureId]??={};
       byTeam[event.teamId]=(byTeam[event.teamId]??0)+1;
     }
   }
   const results=rebuilt.results.map(({fixtureId,resultRevision,score})=>({fixtureId,resultRevision,score,tries:tries[fixtureId]??{},detail:'FULL',...(s.confirmed[fixtureId].crowd?{crowd:s.confirmed[fixtureId].crowd}:{})}));
   results.push(...Object.values(s.rivalResults));
+  if(s.life?.formatFrom){
+    const knocks=new Map((s.cup?.games??[]).map(g=>[g.fixtureId,g]));
+    for(const r of results){
+      const ko=knocks.get(r.fixtureId);
+      if(ko){
+        r.stage=ko; r.score=ko.score;
+        if(ko.extra?.kind==='TRY')r.tries[ko.extra.teamId]=(r.tries[ko.extra.teamId]??0)+1;
+      }else if(r.detail==='FULL')r.actions=actions[r.fixtureId]??[];
+    }
+    const regular=results.filter(r=>!r.stage);
+    return {table:top14Table(e.clubs,regular,priorRanks(s.priorOrder)),results};
+  }
   const rows=new Map(e.clubs.map(c=>[c.teamId,{teamId:c.teamId,name:c.name,played:0,points:0,pointsFor:0,pointsAgainst:0,bonus:0}]));
   for(const result of results){
     const teams=Object.keys(result.score);
@@ -441,7 +485,9 @@ async function model({envelope:b,totals}){
   const settled=await settleM19(cycle,e,teamId);
   const aligned=settled.alignedAt?settled:{...settled,alignedAt:{through:cutoffRound(settled,e)}};
   const ready=teamId&&isTop14(e)?withLife(aligned,e,teamId):aligned;
-  const s=ready.life&&!ready.life.growthFrom?withProgression(ready,playerReadModel(ready)):ready;
+  const developed=ready.life&&!ready.life.growthFrom?withProgression(ready,playerReadModel(ready)):ready;
+  const s=developed.life?withFormat(developed,e,cycle.history,b.log):developed;
+  if(s!==developed)totals=aggregates(e,s,b.log);
   const clubGrade=s.finances?.clubs?.[teamId]?.overall??startingRatings[teamId]?.overall??80;
   const academyGroups=teamId?Object.fromEntries(ACADEMY_LEVELS.map(level=>[level,publicAcademy(academyLeague(s,e,teamId,level,academyReadModel(s,e,teamId,level),isTop14(e)),s.life?p=>prospect(p,clubGrade):null)])):null;
   const budget=teamId&&isTop14(e)?withManagement(withLiving(withClubs(s,b.simDate,teamId)),b.simDate):s;
@@ -480,13 +526,13 @@ async function model({envelope:b,totals}){
     }
   }
   for(const [fixtureId,act] of Object.entries(s.confirmed)){
-    const round=e.fixtures.find(f=>f.fixtureId===fixtureId).round;
+    const round=scheduled(s,e,fixtureId).round;
     for(const [id,row] of Object.entries(act.exposure)){
       if(row.ms>0)(appearances[id]??=[]).push({fixtureId,round,minutes:Math.round(row.ms/60000),contacts:row.contactActions,runs:row.runningActions});
     }
   }
   const staffInfo=teamId&&isTop14(e)?{staff:currentStaff(s.staff),agenda:agenda(s,e,teamId)}:{};
-  return snapshot({...staffInfo,...(s.life?{life:lifeView(s,teamId)}:{}),universeId:b.universeId,appearances,observations,coach:s.coach??null,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),fixtures:e.fixtures.map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime})=>({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
+  return snapshot({...staffInfo,...(s.life?{life:lifeView(s,teamId)}:{}),universeId:b.universeId,appearances,observations,coach:s.coach??null,managedTeamId:teamId,academy:academyGroups?.M19??null,academyGroups,finances,history:s.history??[],trainingCalendar:teamTrainingAvailability(s,e,teamId),revision:b.revision,simDate:b.simDate,day:s.day,week:seasonDays(e).findIndex(day=>day+1>s.day)+1||e.roundCount,matchDays:seasonDays(e),mode:isTop14(e)?'TOP14':'CLASSIC',season:e.season,roundCount:e.roundCount,clubs:e.clubs.map(({clubId,teamId,name})=>({clubId,teamId,name})),players:playerReadModel(s),...(s.life?{priorOrder:s.priorOrder,cup:s.cup??null}:{}),fixtures:[...e.fixtures,...(s.cup?.fixtures??[])].map(({fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,stage,label})=>({...(stage?{stage,label,neutral:true}:{}),fixtureId,homeTeamId,awayTeamId,round,localDate,localTime,status:own(s.confirmed,fixtureId)||own(s.rivalResults??{},fixtureId)?'COMPLETED':s.closedFixtures[fixtureId]?.status??'PENDING'})),byes:e.byes.map(({teamId,round,localDate})=>({teamId,round,localDate})),...totals});
 }
 
 // Public API: local career store, narrow UI projection. The adapter remains
@@ -525,7 +571,9 @@ export async function openCareer(name,{signal}={}){
   async function read(id){return model(await checked(id))}
   async function selection(id,fixtureId){
     const {envelope:b}=await checked(id),teamId=managedTeam(b.state);
-    const p=preparePlayerFixture(teamId&&isTop14(b.state.edition)?withLife(b.state.cycle,b.state.edition,teamId):b.state.cycle,b.state.edition,fixtureId,
+    const {cycle,edition}=b.state;
+    const state=teamId&&isTop14(edition)?withFormat(withLife(cycle,edition,teamId),edition,cycle.history,b.log):cycle;
+    const p=preparePlayerFixture(state,edition,fixtureId,
       teamId?{teamId,phaseModel:COVER_XV,penalty:'AUTO'}:undefined);
     if(p.status!=='READY')return snapshot({status:p.status,fixtureId,reason:p.reason,blocked:p.blocked});
     return snapshot({status:'READY',fixtureId,revision:b.revision,teams:p.match.input.teams.map(({teamId,starters,bench,plannedSubstitutions})=>({teamId,starters,bench,plannedSubstitutions}))});
@@ -588,6 +636,7 @@ export async function openCareer(name,{signal}={}){
       }
       projected={...s,coach};
     }
+    if(!trial&&isTop14(e))projected=withFormat(projected,e,s.history,b.log);
     const p=preparePlayerFixture(projected,e,fixtureId,manager);
     if(p.status!=='READY')throw Error(p.reason??p.status);
     const input=trial?structuredClone(p.match):p.match;
@@ -626,9 +675,9 @@ export async function openCareer(name,{signal}={}){
         return m?[{outPlayerId,inPlayerId,period:m<40?1:2,notBeforeClockMs:m%40*60000}]:[];
       })
     }));
-    const simultaneousGames=!trial&&payload.matchday===1&&isTop14(e)?
+    const simultaneousGames=!trial&&!projected.cup&&payload.matchday===1&&isTop14(e)?
       await simultaneous(projected,e,e.fixtures.find(x=>x.fixtureId===fixtureId)):null;
-    return {segments:result.segments,live:true,simultaneousGames,crowd:matchCrowd(projected.finances,e.fixtures.find(x=>x.fixtureId===fixtureId)??p.match.pins),payload:snapshot(payload),
+    return {segments:result.segments,live:true,simultaneousGames,crowd:matchCrowd(projected.finances,scheduled(projected,e,fixtureId)??p.match.pins),payload:snapshot(payload),
       ...snapshot({frames,teams,...bodySlots(p.match.input),phases:result.phases??[],coaching:p.match.coaching??null,phaseModel:p.match.pins.phaseModel??null,tactic,managedTeamId:teamId,
         stats:summarize(result.events,p.match.pins),score:result.score,logHash:result.logHash,inputHash:result.inputHash})};
   }

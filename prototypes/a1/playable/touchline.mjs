@@ -50,8 +50,8 @@ export function touchline(report,kits,options){
       terraces[stands]??=standShot(gate,kits,stands,text,pattern);
       const age=report.celebration.stand-report.celebration.remaining;
       const scene=report.celebration;
-      const variant=scene.tryScored?(beat.tries+3)%4:scene.type==='KICK_TOUCH'?2:1;
-      return terraces[stands](c,W,H,age,beat.tries,variant,scene.tryScored);
+      const mode=beat.last?.motion??'clap';
+      return terraces[stands](c,W,H,age,beat.tries,mode,scene.tryScored||beat.last?.comeback);
     }
     const feelings=sides.map(({side})=>reaction(beat,playing,period,side));
     const levels=feelings.map(({level},side)=>report.celebration?(report.celebration.side===side?1:.04):tee?.08:level);
@@ -96,7 +96,7 @@ export function touchline(report,kits,options){
             c.fillStyle=kit.accent;
             for(let stripe=1;stripe<7;stripe+=2)c.fillRect(-w/2+stripe*w/7,-1.48,w/7,1.5);
           }
-          if(w>6&&named&&gate.total>100)rail(c,kit,w,options.reduced?0:sec,0,-1.6);
+          if(w>6&&named&&gate.total>100)rail(c,kit,w,options.reduced?0:sec,feel.motion,-1.6);
           const size=(gate.classic||gate.final?1.24:1)*Math.min(1,w/4)*(.6+.41*Math.abs(Math.sin(i+pattern)));
           for(let j=0;j<(low?1:1+(i+pattern)%3);j++){
             const phase=sec*(2.1+.14*i+.19*j)+i*4+j*2.6;
@@ -175,7 +175,7 @@ function supporters(gate,kits,end,low,close=false){
       }
     }
   }
-  return (c,project,unit,W,H,sec,levels,feelings,reduced=false,variant=0)=>{
+  return (c,project,unit,W,H,sec,levels,feelings,reduced=false,closeMode=null)=>{
     if(low||unit<6)return;
     const detail=unit>14,t=close?sec:Math.floor(sec*(detail?22:12))/(detail?22:12);
     const rhythm=[sectorPulse(t,0),sectorPulse(t,1)];
@@ -197,19 +197,22 @@ function supporters(gate,kits,end,low,close=false){
         const a=(levels[f.side]??.13)*(!close&&rhythmSide?.rest?.58:1);
         const feel=feelings?.[f.side];
         const active=feel?.energy>.21&&feel.cue;
-        const erupt=close||active==='cincuenta'||active==='ovacion'||active==='try';
+        const mode=closeMode||(active&&feel.motion);
+        const erupt=!!mode;
+        const arms=mode==='arms',leap=mode==='jump',surge=mode==='wave';
         const joined=!reduced&&rhythmSide&&(erupt||rhythmSide.call||a>.45)&&(erupt||f.style!==0);
         const chant=joined&&!f.prop&&a>.14;
-        const overhead=chant&&(active==='conversion'||close&&variant===1&&f.style!==4);
-        const sweep=chant&&!overhead&&(!erupt||variant===3||f.style===3);
-        const delay=.024*f.phase+(variant===2?.085:.013)*f.x;
+        const overhead=chant&&(mode==='clap'||surge&&f.style===2||leap&&f.style===0);
+        const sweep=chant&&!overhead&&(!erupt||arms||surge&&f.style===3);
+        // Jump as one end with a slight stagger. The 50:22 travels through rows.
+        const delay=(leap?.016:.035)*f.phase+(surge?.14:.01)*f.x+(surge?.21:.015)*y;
         const swing=.5+.5*Math.cos(2*Math.PI*((rhythmSide?.beat??t)-delay));
         const pulse=joined?(rhythmSide.beat*(erupt?1.82:1)-delay)*Math.PI:
           t*(5.6+f.style*.18)+f.phase+f.x*.12;
         const step=(pulse/Math.PI%2+2)%2;
         const lift=joined?Math.max(0,1-((step-.82)/.74)**2):Math.max(0,Math.sin(pulse))**2;
-        const jump=reduced?0:lift*a*(f.prop?.09:erupt?(overhead?.22:variant===2?.43:.54):joined?.23:.11);
-        const wave=reduced?0:Math.cos(pulse*.5)*(close&&variant===2?.18:.07);
+        const jump=reduced?0:lift*a*(f.prop?.075:arms?.04:leap?.58:surge?.4:overhead?.10:joined?.23:.11);
+        const wave=reduced?0:Math.cos(pulse*.5)*(surge?.14:arms?.11:.055);
         const x=x0+wave*unit,y1=y0-jump*unit;
         if(!detail){
           if(chant){
@@ -231,9 +234,9 @@ function supporters(gate,kits,end,low,close=false){
         const line=(color,x,y,u,v,w)=>{c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()};
         c.lineCap='round';
         if(close)for(const d of [-1,1]){
-          const knee=d*(.16+.06*(1-lift));
+          const knee=d*(.16+(leap||surge?.085:.02)*(1-lift));
           line('#253049',d*.13,0,knee,.34,.215);
-          line('#152239',knee,.34,d*.16,.64,.185);
+          line('#152239',knee,.34,d*.16,.64-(leap||surge?.085*lift:0),.185);
         }
         rect('#142436',-.24,.02,.47,.25);
         rect(f.base,-.26,-.54,.52,.66);
@@ -254,14 +257,16 @@ function supporters(gate,kits,end,low,close=false){
         }
         for(const s of [-1,1]){
           const up=a>.45||f.style===3;
-          const clap=overhead||!sweep&&f.style%2===0&&!f.prop&&(!close||f.style!==4);
+          const clap=overhead||!erupt&&!sweep&&f.style%2===0&&!f.prop;
           const strike=1-Math.cos((rhythmSide?.beat??t)*Math.PI*(f.prop==='snare'?2:1)+
             (s>0?Math.PI:0));
           const scarf=close&&!f.prop&&f.style===4;
-          const dx=s*(f.prop?.2:scarf?.399:clap?.046+.25*swing:sweep?.14+.33*swing:up?.36:.29);
+          // A single pumping arm, alternating arms or both in unison.
+          const reach=arms&&s<0&&f.style<2?(f.style===0?.04:1-swing):swing;
+          const dx=s*(f.prop?.2:scarf?.399:clap?.046+.25*swing:sweep?.39-.19*reach:up?.36:.29);
           const dy=scarf?-1.07-.095*lift:f.prop==='horn'?-.54:f.prop?-.22-.115*strike:
-            sweep?-.56-.69*swing:clap?overhead||up&&f.style===2?-1.13-.1*lift:-.33:up?-.81-a*.4*lift:-.04-.32*a*lift;
-          const elbow=s*.32,h=dy< -1?-.8:(dy-.36)*.5+.09;
+            sweep?-.39-.91*reach:clap?overhead||up&&f.style===2?-1.13-.1*lift:-.33:up?-.81-a*.4*lift:-.04-.32*a*lift;
+          const elbow=s*(sweep?.40-.09*reach:.32),h=sweep?-.26-.59*reach:dy< -1?-.8:(dy-.36)*.5+.09;
           line(f.base,s*.19,-.46,elbow,h,.16);line(f.skin,elbow,h,dx,dy,.094);
           if(close)dot(f.skin,dx,dy,.063);
           if(f.prop&&f.prop!=='horn')line('#ffedd0',dx,dy,dx*.4,dy+.16-.14*strike,.042);
@@ -290,14 +295,14 @@ function supporters(gate,kits,end,low,close=false){
   };
 }
 
-// Reverse angle after a try. Frame the scoring section only, using the same
+// Reverse angle after a score or 50:22. Frame the scoring section only, using the same
 // clothes and animation as the touchline. No footage is embedded.
 function standShot(gate,kits,side,text,pattern){
   if(!gate?.total)return;
   const number=side?gate.visitors:gate.local,kit=kits[side];
   const crowd=supporters({total:number,local:side?0:number,visitors:side?number:0,capacity:Math.min(430,gate.capacity??430)},kits,100,false,true);
   const ink=kit.bright?'#102032':'#fff';
-  return (c,W,H,age,tries,variant,tryScored)=>{
+  return (c,W,H,age,tries,mode,celebrate)=>{
     const t=age+tries*.83;
     const u=H/(6.55-.27*Math.min(1,age/2));
     const focus=48.5+Math.sin(t*.74)*.29;
@@ -309,10 +314,10 @@ function standShot(gate,kits,side,text,pattern){
     for(let y=0;y<6;y++){
       c.fillStyle='#182534';c.fillRect(0,H*.23+y*u*.75,W,u*.15);
     }
-    const energy=tryScored?.95:variant===1?.72:.91;
-    crowd(c,camera,u,W,H,t,[energy,energy],null,false,variant);
+    const energy=mode==='jump'?1:mode==='wave'?.91:mode==='clap'?.72:.66;
+    crowd(c,camera,u,W,H,t,[energy,energy],null,false,mode);
     // Streamers drift in front of the scoring end, in the same club colours.
-    if(tryScored)for(let i=0;i<64;i++){
+    if(celebrate&&mode!=='arms')for(let i=0;i<64;i++){
       const x=W*((i*.618+tries*.27)%1)+Math.sin(t*4+i)*17;
       const y=H*((i*.387%1)*.63-.54+age*(.29+(i%5)*.065));
       c.fillStyle=[kit.base,kit.accent,'#fbf5e1'][i%3];
@@ -354,7 +359,7 @@ function standShot(gate,kits,side,text,pattern){
       stripe(folds,0,1.86);
       c.restore();
     }
-    if(number>=28)rail(c,kit,span,t,variant);
+    if(number>=28)rail(c,kit,span,t,mode);
     c.fillStyle='#0c151f';c.fillRect(-span/2,0,span,1.4);
     c.fillStyle=kit.base;c.fillRect(-span/2,.04,span,1.12);
     c.fillStyle=kit.accent;c.fillRect(-span/2,.04,span,.09);c.fillRect(-span/2,1.02,span,.09);
@@ -365,7 +370,7 @@ function standShot(gate,kits,side,text,pattern){
 
 // The ribbon passes over the rows to a knot at the rail. The leading hand
 // follows the fabric, while the other arm conducts the section behind it.
-function rail(c,kit,span,t,variant,top=0){
+function rail(c,kit,span,t,mode,top=0){
   c.save();c.translate(0,top);c.lineCap='round';
   const stroke=(color,width,...p)=>{
     c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(p[0],p[1]);
@@ -380,10 +385,10 @@ function rail(c,kit,span,t,variant,top=0){
   stroke('#bac4c0',.048,-span*.5,-.07,span*.5,-.07);
   for(const d of [-1,1]){
     c.save();c.translate(d*span*.235,0);c.scale(d,1);
-    const phase=t*11.4+.32*d+variant;
+    const phase=t*(mode==='jump'?11.4:mode==='arms'?9.2:8.6)+.58*d;
     const beat=.5+.5*Math.cos(phase);
     const pull=.055*Math.sin(phase);
-    const band=x=>.16*x+.028*x*x+pull*Math.sin(x*.97);
+    const band=x=>.19*x+.054*x*x+pull*Math.sin(x*.97);
     for(const [color,width] of [['#102339',.26],[kit.base,.22],[trim,.084]]){
       c.beginPath();c.moveTo(0,0);
       for(let i=1;i<=28;i++)c.lineTo(band(i*.168),-i*.168);
@@ -392,10 +397,10 @@ function rail(c,kit,span,t,variant,top=0){
     // Two different shirts, backs to the field, feet braced on the rail.
     const shirt=d===1?kit.base:'#f5f2e7',stripe=d===1?trim:kit.base;
     const skin=d===1?'#d69a6c':'#b87b59';
-    const hip=-.3+pull,waist=-.58-.11*beat;
-    const x=hip-.09+.09*beat,y=waist-.57;
+    const hip=-.28+.46*pull,waist=-.63-.12*beat;
+    const x=hip-.19+.155*beat,y=waist-.61;
     for(const s of [-1,1]){
-      const foot=hip+s*.24,knee=hip+s*.21;
+      const foot=-.28+s*.24,knee=hip+s*.21;
       stroke(skin,.17,foot,-.12,knee,waist+.37);
       stroke('#202c40',.245,knee,waist+.32,hip+s*.13,waist);
       stroke('#ece6dc',.11,foot-.068,-.12,foot+.068,-.12);
@@ -407,9 +412,9 @@ function rail(c,kit,span,t,variant,top=0){
     oval(skin,x,y-.12,.177,.202);
     oval('#302427',x,y-.18,.195,.192);
     if(d>0)stroke(trim,.065,x-.18,y-.23,x+.18,y-.23);
-    const grip=1.51+.045*beat;
-    stroke(shirt,.19,x+.18,y,x+.43,y-.09);
-    stroke(skin,.115,x+.43,y-.09,band(grip),-grip);
+    const grip=1.54+.045*beat;
+    stroke(shirt,.19,x+.18,y,x+.49,y-.09);
+    stroke(skin,.115,x+.49,y-.09,band(grip),-grip);
     oval(skin,band(grip),-grip,.084,.085);
     const elbow=x-.43,ey=y-.07-.28*beat;
     const hand=x-.59+.28*beat,hy=ey-.12-.25*beat;

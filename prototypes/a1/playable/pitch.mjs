@@ -343,7 +343,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
   const venue=()=>groundLayer(kits[0],kits[1],clubMedia[report.teams[0].teamId]?.short??'',report.crowd,end,quality==='battery');
   const styles=report.teams.map(team=>standStyle(team.teamId));
   const bench=touchline(report,kits,{...options,low:quality==='battery'});
-  const beats=matchBeats(report),manners=new Map();
+  const beats=report.beats??matchBeats(report),manners=new Map();
   const camera={x:50,y:35,unit:10};
   kits.push({...uniform(['#ff6947','#2c153e','solid']),shorts:'#192339',socks:'#192339'});
   const models=new Map(),tracks=new Map();
@@ -466,7 +466,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     if(tryView==='stand'){
       canvas.dataset.scene='stand';
       canvas.dataset.ballState=sample.ball.state??'tee';
-      bench(c,project,0,W,H,beat,playing,frame.period,false,null,scoringEnd);
+      const scored=beats[goalEvent.index];
+      bench(c,project,0,W,H,scored,playing,frame.period,false,null,scoringEnd);
       lastTime=null;
       return;
     }

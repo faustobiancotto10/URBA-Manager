@@ -38,8 +38,11 @@ Con **Sonido de tribunas** activo, **Voces** regula el murmullo y **Reacciones**
 | Tackle dominante | Grito breve de la defensa, sin corte de cámara. |
 | Quiebre de línea | Gritos de aliento y tensión. La cámara sigue la carrera. |
 | 50:22 confirmado | Ovación intensa, aplausos y saltos por filas. |
-| Conversión acertada | Aplausos con los brazos arriba. El intento fallido queda sin festejo. |
-| Try o try penal | Alternan dos ovaciones y cuatro movimientos colectivos. En el try con anotador hay nuevos gestos de brazos abiertos, escudo, manos al cielo y puños. |
+| Try, conversión o penal que da vuelta el partido | El sector que pasa de perder a ganar salta en bloque. Suben la ovación y los papelitos. |
+| Conversión o penal a los palos sin remontada | Aplausos con los brazos arriba. El intento fallido queda sin festejo. |
+| Try o try penal | Hay dos ovaciones. Con diferencia amplia se alienta con los brazos y baja el volumen. En un partido parejo también hay saltos, palmas o festejos por filas. En el try con anotador hay nuevos gestos de brazos abiertos, escudo, manos al cielo y puños. |
+
+El visor compara el margen del equipo que anota justo antes y después de sumar. Si el try deja el marcador 19–20 y la conversión lo cambia a 21–20, los saltos en bloque llegan con la patada. Un empate no cuenta como remontada. Para los festejos con brazos se toma como diferencia amplia más de 14 puntos después del try o más de 7 en los últimos diez minutos.
 
 Los planos de tribuna requieren espectadores en el sector, escenas activas y cámara distinta de General. Movimiento reducido los deshabilita. Los hinchas sobre la valla aparecen en el plano cercano desde 28 asistentes del sector. El tirante usa los colores del club. Las grabaciones de referencia solo se usaron para estudiar los gestos.
 

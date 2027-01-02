@@ -1,6 +1,6 @@
 # Memoria continua de Corcho
 
-02/01/2027 · En el visor, el equipo del tackle es el de `events[0].teamId`. La posesión puede seguir en el rival. Para festejar usar el resultado confirmado de `KICK_TOUCH.fifty` y `SCORE` de conversión. Anclar el sonido al mismo evento durante el cambio de plano evita duplicar el grito.
+02/01/2027 · En el visor, el equipo del tackle es el de `events[0].teamId`. La posesión puede seguir en el rival. Para festejar usar el resultado confirmado de `KICK_TOUCH.fifty` y `SCORE` de conversión. Anclar el sonido y el movimiento al índice del evento durante el cambio de plano evita duplicar el grito o tomar un marcador posterior al acelerar.
 
 01/01/2027 · corcho/gritos-tribunas sobre 7da08d9. [Gritos y festejos](docs/GRITOS.md). El motor usa 200 ms por tick. Una ventana de 1500 ticks dura cinco minutos. Mantener las órdenes previas al aplicar cambios de banco y validar el prefijo visto.
 

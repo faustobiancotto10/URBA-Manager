@@ -9,6 +9,7 @@ import {adjust,resetCoach,sideline,shoutState} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
 import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
+import {matchBeats} from './body-language.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {esc,shell, resumeButton, savedGames, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
@@ -669,7 +670,7 @@ function buildReportState(f,report,replay=false,extra={}){
   const cards=report.frames.flatMap(({period,clockMs,events:[e]})=>e.card?[{
     ...e,start:(period-1)*2400000+clockMs,home:e.teamId===f.homeTeamId}]:[]);
   const moments=replayIndex(report.frames,plan.timeline);
-  return {f,...report,...plan,cards,moments,watched:replay?-1:report.frames.length,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
+  return {f,...report,...plan,cards,moments,watched:replay?-1:report.frames.length,scoreHistory:scoreByFrame(report),beats:matchBeats(report),selected:0,elapsed:0,running:false,
     motion:null,celebration:null,broadcast:replay,live:false,payload:null,...extra};
 }
 
@@ -1060,7 +1061,8 @@ function startReplay(){
         const stand=cinema&&fans>0?(quick?1.45:2.4):0;
         report.celebration={index,teamId,side,type,tryScored:true,stand,remaining:(stand?1.95:1.1)+stand};
       }else if(fans>0){
-        const stand=(type==='KICK_TOUCH'?1.75:1.25)*(quick?.65:1);
+        const comeback=report.beats[index].last?.comeback;
+        const stand=(comeback?2.4:type==='KICK_TOUCH'?1.95:1.4)*(quick?.65:1);
         report.celebration={index,teamId,side,type,tryScored:false,stand,remaining:stand+.32};
       }
     }

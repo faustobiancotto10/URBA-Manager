@@ -217,8 +217,9 @@ function source(c,buffer,loop,speed){
 }
 function respond(c,event){
   const kind=event.cue;
-  const big=kind==='try'||kind==='ovacion'||kind==='cincuenta';
-  const buffer=clips.get(kind)??(big?clips.get('try'):null)??c.cheer;
+  const big=event.comeback||kind==='try'||kind==='ovacion'||kind==='cincuenta';
+  const clip=kind==='points'?(event.comeback?'ovacion':'conversion'):kind;
+  const buffer=clips.get(clip)??(big?clips.get('try'):null)??c.cheer;
   if(!buffer)return;
   c.seen=event;
   // Speed-up can compress several phases into one second. Let a score win.
@@ -226,7 +227,8 @@ function respond(c,event){
   c.burst?.stop(last+.04);
   const rate=1+.046*Math.sin(event.time*.0017+c.side);
   c.burst=source(c,buffer,false,rate);
-  c.strength=intensity[kind];
+  c.strength=event.comeback?intensity.try:
+    event.motion==='arms'?intensity[kind]*.65:intensity[kind];
   const length=buffer.duration/rate;
   c.holdUntil=last+Math.min(length,big?2.6:kind==='corte'?.45:1.2);
   for(const end of channels)end.duckUntil=last+Math.min(length,big?3.45:1.55);

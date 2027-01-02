@@ -151,7 +151,8 @@ export function scoringFrame(frames,after,through){
 export function standFrame(frames,after,through){
   for(let index=through;index>after&&index>=0;index--){
     const event=frames[index].events[0];
-    if(event.type==='SCORE'&&event.kind==='CONVERSION'||event.type==='KICK_TOUCH'&&event.fifty)return index;
+    if(event.type==='SCORE'&&['CONVERSION','PENALTY_GOAL'].includes(event.kind))return index;
+    if(event.type==='KICK_TOUCH'&&event.fifty)return index;
   }
   return null;
 }

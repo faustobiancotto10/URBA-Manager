@@ -56,3 +56,41 @@ test('Fast playback finds the confirmed dead ball, never a missed attempt or liv
   assert.equal(standFrame(frames,3,6),5);
   assert.equal(standFrame(frames,5,6),null);
 });
+
+test('The scoring section jumps on a reversal, even on a conversion or penalty, on either side',()=>{
+  for(const [ours,theirs] of [['a','b'],['b','a']]){
+    const score=(teamId,kind,points)=>({type:'SCORE',teamId,kind,points});
+    const tryFor=score(ours,'TRY',5),penalty=score(ours,'PENALTY_GOAL',3);
+    const beats=timeline([score(theirs,'PENALTY_GOAL',3),tryFor,
+      score(theirs,'PENALTY_GOAL',3),penalty,score(theirs,'PENALTY_GOAL',3),score(theirs,'TRY',5),tryFor,score(ours,'CONVERSION',2)]);
+    for(const i of [1,3,7]){
+      const e=beats[i].last;
+      assert.equal(e.side,ours==='a'?0:1);
+      assert.equal(e.comeback,true);
+      assert.equal(e.motion,'jump');
+      assert.equal(reaction(beats[i],1000*i,1,e.side).motion,'jump');
+      assert.equal(reaction(beats[i],1000*i,1,1-e.side).motion,null);
+    }
+    assert.equal(beats[6].last.comeback,false);
+    assert.equal(beats[6].last.motion,'wave');
+    assert.equal(beats[0].last.motion,'clap');
+  }
+});
+
+test('A runaway score gets arm swings, a normal conversion gets applause and a 50:22 gets a wave',()=>{
+  const t={type:'SCORE',kind:'TRY',points:5};
+  const events=[t,t,t,t,{type:'SCORE',kind:'CONVERSION',points:2},
+    {...t,teamId:'a'},{type:'KICK_TOUCH',fifty:true}];
+  const beats=timeline(events);
+  assert.deepEqual(beats.slice(2).map(b=>b.last.motion),['arms','arms','clap','arms','wave']);
+  assert.deepEqual(timeline(events.slice(0,4)),beats.slice(0,4));
+  assert.equal(timeline([t,{...t,teamId:'a'}])[1].last.comeback,false);
+});
+
+test('Only a successful penalty at goal cuts to its supporters',async()=>{
+  const {standFrame}=await import('./playable/replay.mjs');
+  const frames=[{type:'PENALTY_DECISION'},{type:'GOAL_ATTEMPT',success:false},
+    {type:'SCORE',kind:'PENALTY_GOAL'},{type:'RESTART'}].map(e=>({events:[e]}));
+  assert.equal(standFrame(frames,-1,1),null);
+  assert.equal(standFrame(frames,0,3),2);
+});

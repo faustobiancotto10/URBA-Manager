@@ -1,6 +1,6 @@
 # Reacciones de tribuna · 02/01/2027
 
-Rama `corcho/tribuna-reacciones` sobre `a2f7ec0`. [Prueba de audio y planos](docs/GRITOS.md#reacciones-de-tribuna). Se agregaron seis efectos, festejos del anotador y planos de 50:22 y conversión. Pendiente de integración y prueba de mezcla en un teléfono físico.
+Rama `corcho/tribuna-reacciones` sobre `a2f7ec0`. [Prueba de audio y planos](docs/GRITOS.md#reacciones-de-tribuna). Se agregaron seis efectos, festejos del anotador y planos de 50:22, conversión y penal convertido. Los saltos y el aliento con brazos responden al marcador. Pendiente de integración y prueba de mezcla en un teléfono físico.
 
 # Indicaciones y tribuna · 01/01/2027
 

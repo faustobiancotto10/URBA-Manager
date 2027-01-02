@@ -20,16 +20,32 @@ async function test(){
     const action=a=>tap('[data-action="'+a+'"]');
     const tab=t=>tap('.sidebar [data-tab="'+t+'"]');
     const shot=key=>page.screenshot({path:'/tmp/'+key+'.png'});
+    // Keep the same content security policy as the published game.
+    const until=async(fn,arg,{timeout=30000}={})=>{
+      const deadline=Date.now()+timeout;
+      while(!await page.evaluate(fn,arg)){
+        if(Date.now()>deadline)throw Error('Timeout '+fn);
+        await page.waitForTimeout(50);
+      }
+    };
     const audio=[];
     page.on('response',r=>{if(r.url().endsWith('.mp3'))audio.push([r.status(),r.url().split('/').pop()])});
     await page.addInitScript(()=>{
+      window.soundLog=[];
       const start=AudioBufferSourceNode.prototype.start;
+      const stop=AudioBufferSourceNode.prototype.stop;
+      AudioBufferSourceNode.prototype.stop=function(at=this.context.currentTime){
+        if(this.log)this.log.end=at;
+        return stop.call(this,at);
+      };
       AudioBufferSourceNode.prototype.start=function(...args){
+        this.log={duration:this.buffer?.duration,loop:this.loop,at:args[0]??this.context.currentTime};
+        window.soundLog.push(this.log);
         if(this.buffer?.duration>27){
           window.bandStarted=true;
           window.trackNodes=this;
         }
-        if(!this.loop&&this.buffer?.duration>4&&this.buffer.duration<5)window.cheered=true;
+        if(!this.loop&&this.buffer?.duration>4&&Math.abs(this.buffer.duration-5.04)>.1)window.cheered=true;
         return start.apply(this,args);
       };
       window.decoded=[];
@@ -56,7 +72,7 @@ async function test(){
     await tap('[data-group=competition][data-index="3"]');
     await page.waitForSelector('.cup-grid');
     await shot('semis');
-    await page.waitForFunction(n=>window.decoded.length>=n,effects.length+2,{timeout:35000});
+    await until(n=>window.decoded.length>=n,effects.length+2,{timeout:35000});
     for(const id of effects)assert.ok(audio.some(([status,file])=>status===200&&file==='tribuna-'+id+'.mp3'),id);
     const levels=await page.evaluate(()=>decoded.map(clip=>{
       const data=clip.getChannelData(0).slice(0,2*clip.sampleRate);
@@ -65,16 +81,16 @@ async function test(){
     assert(levels.every(n=>n>.005));
     console.log(audio,levels);
     if(process.env.CHECK_MATCH){
-      const idle=()=>page.waitForFunction(()=>document.querySelector('#app').getAttribute('aria-busy')==='false');
+      const idle=()=>until(()=>document.querySelector('#app').getAttribute('aria-busy')==='false');
       page.on('dialog',d=>d.accept());
       for(let i=0;i<8&&!await page.locator('[data-action=play]').count();i++){
         await action('advance');await idle();
       }
       await action('play-live');
       await page.waitForSelector('#replay-score',{timeout:60000});
-      await page.waitForFunction(()=>window.bandStarted);
+      await until(()=>window.bandStarted);
       assert.equal(await page.evaluate(()=>window.trackNodes.context.state),'running');
-      await page.waitForFunction(()=>/^\d+ · \S/.test(document.querySelector('#phase-title')?.textContent));
+      await until(()=>/^\d+ · \S/.test(document.querySelector('#phase-title')?.textContent));
       if(await page.locator('[data-action=replay-toggle]').innerText()==='Pausar')await action('replay-toggle');
       const orders='[data-action=match-panel][data-panel=shouts]';
       await tap(orders);
@@ -88,16 +104,24 @@ async function test(){
       if(process.env.CHECK_STAND){
         await page.selectOption('#replay-speed','8',{force:true});
         await action('replay-toggle');
-        await page.waitForFunction(()=>window.cheered&&document.querySelector('[data-scene=stand]')&&!document.querySelector('#replay-try').hidden,null,{timeout:120000});
+        await until(()=>window.cheered&&document.querySelector('[data-scene=stand]')&&!document.querySelector('#replay-try').hidden,null,{timeout:120000});
         await shot('tryfans');
         const id=await page.locator('.match-canvas').getAttribute('data-supporters');
         assert.ok(id);
-        assert.ok(await page.evaluate(()=>window.cheered));
+        const playing=await page.evaluate(()=>{
+          const now=window.trackNodes.context.currentTime;
+          const loops=window.soundLog.filter(s=>s.loop&&(s.end??Infinity)>now);
+          const band=loops.filter(s=>s.duration>27);
+          return {murmullo:loops.some(s=>s.duration>17&&s.duration<19&&s.at<=now),
+            canto:band.some(s=>s.at<=now),cruce:band[0]?.end-band[1]?.at};
+        });
+        assert.ok(playing.murmullo&&playing.canto&&Math.abs(playing.cruce-7)<.1,JSON.stringify(playing));
+        console.log(playing);
         console.log('Festejo',id);
       }
       await action('replay-half');
       await action('jump-confirm');
-      await page.waitForFunction(()=>document.querySelectorAll('.round-board [data-half]').length===6);
+      await until(()=>document.querySelectorAll('.round-board [data-half]').length===6);
       console.log(await page.locator('.round-board h3').innerText());
       await shot('round');
       await tap(orders);

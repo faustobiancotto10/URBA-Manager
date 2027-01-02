@@ -1,5 +1,7 @@
 # URBA Manager · V11 · Matriz de aceptación y continuidad
 
+02/01/2027 · [Transmisión continua](GRITOS.md#transmisión-continua). Chromium a 852 × 393 verificó murmullo y canto durante el try visitante de San Cirano y siete segundos de fundido entre cantos. El diagnóstico llegó al entretiempo y al acta final.
+
 01/01/2027 · corcho/gritos-tribunas sobre 7da08d9. [Gritos y festejos](GRITOS.md). Control móvil en 852 × 393 con Belgrano local y SIC visitante. Se probaron orden durante el partido, tribuna del anotador, ajuste al descanso y acta final.
 
 ## Pruebas del cuadro y audio

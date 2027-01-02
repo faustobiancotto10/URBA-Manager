@@ -70,7 +70,7 @@ export async function standSamples(seed,cheer=false,sector=null){
 let audio,last=-1;
 const channels=[];
 // Fan recordings are fetched only after enabling stadium audio. Keep
-// their tempos intact. Only one band plays at a time across the two ends.
+// their tempos intact. The two ends share a playlist and a transition envelope.
 // One pass through all ten recordings, in a different order each time.
 // Only the playing clip and its successor need decoded PCM on mobile.
 export const tracks=['1','2','3','4','5','6','7','8','metales','bombos'];
@@ -85,10 +85,45 @@ export function rotation(previous=-1,random=Math.random){
   return bag;
 }
 // The crowd bed and one-shots never enter the band shuffle.
-export const effects=['murmullo','try','ovacion','corte','tackle','cincuenta','conversion'];
+const pools={
+  try:['try','ovacion','delirio','salto'],
+  cincuenta:['cincuenta','bandera','esquina'],
+  conversion:['conversion','palmas','bandera'],
+  corte:['corte','avance','escapada'],
+  tackle:['tackle','choque','impacto'],
+  alta:['impacto','choque','reclamo']
+};
+export const effects=['murmullo',...new Set(Object.values(pools).flat())];
 const clips=new Map();
-const intensity={try:2.25,ovacion:2.12,cincuenta:1.9,conversion:1.27,corte:1.38,tackle:.83,points:1.1};
-let stage=null,next=null,bag=rotation(),offset=0,loading=false;
+const intensity={try:2.25,ovacion:2.12,cincuenta:1.9,conversion:1.27,corte:1.38,tackle:.83,alta:.78,points:1.1};
+// Both ends draw from the same bags. Exhaust each set before recycling it.
+export function reactionPicker(buffers,random=Math.random){
+  const bags=new Map();
+  let previous;
+  return ({cue,comeback})=>{
+    const group=comeback||cue==='ovacion'?'try':cue==='points'?'conversion':cue;
+    const options=pools[group]?.filter(id=>buffers.has(id))??[];
+    if(!options.length)return;
+    let state=bags.get(group);
+    if(!state||!state.left.length){
+      state={left:options,last:state?.last};
+      bags.set(group,state);
+    }
+    let choices=state.left.filter(id=>id!==previous&&id!==state.last);
+    // Overlapping pools can exhaust on the take just heard in another pool.
+    if(!choices.length&&state.left[0]===previous&&options.length>1){
+      state.left=options;
+      choices=options.filter(id=>id!==previous&&id!==state.last);
+    }
+    if(!choices.length)choices=state.left;
+    const id=choices[Math.floor(random()*choices.length)];
+    state.left.splice(state.left.indexOf(id),1);
+    previous=state.last=id;
+    return buffers.get(id);
+  };
+}
+const pick=reactionPicker(clips);
+let stage=null,next=null,bag=rotation(),loading=false;
 async function recording(id){
   const response=await fetch(new URL('./media/tribuna-'+id+'.mp3',import.meta.url));
   if(!response.ok)throw Error('STAND_MEDIA');
@@ -109,29 +144,61 @@ async function queue(){
   loading=false;
   if(!stage)for(const c of channels)void fallback(c).catch(silence);
 }
+// Each recording keeps its own instrument mix during the dissolve.
+// The dip between unrelated rhythms leaves the continuous crowd in front.
+export function blend(progress){
+  const t=Math.min(1,Math.max(0,progress));
+  const angle=t*t*(3-2*t)*Math.PI/2;
+  const dip=1-.32*Math.sin(2*angle);
+  return [Math.cos(angle)*dip,Math.sin(angle)*dip];
+}
+function playTrack(track,time){
+  const node=audio.createBufferSource(),fade=audio.createGain();
+  node.buffer=track.loop;node.loop=true;
+  node.connect(fade);
+  const sends=channels.map(c=>{
+    const send=audio.createGain();
+    send.gain.value=0;
+    fade.connect(send);send.connect(c.recording);
+    return send;
+  });
+  node.onended=()=>{node.disconnect();fade.disconnect();for(const s of sends)s.disconnect()};
+  const position=track.offset??0;
+  track.since=time-position;
+  node.start(time,position);
+  Object.assign(track,{node,fade,sends});
+}
 function band(now,levels,ratios,styles,multiplier){
   if(!stage)return false;
-  if(stage.node&&now-stage.since>=stage.loop.duration-.23&&next){
-    stage.node.stop(now+Math.min(.21,Math.max(.005,stage.loop.duration-now+stage.since)));
-    stage=next;next=null;offset=0;
+  if(next?.node&&now>=stage.end){
+    stage=next;next=null;
     void queue();
   }
-  if(!stage.node){
-    if(next&&offset>=stage.loop.duration-.13){stage=next;next=null;offset=0;void queue()}
-    const node=audio.createBufferSource();
-    node.loop=true;node.buffer=stage.loop;
-    for(const c of channels)node.connect(c.recording);
-    node.onended=()=>node.disconnect();
-    stage.since=now-offset;
-    node.start(now,offset);
-    stage.node=node;
+  if(!stage.node)playTrack(stage,now);
+  if(next&&!next.node){
+    // Schedule on the audio clock so a long render cannot splice the tracks.
+    const end=stage.since+stage.loop.duration;
+    const start=Math.max(now,end-7);
+    const seconds=Math.max(.15,end-start);
+    const from=next.offset??0;
+    playTrack(next,start);
+    for(const [i,track] of [stage,next].entries()){
+      const curve=Float32Array.from({length:129},(_,k)=>blend((from+seconds*k/128)/(from+seconds))[i]);
+      track.fade.gain.setValueCurveAtTime(curve,start,seconds);
+    }
+    stage.end=start+seconds;
+    stage.node.stop(stage.end);
   }
-  const instrument=groups[stage.index];
-  for(const c of channels){
-    const i=c.side,mood=Math.max(0,Math.min(1,(levels[i]-.065)*4.5));
-    const amount=ratios[i]*multiplier(instrument===2?3:5+instrument)*(styles[i]?.[instrument]??1);
-    const duck=now<c.duckUntil?.47:1;
-    c.recording.gain.setTargetAtTime(amount*(.12+1.15*mood)*duck,now,.11);
+  for(const track of [stage,next]){
+    if(!track?.node)continue;
+    const instrument=groups[track.index];
+    for(const c of channels){
+      const i=c.side,mood=Math.max(0,Math.min(1,(levels[i]-.065)*4.5));
+      const amount=ratios[i]*multiplier(instrument===2?3:5+instrument)*(styles[i]?.[instrument]??1);
+      const duck=now<c.duckUntil?.72:1;
+      c.recording.gain.setTargetAtTime(1,now,.12);
+      track.sends[i].gain.setTargetAtTime(amount*(.38+.42*mood)*duck,now,.42);
+    }
   }
   return true;
 }
@@ -171,7 +238,7 @@ export function unlock(){
           const bus=audio.createGain();bus.gain.value=0;bus.connect(output);
           return {bus};
         });
-        const channel={side,bed,fx,recording,instruments,holdUntil:0,duckUntil:0};
+        const channel={bursts:new Map(),side,bed,fx,recording,instruments,holdUntil:0,duckUntil:0};
         channels.push(channel);
         void warm(channel).catch(silence);
       }
@@ -195,8 +262,7 @@ async function fallback(c){
 async function sampleChants(side){
   return asBuffer(await standSamples(8129+side,false,side));
 }
-// Use Web Audio time even in accelerated play. Pauses and silent replays
-// fall back to the recorded match time without scheduling any new sound.
+// The camera never changes the Web Audio clock.
 export function terraceTime(seconds,live){
   return live&&audio&&last>=0?audio.currentTime:seconds;
 }
@@ -205,32 +271,41 @@ export function sectorPulse(seconds,side){
   const bar=Math.floor(beat/4);
   return {beat,rest:(bar+12)%12===7,call:((seconds+6-side*3)%6)<2.36};
 }
-function source(c,buffer,loop,speed){
+function source(c,buffer,loop,speed,strength=1){
   const node=audio.createBufferSource();
   node.buffer=buffer;
   node.loop=loop;
   node.playbackRate.value=speed;
-  node.connect(loop?c.bed:c.fx);
-  node.onended=()=>node.disconnect();
+  if(loop){
+    node.connect(c.bed);
+    node.onended=()=>node.disconnect();
+  }else{
+    const gain=audio.createGain();
+    gain.gain.value=strength;node.connect(gain);gain.connect(c.fx);
+    c.bursts.set(node,gain);
+    node.onended=()=>{node.disconnect();gain.disconnect();c.bursts.delete(node)};
+  }
   node.start(last,loop?(last+c.side*4.1)%buffer.duration:0);
   return node;
 }
 function respond(c,event){
   const kind=event.cue;
   const big=event.comeback||kind==='try'||kind==='ovacion'||kind==='cincuenta';
-  const clip=kind==='points'?(event.comeback?'ovacion':'conversion'):kind;
-  const buffer=clips.get(clip)??(big?clips.get('try'):null)??c.cheer;
-  if(!buffer)return;
   c.seen=event;
-  // Speed-up can compress several phases into one second. Let a score win.
-  if(!big&&kind!=='conversion'&&kind!=='points'&&last<c.holdUntil)return;
-  c.burst?.stop(last+.04);
-  const rate=1+.046*Math.sin(event.time*.0017+c.side);
-  c.burst=source(c,buffer,false,rate);
-  c.strength=event.comeback?intensity.try:
+  const contact=kind==='tackle'||kind==='alta';
+  if(!big&&kind!=='conversion'&&kind!=='points'&&channels.some(end=>last<end.holdUntil))return;
+  const buffer=pick(event)??(big?clips.get('try'):null)??c.cheer;
+  if(!buffer)return;
+  // Let earlier shouts tail off under the next reaction, never hard-stop.
+  for(const end of channels)for(const gain of end.bursts.values()){
+    gain.gain.setTargetAtTime(0,last,.32);
+  }
+  const rate=1+.026*Math.sin(event.time*.0017+c.side);
+  const strength=event.comeback?intensity.try:
     event.motion==='arms'?intensity[kind]*.65:intensity[kind];
+  source(c,buffer,false,rate,strength);
   const length=buffer.duration/rate;
-  c.holdUntil=last+Math.min(length,big?2.6:kind==='corte'?.45:1.2);
+  c.holdUntil=last+(contact?2.8:Math.min(length,big?2.6:kind==='corte'?.8:1.2));
   for(const end of channels)end.duckUntil=last+Math.min(length,big?3.45:1.55);
 }
 // Simulated styles, independent of home/away status.
@@ -260,8 +335,8 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
     const amount=multiplier(2)*multiplier(side)*Math.sqrt(ratio*Math.min(1,crowd.total/2400));
     const mood=Math.min(1,level);
     const murmur=clips.get('murmullo')??c.murmur;
-    const base=amount*multiplier(3)*(clips.has('murmullo')?.36+.09*mood:.17+.13*mood);
-    const cheers=multiplier(2)*multiplier(side)*multiplier(4)*tryGain(crowd,side)*(c.strength??0);
+    const base=amount*multiplier(3)*(clips.has('murmullo')?.97+.14*mood:.17+.13*mood);
+    const cheers=multiplier(2)*multiplier(side)*multiplier(4)*tryGain(crowd,side);
     if(!recorded)for(const [i,layer] of c.instruments.entries()){
       const playing=Math.min(1,Math.max(0,(mood-.07)*3.7));
       const intensity=playing*(.8+.2*Math.min(1,ratio*2));
@@ -286,9 +361,12 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
 export function silence(){
   if(!audio||last<0)return;
   const now=audio.currentTime;
-  if(stage?.node){
-    offset=(now-stage.since)%stage.loop.duration;
-    stage.node.stop(now+.08);stage.node=null;
+  if(next?.node&&now>=stage.end){stage=next;next=null;void queue()}
+  for(const track of [stage,next]){
+    if(!track?.node)continue;
+    track.offset=Math.max(0,now-track.since)%track.loop.duration;
+    track.node.stop(now+.08);
+    track.node=track.fade=track.sends=null;
   }
   for(const c of channels){
     for(const {gain} of [c.bed,c.fx,c.recording]){
@@ -299,8 +377,9 @@ export function silence(){
       layer.bus.gain.setTargetAtTime(0,now,.018);
       layer.node?.stop(now+.1);layer.node=null;
     }
-    c.loop?.stop(now+.1);c.burst?.stop(now+.1);
-    c.loop=c.burst=null;c.holdUntil=c.duckUntil=c.strength=0;
+    c.loop?.stop(now+.1);
+    for(const node of c.bursts.keys())node.stop(now+.1);
+    c.loop=null;c.holdUntil=c.duckUntil=0;
   }
   last=-1;
 }

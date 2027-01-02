@@ -450,7 +450,7 @@ try {
     window.cancelAnimationFrame=id=>pending.delete(id);
     window.runReplay=()=>{
       let time=performance.now(),late=false,fast=false,normal=false,tries=[];
-      let frozen=null,skipped=false;
+      let previous=null,skipped=false;
       for(let i=0;pending.size&&i<7500;i++){
         time+=100;
         for(const id of [...pending.keys()]){
@@ -460,9 +460,9 @@ try {
         }
         const clock=document.querySelector('#replay-clock').textContent;
         const instant=!!document.querySelector('.clip-review:not(:has(#review-speed))');
-        const board=clock+' '+document.querySelector('#replay-score').textContent;
-        if(frozen&&frozen!==board)throw Error('Replay changed live score or clock');
-        frozen=instant?board:null;
+        const score=document.querySelector('#replay-score').textContent;
+        if(previous&&(previous.score!==score||clock<previous.clock))throw Error('Replay rolled back the live broadcast');
+        previous=instant?{score,clock}:null;
         if(instant&&document.querySelector('#replay-jump,[data-action=rewind],[data-action=confirm-live],[data-action=live-sub]'))throw Error('Replay is not read-only');
         if(instant&&!skipped){
           const jump=document.querySelector('[data-action=review-back]');
@@ -471,7 +471,7 @@ try {
           if(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button')!==jump)throw Error('Saltar repetición tapado');
           jump.click();
           if(document.querySelector('.clip-review')||document.querySelector('#replay-clock').textContent!==clock)throw Error('Retorno en vivo incorrecto');
-          frozen=null;skipped=true;
+          previous=null;skipped=true;
         }
         const seconds=Number(clock.split(':')[0]);
         late||=seconds>=70&&seconds<80;

@@ -1,4 +1,4 @@
-import {unlock,silence} from './ambience.mjs';
+import {unlock,silence,standStyle,volume} from './ambience.mjs';
 import {previewDT,playerLooks,previewFace,beginFace,facePanel} from './portraits.mjs';
 import {defaultCoach} from '../club/identity.mjs';
 import {campClick,campChange} from './camp.mjs';
@@ -9,11 +9,11 @@ import {adjust,resetCoach,sideline,shoutState} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
 import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
-import {matchBeats} from './body-language.mjs';
+import {matchBeats,broadcastCue,reaction} from './body-language.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {esc,shell, resumeButton, savedGames, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
-import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame,standFrame} from './replay.mjs';
+import {canBrowse,advanceLive,hasResumed,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame,standFrame} from './replay.mjs';
 import {consolidated,HUDDLE_XV,COVER_XV} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
@@ -363,7 +363,7 @@ function render(focus) {
   }
   if(ctx.report?.motion){
     drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality,resizePitch,{life:ctx.view?.life,club:ctx.club,
-      gains:ctx.gains,pace:()=>ctx.replaySpeed,staff:ctx.view?.staff,cinema:ctx.cinema&&!ctx.reduced,reduced:ctx.reduced,audio:ctx.audio});
+      pace:()=>ctx.replaySpeed,staff:ctx.view?.staff,cinema:ctx.cinema&&!ctx.reduced,reduced:ctx.reduced,audio:ctx.audio});
     displayedCue=null;
     paintReplay();
   }
@@ -597,8 +597,8 @@ function command(type,payload) {
   return {universeId:ctx.view.universeId,commandId:crypto.randomUUID(),expectedRevision:ctx.view.revision,type,payload};
 }
 
-function stopReplay() {
-  silence();
+function stopReplay(keepAudio=false) {
+  if(!keepAudio)silence();
   cancelAnimationFrame(replayFrame);
   if(ctx.report)ctx.report.running=false;
 }
@@ -694,17 +694,21 @@ function setReplaySegment(index,continuous=false){
   const report=ctx.report,segment=report.timeline[index];
   if(!segment)return;
   const previous=continuous&&report.segment?.period===segment.period?report.motion?.state:null;
-  report.meeting=null;
-  if(!continuous)report.cardShownUntil=null;
+  if(!continuous||segment.checkpoint||report.segment?.period!==segment.period){
+    report.meeting=report.celebration=report.cardShownUntil=null;
+  }
   report.segment=segment;
   report.selected=index;
   if(index===report.endIndex&&!report.live&&!report.review)report.broadcast=false;
   report.elapsed=0;
-  report.celebration=null;
   report.motion=segment.samples?trackedMotion(segment):
     segment.checkpoint?null:prepareMotion(report,segment,previous);
   const first=report.motion?.samples[0].index??segment.frameIndex;
-  if(!continuous)report.seen=segment.checkpoint?first:first-1;
+  if(!continuous){
+    report.seen=segment.checkpoint?first:first-1;
+    // Highlight segments repeat the previous (fast) segment's final sample.
+    if(!report.review)report.soundThrough=segment.samples&&report.timeline[index-1]?.samples?first:first-1;
+  }
   if(segment.checkpoint){
     const last=report.timeline[index-1];
     if(last?.samples)report.currentDots=trackedMotion(last).samples.at(-1).dots;
@@ -716,14 +720,16 @@ function setReplaySegment(index,continuous=false){
 
 function reviewAt(position,clip=null,play=false){
   const r=ctx.report;
+  const point=r.motion&&motionAt(r.motion,r.elapsed);
   const resume=r.review?.resume??{index:r.selected,elapsed:r.elapsed,play:r.running,seen:r.seen,
-    clockMs:r.motion?motionAt(r.motion,r.elapsed).clockMs:undefined,cardShownUntil:r.cardShownUntil,meeting:r.meeting};
+    motion:r.motion,clockMs:point?.clockMs,playMs:point?.playMs,cardShownUntil:r.cardShownUntil,meeting:r.meeting};
   const returning=!!r.review&&!clip;
-  stopReplay();
+  stopReplay(play&&!r.timeline[position.index].checkpoint);
   r.review=clip?{...liveClip(r,clip),done:false,resume}:null;
   setReplaySegment(position.index);
   r.elapsed=position.elapsed;
   if(r.motion)r.seen=motionAt(r.motion,r.elapsed).index;
+  if(!r.review)r.soundThrough=r.seen;
   if(returning){
     r.seen=resume.seen;r.cardShownUntil=resume.cardShownUntil;r.meeting=resume.meeting;
   }
@@ -777,12 +783,24 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     sample={...sample,official:{...sample.official,signal:null}};
   }
   const instant=report.review?.automatic?report.review:null;
+  const cue=broadcastCue(report,sample.index,ctx.replayMode);
+  if(ctx.audio&&report.running){
+    // Stay on the live mix through the referee, supporters and instant replay.
+    const source=report.review?.resume;
+    const beat=report.beats[source?.seen]??report.beats[sample.index];
+    const time=source?.playMs??source?.clockMs??sample.playMs??sample.clockMs;
+    const period=report.frames[source?.seen??sample.index].period;
+    const levels=[0,1].map(side=>reaction(beat,time,period,side).level);
+    report.standStyles??=report.teams.map(team=>standStyle(team.teamId));
+    volume(report.crowd,levels,ctx.gains,cue,report.standStyles);
+  }
   drawPitch(sample,instant?'close':ctx.replayCamera,scene);
   const clock=app.querySelector('#replay-clock');
   const matchTime=matchClock({period:report.segment.period,clockMs:instant?.resume.clockMs??sample.clockMs});
   if(clock.textContent!==matchTime)clock.textContent=matchTime;
   const now=(report.segment.period-1)*2400000+(instant?.resume.clockMs??sample.clockMs);
-  const cards=report.cards.filter(c=>(!scene||scene.shown||c.start!==now)&&c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
+  const pendingCard=scene&&!scene.shown?(report.segment.period-1)*2400000+report.frames[report.meeting.index].clockMs:null;
+  const cards=report.cards.filter(c=>c.start!==pendingCard&&c.start<=now&&(c.ruling.until==null||c.ruling.until>now));
   const cardText=cards.map(c=>{
     const remaining=c.ruling.until==null?0:Math.max(0,Math.ceil((c.ruling.until-now)/1000));
     const timer=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
@@ -798,7 +816,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   if(sanctions.textContent!==notice)sanctions.textContent=notice;
   const pace=app.querySelector('#replay-pace');
   const slow=instant&&sample.playMs/1000>=instant.slowFrom;
-  const paceLabel=slow?'Cámara lenta':!scene&&!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
+  const paceLabel=slow?'Cámara lenta':!scene&&!report.celebration&&!report.review&&report.segment.fast&&ctx.replayMode==='director'?'Cámara rápida':'';
   if(instant){
     const label=app.querySelector('.broadcast-label');
     const text=slow?'REPETICIÓN · 0,55×':'REPETICIÓN';
@@ -835,11 +853,6 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   }else alert.hidden=true;
   watchLive(report);
   syncLiveBench(report,now);
-  if(scene){
-    displayedCue=null;
-    app.querySelector('#phase-title').textContent=scene.label;
-    return;
-  }
   if(report.sidePanel==='shouts'&&!instant)syncShout(report,Math.floor(sample.playMs/200));
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
@@ -967,13 +980,10 @@ function startReplay(){
     if(report.meeting){
       const scene=report.meeting;
       scene.elapsed+=elapsed*ctx.replaySpeed;
-      if(scene.elapsed<scene.duration){
-        paintReplay();
-        replayFrame=requestAnimationFrame(tick);
-        return;
+      if(scene.elapsed>=scene.duration){
+        if(scene.card)report.cardShownUntil={period:report.segment.period,ms:scene.tick*200+3500};
+        report.meeting=null;
       }
-      if(scene.card)report.cardShownUntil={period:report.segment.period,ms:scene.tick*200+3500};
-      report.meeting=null;
     }
     if(report.celebration){
       report.celebration.remaining-=elapsed;
@@ -981,19 +991,15 @@ function startReplay(){
         const {index,tryScored}=report.celebration;
         report.celebration=null;
         const clip=tryScored&&ctx.autoTries&&tryReplay(report,index);
-        if(clip){
+        if(clip&&advanceLive({motion:report.motion,seen:report.seen,elapsed:report.elapsed},report.frames,1)){
           report.lastReplay=index;
           reviewAt(clip.start,clip,true);
           return;
         }
       }
     }
-    // A short reaction shot holds the dead ball so the lineout or
-    // restart can never run off-camera.
-    if(report.celebration&&!report.celebration.tryScored){
-      paintReplay();
-      replayFrame=requestAnimationFrame(tick);
-      return;
+    if(report.review?.automatic&&!advanceLive(report.review.resume,report.frames,elapsed)){
+      leaveReview();return;
     }
     const current=report.frames[report.seen];
     const action=current?.events[0];
@@ -1014,7 +1020,8 @@ function startReplay(){
     const review=report.review;
     const slow=review?.automatic&&(report.motion.samples[0].playMs/1000+report.elapsed)>=review.slowFrom;
     const clipSpeed=review?.automatic?(slow ? .55 : 1):review?.speed??1;
-    const speed=review?clipSpeed:report.celebration ? (report.celebration.stand?.94:.56) :ring?(ctx.replaySpeed===1&&left>10.5?1.25:1.9):fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
+    const focused=report.celebration||report.meeting;
+    const speed=review?clipSpeed:focused?ctx.replaySpeed:ring?(ctx.replaySpeed===1&&left>10.5?1.25:1.9):fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
       placing?Math.min(16,ctx.replaySpeed*8):ctx.replaySpeed;
     const maxStep=left>14.5?Math.max(.001,left-14.5):Infinity;
     const step=placing?Math.min(elapsed*speed,maxStep,(upcoming.clockMs-clock-3000)/1000):elapsed*speed;
@@ -1023,20 +1030,17 @@ function startReplay(){
     const done=end&&(end.index===report.selected&&report.elapsed>=end.elapsed||
       report.timeline[end.index].checkpoint&&end.index===report.selected+1&&report.elapsed>=report.motion.duration);
     if(done&&end.index===report.selected)report.elapsed=end.elapsed;
-    let sample=motionAt(report.motion,report.elapsed);
-    if(!review&&consolidated(report.phaseModel)&&report.motion.step){
-      const scene=refereeMeeting(report.frames,report.teams,report.seen,sample.index);
-      if(scene){
-        // At x8 or in director mode a single frame can cross the whistle.
-        // Stop on its precise tick, including when the clock reads 40:00.
-        const start=report.motion.samples[0].playMs;
-        report.elapsed=Math.max(0,(scene.tick*200-start)/1000);
-        sample=motionAt(report.motion,report.elapsed);
-        report.meeting=scene;
-        report.seen=scene.index;
-        paintReplay(sample);
-        replayFrame=requestAnimationFrame(tick);
-        return;
+    const sample=motionAt(report.motion,report.elapsed);
+    if(!review){
+      for(const key of ['meeting','celebration']){
+        if(report[key]&&hasResumed(report.frames,report[key].index,sample.index))report[key]=null;
+      }
+      if(consolidated(report.phaseModel)&&report.motion.step){
+        const scene=refereeMeeting(report.frames,report.teams,report.seen,sample.index);
+        if(scene&&!hasResumed(report.frames,scene.index,sample.index)){
+          report.meeting=scene;
+          report.celebration=null;
+        }
       }
     }
     // A single accelerated frame can cross more than one event.
@@ -1052,7 +1056,8 @@ function startReplay(){
     const cinema=ctx.cinema&&!ctx.reduced&&ctx.replayCamera!=='full';
     const index=tryIndex??(!review&&cinema&&!report.celebration?
       standFrame(report.frames,previousSeen,sample.index):null);
-    if(index!==null){
+    if(index!==null&&!hasResumed(report.frames,index,sample.index)){
+      report.meeting=null;
       const {teamId,type}=report.frames[index].events[0];
       const side=report.teams.findIndex(t=>t.teamId===teamId);
       const fans=side?report.crowd?.visitors:report.crowd?.local;
@@ -1069,7 +1074,7 @@ function startReplay(){
     paintReplay(sample);
     if(done&&review.automatic){leaveReview();return;}
     if(done){report.review.done=true;stopReplay();replayButton();return;}
-    if(!report.celebration&&report.elapsed>=report.motion.duration){
+    if(report.elapsed>=report.motion.duration){
       const next=nextSegment(report,report.selected+1);
       setReplaySegment(next,next===report.selected+1);
       if(report.segment.checkpoint){
@@ -1411,7 +1416,8 @@ app.addEventListener('change',event=>{
       ctx.replayMode=input.value;
       if(input.value==='highlights'&&ctx.report.segment.fast){
         const wasRunning=ctx.report.running;
-        stopReplay();setReplaySegment(nextSegment(ctx.report,ctx.report.selected));render('#replay-mode');
+        const index=nextSegment(ctx.report,ctx.report.selected);
+        stopReplay(wasRunning&&!ctx.report.timeline[index].checkpoint);setReplaySegment(index);render('#replay-mode');
         if(wasRunning)startReplay();
       }else if(ctx.report.motion)paintReplay();
     }

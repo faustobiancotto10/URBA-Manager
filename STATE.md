@@ -1,3 +1,7 @@
+# Transmisión continua · 02/01/2027
+
+Rama `corcho/transmision-continua` sobre `fdd9276`. [Sonido y cámaras](docs/GRITOS.md#transmisión-continua). El murmullo acompaña la rotación de cantos. Hay diez efectos nuevos y filtro de tackles según el tramo. Los planos y la repetición automática ceden ante la siguiente jugada. Verificado en Chromium móvil simulado. Falta escuchar en un teléfono físico.
+
 # Reacciones de tribuna · 02/01/2027
 
 Rama `corcho/tribuna-reacciones` sobre `a2f7ec0`. [Prueba de audio y planos](docs/GRITOS.md#reacciones-de-tribuna). Se agregaron seis efectos, festejos del anotador y planos de 50:22, conversión y penal convertido. Los saltos y el aliento con brazos responden al marcador. Pendiente de integración y prueba de mezcla en un teléfono físico.

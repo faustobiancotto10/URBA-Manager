@@ -120,7 +120,7 @@ export function replayCue(report,index){
   return {title,clock:matchClock(frame),score:replayScores(report,index)};
 }
 
-import {officiate} from './match-motion.mjs';
+import {officiate,motionAt} from './match-motion.mjs';
 import {isLawsModel} from '../match/spatial-laws.mjs';
 export function replayTimeline(report){
   const {frames,segments}=report;
@@ -229,4 +229,29 @@ export function tryReplay(report,index){
   if(!beforePosition(start.index,start.elapsed,end))return null;
   return {automatic:true,index,period:frame.period,team:event.teamId,start,end,
     title:matchClock(frame)+' · Try',slowFrom:Math.max(0,seconds-1.6)};
+}
+
+// The director may change angles only while play is still dead. Administrative
+// markers on the same action don't start a second camera sequence.
+export function hasResumed(frames,after,through){
+  for(let i=after+1;i<=through;i++){
+    if(!['STOPPAGE','PENALTY_DECISION'].includes(frames[i].events[0].type))return true;
+  }
+  return false;
+}
+
+// An instant replay borrows time from setting the tee. Return to the live
+// image before the run-up, any new event or the end of this continuous clip.
+export function advanceLive(resume,frames,dt){
+  const motion=resume.motion;
+  const elapsed=resume.elapsed+dt;
+  if(elapsed>=motion.duration)return false;
+  const sample=motionAt(motion,elapsed);
+  const next=frames[resume.seen+1];
+  if(sample.index!==resume.seen||next?.period===frames[resume.seen].period&&
+      next.tick!=null&&next.tick*200-sample.playMs<=3500)return false;
+  resume.elapsed=elapsed;
+  resume.clockMs=sample.clockMs;
+  resume.playMs=sample.playMs;
+  return true;
 }

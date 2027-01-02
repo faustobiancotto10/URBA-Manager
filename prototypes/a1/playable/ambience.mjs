@@ -84,7 +84,11 @@ export function rotation(previous=-1,random=Math.random){
   if(bag[0]===previous)[bag[0],bag[1]]=[bag[1],bag[0]];
   return bag;
 }
-let stage=null,next=null,roar=null,bag=rotation(),offset=0,loading=false;
+// The crowd bed and one-shots never enter the band shuffle.
+export const effects=['murmullo','try','ovacion','corte','tackle','cincuenta','conversion'];
+const clips=new Map();
+const intensity={try:2.25,ovacion:2.12,cincuenta:1.9,conversion:1.27,corte:1.38,tackle:.83,points:1.1};
+let stage=null,next=null,bag=rotation(),offset=0,loading=false;
 async function recording(id){
   const response=await fetch(new URL('./media/tribuna-'+id+'.mp3',import.meta.url));
   if(!response.ok)throw Error('STAND_MEDIA');
@@ -126,14 +130,15 @@ function band(now,levels,ratios,styles,multiplier){
   for(const c of channels){
     const i=c.side,mood=Math.max(0,Math.min(1,(levels[i]-.065)*4.5));
     const amount=ratios[i]*multiplier(instrument===2?3:5+instrument)*(styles[i]?.[instrument]??1);
-    c.recording.gain.setTargetAtTime(amount*(.12+1.15*mood),now,.11);
+    const duck=now<c.duckUntil?.47:1;
+    c.recording.gain.setTargetAtTime(amount*(.12+1.15*mood)*duck,now,.11);
   }
   return true;
 }
 export function tryGain(crowd,side){
   const share=(side?crowd.visitors:crowd.local)/Math.max(1,crowd.total);
   const attendance=Math.min(1,Math.sqrt(crowd.total/1350));
-  return attendance*(.83+.36*Math.sqrt(share))*(!side&&!crowd.neutral?1.16:1);
+  return share>0?attendance*(.83+.36*Math.sqrt(share))*(!side&&!crowd.neutral?1.16:1):0;
 }
 async function sample(seed,cheer){
   const data=await standSamples(seed,cheer);
@@ -166,12 +171,14 @@ export function unlock(){
           const bus=audio.createGain();bus.gain.value=0;bus.connect(output);
           return {bus};
         });
-        const channel={side,bed,fx,recording,instruments,active:false};
+        const channel={side,bed,fx,recording,instruments,holdUntil:0,duckUntil:0};
         channels.push(channel);
         void warm(channel).catch(silence);
       }
       void queue();
-      void recording('try').then(buffer=>{roar=buffer}).catch(()=>{});
+      for(const id of effects){
+        void recording(id).then(buffer=>clips.set(id,buffer)).catch(()=>{});
+      }
     }
     if(audio.state==='suspended')audio.resume().catch(()=>{});
   }catch{silence()}
@@ -198,15 +205,33 @@ export function sectorPulse(seconds,side){
   const bar=Math.floor(beat/4);
   return {beat,rest:(bar+12)%12===7,call:((seconds+6-side*3)%6)<2.36};
 }
-function source(c,cheer,celebrate=false){
+function source(c,buffer,loop,speed){
   const node=audio.createBufferSource();
-  node.buffer=celebrate&&roar?roar:cheer?c.cheer:c.murmur;
-  node.loop=!cheer;
-  node.playbackRate.value=celebrate&&roar?1:(c.side?.973:1.018)+(cheer?.055*Math.sin(last):0);
-  node.connect(cheer?c.fx:c.bed);
+  node.buffer=buffer;
+  node.loop=loop;
+  node.playbackRate.value=speed;
+  node.connect(loop?c.bed:c.fx);
   node.onended=()=>node.disconnect();
-  node.start(0,cheer?0:last%8);
+  node.start(last,loop?(last+c.side*4.1)%buffer.duration:0);
   return node;
+}
+function respond(c,event){
+  const kind=event.cue;
+  const big=event.comeback||kind==='try'||kind==='ovacion'||kind==='cincuenta';
+  const clip=kind==='points'?(event.comeback?'ovacion':'conversion'):kind;
+  const buffer=clips.get(clip)??(big?clips.get('try'):null)??c.cheer;
+  if(!buffer)return;
+  c.seen=event;
+  // Speed-up can compress several phases into one second. Let a score win.
+  if(!big&&kind!=='conversion'&&kind!=='points'&&last<c.holdUntil)return;
+  c.burst?.stop(last+.04);
+  const rate=1+.046*Math.sin(event.time*.0017+c.side);
+  c.burst=source(c,buffer,false,rate);
+  c.strength=event.comeback?intensity.try:
+    event.motion==='arms'?intensity[kind]*.65:intensity[kind];
+  const length=buffer.duration/rate;
+  c.holdUntil=last+Math.min(length,big?2.6:kind==='corte'?.45:1.2);
+  for(const end of channels)end.duckUntil=last+Math.min(length,big?3.45:1.55);
 }
 // Simulated styles, independent of home/away status.
 export function standStyle(id){
@@ -217,13 +242,16 @@ export function standStyle(id){
 export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
   if(!audio)return;
   if(!crowd?.total){silence();return}
-  if(audio.currentTime-last<.085&&(event?.type!=='SCORE'||channels[event.side]?.goal===event))return;
+  const target=event?.cue?channels[event.side]:null;
+  const fresh=target&&target.seen!==event;
+  if(audio.currentTime-last<.085&&!fresh)return;
   last=audio.currentTime;
   const multiplier=i=>(gains[i]??80)/100;
   const ratios=channels.map(({side})=>{
     const fans=(side?crowd.visitors:crowd.local)+(crowd.other??0)*.5;
     return multiplier(2)*multiplier(side)*Math.sqrt(fans/Math.max(1650,crowd.total));
   });
+  if(fresh)respond(target,event);
   const recorded=band(last,levels,ratios,styles,multiplier);
   for(const c of channels){
     const {side,bed,fx}=c;
@@ -231,10 +259,9 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
     const level=levels[side];
     const amount=multiplier(2)*multiplier(side)*Math.sqrt(ratio*Math.min(1,crowd.total/2400));
     const mood=Math.min(1,level);
-    const base=amount*multiplier(3)*(recorded?.045:.11+.18*mood);
-    const tryScored=event?.type==='SCORE'&&event.side===side&&event.tryScored;
-    const cheers=tryScored?multiplier(2)*multiplier(side)*multiplier(4)*tryGain(crowd,side)*2.25:
-      amount*multiplier(4)*(recorded?.48:.78);
+    const murmur=clips.get('murmullo')??c.murmur;
+    const base=amount*multiplier(3)*(clips.has('murmullo')?.36+.09*mood:.17+.13*mood);
+    const cheers=multiplier(2)*multiplier(side)*multiplier(4)*tryGain(crowd,side)*(c.strength??0);
     if(!recorded)for(const [i,layer] of c.instruments.entries()){
       const playing=Math.min(1,Math.max(0,(mood-.07)*3.7));
       const intensity=playing*(.8+.2*Math.min(1,ratio*2));
@@ -248,15 +275,10 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
       }
       layer.bus.gain.setTargetAtTime(gain,last,.12);
     }
-    const goal=event?.type==='SCORE'&&event.side===side&&event!==c.goal;
-    if(!c.loop&&base&&c.murmur)c.loop=source(c,false);
-    if((c.cheer||tryScored&&roar)&&cheers&&mood>.55&&(goal||!tryScored&&!c.active&&last>=(c.next??0))){
-      if(goal)c.goal=event;
-      c.burst?.stop(last+.06);
-      c.burst=source(c,true,tryScored);
-      c.next=last+3.4;
+    if(base&&murmur&&c.loop?.buffer!==murmur){
+      c.loop?.stop(last+.04);
+      c.loop=source(c,murmur,true,side?.985:1);
     }
-    c.active=!!c.cheer&&mood>.55;
     bed.gain.setTargetAtTime(base,last,.2);
     fx.gain.setTargetAtTime(cheers,last,.07);
   }
@@ -278,7 +300,7 @@ export function silence(){
       layer.node?.stop(now+.1);layer.node=null;
     }
     c.loop?.stop(now+.1);c.burst?.stop(now+.1);
-    c.loop=c.burst=null;c.active=false;c.next=0;
+    c.loop=c.burst=null;c.holdUntil=c.duckUntil=c.strength=0;
   }
   last=-1;
 }

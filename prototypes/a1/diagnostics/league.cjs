@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 async function test(){
   const {makeServer}=await import('../playable/server.mjs');
+  const {effects}=await import('../playable/ambience.mjs');
   const server=makeServer();
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url=process.env.URBA_URL||'http://127.0.0.1:'+server.address().port+'/';
@@ -28,7 +29,7 @@ async function test(){
           window.bandStarted=true;
           window.trackNodes=this;
         }
-        if(this.buffer?.duration>4&&this.buffer.duration<5)window.cheered=true;
+        if(!this.loop&&this.buffer?.duration>4&&this.buffer.duration<5)window.cheered=true;
         return start.apply(this,args);
       };
       window.decoded=[];
@@ -55,10 +56,10 @@ async function test(){
     await tap('[data-group=competition][data-index="3"]');
     await page.waitForSelector('.cup-grid');
     await shot('semis');
-    await page.waitForFunction(()=>window.decoded.length>=3,null,{timeout:35000});
-    assert.equal(audio.filter(([status])=>status===200).length,3);
+    await page.waitForFunction(n=>window.decoded.length>=n,effects.length+2,{timeout:35000});
+    for(const id of effects)assert.ok(audio.some(([status,file])=>status===200&&file==='tribuna-'+id+'.mp3'),id);
     const levels=await page.evaluate(()=>decoded.map(clip=>{
-      const data=clip.getChannelData(0).slice(clip.sampleRate,2*clip.sampleRate);
+      const data=clip.getChannelData(0).slice(0,2*clip.sampleRate);
       return Math.sqrt(data.reduce((n,x)=>n+x*x,0)/data.length);
     }));
     assert(levels.every(n=>n>.005));
@@ -87,7 +88,7 @@ async function test(){
       if(process.env.CHECK_STAND){
         await page.selectOption('#replay-speed','8',{force:true});
         await action('replay-toggle');
-        await page.waitForSelector('[data-scene=stand]',{timeout:120000});
+        await page.waitForFunction(()=>window.cheered&&document.querySelector('[data-scene=stand]')&&!document.querySelector('#replay-try').hidden,null,{timeout:120000});
         await shot('tryfans');
         const id=await page.locator('.match-canvas').getAttribute('data-supporters');
         assert.ok(id);

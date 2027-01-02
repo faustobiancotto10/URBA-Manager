@@ -343,6 +343,23 @@ export function poseAt({stretch=null,throwPhase=null,liftPhase=null,gesture=null
         bend=point(lean+1,side*5.2,chest-4);
       }else if(kind==='CROSS'){
         reach=point(lean+3,-side*3,chest-2);bend=point(lean+3,side*4.6,chest-5);
+      }else if(kind==='WINGS'){
+        reach=point(lean-2,side*13,chest+1+gesture.beat*2);
+        bend=point(lean-1,side*8,chest+1);
+      }else if(kind==='CREST'){
+        if(side===gesture.hand){
+          reach=point(lean+3,-side*2,chest-1+gesture.beat);
+          bend=point(lean+4,side*5,chest-4);
+        }else{
+          reach=point(lean+5,side*9,chest+8);bend=point(lean+3,side*7,chest+4);
+        }
+      }else if(kind==='SKY'){
+        reach=point(lean,side*(3+gesture.beat),chest+12);
+        bend=point(lean+1,side*5,chest+6);
+      }else if(kind==='FISTS'){
+        const pull=gesture.beat*5;
+        reach=point(lean+6,side*5,chest+5-pull);
+        bend=point(lean+2-pull,side*7,chest-pull);
       }else if(kind==='CLAP'){
         reach=point(lean+8,side*(.48+4*(1-gesture.beat)),chest+1);
         bend=point(lean+4,side*6,chest-3);

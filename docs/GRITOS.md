@@ -28,3 +28,24 @@ La ovación complementaria de try es un efecto generado con Sound. Se ajusta por
 ## Validación
 
 Desde prototypes/a1 ejecutar npm run check y node playable/browser-check.mjs. Con Playwright y CHROME_BIN, ejecutar CHECK_MATCH=1 CHECK_STAND=1 node diagnostics/league.cjs. URBA_URL permite repetir el diagnóstico en Pages. La prueba móvil abre Gritos, aplica una orden, comprueba audio y cámara del try, cambia la orden al descanso y confirma el acta. Si el primer tiempo termina sin tries se puede omitir CHECK_STAND para verificar solo las órdenes.
+
+## Reacciones de tribuna
+
+Con **Sonido de tribunas** activo, **Voces** regula el murmullo y **Reacciones** regula los festejos. Se conservan el volumen general, el de cada sector y los de la banda. El ambiente sigue debajo de las canciones y durante la preparación de la patada. La banda baja unos instantes para que se entienda la reacción. La pausa y las repeticiones instantáneas silencian la mezcla.
+
+| Jugada | Respuesta |
+|---|---|
+| Tackle dominante | Grito breve de la defensa, sin corte de cámara. |
+| Quiebre de línea | Gritos de aliento y tensión. La cámara sigue la carrera. |
+| 50:22 confirmado | Ovación intensa, aplausos y saltos por filas. |
+| Try, conversión o penal que da vuelta el partido | El sector que pasa de perder a ganar salta en bloque. Suben la ovación y los papelitos. |
+| Conversión o penal a los palos sin remontada | Aplausos con los brazos arriba. El intento fallido queda sin festejo. |
+| Try o try penal | Hay dos ovaciones. Con diferencia amplia se alienta con los brazos y baja el volumen. En un partido parejo también hay saltos, palmas o festejos por filas. En el try con anotador hay nuevos gestos de brazos abiertos, escudo, manos al cielo y puños. |
+
+El visor compara el margen del equipo que anota justo antes y después de sumar. Si el try deja el marcador 19–20 y la conversión lo cambia a 21–20, los saltos en bloque llegan con la patada. Un empate no cuenta como remontada. Para los festejos con brazos se toma como diferencia amplia más de 14 puntos después del try o más de 7 en los últimos diez minutos.
+
+Los planos de tribuna requieren espectadores en el sector, escenas activas y cámara distinta de General. Movimiento reducido los deshabilita. Los hinchas sobre la valla aparecen en el plano cercano desde 28 asistentes del sector. El tirante usa los colores del club. Las grabaciones de referencia solo se usaron para estudiar los gestos.
+
+Los seis MP3 nuevos se generaron con Sound, con ajuste de niveles, fundidos, cruce de extremos para el barullo y una capa de palmas en 50:22 y conversión. Son efectos compartidos y quedan fuera de la rotación de diez canciones. No se modifican el resultado deportivo, la IA ni el formato de guardado.
+
+Desde `prototypes/a1` ejecutar `node --test crowd-reactions.test.mjs living.test.mjs cover-xv.test.mjs development.test.mjs server-host.test.mjs`. Probar además el diagnóstico móvil de la sección anterior. En un teléfono comparar el volumen de Voces y Reacciones con y sin la banda.

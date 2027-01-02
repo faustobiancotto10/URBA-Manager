@@ -9,10 +9,11 @@ import {adjust,resetCoach,sideline,shoutState} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
 import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
+import {matchBeats} from './body-language.mjs';
 import {bindPitch} from './pitch.mjs';
 import {motionAt,prepareMotion,trackedMotion,refereeMeeting,meetingPose} from './match-motion.mjs';
 import {esc,shell, resumeButton, savedGames, ballLabel, injuryLength, scoutRows, matchCounts, liveBenchPanel, playerName, status, tacticLabels, penaltyLabels, redCardLabels, trainingAttendance} from './desk.mjs';
-import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame} from './replay.mjs';
+import {canBrowse,tryReplay,batteryFrameGate,benchLocked,watchLive,liveClip,matchClock,replayCue,replayIndex,replayPosition,replayTimeline,scoreByFrame,scoringFrame,standFrame} from './replay.mjs';
 import {consolidated,HUDDLE_XV,COVER_XV} from '../match/spatial-laws.mjs';
 
 // Pages gives both entries the same revision suffix.
@@ -362,7 +363,7 @@ function render(focus) {
   }
   if(ctx.report?.motion){
     drawPitch=bindPitch(app,ctx.report,playerName,ctx.quality,resizePitch,{life:ctx.view?.life,club:ctx.club,
-      gains:ctx.gains,pace:()=>ctx.replaySpeed,staff:ctx.view?.staff,cinema:ctx.cinema&&!ctx.reduced,audio:ctx.audio});
+      gains:ctx.gains,pace:()=>ctx.replaySpeed,staff:ctx.view?.staff,cinema:ctx.cinema&&!ctx.reduced,reduced:ctx.reduced,audio:ctx.audio});
     displayedCue=null;
     paintReplay();
   }
@@ -669,7 +670,7 @@ function buildReportState(f,report,replay=false,extra={}){
   const cards=report.frames.flatMap(({period,clockMs,events:[e]})=>e.card?[{
     ...e,start:(period-1)*2400000+clockMs,home:e.teamId===f.homeTeamId}]:[]);
   const moments=replayIndex(report.frames,plan.timeline);
-  return {f,...report,...plan,cards,moments,watched:replay?-1:report.frames.length,scoreHistory:scoreByFrame(report),selected:0,elapsed:0,running:false,
+  return {f,...report,...plan,cards,moments,watched:replay?-1:report.frames.length,scoreHistory:scoreByFrame(report),beats:matchBeats(report),selected:0,elapsed:0,running:false,
     motion:null,celebration:null,broadcast:replay,live:false,payload:null,...extra};
 }
 
@@ -811,7 +812,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     'Tribuna · '+ctx.view.clubs.find(c=>c.teamId===report.celebration.teamId)?.name:ballLabel(report,sample);
   if(carrier.textContent!==name)carrier.textContent=name;
   const banner=app.querySelector('#replay-try');
-  const teamId=report.celebration?.teamId;
+  const teamId=report.celebration?.tryScored&&report.celebration.teamId;
   if(!teamId){if(!banner.hidden)banner.hidden=true;}
   else if(banner.hidden){
     const own=teamId===report.managedTeamId;
@@ -977,15 +978,22 @@ function startReplay(){
     if(report.celebration){
       report.celebration.remaining-=elapsed;
       if(report.celebration.remaining<=0){
-        const index=report.celebration.index;
+        const {index,tryScored}=report.celebration;
         report.celebration=null;
-        const clip=ctx.autoTries&&tryReplay(report,index);
+        const clip=tryScored&&ctx.autoTries&&tryReplay(report,index);
         if(clip){
           report.lastReplay=index;
           reviewAt(clip.start,clip,true);
           return;
         }
       }
+    }
+    // A short reaction shot holds the dead ball so the lineout or
+    // restart can never run off-camera.
+    if(report.celebration&&!report.celebration.tryScored){
+      paintReplay();
+      replayFrame=requestAnimationFrame(tick);
+      return;
     }
     const current=report.frames[report.seen];
     const action=current?.events[0];
@@ -1006,7 +1014,7 @@ function startReplay(){
     const review=report.review;
     const slow=review?.automatic&&(report.motion.samples[0].playMs/1000+report.elapsed)>=review.slowFrom;
     const clipSpeed=review?.automatic?(slow ? .55 : 1):review?.speed??1;
-    const speed=review?clipSpeed:report.celebration ? .56 :ring?(ctx.replaySpeed===1&&left>10.5?1.25:1.9):fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
+    const speed=review?clipSpeed:report.celebration ? (report.celebration.stand?.94:.56) :ring?(ctx.replaySpeed===1&&left>10.5?1.25:1.9):fast?Math.min(48,ctx.replaySpeed*(report.segments?38:12)):
       placing?Math.min(16,ctx.replaySpeed*8):ctx.replaySpeed;
     const maxStep=left>14.5?Math.max(.001,left-14.5):Infinity;
     const step=placing?Math.min(elapsed*speed,maxStep,(upcoming.clockMs-clock-3000)/1000):elapsed*speed;
@@ -1041,12 +1049,22 @@ function startReplay(){
         if(event.injury)report.medicalNotice={text:'✚ '+playerName(event.actorIds[0])+' · '+event.injury.kind+' · '+injuryLength(event.injury),expires:performance.now()+4500};
       }
     }
-    if(tryIndex!==null){
-      const teamId=report.frames[tryIndex].events[0].teamId;
+    const cinema=ctx.cinema&&!ctx.reduced&&ctx.replayCamera!=='full';
+    const index=tryIndex??(!review&&cinema&&!report.celebration?
+      standFrame(report.frames,previousSeen,sample.index):null);
+    if(index!==null){
+      const {teamId,type}=report.frames[index].events[0];
       const side=report.teams.findIndex(t=>t.teamId===teamId);
       const fans=side?report.crowd?.visitors:report.crowd?.local;
-      const stand=ctx.cinema&&!ctx.reduced&&ctx.replayCamera!=='full'&&fans>0?(ctx.replaySpeed>2?1.45:2.4):0;
-      report.celebration={index:tryIndex,teamId,side,type:'SCORE',tryScored:true,stand,remaining:1.1+stand};
+      const quick=ctx.replaySpeed>2;
+      if(tryIndex!==null){
+        const stand=cinema&&fans>0?(quick?1.45:2.4):0;
+        report.celebration={index,teamId,side,type,tryScored:true,stand,remaining:(stand?1.95:1.1)+stand};
+      }else if(fans>0){
+        const comeback=report.beats[index].last?.comeback;
+        const stand=(comeback?2.4:type==='KICK_TOUCH'?1.95:1.4)*(quick?.65:1);
+        report.celebration={index,teamId,side,type,tryScored:false,stand,remaining:stand+.32};
+      }
     }
     paintReplay(sample);
     if(done&&review.automatic){leaveReview();return;}

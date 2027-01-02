@@ -343,7 +343,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
   const venue=()=>groundLayer(kits[0],kits[1],clubMedia[report.teams[0].teamId]?.short??'',report.crowd,end,quality==='battery');
   const styles=report.teams.map(team=>standStyle(team.teamId));
   const bench=touchline(report,kits,{...options,low:quality==='battery'});
-  const beats=matchBeats(report),manners=new Map();
+  const beats=report.beats??matchBeats(report),manners=new Map();
   const camera={x:50,y:35,unit:10};
   kits.push({...uniform(['#ff6947','#2c153e','solid']),shorts:'#192339',socks:'#192339'});
   const models=new Map(),tracks=new Map();
@@ -457,13 +457,17 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     if(options.audio&&(report.review||!report.running))silence();
     if(options.audio&&report.running&&!report.review){
       const reactions=[0,1].map(i=>goalEvent?(i===scoringEnd?.98:.07):onTee?.065:reaction(beat,playing,frame.period,i).level);
-      volume(report.crowd,reactions,options.gains,goalEvent||beat.last,styles);
+      const cue=goalEvent?beats[goalEvent.index].last:beat.last;
+      // Use one stable object across grounding, cutaway and tee setup.
+      const age=cue?.period===frame.period?playing-cue.time:Infinity;
+      volume(report.crowd,reactions,options.gains,goalEvent||age>=0&&age<1600?cue:null,styles);
     }
     canvas.dataset.supporters=cutToFans?goalEvent.teamId:'';
     if(tryView==='stand'){
       canvas.dataset.scene='stand';
       canvas.dataset.ballState=sample.ball.state??'tee';
-      bench(c,project,0,W,H,beat,playing,frame.period,false,null,scoringEnd);
+      const scored=beats[goalEvent.index];
+      bench(c,project,0,W,H,scored,playing,frame.period,false,null,scoringEnd);
       lastTime=null;
       return;
     }
@@ -651,9 +655,10 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
           const scorer=event.actorIds[0]===id;
           const big=beat.late&&beat.tight||report.crowd?.classic||report.crowd?.final;
           const calm=!big&&Math.abs(beat.diff)>=25&&beat.tries>1;
-          const kind=calm?(scorer?'NOD':'CLAP'):scorer&&big?'BOTH':
-            phrase(id,'try',scorer?['RAISE','BOTH','PUMP']:['CLAP','RAISE','PUMP'],beat.tries);
-          gesture=pulse(kind,age-1.18-(scorer?0:seed*.5),big?2.6:calm?1.5:2.1,manner,
+          const kind=calm?(scorer?'NOD':'CLAP'):scorer?
+            phrase(event.teamId,'finish',['WINGS','CREST','SKY','FISTS','BOTH','PUMP'],beat.tries):
+            phrase(id,'try',['CLAP','RAISE','PUMP','BOTH','FISTS'],beat.tries);
+          gesture=pulse(kind,age-1.02-(scorer?0:seed*.36),big?2.35:calm?1.5:2.1,manner,
             big?1:calm?.5:.58+.42*manner.expression);
         }else if(event.celebration&&!ownTry&&distance<12&&speed<1.3){
           gesture=pulse(manner.discipline>.5?'HIPS':'HEAD',age-1.2-manner.delay,1.7,manner);

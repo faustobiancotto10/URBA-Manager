@@ -1,5 +1,7 @@
 # URBA Manager · V11 · Matriz de aceptación y continuidad
 
+01/01/2027 · corcho/gritos-tribunas sobre 7da08d9. [Gritos y festejos](GRITOS.md). Control móvil en 852 × 393 con Belgrano local y SIC visitante. Se probaron orden durante el partido, tribuna del anotador, ajuste al descanso y acta final.
+
 ## Pruebas del cuadro y audio
 
 31/12/2026 · corcho/formato-top14 sobre c7c1b0dc. [Tabla, eliminatorias y grabaciones de cancha](TOP14-FORMATO.md). Probar la temporada de 185 partidos, la apertura de la siguiente, los cuatro verdes y dos rojos en móvil y la reproducción de los dos fragmentos en un único bucle.

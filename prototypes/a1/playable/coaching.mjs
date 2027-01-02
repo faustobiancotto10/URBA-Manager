@@ -1,5 +1,5 @@
 import {emptyLibrary} from '../match/playbook.mjs';
-import {book,preset,newSet,lineFields,groups,styles,modules,contexts,personal,roleNames,shirt,trained,validBook} from '../match/strategy.mjs';
+import {activeShout,shouts,shoutTicks,book,preset,newSet,lineFields,groups,styles,modules,contexts,personal,roleNames,shirt,trained,validBook} from '../match/strategy.mjs';
 const letters=['A','B','C'];
 const sections=['Ataque','Defensa','Roles','Pie','Formaciones','Pizarra','Situaciones','Familiaridad','Rival'];
 const pick=(key,name,opts,i)=>`<label class="field">${name}<select id="xv-${key}" data-coach="${key}">${opts.map((v,j)=>`<option value="${j}" ${j===i?'selected':''}>${v}</option>`).join('')}</select></label>`;
@@ -161,6 +161,25 @@ export function sideline(ctx,r,seen){
   if(kicks>=2)return active+' · '+kicks+' cajones rivales recientes. Revisá el fondo.';
   if(slow>=2)return active+' · '+slow+' recuperaciones recientes. Revisá el apoyo.';
   return active+(latest.adaptation?' · Rival ajustó '+latest.adaptation.toLowerCase():'');
+}
+export function shoutState(r,tick){
+  const last=r.payload?.changes?.at(-1);
+  const half=r.selected===r.halfIndex?2:r.segment.period;
+  const now=r.selected===r.halfIndex?0:tick??r.frames[r.seen]?.tick??0;
+  const active=activeShout(last,half,now);
+  if(!active)return last?.length===6&&half===last[0]&&now<last[1]?
+    {text:shouts[last[5]][0]+' · En la próxima fase',index:last[5]}:
+    {text:'Sin indicación activa',index:-1};
+  const left=Math.ceil((last[1]+shoutTicks-now)/5);
+  return {text:active[0]+' · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),index:last[5]};
+}
+export function shoutPanel(r){
+  const state=shoutState(r);
+  return `<section class="orders"><h3>Gritos desde el banco</h3>
+    <p>Próxima fase · 5 min o hasta el descanso · Un grito a la vez</p>
+    <div class="order-status"><strong id="order-clock">${state.text}</strong><button data-action="shout" data-call="-1" ${state.index<0?'disabled':''}>Cancelar</button></div>
+    <div class="order-grid">${shouts.map(([title,hint],i)=>`<button data-action="shout" data-call="${i}" aria-pressed="${state.index===i}">
+      <b>${title}</b><small>${hint}</small></button>`).join('')}</div></section>`;
 }
 export function liveOrders(ctx,r){
   if(!ctx.view.coach||!r.live||r.review||r.selected===r.endIndex)return '';

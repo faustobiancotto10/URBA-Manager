@@ -64,6 +64,7 @@ function rivalPlans(cycle, edition, day, teamId) {
 }
 export const MANIFEST=Object.freeze({schemaVersion:'career-v1',catalogVersion:'synthetic-clubs-v1',contractsVersion:'career-experimental-v1',engineVersion:ENGINE_VERSION,rulesetId:'synthetic-match-v2',rulesetVersion:'v2',rngVersion:RNG_VERSION,configVersion:VERSION,calibrationVersion:'synthetic-uncalibrated-v1',hashVersion:'restricted-json-sha256-v1'});
 const dateFor=(e,day)=>{const d=new Date(e.startDate+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+day-5);return d.toISOString().slice(0,10)};
+const livePreset=tactic=>({balanced:1,territory:2,wide:3,carries:4})[tactic];
 const businessErrors=new Set(['LIFE_INVALID','TRAINING_SCOPE','TRAINING_PLAN','TRAINING_FOCUS','TRAINING_SESSION','TRAINING_ATTENDANCE','MISSING_ATTENDANCE','PLAYER_IDEMPOTENCY_CONFLICT','PLAYER_CLOCK','PENDING_FIXTURES','PENDING_WEEK_CLOSURE','REST_WINDOW','FIXTURE_DISPOSITIONS','FIXTURE_DISPOSITION','FIXTURE_DISPOSITION_SCOPE','UNKNOWN_FIXTURE','FIXTURE_ALREADY_APPLIED','FIXTURE_CLOSED_UNPLAYED','POSITION_OR_FRONT_ROW_SHORTFALL','ROSTER_OR_FRONT_ROW_SHORTFALL','MANAGER_LINEUP','MANAGER_POSITION','RIVAL_ROUND']);
 for(const code of ['STAFF_INVALID','STAFF_OVERLAP','STAFF_DATE','STAFF_MOVE','STAFF_CONFLICT','ACADEMY_FOCUS','ACADEMY_FIXTURE','ACADEMY_PROMOTION','ACADEMY_LEVEL','ACADEMY_INTAKE','ACADEMY_PATH','FINANCE_ACTION','FINANCE_BUDGET','FINANCE_CASH'])businessErrors.add(code);
 const rejectionCodes=new Set([...businessErrors,'INVALID_CAREER_COMMAND','NO_DOMAIN_CHANGE','ROSTER_UNAVAILABLE','MINUTES_SHORTFALL','MATCH_INTERRUPTED','MANAGER_SCOPE','MANAGER_TACTICS']);
@@ -277,17 +278,19 @@ async function transitionSnapshot(b,c,capture,modern=true,align=true,archive=nul
       if(!exact(plan,['fixtureId'])){
         // Pin the release algorithm in new commands. Historical PLAY entries
         // and archived tapes keep their original inputs and decisions.
-        const {changes,execution,medical,...regular}=plan;
+        const {changes,execution,medical,sideline,...regular}=plan;
+        if(own(plan,'sideline')&&(sideline!==1||s.coach||!isTop14(e)||phaseModel!==COVER_XV))
+          return reject('MANAGER_TACTICS');
         if(own(c.payload,'medical')&&(medical!==1||!consolidated(phaseModel)||!isTop14(e)))return reject('MANAGER_TACTICS');
         if(own(c.payload,'execution')&&(![3,4,5].includes(execution)||!consolidated(phaseModel)||s.coach?.book.library?.v!==2))
           return reject('MANAGER_TACTICS');
-        if(own(c.payload,'changes')&&(!s.coach||!consolidated(phaseModel)||!validChanges(changes)))return reject('MANAGER_TACTICS');
+        if(own(c.payload,'changes')&&((!s.coach&&!sideline)||!consolidated(phaseModel)||!validChanges(changes)))return reject('MANAGER_TACTICS');
         const enhanced=exact(regular,['fixtureId','selection','tactic','phaseModel','penalty'])||
           exact(regular,['fixtureId','selection','tactic','phaseModel','penalty','redCardMode']);
         if(!enhanced&&!exact(plan,['fixtureId','selection','tactic']))return reject('INVALID_CAREER_COMMAND');
         if(!teamId||!f||!includesTeam(f,teamId))return reject('MANAGER_SCOPE');
         if(typeof tactic!=='string'||!own(TACTICS,tactic))return reject('MANAGER_TACTICS');
-        manager={teamId,selection,tactics:TACTICS[tactic]};
+        manager={teamId,selection,tactics:TACTICS[tactic],...(sideline?{sideline:livePreset(tactic)}:{})};
         if(enhanced){
           if(!(enhancedPhases(phaseModel)||isSpatialModel(phaseModel))||!penaltyPlanAllowed(phaseModel,penalty))return reject('MANAGER_TACTICS');
           if(redCardMode!==undefined&&!['PERMANENT','RED_20_MIN'].includes(redCardMode))return reject('MANAGER_TACTICS');
@@ -622,6 +625,7 @@ export async function openCareer(name,{signal}={}){
     ok(teamId&&typeof fixtureId==='string'&&typeof tactic==='string'&&own(TACTICS,tactic),'MANAGER_TACTICS');
     const manager={teamId,selection,tactics:TACTICS[tactic],changes:payload.changes??[],phaseModel,penalty,...(redCardMode?{redCardMode}:{})};
     if(!trial&&payload.medical===1)manager.medical=1;
+    if(!trial&&payload.sideline===1)manager.sideline=livePreset(tactic);
     if(trial?.book?.library?.v===2)manager.execution=5;
     else if([3,4,5].includes(payload.execution))manager.execution=payload.execution;
     let projected=!trial&&isTop14(e)?withLife(withLiving(withClubs(s,b.simDate,teamId)),e,teamId):s;

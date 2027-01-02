@@ -24,16 +24,18 @@ async function test(){
     await page.addInitScript(()=>{
       const start=AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start=function(...args){
-        if(this.buffer?.duration>59){
+        if(this.buffer?.duration>27){
           window.bandStarted=true;
           window.trackNodes=this;
         }
+        if(this.buffer?.duration>4&&this.buffer.duration<5)window.cheered=true;
         return start.apply(this,args);
       };
-      const buffer=AudioContext.prototype.createBuffer;
-      AudioContext.prototype.createBuffer=function(...args){
-        const b=buffer.apply(this,args);
-        if(b.duration>59)window.loop=b;
+      window.decoded=[];
+      const decode=AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData=async function(...args){
+        const b=await decode.apply(this,args);
+        window.decoded.push(b);
         return b;
       };
     });
@@ -53,10 +55,10 @@ async function test(){
     await tap('[data-group=competition][data-index="3"]');
     await page.waitForSelector('.cup-grid');
     await shot('semis');
-    await page.waitForFunction(()=>window.loop?.duration>59,null,{timeout:20000});
-    assert.equal(audio.filter(([status])=>status===200).length,2);
-    const levels=await page.evaluate(()=>[5,42].map(t=>{
-      const data=loop.getChannelData(0).slice(t*loop.sampleRate,(t+1)*loop.sampleRate);
+    await page.waitForFunction(()=>window.decoded.length>=3,null,{timeout:35000});
+    assert.equal(audio.filter(([status])=>status===200).length,3);
+    const levels=await page.evaluate(()=>decoded.map(clip=>{
+      const data=clip.getChannelData(0).slice(clip.sampleRate,2*clip.sampleRate);
       return Math.sqrt(data.reduce((n,x)=>n+x*x,0)/data.length);
     }));
     assert(levels.every(n=>n>.005));
@@ -67,15 +69,45 @@ async function test(){
       for(let i=0;i<8&&!await page.locator('[data-action=play]').count();i++){
         await action('advance');await idle();
       }
-      await action('play');
+      await action('play-live');
       await page.waitForSelector('#replay-score',{timeout:60000});
       await page.waitForFunction(()=>window.bandStarted);
       assert.equal(await page.evaluate(()=>window.trackNodes.context.state),'running');
+      await page.waitForFunction(()=>/^\d+ · \S/.test(document.querySelector('#phase-title')?.textContent));
+      if(await page.locator('[data-action=replay-toggle]').innerText()==='Pausar')await action('replay-toggle');
+      const orders='[data-action=match-panel][data-panel=shouts]';
+      await tap(orders);
+      await shot('calls');
+      await tap('[data-call="0"]');
+      await idle();
+      console.log(await page.locator('#feedback').textContent(),await page.locator('#order-clock').textContent());
+      assert.match(await page.locator('#order-clock').textContent(),/ciego/i);
+      await shot('order');
+      await tap(orders);
+      if(process.env.CHECK_STAND){
+        await page.selectOption('#replay-speed','8',{force:true});
+        await action('replay-toggle');
+        await page.waitForSelector('[data-scene=stand]',{timeout:120000});
+        await shot('tryfans');
+        const id=await page.locator('.match-canvas').getAttribute('data-supporters');
+        assert.ok(id);
+        assert.ok(await page.evaluate(()=>window.cheered));
+        console.log('Festejo',id);
+      }
       await action('replay-half');
       await action('jump-confirm');
       await page.waitForFunction(()=>document.querySelectorAll('.round-board [data-half]').length===6);
       console.log(await page.locator('.round-board h3').innerText());
       await shot('round');
+      await tap(orders);
+      await tap('[data-call="6"]');await idle();
+      assert.match(await page.locator('#order-clock').textContent(),/al 10/i);
+      await tap(orders);
+      await action('replay-end');await action('jump-confirm');
+      await action('confirm-live');
+      await page.waitForSelector('[data-action=confirm-live]',{state:'detached',timeout:60000});
+      await page.waitForSelector('#final-score');
+      console.log('Acta',await page.locator('#final-score').innerText());
     }
     assert.deepEqual(errors,[]);
   }finally{await browser.close();server.close()}

@@ -442,11 +442,11 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     priorView=view;
     // A short cut to the actual defenders. Restore the kicker's angle
     // before the approach, with both chargers still behind the try line.
-    const scoringEnd=report.teams.findIndex(t=>t.teamId===strike?.teamId);
-    const supported=quality!=='battery'&&scoringEnd>=0&&
-      (scoringEnd?report.crowd?.visitors:report.crowd?.local)>=75;
-    const tryView=options.cinema!==false&&inGoal&&onTee&&huddle&&!report.review?
-      tryScene(toRun,(huddle.run-huddle.started)*.2,{...beat,supported},options.pace?.()??1,view):'field';
+    const goalEvent=!report.review&&report.celebration;
+    const scoringEnd=goalEvent?.side??-1;
+    const cutToFans=goalEvent&&goalEvent.stand>0&&goalEvent.remaining<=goalEvent.stand&&view!=='full';
+    const tryView=cutToFans?'stand':options.cinema!==false&&inGoal&&onTee&&huddle&&!report.review?
+      tryScene(toRun,(huddle.run-huddle.started)*.2,beat,options.pace?.()??1,view):'field';
     const closeRing=tryView==='huddle';
     if(closeRing){
       const unit=camera.goal.unit=Math.min(H/7.8,W/11.2);
@@ -456,8 +456,10 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     const showBench=tryView==='bench';
     if(options.audio&&(report.review||!report.running))silence();
     if(options.audio&&report.running&&!report.review){
-      volume(report.crowd,[0,1].map(i=>tryView==='stand'?(i===scoringEnd?.95:.11):onTee?.065:reaction(beat,playing,frame.period,i).level),options.gains,beat.last,styles);
+      const reactions=[0,1].map(i=>goalEvent?(i===scoringEnd?.98:.07):onTee?.065:reaction(beat,playing,frame.period,i).level);
+      volume(report.crowd,reactions,options.gains,goalEvent||beat.last,styles);
     }
+    canvas.dataset.supporters=cutToFans?goalEvent.teamId:'';
     if(tryView==='stand'){
       canvas.dataset.scene='stand';
       canvas.dataset.ballState=sample.ball.state??'tee';

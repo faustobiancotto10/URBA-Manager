@@ -1,3 +1,7 @@
+# Indicaciones y tribuna · 01/01/2027
+
+01/01/2027 · corcho/gritos-tribunas sobre 7da08d9. [Gritos y festejos](docs/GRITOS.md). En vivo hay ocho indicaciones temporales y nuevos festejos. Probar desde Táctica → Dirigir en vivo → Gritos y comprobar los recursos en Pages.
+
 # Top 14 · definición y cancha · 31/12/2026
 
 31/12/2026 · corcho/formato-top14 sobre c7c1b0dc. [Tabla, eliminatorias y grabaciones de cancha](docs/TOP14-FORMATO.md). Cambios en Primera. Clasificación y descenso informativo en Posiciones. Cuadro en Playoffs. Verificar la revisión integrada y ambos MP3 en Pages.

@@ -71,21 +71,49 @@ let audio,last=-1;
 const channels=[];
 // Fan recordings are fetched only after enabling stadium audio. Keep
 // their tempos intact. Only one band plays at a time across the two ends.
-const tracks=['tribuna-metales','tribuna-bombos'];
-let stage=null,offset=0;
-async function recordings(){
-  const parts=await Promise.all(tracks.map(async name=>{
-    const response=await fetch(new URL('./media/'+name+'.mp3',import.meta.url));
-    if(!response.ok)throw Error('STAND_MEDIA');
-    return audio.decodeAudioData(await response.arrayBuffer());
-  }));
-  const loop=audio.createBuffer(1,parts[0].length+parts[1].length,audio.sampleRate);
-  parts.forEach((p,i)=>loop.copyToChannel(p.getChannelData(0),0,i?parts[0].length:0));
-  return {loop,split:parts[0].duration};
+// One pass through all ten recordings, in a different order each time.
+// Only the playing clip and its successor need decoded PCM on mobile.
+export const tracks=['1','2','3','4','5','6','7','8','metales','bombos'];
+const groups=[1,0,0,1,1,1,0,2,1,0];
+export function rotation(previous=-1,random=Math.random){
+  const bag=tracks.map((_,i)=>i);
+  for(let i=bag.length-1;i>0;i--){
+    const j=Math.floor(random()*(i+1));
+    [bag[i],bag[j]]=[bag[j],bag[i]];
+  }
+  if(bag[0]===previous)[bag[0],bag[1]]=[bag[1],bag[0]];
+  return bag;
+}
+let stage=null,next=null,roar=null,bag=rotation(),offset=0,loading=false;
+async function recording(id){
+  const response=await fetch(new URL('./media/tribuna-'+id+'.mp3',import.meta.url));
+  if(!response.ok)throw Error('STAND_MEDIA');
+  return audio.decodeAudioData(await response.arrayBuffer());
+}
+async function queue(){
+  if(loading||next)return;
+  loading=true;
+  for(let count=0;count<tracks.length;count++){
+    if(!bag.length)bag=rotation(stage?.index);
+    const index=bag.shift();
+    try{
+      const clip={index,loop:await recording(tracks[index])};
+      if(!stage){stage=clip;count=-1;continue}
+      next=clip;break;
+    }catch{/* Skip just this track if temporarily unavailable. */}
+  }
+  loading=false;
+  if(!stage)for(const c of channels)void fallback(c).catch(silence);
 }
 function band(now,levels,ratios,styles,multiplier){
   if(!stage)return false;
+  if(stage.node&&now-stage.since>=stage.loop.duration-.23&&next){
+    stage.node.stop(now+Math.min(.21,Math.max(.005,stage.loop.duration-now+stage.since)));
+    stage=next;next=null;offset=0;
+    void queue();
+  }
   if(!stage.node){
+    if(next&&offset>=stage.loop.duration-.13){stage=next;next=null;offset=0;void queue()}
     const node=audio.createBufferSource();
     node.loop=true;node.buffer=stage.loop;
     for(const c of channels)node.connect(c.recording);
@@ -94,14 +122,18 @@ function band(now,levels,ratios,styles,multiplier){
     node.start(now,offset);
     stage.node=node;
   }
-  const brass=(now-stage.since)%stage.loop.duration<stage.split;
-  const instrument=brass?1:0;
+  const instrument=groups[stage.index];
   for(const c of channels){
     const i=c.side,mood=Math.max(0,Math.min(1,(levels[i]-.065)*4.5));
-    const amount=ratios[i]*multiplier(5+instrument)*(styles[i]?.[instrument]??1);
-    c.recording.gain.setTargetAtTime(amount*(.12+1.34*mood),now,.11);
+    const amount=ratios[i]*multiplier(instrument===2?3:5+instrument)*(styles[i]?.[instrument]??1);
+    c.recording.gain.setTargetAtTime(amount*(.12+1.15*mood),now,.11);
   }
   return true;
+}
+export function tryGain(crowd,side){
+  const share=(side?crowd.visitors:crowd.local)/Math.max(1,crowd.total);
+  const attendance=Math.min(1,Math.sqrt(crowd.total/1350));
+  return attendance*(.83+.36*Math.sqrt(share))*(!side&&!crowd.neutral?1.16:1);
 }
 async function sample(seed,cheer){
   const data=await standSamples(seed,cheer);
@@ -138,10 +170,8 @@ export function unlock(){
         channels.push(channel);
         void warm(channel).catch(silence);
       }
-      void recordings().then(result=>{stage=result}).catch(()=>{
-        // A failed download still leaves the existing procedural mix.
-        for(const c of channels)void fallback(c).catch(silence);
-      });
+      void queue();
+      void recording('try').then(buffer=>{roar=buffer}).catch(()=>{});
     }
     if(audio.state==='suspended')audio.resume().catch(()=>{});
   }catch{silence()}
@@ -168,11 +198,11 @@ export function sectorPulse(seconds,side){
   const bar=Math.floor(beat/4);
   return {beat,rest:(bar+12)%12===7,call:((seconds+6-side*3)%6)<2.36};
 }
-function source(c,cheer){
+function source(c,cheer,celebrate=false){
   const node=audio.createBufferSource();
-  node.buffer=cheer?c.cheer:c.murmur;
+  node.buffer=celebrate&&roar?roar:cheer?c.cheer:c.murmur;
   node.loop=!cheer;
-  node.playbackRate.value=(c.side?.973:1.018)+(cheer?.055*Math.sin(last):0);
+  node.playbackRate.value=celebrate&&roar?1:(c.side?.973:1.018)+(cheer?.055*Math.sin(last):0);
   node.connect(cheer?c.fx:c.bed);
   node.onended=()=>node.disconnect();
   node.start(0,cheer?0:last%8);
@@ -202,7 +232,9 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
     const amount=multiplier(2)*multiplier(side)*Math.sqrt(ratio*Math.min(1,crowd.total/2400));
     const mood=Math.min(1,level);
     const base=amount*multiplier(3)*(recorded?.045:.11+.18*mood);
-    const cheers=amount*multiplier(4)*.78;
+    const tryScored=event?.type==='SCORE'&&event.side===side&&event.tryScored;
+    const cheers=tryScored?multiplier(2)*multiplier(side)*multiplier(4)*tryGain(crowd,side)*2.25:
+      amount*multiplier(4)*(recorded?.48:.78);
     if(!recorded)for(const [i,layer] of c.instruments.entries()){
       const playing=Math.min(1,Math.max(0,(mood-.07)*3.7));
       const intensity=playing*(.8+.2*Math.min(1,ratio*2));
@@ -218,10 +250,10 @@ export function volume(crowd,levels,gains=[70,70],event=null,styles=[]){
     }
     const goal=event?.type==='SCORE'&&event.side===side&&event!==c.goal;
     if(!c.loop&&base&&c.murmur)c.loop=source(c,false);
-    if(c.cheer&&cheers&&mood>.55&&(goal||!c.active&&last>=(c.next??0))){
+    if((c.cheer||tryScored&&roar)&&cheers&&mood>.55&&(goal||!tryScored&&!c.active&&last>=(c.next??0))){
       if(goal)c.goal=event;
       c.burst?.stop(last+.06);
-      c.burst=source(c,true);
+      c.burst=source(c,true,tryScored);
       c.next=last+3.4;
     }
     c.active=!!c.cheer&&mood>.55;

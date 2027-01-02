@@ -4,7 +4,7 @@ import {natural,roleProfile,adaptation,versatility,learn,coversFor} from './posi
 import {gymFactor} from '../club/business.mjs';
 import {publicPlayer,seniorRatings} from './ratings.mjs';
 import {motivation,matchCrowd,summaryLift} from '../club/support.mjs';
-import {opposition} from '../match/strategy.mjs';
+import {opposition,book,freshPractice} from '../match/strategy.mjs';
 import {playerVariation,rugbyProfile,seniorProjection,matchPriorWeight} from './rugby-profile.mjs';
 import {contactModel,variedModel,consolidated,identityModel,duelsModel,isTacticalModel} from '../match/spatial-laws.mjs';
 import {canonicalHash,canonicalJSON,deriveStream} from '../deterministic.ts';
@@ -413,11 +413,20 @@ export function preparePlayerFixture(s,edition,fixtureId,manager){
   }
   delete x.baseAttributes;m.pins.snapshotRevisions[x.playerId]=rev;
  }
- if(s.coach&&consolidated(manager?.phaseModel)){
+ // In a live match without a saved playbook, start with the selected
+ // preset on the opening whistle so a later shout cannot change the past.
+ let coach=s.coach;
+ if(!coach&&manager?.sideline){
+   const b=book();
+   b.active=manager.sideline-1;
+   if(b.active===3){b.active=0;b.plans[0].carry=2;b.plans[0].width=0}
+   coach={book:b,practice:freshPractice()};
+ }
+ if(coach&&consolidated(manager?.phaseModel)){
   m.coaching=[m.pins.homeTeamId,m.pins.awayTeamId].map(id=>id===manager.teamId?
-   {...s.coach,changes:manager.changes??[],...([3,4,5].includes(manager.execution)?{execution:manager.execution}:{})}:
+   {...coach,changes:manager.changes??[],...([3,4,5].includes(manager.execution)?{execution:manager.execution}:{})}:
    {...opposition(m.tactics[id],Object.values(n.players).filter(p=>p.teamId===id),f.round),
-     ...(s.coach.book.library?{scouting:m.tactics[id].defensivePressure>.5?40:60}:{})});
+     ...(coach.book.library?{scouting:m.tactics[id].defensivePressure>.5?40:60}:{})});
  }
  const v=validateSportSelection(m.input,m.pins);
  if(v.nominalShortfalls.length)return freeze({status:'BLOCKED',fixtureId,reason:'MINUTES_SHORTFALL',blocked:v.nominalShortfalls});

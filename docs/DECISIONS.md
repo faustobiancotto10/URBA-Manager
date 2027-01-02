@@ -1,5 +1,7 @@
 # Decisiones
 
+02/01/2027 · La repetición automática usa el tiempo de preparación de la conversión. El reloj en vivo avanza y la cámara vuelve antes de la carrera del pateador. La mezcla de la tribuna sigue el reloj de audio, incluso al reconstruir la pantalla.
+
 01/01/2027 · corcho/gritos-tribunas sobre 7da08d9. [Gritos y festejos](GRITOS.md). Las preferencias tácticas se superponen al plan sin modificar el libro. La cámara del try se asigna por el equipo anotador y la ovación local se refuerza únicamente fuera de sede neutral.
 
 ## Competencia y tribuna

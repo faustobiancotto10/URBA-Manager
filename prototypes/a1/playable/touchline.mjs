@@ -44,7 +44,7 @@ export function touchline(report,kits,options){
   const ratio=gate?.total?(gate.visitors/gate.total):0;
   const split=end-(end*2-100)*ratio;
   return (c,project,unit,W,H,beat,playing,period,tee,cut=null,stands=null)=>{
-    const sec=terraceTime(playing/1000,options.audio&&report.running&&!report.review);
+    const sec=terraceTime(playing/1000,options.audio&&report.running);
     if(stands!==null){
       const {text,pattern}=sides[stands];
       terraces[stands]??=standShot(gate,kits,stands,text,pattern);

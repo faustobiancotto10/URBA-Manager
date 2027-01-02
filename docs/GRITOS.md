@@ -31,7 +31,7 @@ Desde prototypes/a1 ejecutar npm run check y node playable/browser-check.mjs. Co
 
 ## Reacciones de tribuna
 
-Con **Sonido de tribunas** activo, **Voces** regula el murmullo y **Reacciones** regula los festejos. Se conservan el volumen general, el de cada sector y los de la banda. El ambiente sigue debajo de las canciones y durante la preparación de la patada. La banda baja unos instantes para que se entienda la reacción. La pausa y las repeticiones instantáneas silencian la mezcla.
+Con **Sonido de tribunas** activo, **Voces** regula el murmullo y **Reacciones** regula los festejos. Se conservan el volumen general, el de cada sector y los de la banda. El ambiente sigue debajo de las canciones y durante la preparación de la patada. La banda baja unos instantes para que se entienda la reacción. Al pausar se apaga la mezcla. Durante la repetición instantánea sigue el ambiente del vivo.
 
 | Jugada | Respuesta |
 |---|---|
@@ -40,12 +40,22 @@ Con **Sonido de tribunas** activo, **Voces** regula el murmullo y **Reacciones**
 | 50:22 confirmado | Ovación intensa, aplausos y saltos por filas. |
 | Try, conversión o penal que da vuelta el partido | El sector que pasa de perder a ganar salta en bloque. Suben la ovación y los papelitos. |
 | Conversión o penal a los palos sin remontada | Aplausos con los brazos arriba. El intento fallido queda sin festejo. |
-| Try o try penal | Hay dos ovaciones. Con diferencia amplia se alienta con los brazos y baja el volumen. En un partido parejo también hay saltos, palmas o festejos por filas. En el try con anotador hay nuevos gestos de brazos abiertos, escudo, manos al cielo y puños. |
+| Try o try penal | Hay cuatro ovaciones. Con diferencia amplia se alienta con los brazos y baja el volumen. En un partido parejo también hay saltos, palmas o festejos por filas. En el try con anotador hay nuevos gestos de brazos abiertos, escudo, manos al cielo y puños. |
 
 El visor compara el margen del equipo que anota justo antes y después de sumar. Si el try deja el marcador 19–20 y la conversión lo cambia a 21–20, los saltos en bloque llegan con la patada. Un empate no cuenta como remontada. Para los festejos con brazos se toma como diferencia amplia más de 14 puntos después del try o más de 7 en los últimos diez minutos.
 
 Los planos de tribuna requieren espectadores en el sector, escenas activas y cámara distinta de General. Movimiento reducido los deshabilita. Los hinchas sobre la valla aparecen en el plano cercano desde 28 asistentes del sector. El tirante usa los colores del club. Las grabaciones de referencia solo se usaron para estudiar los gestos.
 
-Los seis MP3 nuevos se generaron con Sound, con ajuste de niveles, fundidos, cruce de extremos para el barullo y una capa de palmas en 50:22 y conversión. Son efectos compartidos y quedan fuera de la rotación de diez canciones. No se modifican el resultado deportivo, la IA ni el formato de guardado.
+Los seis primeros MP3 de ambiente y reacción se generaron con Sound, con ajuste de niveles, fundidos, cruce de extremos para el barullo y una capa de palmas en 50:22 y conversión. Son efectos compartidos y quedan fuera de la rotación de diez canciones. No se modifican el resultado deportivo, la IA ni el formato de guardado.
 
 Desde `prototypes/a1` ejecutar `node --test crowd-reactions.test.mjs living.test.mjs cover-xv.test.mjs development.test.mjs server-host.test.mjs`. Probar además el diagnóstico móvil de la sección anterior. En un teléfono comparar el volumen de Voces y Reacciones con y sin la banda.
+
+## Transmisión continua
+
+El murmullo permanece debajo de los cantos. Durante siete segundos la grabación saliente pierde volumen y entra la siguiente. Ambas bajan en el centro del cruce para dar lugar al ambiente. Cada pista conserva su control de instrumentos. Una pausa guarda la posición de ambas.
+
+Los diez efectos adicionales de tribuna se generaron con Sound y se nivelaron para el juego. Hay tres variantes por situación y cuatro para tries y remontadas. Se alternan entre los dos sectores. En un tackle alto, el reclamo sale del sector que sufrió la infracción. En un tackle dominante reacciona la defensa. En Partido completo se habilitan ambos. En Automática y Destacados solo se habilitan en tramos destacados. La velocidad elegida por el usuario es independiente de ese filtro.
+
+Los planos del árbitro y la tribuna acompañan la acción hasta que se reanuda la jugada. Durante la repetición automática avanza el reloj en vivo y se vuelve a la cancha antes de la carrera del pateador. Volver a mostrar una jugada no repite el grito.
+
+Desde `prototypes/a1` ejecutar `node --test broadcast.test.mjs crowd-reactions.test.mjs` y el diagnóstico móvil de la sección Validación. En el festejo verificar las dos capas y el intervalo de cruce en el registro. En el teléfono escuchar la transición con Voces y Reacciones al mismo nivel.

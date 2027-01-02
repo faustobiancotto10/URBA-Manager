@@ -42,6 +42,7 @@ export function huddleCue(id,p,seat,elapsed,duration,context,joined){
 // conversion can have the same intent as a successful one.
 function crowdCue(e,tries){
   if(e.type==='KICK_TOUCH'&&e.fifty)return 'cincuenta';
+  if(e.type==='INFRINGEMENT'&&e.reason==='HIGH_TACKLE')return 'alta';
   if(e.type==='TACKLE'&&e.outcome==='DOMINANT')return 'tackle';
   if(e.type==='LINE_BREAK')return 'corte';
   if(e.type!=='SCORE')return null;
@@ -78,13 +79,13 @@ export function matchBeats(report){
       const sign=side?-1:1,margin=sign*diff;
       const comeback=e.type==='SCORE'&&sign*previous<0&&margin>0;
       const motion=standMotion(cue,comeback,margin,late,tries);
-      last={type,cue,side,motion,comeback,time:f.tick==null?f.clockMs:f.tick*200,period:f.period};
+      last={type,cue,side:cue==='alta'?1-side:side,motion,comeback,time:f.tick==null?f.clockMs:f.tick*200,period:f.period};
     }
     return {diff,goals,tries,last,tight:Math.abs(diff)<=7,late};
   });
 }
 const responses={try:[1,3.8],ovacion:[1,3.8],points:[.73,2.7],conversion:[.74,2.55],
-  cincuenta:[.95,3.35],corte:[.8,1.9],tackle:[.34,.8]};
+  cincuenta:[.95,3.35],corte:[.8,1.9],tackle:[.34,.8],alta:[.31,.85]};
 export function reaction(beat,playing,period,side){
   const e=beat.last,age=e&&period===e.period?(playing-e.time)/1000:Infinity;
   const cue=e?.cue??(e?.type==='SCORE'?'points':null),positive=!!cue||e?.type==='SUBSTITUTION';
@@ -103,4 +104,21 @@ export function tryScene(left,duration,beat,pace,view){
   if(beat.supported&&pace===1&&view==='auto'&&duration>=18&&beat.tries%2===0&&left>=8.8&&left<11.7)return 'stand';
   const feature=beat.late&&beat.tight||beat.tries%2===1;
   return pace===1&&view==='auto'&&duration>=17&&feature&&left>=8.8&&left<11.2?'bench':'field';
+}
+
+// A beat persists for animation, but a shout belongs only to the frame
+// that caused it. Consume even muted events, including shared seam samples.
+export function broadcastCue(report,index,mode){
+  if(report.review)return null;
+  const after=report.soundThrough??(index-1);
+  report.soundThrough=index;
+  let cue=null;
+  for(let i=index;i>after&&i>=0;i--){
+    const event=report.beats[i].last;
+    if(!event?.cue||report.beats[i-1]?.last===event)continue;
+    if((event.cue==='tackle'||event.cue==='alta')&&mode!=='full'&&report.segment.fast)continue;
+    if(event.type==='SCORE')return event;
+    cue??=event;
+  }
+  return cue;
 }

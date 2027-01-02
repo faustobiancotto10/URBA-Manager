@@ -1,6 +1,5 @@
 import {touchline} from './touchline.mjs';
-import {volume,silence,standStyle} from './ambience.mjs';
-import {tryScene,reaction,matchBeats,temperament,huddleCue,pulse,phrase} from './body-language.mjs';
+import {tryScene,matchBeats,temperament,huddleCue,pulse,phrase} from './body-language.mjs';
 import {groundLayer,paintGround} from './ground.mjs';
 import {consolidated,liveSpaceModel,variedModel} from '../match/spatial-laws.mjs';
 import {cycle as skillDurations} from '../match/stride.mjs';
@@ -341,7 +340,6 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
   const kits=matchKits(report.teams).map(uniform);
   const end=liveSpaceModel(report.phaseModel)?10:7;
   const venue=()=>groundLayer(kits[0],kits[1],clubMedia[report.teams[0].teamId]?.short??'',report.crowd,end,quality==='battery');
-  const styles=report.teams.map(team=>standStyle(team.teamId));
   const bench=touchline(report,kits,{...options,low:quality==='battery'});
   const beats=report.beats??matchBeats(report),manners=new Map();
   const camera={x:50,y:35,unit:10};
@@ -383,7 +381,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
   const draw=(sample,view='auto',scene=null)=>{
     fit();
     if(scene){
-      if(options.audio)silence();
+      canvas.dataset.supporters='';
+      canvas.dataset.scene='official';
       meetingShot(scene,sample);
       canvas.dataset.official=scene.actors[0].signal??'MEETING';
       canvas.dataset.action=scene.choice?'TOSS':'MEETING';
@@ -454,16 +453,8 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     }
     const benchSide=report.teams.findIndex(t=>t.teamId===options.club);
     const showBench=tryView==='bench';
-    if(options.audio&&(report.review||!report.running))silence();
-    if(options.audio&&report.running&&!report.review){
-      const reactions=[0,1].map(i=>goalEvent?(i===scoringEnd?.98:.07):onTee?.065:reaction(beat,playing,frame.period,i).level);
-      const cue=goalEvent?beats[goalEvent.index].last:beat.last;
-      // Use one stable object across grounding, cutaway and tee setup.
-      const age=cue?.period===frame.period?playing-cue.time:Infinity;
-      volume(report.crowd,reactions,options.gains,goalEvent||age>=0&&age<1600?cue:null,styles);
-    }
     canvas.dataset.supporters=cutToFans?goalEvent.teamId:'';
-    if(tryView==='stand'){
+    if(tryView==='stand'&&goalEvent){
       canvas.dataset.scene='stand';
       canvas.dataset.ballState=sample.ball.state??'tee';
       const scored=beats[goalEvent.index];
@@ -884,7 +875,7 @@ export function bindPitch(root,report,playerName,quality='auto',onResize,options
     canvas.dataset.ball=sample.ball.x.toFixed(2)+','+sample.ball.y.toFixed(2);
     canvas.dataset.ballState=ball.state;
   };
-  draw.dispose=()=>{observer?.disconnect();if(options.audio)silence()};
+  draw.dispose=()=>observer?.disconnect();
   draw.invalidate=invalidate;
   draw.observeFrame=ms=>{if(profile.observe(ms))invalidate()};
   return draw;

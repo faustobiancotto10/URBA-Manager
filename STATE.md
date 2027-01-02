@@ -1,3 +1,7 @@
+# Reacciones de tribuna · 02/01/2027
+
+Rama `corcho/tribuna-reacciones` sobre `a2f7ec0`. [Prueba de audio y planos](docs/GRITOS.md#reacciones-de-tribuna). Se agregaron seis efectos, festejos del anotador y planos de 50:22 y conversión. Pendiente de integración y prueba de mezcla en un teléfono físico.
+
 # Indicaciones y tribuna · 01/01/2027
 
 01/01/2027 · corcho/gritos-tribunas sobre 7da08d9. [Gritos y festejos](docs/GRITOS.md). En vivo hay ocho indicaciones temporales y nuevos festejos. Probar desde Táctica → Dirigir en vivo → Gritos y comprobar los recursos en Pages.

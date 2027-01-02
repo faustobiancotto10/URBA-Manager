@@ -146,6 +146,16 @@ export function scoringFrame(frames,after,through){
   return null;
 }
 
+// Cut away only on a confirmed dead ball. A live break or tackle must
+// never hide the next pass. Scan the interval crossed by fast playback.
+export function standFrame(frames,after,through){
+  for(let index=through;index>after&&index>=0;index--){
+    const event=frames[index].events[0];
+    if(event.type==='SCORE'&&event.kind==='CONVERSION'||event.type==='KICK_TOUCH'&&event.fifty)return index;
+  }
+  return null;
+}
+
 export function scoringTry(frames,after,through){
   const index=scoringFrame(frames,after,through);
   return index===null?null:frames[index].events[0].teamId;

@@ -49,12 +49,15 @@ export function touchline(report,kits,options){
       const {text,pattern}=sides[stands];
       terraces[stands]??=standShot(gate,kits,stands,text,pattern);
       const age=report.celebration.stand-report.celebration.remaining;
-      return terraces[stands](c,W,H,age,beat.tries);
+      const scene=report.celebration;
+      const variant=scene.tryScored?(beat.tries+3)%4:scene.type==='KICK_TOUCH'?2:1;
+      return terraces[stands](c,W,H,age,beat.tries,variant,scene.tryScored);
     }
-    const levels=sides.map(({side})=>report.celebration?(report.celebration.side===side?1:.04):tee?.08:reaction(beat,playing,period,side).level);
-    people(c,project,unit,W,H,sec,levels);
+    const feelings=sides.map(({side})=>reaction(beat,playing,period,side));
+    const levels=feelings.map(({level},side)=>report.celebration?(report.celebration.side===side?1:.04):tee?.08:level);
+    people(c,project,unit,W,H,options.reduced?0:sec,levels,feelings,options.reduced);
     for(const {side,text,pattern,staff} of sides){
-      const feel=reaction(beat,playing,period,side);
+      const feel=feelings[side];
       const level=tee?.08:feel.level;
       const kit=kits[side];
       const left=side?split:100-end;
@@ -93,6 +96,7 @@ export function touchline(report,kits,options){
             c.fillStyle=kit.accent;
             for(let stripe=1;stripe<7;stripe+=2)c.fillRect(-w/2+stripe*w/7,-1.48,w/7,1.5);
           }
+          if(w>6&&named&&gate.total>100)rail(c,kit,w,options.reduced?0:sec,0,-1.6);
           const size=(gate.classic||gate.final?1.24:1)*Math.min(1,w/4)*(.6+.41*Math.abs(Math.sin(i+pattern)));
           for(let j=0;j<(low?1:1+(i+pattern)%3);j++){
             const phase=sec*(2.1+.14*i+.19*j)+i*4+j*2.6;
@@ -171,7 +175,7 @@ function supporters(gate,kits,end,low,close=false){
       }
     }
   }
-  return (c,project,unit,W,H,sec,levels)=>{
+  return (c,project,unit,W,H,sec,levels,feelings,reduced=false,variant=0)=>{
     if(low||unit<6)return;
     const detail=unit>14,t=close?sec:Math.floor(sec*(detail?22:12))/(detail?22:12);
     const rhythm=[sectorPulse(t,0),sectorPulse(t,1)];
@@ -191,18 +195,30 @@ function supporters(gate,kits,end,low,close=false){
         if(x0< -unit||x0>W+unit)continue;
         const rhythmSide=rhythm[f.side];
         const a=(levels[f.side]??.13)*(!close&&rhythmSide?.rest?.58:1);
-        const joined=rhythmSide&&(close||rhythmSide.call||a>.45)&&f.style!==0;
-        const pulse=joined?(rhythmSide.beat-.12*f.phase-.013*f.x)*Math.PI:
+        const feel=feelings?.[f.side];
+        const active=feel?.energy>.21&&feel.cue;
+        const erupt=close||active==='cincuenta'||active==='ovacion'||active==='try';
+        const joined=!reduced&&rhythmSide&&(erupt||rhythmSide.call||a>.45)&&(erupt||f.style!==0);
+        const chant=joined&&!f.prop&&a>.14;
+        const overhead=chant&&(active==='conversion'||close&&variant===1&&f.style!==4);
+        const sweep=chant&&!overhead&&(!erupt||variant===3||f.style===3);
+        const delay=.024*f.phase+(variant===2?.085:.013)*f.x;
+        const swing=.5+.5*Math.cos(2*Math.PI*((rhythmSide?.beat??t)-delay));
+        const pulse=joined?(rhythmSide.beat*(erupt?1.82:1)-delay)*Math.PI:
           t*(5.6+f.style*.18)+f.phase+f.x*.12;
         const step=(pulse/Math.PI%2+2)%2;
         const lift=joined?Math.max(0,1-((step-.82)/.74)**2):Math.max(0,Math.sin(pulse))**2;
-        const jump=lift*a*(f.prop?.092:close?.54:joined?.44:.26);
-        const wave=Math.cos(pulse*.5)*.07;
+        const jump=reduced?0:lift*a*(f.prop?.09:erupt?(overhead?.22:variant===2?.43:.54):joined?.23:.11);
+        const wave=reduced?0:Math.cos(pulse*.5)*(close&&variant===2?.18:.07);
         const x=x0+wave*unit,y1=y0-jump*unit;
         if(!detail){
-          if(joined&&lift>.32){
+          if(chant){
             c.fillStyle=f.skin;
-            for(const d of [-.36,.25])c.fillRect(x+d*unit,y1-unit*(.55+.5*lift),.11*unit,.59*unit);
+            for(const d of [-1,1]){
+              const reach=overhead?.08+.22*swing:.33;
+              const h=.24+.61*(erupt&&!sweep?.7+.3*lift:swing);
+              c.fillRect(x+(d*reach-.055)*unit,y1-unit*(.42+h),.11*unit,h*unit);
+            }
           }
           c.fillStyle=f.base;c.fillRect(x-unit*.31,y1-unit*.51,unit*.62,unit*.76);
           c.fillStyle=f.skin;c.fillRect(x-unit*.18,y1-unit*.83,unit*.36,unit*.34);
@@ -237,13 +253,14 @@ function supporters(gate,kits,end,low,close=false){
           rect('#722f26',-.05,-.594,.1,.027+a*.052);
         }
         for(const s of [-1,1]){
-          const up=a>.45||f.style===3,clap=f.style%2===0&&!f.prop&&(!close||f.style!==4);
+          const up=a>.45||f.style===3;
+          const clap=overhead||!sweep&&f.style%2===0&&!f.prop&&(!close||f.style!==4);
           const strike=1-Math.cos((rhythmSide?.beat??t)*Math.PI*(f.prop==='snare'?2:1)+
             (s>0?Math.PI:0));
           const scarf=close&&!f.prop&&f.style===4;
-          const dx=s*(f.prop?.2:scarf?.399:clap?.047+.19*lift:up?.36:.29);
+          const dx=s*(f.prop?.2:scarf?.399:clap?.046+.25*swing:sweep?.14+.33*swing:up?.36:.29);
           const dy=scarf?-1.07-.095*lift:f.prop==='horn'?-.54:f.prop?-.22-.115*strike:
-            clap?up&&f.style===2?-1.09-.1*lift:-.33:up?-.81-a*.4*lift:-.04-.32*a*lift;
+            sweep?-.56-.69*swing:clap?overhead||up&&f.style===2?-1.13-.1*lift:-.33:up?-.81-a*.4*lift:-.04-.32*a*lift;
           const elbow=s*.32,h=dy< -1?-.8:(dy-.36)*.5+.09;
           line(f.base,s*.19,-.46,elbow,h,.16);line(f.skin,elbow,h,dx,dy,.094);
           if(close)dot(f.skin,dx,dy,.063);
@@ -280,7 +297,7 @@ function standShot(gate,kits,side,text,pattern){
   const number=side?gate.visitors:gate.local,kit=kits[side];
   const crowd=supporters({total:number,local:side?0:number,visitors:side?number:0,capacity:Math.min(430,gate.capacity??430)},kits,100,false,true);
   const ink=kit.bright?'#102032':'#fff';
-  return (c,W,H,age,tries)=>{
+  return (c,W,H,age,tries,variant,tryScored)=>{
     const t=age+tries*.83;
     const u=H/(6.55-.27*Math.min(1,age/2));
     const focus=48.5+Math.sin(t*.74)*.29;
@@ -292,9 +309,10 @@ function standShot(gate,kits,side,text,pattern){
     for(let y=0;y<6;y++){
       c.fillStyle='#182534';c.fillRect(0,H*.23+y*u*.75,W,u*.15);
     }
-    crowd(c,camera,u,W,H,t,[.95,.95]);
+    const energy=tryScored?.95:variant===1?.72:.91;
+    crowd(c,camera,u,W,H,t,[energy,energy],null,false,variant);
     // Streamers drift in front of the scoring end, in the same club colours.
-    for(let i=0;i<64;i++){
+    if(tryScored)for(let i=0;i<64;i++){
       const x=W*((i*.618+tries*.27)%1)+Math.sin(t*4+i)*17;
       const y=H*((i*.387%1)*.63-.54+age*(.29+(i%5)*.065));
       c.fillStyle=[kit.base,kit.accent,'#fbf5e1'][i%3];
@@ -336,10 +354,70 @@ function standShot(gate,kits,side,text,pattern){
       stripe(folds,0,1.86);
       c.restore();
     }
+    if(number>=28)rail(c,kit,span,t,variant);
     c.fillStyle='#0c151f';c.fillRect(-span/2,0,span,1.4);
     c.fillStyle=kit.base;c.fillRect(-span/2,.04,span,1.12);
     c.fillStyle=kit.accent;c.fillRect(-span/2,.04,span,.09);c.fillRect(-span/2,1.02,span,.09);
     c.fillStyle=ink;c.font='900 .79px sans-serif';c.textAlign='center';c.fillText(text,0,.86,span*.8);
     c.restore();
   };
+}
+
+// The ribbon passes over the rows to a knot at the rail. The leading hand
+// follows the fabric, while the other arm conducts the section behind it.
+function rail(c,kit,span,t,variant,top=0){
+  c.save();c.translate(0,top);c.lineCap='round';
+  const stroke=(color,width,...p)=>{
+    c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
+    c.stroke();
+  };
+  const oval=(color,x,y,w,h)=>{
+    c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill();
+  };
+  const trim=kit.base===kit.accent?'#fbf5e1':kit.accent;
+  stroke('#182332',.12,-span*.5,-.04,span*.5,-.04);
+  stroke('#bac4c0',.048,-span*.5,-.07,span*.5,-.07);
+  for(const d of [-1,1]){
+    c.save();c.translate(d*span*.235,0);c.scale(d,1);
+    const phase=t*11.4+.32*d+variant;
+    const beat=.5+.5*Math.cos(phase);
+    const pull=.055*Math.sin(phase);
+    const band=x=>.16*x+.028*x*x+pull*Math.sin(x*.97);
+    for(const [color,width] of [['#102339',.26],[kit.base,.22],[trim,.084]]){
+      c.beginPath();c.moveTo(0,0);
+      for(let i=1;i<=28;i++)c.lineTo(band(i*.168),-i*.168);
+      c.strokeStyle=color;c.lineWidth=width;c.stroke();
+    }
+    // Two different shirts, backs to the field, feet braced on the rail.
+    const shirt=d===1?kit.base:'#f5f2e7',stripe=d===1?trim:kit.base;
+    const skin=d===1?'#d69a6c':'#b87b59';
+    const hip=-.3+pull,waist=-.58-.11*beat;
+    const x=hip-.09+.09*beat,y=waist-.57;
+    for(const s of [-1,1]){
+      const foot=hip+s*.24,knee=hip+s*.21;
+      stroke(skin,.17,foot,-.12,knee,waist+.37);
+      stroke('#202c40',.245,knee,waist+.32,hip+s*.13,waist);
+      stroke('#ece6dc',.11,foot-.068,-.12,foot+.068,-.12);
+    }
+    stroke('#152335',.57,hip,waist,x,y+.06);
+    stroke(shirt,.535,hip,waist,x,y+.06);
+    stroke(stripe,.09,x-.24,y+.17,x+.24,y+.17);
+    stroke(stripe,.055,hip-.22,waist+.02,hip+.23,waist+.02);
+    oval(skin,x,y-.12,.177,.202);
+    oval('#302427',x,y-.18,.195,.192);
+    if(d>0)stroke(trim,.065,x-.18,y-.23,x+.18,y-.23);
+    const grip=1.51+.045*beat;
+    stroke(shirt,.19,x+.18,y,x+.43,y-.09);
+    stroke(skin,.115,x+.43,y-.09,band(grip),-grip);
+    oval(skin,band(grip),-grip,.084,.085);
+    const elbow=x-.43,ey=y-.07-.28*beat;
+    const hand=x-.59+.28*beat,hy=ey-.12-.25*beat;
+    stroke(shirt,.19,x-.18,y,elbow,ey);
+    stroke(skin,.117,elbow,ey,hand,hy);
+    oval(skin,hand,hy,.073,.099);
+    oval(trim,0,-.08,.15,.09);
+    c.restore();
+  }
+  c.restore();
 }

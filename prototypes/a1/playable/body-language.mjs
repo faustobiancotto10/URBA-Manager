@@ -38,28 +38,44 @@ export function huddleCue(id,p,seat,elapsed,duration,context,joined){
   const kind=phrase(id,speaking?'talk':'listen',options,index+context.goals);
   return pulse(kind,at-.19*p.delay,1.25+.53*p.calm,p,intensity*smooth((remaining-1.85)/.3));
 }
+// Only confirmed results reach the stands. A kick option and a missed
+// conversion can have the same intent as a successful one.
+function crowdCue(e,tries){
+  if(e.type==='KICK_TOUCH'&&e.fifty)return 'cincuenta';
+  if(e.type==='TACKLE'&&e.outcome==='DOMINANT')return 'tackle';
+  if(e.type==='LINE_BREAK')return 'corte';
+  if(e.type!=='SCORE')return null;
+  if(e.kind==='TRY'||e.kind==='PENALTY_TRY')return tries%2?'try':'ovacion';
+  if(e.kind==='CONVERSION')return 'conversion';
+  return 'points';
+}
+
 // Prefix state is computed once per report. No future score or final score enters the scene.
 export function matchBeats(report){
   let diff=0,goals=0,tries=0,last=null;
   return report.frames.map(f=>{
     const e=f.events[0],side=report.teams.findIndex(t=>t.teamId===e.teamId);
     if(side>=0&&e.type==='SCORE'){
-      diff+=(side?-1:1)*(e.points??0);goals++;if(e.kind==='TRY')tries++;
+      diff+=(side?-1:1)*(e.points??0);goals++;if(e.kind==='TRY'||e.kind==='PENALTY_TRY')tries++;
     }
     const type=e.card||e.ruling?.card?'CARD':e.type;
-    if(side>=0&&['SCORE','CARD','SUBSTITUTION','PENALTY','KNOCK_ON','TACKLE','LINE_BREAK'].includes(type)){
-      last={type,side,time:f.tick==null?f.clockMs:f.tick*200,period:f.period};
+    const cue=crowdCue(e,tries);
+    if(side>=0&&(cue||['CARD','SUBSTITUTION','PENALTY','KNOCK_ON'].includes(type))){
+      last={type,cue,side,time:f.tick==null?f.clockMs:f.tick*200,period:f.period};
     }
     return {diff,goals,tries,last,tight:Math.abs(diff)<=7,late:f.period===2&&f.clockMs>1800000};
   });
 }
+const responses={try:[1,3.8],ovacion:[1,3.8],points:[.73,2.7],conversion:[.74,2.55],
+  cincuenta:[.95,3.35],corte:[.8,1.9],tackle:[.34,.8]};
 export function reaction(beat,playing,period,side){
   const e=beat.last,age=e&&period===e.period?(playing-e.time)/1000:Infinity;
-  const big=e?.type==='SCORE',breakout=e?.type==='LINE_BREAK',positive=big||breakout||e?.type==='SUBSTITUTION'||e?.type==='TACKLE';
-  const energy=age<0?0:Math.exp(-age/(big?3.8:1.4))*(big?1:breakout?.67:.42);
+  const cue=e?.cue??(e?.type==='SCORE'?'points':null),positive=!!cue||e?.type==='SUBSTITUTION';
+  const [strength,decay]=responses[cue]??[.42,1.4];
+  const energy=age<0?0:Math.exp(-age/decay)*strength;
   const edge=(side?-1:1)*beat.diff;
   const mood=(positive===(side===e?.side)?1:-1)*energy;
-  return {mood,age,level:clamp(.25+Math.max(-.18,Math.min(.13,edge*.006))+(beat.late&&beat.tight?.15:0)+mood*.67)};
+  return {mood,age,energy,cue:side===e?.side?cue:null,level:clamp(.25+Math.max(-.18,Math.min(.13,edge*.006))+(beat.late&&beat.tight?.15:0)+mood*.67)};
 }
 
 // Only cut away when the entire shot fits after tee setup. The circle and

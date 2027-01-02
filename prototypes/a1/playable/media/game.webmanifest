@@ -1,0 +1,10 @@
+{
+  "name": "URBA Rugby Manager",
+  "short_name": "URBA",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#071125",
+  "theme_color": "#071125"
+}

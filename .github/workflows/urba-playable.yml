@@ -1,0 +1,54 @@
+name: URBA Manager playable prototype
+on:
+  pull_request:
+    branches: [corcho/unified-portable, corcho/playable-consolidation]
+    paths:
+      - '.github/workflows/urba-playable.yml'
+      - 'prototypes/a1/**'
+      - 'README.md'
+permissions:
+  contents: read
+jobs:
+  playable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Verify exact checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Node, typecheck, and unit tests
+        working-directory: prototypes/a1
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check
+      - name: LAN opt-in host smoke test
+        working-directory: prototypes/a1
+        run: node --test server-host.test.mjs
+      - name: Full playable interface in Chromium
+        working-directory: prototypes/a1
+        run: node playable/browser-check.mjs
+      - name: Native persistence browser scenarios
+        working-directory: prototypes/a1
+        run: node persistence/browser-check.mjs
+      - name: Native fixture integration browser scenarios
+        working-directory: prototypes/a1
+        run: node integration/browser-check.mjs
+      - name: Native career browser scenarios
+        working-directory: prototypes/a1
+        run: node career/browser-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: urba-manager-playable
+          path: |
+            prototypes/a1/**
+            !prototypes/a1/node_modules/**
+            !prototypes/a1/playable/screenshots/**
+          include-hidden-files: true

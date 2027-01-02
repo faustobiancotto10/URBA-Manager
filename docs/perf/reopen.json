@@ -1,0 +1,29 @@
+{
+  "TOP14_BROWSER_BUILD": {
+    "buildMs": 46210,
+    "revision": 130,
+    "events": 16855,
+    "bytes": 12939579
+  },
+  "TOP14_BROWSER_REOPEN": {
+    "coldMs": 4656,
+    "matches": 182,
+    "fullMatches": 26,
+    "played": [
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26
+    ]
+  }
+}

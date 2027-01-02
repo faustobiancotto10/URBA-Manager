@@ -1,0 +1,526 @@
+URBA MANAGER
+
+PROYECTO DE SISTEMA TÁCTICO
+Diseño funcional, arquitectónico y hoja de ruta para un simulador de
+gestión del rugby XV inspirado en la profundidad de Football Manager.
+
+Versión: propuesta conceptual v1.0 | Fecha: 23 de diciembre de 2026
+Alcance: estrategia colectiva, roles individuales, formaciones, editor de jugadas, aprendizaje táctico,
+inteligencia rival y análisis.
+Estado de verificación: este documento recoge y estructura la propuesta conversada. No constituye
+una auditoría del repositorio ni certifica qué módulos están implementados.
+
+PRINCIPIO RECTOR
+Cada instrucción táctica debe producir comportamientos observables y explicables en la cancha. La
+profundidad no se consigue multiplicando controles decorativos, sino conectando decisiones del
+entrenador, capacidades de los jugadores, contexto del partido y consecuencias deportivas.
+
+
+
+1. Visión y criterios de diseño
+URBA Manager busca trasladar la experiencia de dirección deportiva de Football Manager al rugby XV
+amateur de la URBA. El entrenador elige una identidad, recluta y desarrolla jugadores, prepara
+sistemas durante la semana, observa su ejecución y ajusta lo que sucede en el campo.
+• Causalidad: las órdenes deben cambiar movimientos, riesgos, prioridades y decisiones, no sumar
+bonificaciones arbitrarias.
+• Identidad: equipos distintos deben mostrar patrones reconocibles y estilos evolutivos.
+• Individualidad: cada jugador interpreta su rol según atributos, rasgos, fatiga y lectura.
+• Contrajuego: toda propuesta táctica debe tener ventajas, vulnerabilidades y respuestas rivales.
+• Aprendizaje: la preparación, la asistencia, la continuidad del plantel y el cuerpo técnico influyen en la
+ejecución.
+• Compatibilidad: conservar el motor XV, la reproducción determinista y los guardados existentes.
+
+2. Mapa funcional del sistema
+Nivel
+
+Subsistemas y responsabilidades
+
+Filosofía
+
+Estilo general, mentalidad, tolerancia al riesgo y prioridades de juego.
+
+Ataque
+
+Estructuras de forwards, amplitud, profundidad, ritmo, juego por fases, apoyos y
+continuidad.
+
+Defensa
+
+Presión, drift, contención, coberturas, ruck defensivo, disciplina y reorganización.
+
+Especialidades
+
+Patadas, scrum, lineout, maul y situaciones de pelota detenida.
+
+Personalización
+
+Roles e instrucciones individuales, combinación de funciones y perfiles.
+
+Preparación
+
+Jugadas diseñadas, planes situacionales, familiaridad y entrenamiento semanal.
+
+Competición
+
+Lectura del rival, decisiones en vivo, sustituciones y correcciones.
+
+Aprendizaje
+
+Estadísticas, clips, mapas, evaluación de posesiones y análisis posterior.
+
+3. Identidad, estilo y mentalidad
+Los estilos funcionan como plantillas editables, no como clases rígidas. Separar explícitamente estilo y
+mentalidad: un equipo territorial puede adoptar decisiones muy ambiciosas, y un equipo expansivo
+puede circular la pelota de forma conservadora.
+Estilo
+
+Principio dominante
+
+Expansivo
+
+Amplitud, circulación rápida, ataques por exteriores.
+
+
+
+Estilo
+
+Principio dominante
+
+Físico
+
+Contacto y ganancia de metros con forwards.
+
+Territorial
+
+Patadas, presión y aprovechamiento de zonas.
+
+Posesión estructurada
+
+Paciencia, conservación y continuidad.
+
+Contraataque
+
+Transiciones y aprovechamiento del desorden rival.
+
+Formaciones dominantes
+
+Scrum, lineout y maul como plataformas.
+
+Equilibrado
+
+Adaptación y versatilidad.
+
+Personalizado
+
+Sistema diseñado íntegramente por el usuario.
+
+Mentalidades sugeridas: muy conservadora, conservadora, equilibrada, ambiciosa y muy ambiciosa.
+No deben provocar cambios ciegos en todos los parámetros: modifican la valoración contextual del
+riesgo.
+
+4. Ataque: estructuras colectivas
+4.1 Distribución de forwards
+Permitir estructuras 1-3-3-1, 2-4-2, 1-3-2-2 y variantes asimétricas. La estructura es un objetivo
+dinámico: la cantidad de forwards disponible depende de quién participó en el ruck, quién debe
+replegarse, el lado de ataque y el avance logrado.
+• 1-3-3-1: dos pods centrales de tres y presencia exterior.
+• 2-4-2: concentración central con dos forwards en cada borde.
+• 1-3-2-2: asimetría y especialización por sectores.
+• La ubicación de cada pod se recalcula tras las fases; prohibir teletransportes y carreras laterales
+irreales.
+
+
+
+4.2 Parámetros ofensivos
+Control
+
+Rango o interpretación
+
+Amplitud
+
+Muy cerrada / cerrada / equilibrada / abierta / muy abierta.
+
+Profundidad
+
+Plana a profunda; gestionar recepción en carrera y presión defensiva.
+
+Ritmo
+
+Pausado a alto; costo en precisión y organización.
+
+Velocidad de salida
+
+Paciente a inmediata según calidad de pelota.
+
+Distribución
+
+Mayor peso de forwards, backs o selección contextual.
+
+Offloads
+
+Restringidos, selectivos o frecuentes.
+
+Improvisación
+
+Estructura rígida a libertad creativa.
+
+Recursos en ruck
+
+Mínimos a numerosos; conservar pelota versus opciones siguientes.
+
+Dirección
+
+Centro, abierto, lado ciego, alternancia o lectura del espacio.
+
+Tipo de pase
+
+Preferencia por corto, mixto o largo; nunca prohibición absoluta.
+
+Regla de diseño: ninguna barra constituye una orden absoluta. Una patada o pase debe conservar
+evaluaciones contextuales de superioridad, apoyo, cobertura, riesgo y ejecución.
+
+5. Defensa en profundidad
+Los modelos principales son presión o blitz, drift, contención y mixto. Cada modelo modifica tiempos y
+dirección de subida, cobertura de sectores y lectura colectiva; no solo un multiplicador de éxito de
+tackle.
+Variable
+
+Decisiones configurables
+
+Subida
+
+Velocidad de línea, disparadores y sincronización.
+
+Ancho
+
+Separación entre defensores y protección de exteriores.
+
+Apertura rival
+
+Presión sobre el 10, cobertura de salida y selección de amenazas.
+
+Ruck defensivo
+
+Disputa selectiva, contraruck, replegarse y recuperar forma.
+
+Fondo de cancha
+
+Cobertura profunda con uno, dos o tres, según patadas y fase.
+
+Tras una ruptura
+
+Cobertura interior, exterior o contextual; persecución sin teleportación.
+
+Disciplina
+
+Restricción de acciones de alto riesgo dentro de las reglas.
+
+
+
+Las reacciones deben ser coherentes con distancias, velocidades, aceleraciones, visibilidad del
+portador y atributos defensivos. Un sistema agresivo produce oportunidades de presión, pero también
+deja espacios si falla.
+
+6. Roles e instrucciones individuales
+Cada posición debe aceptar roles con responsabilidades diferenciadas. Los roles no conceden nuevas
+habilidades por sí solos: priorizan decisiones y movimientos, según las características reales del
+jugador.
+Posición
+
+Roles propuestos
+
+Pilar
+
+Scrum, portador, móvil.
+
+Hooker
+
+Especialista de formaciones, dinámico, apoyo.
+
+Segunda línea
+
+Lineout, trabajador, portador.
+
+Ala
+
+Recuperador, dinámico, apoyo ofensivo.
+
+Octavo
+
+Potente, distribuidor, móvil.
+
+Medio scrum
+
+Organizador, acelerador, territorial, corredor.
+
+Apertura
+
+Director, creativo, territorial, corredor.
+
+Primer centro
+
+Segundo organizador, portador, distribuidor.
+
+Segundo centro
+
+Rompelíneas, distribuidor exterior, equilibrado.
+
+Wing
+
+Finalizador, buscador de juego, contraatacante.
+
+Fullback
+
+Seguro defensivo, contraatacante, segundo organizador.
+
+Interfaz individual
+Mostrar posición, rol, familiaridad y compatibilidad aproximada. La compatibilidad se estima a partir
+de atributos y funcionamiento del sistema; no debe confundirse con una probabilidad de ganar.
+Instrucciones configurables: libertad creativa, búsqueda de espacios, participación en rucks,
+distribución, carrera sin pelota y agresividad dentro de reglas.
+
+7. Juego con el pie
+Separar estrategia territorial, ejecución individual y decisiones reglamentarias. Incluir box kick, patada
+larga, touch, up-and-under, grubber, chip, cross kick y búsqueda de 50:22. Definir lanzadores
+preferidos, zonas de uso, objetivos y seguimiento/caza.
+
+
+
+La selección depende de zona, viento, marcador, tiempo, presión, cobertura rival, capacidad del
+pateador y apoyos. Una instrucción de juego con el pie frecuente no obliga a patear cuando existe una
+opción evidentemente mejor.
+
+8. Formaciones fijas
+Scrum
+Incluir elección de presión, estabilidad, liberación rápida, utilización del ocho, salidas del nueve y
+patrones de primera fase. La fuerza técnica del scrum debe diferenciarse de la valoración general de
+forwards.
+
+Lineout
+Definir largo del lineout, objetivos de lanzamiento, saltadores, levantadores, variantes, salida rápida y
+opción de maul. Ajustar a la zona, los lanzadores disponibles y la oposición rival.
+
+Maul
+Permitir preferencia por formación, continuidad, progresión territorial, salida hacia el nueve o apertura
+y respuesta a superioridades o riesgos de detención.
+
+9. Editor de jugadas preparadas
+Diseñar una pizarra de movimientos con origen (scrum, lineout, penal, fase ordenada), trayectorias,
+receptores, señuelos, cambios de ángulo, variantes y disparadores. Guardar jugadas y vincularlas al
+entrenamiento.
+• Las rutas son intenciones y destinos, no fotogramas prefijados.
+• Una jugada puede abortarse cuando hay presión, pérdida de posesión o ausencia de un receptor.
+• Debe existir una alternativa de seguridad, pase corto o contacto, cuando se rompe el patrón.
+• Medir eficacia de ejecución, no solo cantidad de veces utilizada.
+• Evitar animaciones coreografiadas desconectadas del motor físico y espacial.
+
+
+
+10. Planes situacionales
+Contexto
+
+Plan típico, siempre editable
+
+Dentro de 22 propios
+
+Salida territorial, posesión segura o salida elaborada.
+
+Campo propio
+
+Construcción selectiva y gestión de riesgos.
+
+Mitad de cancha
+
+Exploración de espacios y presión territorial.
+
+22 rivales
+
+Secuencias de ataque y decisiones de puntos.
+
+Con ventaja
+
+Gestión de tiempo y posesión.
+
+En desventaja
+
+Mayor iniciativa según tiempo restante.
+
+Superioridad numérica
+
+Buscar zonas liberadas y atraer defensores.
+
+Inferioridad numérica
+
+Proteger huecos y gestionar posesión.
+
+Transición
+
+Contraataque inmediato o reorganización.
+
+Permitir tres planes colectivos entrenables. Las condiciones son reglas de preferencia supervisadas
+por el motor, nunca resultados predeterminados.
+
+11. Familiaridad táctica y rugby amateur
+La preparación semanal, el horario del club, la asistencia, lesiones y obligaciones de estudio o trabajo
+condicionan la capacidad de entrenar. La disponibilidad es una variable deportiva simulada y no debe
+confundirse con salarios o profesionalización.
+• Familiaridad por módulo: ataque, defensa, formaciones, roles, patadas, jugadas y transiciones.
+• Cambio abrupto de sistema: mayor incertidumbre de ejecución hasta que se entrene.
+• Continuidad del XV y entrenadores: aceleran la coordinación, sin anular el talento individual.
+• Entrenamiento: asignar un presupuesto limitado de sesiones y prioridades.
+• No usar familiaridad como penalización global opaca: vincularla a errores y demoras concretas.
+
+12. Análisis del rival y cuerpos técnicos
+El informe previo debe derivarse de los eventos observados o simulados: frecuencia de patadas,
+velocidades de ruck, territorios, efectividad de scrum y lineout, zonas de ataque, acierto en tackles y
+uso de cambios. Separar dato observado, inferencia y consejo.
+La IA rival debe contar con filosofía, roles, plantel, familiaridad, tolerancia al riesgo y planes
+situacionales propios. Si cambia el plantel o el entrenador, debe evolucionar el estilo de juego.
+
+
+
+13. Dirección en vivo y repeticiones
+El entrenador puede cambiar mentalidad, ritmo, profundidad, amplitud, roles, formaciones, plan
+territorial y jugadores. Las nuevas órdenes se aplican en ventanas coherentes, por ejemplo tras
+interrupciones, reuniones o reorganización de fase. No deberían girar instantáneamente a todo el
+equipo.
+Durante el partido, las repeticiones son momentos de transmisión que vuelven al vivo; el análisis libre
+y el rebobinado pertenecen al archivo confirmado. Las repeticiones y el marcador deben provenir de
+eventos inmutables.
+
+14. Análisis posterior y métricas
+• Posesión, territorio, rupturas, metros, tackles, pérdidas, recuperaciones y penales.
+• Velocidad de ruck por fase y período; eficiencia real de estructuras ofensivas y defensivas.
+• Mapas de calor, lanzamientos de lineout, evolución de la posición de los jugadores y origen de puntos.
+• Valoración de los roles y compatibilidad del jugador con el sistema realmente ejecutado.
+• Revisión de clips: vincular cada conclusión a secuencias del partido, cuando existan datos.
+• Puntos esperados por posesión (xP): investigación futura; no tratar como una estadística validada sin
+calibración.
+
+15. Integración conceptual con el motor XV
+La decisión de un jugador se calcula mediante táctica colectiva + rol e instrucciones + atributos y
+rasgos + estado espacial/reglamentario + fatiga y familiaridad + lectura rival. El resultado lo
+resuelven los sistemas deportivos existentes, no un algoritmo alternativo simplificado.
+
+Contrato de ejecución propuesto
+• La táctica define intenciones de alto nivel, preferencias y limitaciones.
+• El módulo de roles transforma las preferencias en responsabilidades individuales.
+• La inteligencia deportiva pondera alternativas en cada situación relevante.
+• La simulación física y reglamentaria ejecuta y valida la acción seleccionada.
+• El render muestra el resultado deportivo: no altera decisiones por FPS.
+• La telemetría registra elecciones, causas y resultados para explicar el partido.
+
+Se recomienda versionar las instrucciones tácticas dentro de la edición de partido o snapshot de
+entrada. Los partidos existentes deben reproducirse sin reinterpretar órdenes con versiones nuevas.
+
+
+
+16. Riesgos y controles de calidad
+Riesgo
+
+Mitigación
+
+Controles sin efecto
+
+Para cada instrucción, exigir métricas y diferencias conductuales observables.
+
+Sistema de tácticas dominantes
+
+Contrajuego, compensaciones y simulación comparativa entre estilos.
+
+Complejidad excesiva de UI
+
+Plantillas sencillas + modo avanzado y parámetros progresivos.
+
+Jugadas robotizadas
+
+Permitir abortos, variantes, decisiones contextuales y físicas reales.
+
+Incompatibilidad histórica
+
+Ediciones versionadas, seeds y comparación determinista.
+
+Regresión en el motor
+
+Muestras reproducibles de 100 partidos y casos dirigidos por módulo.
+
+Coste de CPU en móvil
+
+Frecuencias diferenciadas con profiling, reutilización de decisiones y cache
+por tick.
+
+IA rival superficial
+
+Estrategias equivalentes y adaptación fundada en eventos.
+
+Confusión por valoraciones
+
+Mantener atributos individuales como causa, no multiplicadores de victoria.
+
+generales
+
+17. Etapas de implementación
+Etapa
+
+Entregable y criterio de aceptación
+
+1. Fundamentos
+
+Esquemas de ataque, defensa, mentalidad y órdenes colectivas vinculadas al motor, con
+telemetría.
+
+2. Roles
+
+Roles y responsabilidades individuales, elección compatible con atributos y pruebas por
+puesto.
+
+3. Especialidades
+
+Scrum, lineout, maul, juego con el pie y planes situacionales con lógica reglamentaria.
+
+4. Aprendizaje
+
+Familiaridad, cargas semanales, asistencia y relaciones con entrenamiento.
+
+5. Pizarra
+
+Editor de jugadas con variantes, alternativas y abortos seguros.
+
+6. Inteligencia rival
+
+Modelos tácticos de clubes, informes previos y adaptación de estrategias.
+
+7. Analítica
+
+Panel de análisis posterior con métricas verificables y clips.
+
+8. Consolidación
+
+Balanceo, auditoría de rendimiento móvil, regresión y guardados compatibles.
+
+
+
+18. Estrategia de validación
+• Establecer una línea base de partidos, resultados, eventos y rendimiento antes de intervenir.
+• Para cada nuevo control, crear al menos un escenario donde debe cambiar la decisión y otro donde no
+debe cambiarla.
+• Comparar muestras con mismas semillas, planteles, tácticas y condiciones.
+• Medir no solo resultados, sino movimientos, zonas, decisiones, frecuencia de acciones y errores.
+• Probar enfrentamientos entre estilos opuestos, mismos equipos con distinta identidad, y roles
+cambiados.
+• Verificar estado táctico persistido, cargas de partidas antiguas y reproducción de partidos históricos.
+• Evaluar móviles horizontales, pausar y reanudar, cambios en vivo y rendimiento de la interfaz.
+
+19. Prioridades de producto y próxima decisión
+Primero construir la causalidad, después la interfaz avanzada. La mayor amenaza no es quedarse
+corto en opciones, sino construir una pantalla sofisticada cuyos controles apenas alteren la cancha. El
+primer hito debe demostrar que dos equipos con iguales jugadores pero distintas instrucciones
+generan patrones diferentes y razonables.
+Antes de escribir un superprompt de implementación conviene auditar los componentes reales del
+repositorio: instrucciones actuales, función de evaluación, estructuras, API de formación, modelo de
+entrada del partido, versión de snapshots, UI, entrenamientos y trazas disponibles. Esa auditoría es
+una tarea pendiente independiente de este PDF.
+
+FIN DEL PROYECTO CONCEPTUAL
+Documento preparado a partir de la propuesta de sistema táctico desarrollada en esta conversación. No implica que las
+funcionalidades descritas estén implementadas ni que hayan sido probadas en GitHub.

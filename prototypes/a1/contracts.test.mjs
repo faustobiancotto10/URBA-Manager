@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {classifyCommand, assertSameScope, exposureKey, doubleRoundRobinCounts} from './contracts.ts';
+const hash='a'.repeat(64), other='b'.repeat(64);
+const cmd={universeId:'u',commandId:'c',expectedRevision:1,type:'advance',payload:{}};
+const receipt={universeId:'u',commandId:'c',requestHash:hash,accepted:true,newRevision:2,reasonCodes:[],resultRef:null};
+const scope={universeId:'u',fixtureId:'f',resultRevision:1};
+test('identical retry takes precedence over stale revision',()=>assert.equal(classifyCommand(cmd,hash,5,receipt),'REPLAY'));
+test('same ID different hash is conflict',()=>assert.equal(classifyCommand(cmd,other,5,receipt),'IDEMPOTENCY_CONFLICT'));
+test('stale new request rejected',()=>assert.equal(classifyCommand(cmd,hash,5,null),'STALE_REVISION'));
+test('current new request ready',()=>assert.equal(classifyCommand(cmd,hash,1,null),'READY'));
+test('foreign receipt rejected',()=>assert.throws(()=>classifyCommand(cmd,hash,5,{...receipt,universeId:'v'}),/RECEIPT_KEY_MISMATCH/));
+test('invalid revision and hash rejected',()=>{assert.throws(()=>classifyCommand({...cmd,expectedRevision:-1},hash,1,null),/INVALID_REVISION/);assert.throws(()=>classifyCommand(cmd,'x',1,null),/INVALID_HASH/)});
+test('scope agreement and mismatch',()=>{assert.doesNotThrow(()=>assertSameScope(scope,scope));for(const delta of [{universeId:'v'},{fixtureId:'g'},{resultRevision:2}])assert.throws(()=>assertSameScope(scope,{...scope,...delta}),/SCOPE_MISMATCH/)});
+test('exposure key separates player, revision and universe',()=>{const e={...scope,playerId:'p',minutesPlayed:80};assert.equal(exposureKey(e),exposureKey({...e,minutesPlayed:60}));for(const delta of [{playerId:'q'},{resultRevision:2},{universeId:'v'}])assert.notEqual(exposureKey(e),exposureKey({...e,...delta}));assert.throws(()=>exposureKey({...e,minutesPlayed:-1}),/INVALID_EXPOSURE/)});
+test('round robin arithmetic including odd rest',()=>{for(const [n,matches,rounds,restsPerTeam] of [[4,12,6,0],[5,20,10,2],[14,182,26,0],[11,110,22,2]])assert.deepEqual(doubleRoundRobinCounts(n),{matches,rounds,restsPerTeam});assert.throws(()=>doubleRoundRobinCounts(1),/INVALID_TEAM_COUNT/)});

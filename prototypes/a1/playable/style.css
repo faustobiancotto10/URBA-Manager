@@ -1470,3 +1470,24 @@ svg[data-edit-face]:focus-visible,svg[data-edit-face]:hover{outline:2px solid va
 .cup-grid article>div{display:flex;align-items:center;gap:6px;padding:8px 0;min-height:2.4em}
 .cup-grid b{margin-left:auto}
 .cup-grid small{font-weight:600;color:#b9d2e5}
+
+/* Quick orders from the live touchline */
+[data-panel=shouts] [data-info=shouts]{display:block}
+.replay-layout[data-panel=shouts] .match-drawer{width:clamp(300px,39%,465px);overscroll-behavior:contain}
+.match-menu [data-panel=shouts]{color:var(--mint)}
+.orders{padding:10px}
+.orders h3{margin:0 0 3px;font-size:18px}
+.orders p{font-size:13px;color:var(--muted);line-height:1.3;margin:0 0 7px}
+.order-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.order-grid button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;justify-content:flex-start;white-space:normal;gap:3px;padding:9px;background:#142d46;line-height:1.15}
+.order-grid b{font-size:14px}
+.order-grid small{font-size:12px;color:#c7d9e5;font-weight:450}
+.order-grid button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#133834}
+.order-status{position:sticky;top:0;background:#08182b;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0 8px;color:var(--mint);font-size:13px;font-variant-numeric:tabular-nums}
+.order-status button{font-size:12px;min-height:32px;padding:5px 7px}
+@media(max-height:445px){
+  .replay-layout[data-panel=shouts] .match-drawer{width:clamp(310px,46%,440px)}
+  .orders{padding:7px}.orders h3{display:none}.orders p{font-size:11px;margin-bottom:0}
+  .order-grid button{padding:5px 7px;min-height:45px}.order-grid small{font-size:11px}
+  .order-grid{gap:5px}.order-status{padding:3px 0 6px}
+}

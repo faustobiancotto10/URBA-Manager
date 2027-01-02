@@ -1,5 +1,7 @@
 # Memoria continua de Corcho
 
+01/01/2027 · corcho/gritos-tribunas sobre 7da08d9. [Gritos y festejos](docs/GRITOS.md). El motor usa 200 ms por tick. Una ventana de 1500 ticks dura cinco minutos. Mantener las órdenes previas al aplicar cambios de banco y validar el prefijo visto.
+
 ## Continuidad del Top 14
 
 31/12/2026 · corcho/formato-top14 sobre c7c1b0dc. [Tabla, eliminatorias y grabaciones de cancha](docs/TOP14-FORMATO.md). life.formatFrom marca el inicio del nuevo cálculo. Conservar los prefijos anteriores de la partida y sus noticias. El orden de la fase regular y el ranking de cierre son distintos.

@@ -48,9 +48,10 @@ export function touchline(report,kits,options){
     if(stands!==null){
       const {text,pattern}=sides[stands];
       terraces[stands]??=standShot(gate,kits,stands,text,pattern);
-      return terraces[stands](c,W,H,sec);
+      const age=report.celebration.stand-report.celebration.remaining;
+      return terraces[stands](c,W,H,age,beat.tries);
     }
-    const levels=sides.map(({side})=>tee?.08:reaction(beat,playing,period,side).level);
+    const levels=sides.map(({side})=>report.celebration?(report.celebration.side===side?1:.04):tee?.08:reaction(beat,playing,period,side).level);
     people(c,project,unit,W,H,sec,levels);
     for(const {side,text,pattern,staff} of sides){
       const feel=reaction(beat,playing,period,side);
@@ -189,13 +190,13 @@ function supporters(gate,kits,end,low,close=false){
         const [x0,y0]=project({x:f.x,y});
         if(x0< -unit||x0>W+unit)continue;
         const rhythmSide=rhythm[f.side];
-        const a=(levels[f.side]??.13)*(rhythmSide?.rest?.58:1);
+        const a=(levels[f.side]??.13)*(!close&&rhythmSide?.rest?.58:1);
         const joined=rhythmSide&&(close||rhythmSide.call||a>.45)&&f.style!==0;
         const pulse=joined?(rhythmSide.beat-.12*f.phase-.013*f.x)*Math.PI:
           t*(5.6+f.style*.18)+f.phase+f.x*.12;
         const step=(pulse/Math.PI%2+2)%2;
         const lift=joined?Math.max(0,1-((step-.82)/.74)**2):Math.max(0,Math.sin(pulse))**2;
-        const jump=lift*a*(f.prop?.092:joined?.44:.26);
+        const jump=lift*a*(f.prop?.092:close?.54:joined?.44:.26);
         const wave=Math.cos(pulse*.5)*.07;
         const x=x0+wave*unit,y1=y0-jump*unit;
         if(!detail){
@@ -236,16 +237,23 @@ function supporters(gate,kits,end,low,close=false){
           rect('#722f26',-.05,-.594,.1,.027+a*.052);
         }
         for(const s of [-1,1]){
-          const up=a>.45||f.style===3,clap=f.style%2===0&&!f.prop;
+          const up=a>.45||f.style===3,clap=f.style%2===0&&!f.prop&&(!close||f.style!==4);
           const strike=1-Math.cos((rhythmSide?.beat??t)*Math.PI*(f.prop==='snare'?2:1)+
             (s>0?Math.PI:0));
-          const dx=s*(f.prop?.2:clap?.047+.19*lift:up?.36:.29);
-          const dy=f.prop==='horn'?-.54:f.prop?-.22-.115*strike:
+          const scarf=close&&!f.prop&&f.style===4;
+          const dx=s*(f.prop?.2:scarf?.399:clap?.047+.19*lift:up?.36:.29);
+          const dy=scarf?-1.07-.095*lift:f.prop==='horn'?-.54:f.prop?-.22-.115*strike:
             clap?up&&f.style===2?-1.09-.1*lift:-.33:up?-.81-a*.4*lift:-.04-.32*a*lift;
           const elbow=s*.32,h=dy< -1?-.8:(dy-.36)*.5+.09;
           line(f.base,s*.19,-.46,elbow,h,.16);line(f.skin,elbow,h,dx,dy,.094);
           if(close)dot(f.skin,dx,dy,.063);
           if(f.prop&&f.prop!=='horn')line('#ffedd0',dx,dy,dx*.4,dy+.16-.14*strike,.042);
+        }
+        if(close&&!f.prop&&f.style===4){
+          const top=-1.11-.095*lift;
+          rect(f.trim,-.44,top,.88,.135);
+          for(let j=0;j<4;j++)rect(f.base,-.42+j*.22,top,.105,.135);
+          rect(f.trim,-.44,top,.064,.26);rect(f.trim,.376,top,.064,.26);
         }
         if(f.prop==='horn'){
           line('#eba634',0,-.58,.45,-.5,.077);line('#f7c65c',.12,-.51,.36,-.43,.06);
@@ -266,14 +274,15 @@ function supporters(gate,kits,end,low,close=false){
 }
 
 // Reverse angle after a try. Frame the scoring section only, using the same
-// clothes and animation as the touchline. No imported footage or crowd tracks.
+// clothes and animation as the touchline. No footage is embedded.
 function standShot(gate,kits,side,text,pattern){
   if(!gate?.total)return;
   const number=side?gate.visitors:gate.local,kit=kits[side];
   const crowd=supporters({total:number,local:side?0:number,visitors:side?number:0,capacity:Math.min(430,gate.capacity??430)},kits,100,false,true);
   const ink=kit.bright?'#102032':'#fff';
-  return (c,W,H,t)=>{
-    const u=H/6.45;
+  return (c,W,H,age,tries)=>{
+    const t=age+tries*.83;
+    const u=H/(6.55-.27*Math.min(1,age/2));
     const focus=48.5+Math.sin(t*.74)*.29;
     const camera=p=>[W*.5+(p.x-focus)*u,H*.767+(p.y+5.54)*u*.76];
     c.save();
@@ -284,6 +293,13 @@ function standShot(gate,kits,side,text,pattern){
       c.fillStyle='#182534';c.fillRect(0,H*.23+y*u*.75,W,u*.15);
     }
     crowd(c,camera,u,W,H,t,[.95,.95]);
+    // Streamers drift in front of the scoring end, in the same club colours.
+    for(let i=0;i<64;i++){
+      const x=W*((i*.618+tries*.27)%1)+Math.sin(t*4+i)*17;
+      const y=H*((i*.387%1)*.63-.54+age*(.29+(i%5)*.065));
+      c.fillStyle=[kit.base,kit.accent,'#fbf5e1'][i%3];
+      c.fillRect(x,y,4+3*Math.cos(t*12+i),4);
+    }
     c.translate(W*.5,H*.82);c.scale(u,u);
     const span=W/u;
     // Small alternating panels turn around the shaft, like a club umbrella.

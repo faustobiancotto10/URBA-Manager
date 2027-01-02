@@ -6,7 +6,7 @@ import {treasury} from './treasury.mjs';
 import {gyms} from '../club/business.mjs';
 import {grade} from '../players/ratings.mjs';
 import {modules} from '../match/strategy.mjs';
-import {editor,lesson,liveOrders,opponentReport,analysis} from './coaching.mjs';
+import {editor,lesson,liveOrders,shoutPanel,opponentReport,analysis} from './coaching.mjs';
 import {styleOf} from '../players/rugby-profile.mjs';
 import {urbaForm,urbaRating} from '../competition/urba-ratings.mjs';
 import {squads,squadPlayers} from '../competition/top14-squads.mjs';
@@ -1317,7 +1317,8 @@ function reportView(ctx) {
   }).join('')):'';
   const statsPanel=finished?section('Estadísticas finales',`<div class="tablewrap"><table><thead><tr><th>Acción</th><th>Local</th><th>Visita</th></tr></thead><tbody>
     ${Object.entries(statLabels).map(([key,name])=>`<tr><td>${name}</td><td>${statValue(stats[f.homeTeamId][key],key)}</td><td>${statValue(stats[f.awayTeamId][key],key)}</td></tr>`).join('')}</tbody></table></div>`):'';
-  const panel=clip?.automatic?'':finished&&report.sidePanel==='bench'?'stats':report.sidePanel??(finished?'stats':'');
+  const canCall=report.live&&!finished&&!clip&&(ctx.view.coach||report.payload?.sideline);
+  const panel=clip?.automatic?'':finished&&['bench','shouts'].includes(report.sidePanel)?'stats':report.sidePanel??(finished?'stats':'');
   const command=(id,text)=>btn(ctx,text,'match-panel',`data-panel="${id}" aria-pressed="${panel===id}"`);
   const side=id=>`<span data-side="${esc(id)}" title="${esc(teamName(ctx,id))}">${crest(id)} <b>${esc(teamName(ctx,id))}</b><small>${esc(clubMedia[id]?.short??teamName(ctx,id).slice(0,6))}</small></span>`;
   const tactic=tacticLabels[report.tactic??report.payload?.tactic]??tacticLabels.balanced;
@@ -1330,7 +1331,7 @@ function reportView(ctx) {
     <strong id="replay-score">${cue.score[f.homeTeamId]} : ${cue.score[f.awayTeamId]}</strong>
     ${side(f.awayTeamId)}</header>
     <div class="replay-caption"><b id="replay-clock">${cue.clock}</b><small>${segment.period}T</small><b id="sanctions"></b><span id="match-wind"></span><span id="replay-pace">${segment.fast?'Cámara rápida':''}</span></div>
-    <div class="match-menu">${clip?.automatic?'':command('stats','Datos')+command('plan','Plan')}${report.live&&!clip&&!finished?command('bench','Cambios'):''}${modeBanner}</div>
+    <div class="match-menu">${clip?.automatic?'':command('stats','Datos')+command('plan','Plan')}${canCall?command('shouts','Gritos'):''}${report.live&&!clip&&!finished?command('bench','Cambios'):''}${modeBanner}</div>
     ${motion?`<div class="replay-pitch" aria-label="Cancha táctica">${pitchMarkup(report)}
       <div class="broadcast-strip">${report.crowd?`<span class="live-gate" aria-label="${report.crowd.total} espectadores">${icon('people')}${gate(report.crowd.total)}</span>`:''}
         <span class="broadcast-label">${modeLabel}</span></div>
@@ -1339,6 +1340,7 @@ function reportView(ctx) {
       :scoreSheet(ctx,report,cue,finished)}
     ${controls}</section>
     <div class="match-drawer">
+      ${canCall?`<div data-info="shouts">${shoutPanel(report)}</div>`:''}
       <div data-info="bench">${liveBenchPanel(ctx,report,finished)}</div>
       <div data-info="stats">${attendanceReport(report.crowd)}${scorers}${statsPanel||section('Local · Visita',`<div id="live-stats">${matchCounts(report,report.seen)}</div>`)}${finished?analysis(report,archive,id=>esc(playerName(id))):""}${replacements}</div>
       <div data-info="plan">${plan}</div>

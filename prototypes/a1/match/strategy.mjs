@@ -86,10 +86,29 @@ export function validBook(b){
   return b?.v===1&&(Object.hasOwn(b,'library')?Object.keys(b).length===6&&validLibrary(b.library):Object.keys(b).length===5)&&num(b.specialty,7)&&num(b.active,3)&&list(b.rules,9,n=>num(n,4))&&
     list(b.plans,3,validPlan);
 }
+// A shout temporarily changes choices for phases starting in the next
+// five minutes. The underlying plan, its overrides and training stay intact.
+export const shouts=[
+  ['¡Al ciego!', 'Lado corto si hay espacio.',{direction:2,passing:0,width:1}],
+  ['¡Abran la cancha!', 'Busquen a los wings.',{direction:1,width:4,carry:0,passing:2}],
+  ['¡Por el eje!', 'Apoyo corto de forwards.',{direction:4,carry:2,width:0,clean:2}],
+  ['¡Pelota rápida!', 'Aceleren la salida del ruck.',{pace:2,release:2,kicks:0}],
+  ['¡Aseguren!', 'Bajen el ritmo y limpien.',{pace:0,release:0,clean:2,offload:0,kicks:0}],
+  ['¡Al touch!', 'Ganen metros con el pie.',{foot:3,kicks:2,chase:1}],
+  ['¡Arriba al 10!', 'Presionen al apertura.',{system:1,rush:2,ten:1}],
+  ['¡Cubran atrás!', 'Tres en el fondo.',{deep:2,rush:0,system:3}]
+];
+export const shoutTicks=1500;
+export function activeShout(change,period,tick){
+  if(change?.length!==6||change[0]!==period||tick<change[1]||tick-change[1]>=shoutTicks)return null;
+  return shouts[change[5]]??null;
+}
 export function validChanges(changes){
   let last=-1;
   return Array.isArray(changes)&&changes.length<=24&&changes.every(c=>{
-    if(!Array.isArray(c)||!(c.length===3||c.length===4&&c[3]===null||(c.length===4||c.length===5&&num(c[4],1000000))&&validPlan(c[3]))||!c.slice(0,3).every(Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
+    if(!Array.isArray(c))return false;
+    const shout=c.length===6&&c[4]===0&&num(c[5],shouts.length)&&(c[3]===null||validPlan(c[3]));
+    if(!(shout||c.length===3||c.length===4&&c[3]===null||(c.length===4||c.length===5&&num(c[4],1000000))&&validPlan(c[3]))||!c.slice(0,3).every(Number.isInteger)||c[0]<1||c[0]>2||!num(c[1],100000)||!num(c[2],3))return false;
     const at=c[0]*100000+c[1];
     if(at<=last)return false;
     last=at;return true;
@@ -136,10 +155,11 @@ export function resolve(coach,base,{period,tick,field,margin,left,numbers,source
   const zone=field<=22?0:field<43?1:field>=78?3:2;
   const trigger=[numbers<0?7:numbers>0?6:-1,left<600&&margin!==0?(margin>0?4:5):-1,transition?8:-1,zone].find(i=>b.rules[i]);
   const index=live?.[2]??(trigger==null?b.active:b.rules[trigger]-1);
-  const p=live?.[3]??b.plans[index],risk=p.mentality-2;
-  const f=live?.[3]?trained(coach,{plans:[...b.plans.slice(0,index),p]})[index]:practice[index];
+  const chosen=live?.[3]??b.plans[index],call=activeShout(latest,period,tick);
+  const p=call?{...chosen,...call[2]}:chosen,risk=p.mentality-2;
+  const f=live?.[3]?trained(coach,{plans:[...b.plans.slice(0,index),chosen]})[index]:practice[index];
   const blend=(key,v)=>clamp(base[key]*.25+v*.75,.03,.97);
-  return {...p,index,f,reason:live?'Banco':contexts[trigger]??'Base',
+  return {...p,index,f,reason:call?.[0]??(live?'Banco':contexts[trigger]??'Base'),
     carryBias:blend('carryBias',.5+(p.carry-1)*.41+(p.direction===4?.12:0)),
     width:blend('width',.1+p.width*.2+risk*.035),
     pace:blend('pace',.23+p.pace*.27+risk*.035+(transition?(f[6]-50)*.002:0)),

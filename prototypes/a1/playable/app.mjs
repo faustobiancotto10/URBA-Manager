@@ -4,7 +4,8 @@ import {defaultCoach} from '../club/identity.mjs';
 import {campClick,campChange} from './camp.mjs';
 import {choiceTarget,installChoices,prepareChoices} from './choices.mjs';
 import {openBoard} from './board.mjs';
-import {adjust,resetCoach,sideline} from './coaching.mjs';
+import {shouts} from '../match/strategy.mjs';
+import {adjust,resetCoach,sideline,shoutState} from './coaching.mjs';
 import {connectCareer} from './career-runner.mjs';
 import {TOP14_SQUADS} from '../competition/top14-squads.mjs';
 import {realTeamId} from '../competition/catalog.mjs';
@@ -756,6 +757,17 @@ function syncLiveBench(report,now){
   report._benchFrame=report.seen;
 }
 
+function syncShout(report,tick){
+  const status=app.querySelector('#order-clock');
+  if(!status)return;
+  const {text,index}=shoutState(report,tick);
+  if(status.textContent===text)return;
+  status.textContent=text;
+  for(const b of app.querySelectorAll('[data-call]')){
+    if(b.dataset.call==='-1')b.disabled=index<0;
+    else b.setAttribute('aria-pressed',String(index===Number(b.dataset.call)));
+  }
+}
 function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   const report=ctx.report;
   const scene=report.meeting?{...meetingPose(report.meeting),elapsed:report.meeting.elapsed,choice:report.meeting.choice}:null;
@@ -795,7 +807,8 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
   report.currentDots=sample.dots;
   report.currentTime=now;
   const carrier=app.querySelector('#phase-title');
-  const name=scene?scene.label:ballLabel(report,sample);
+  const name=scene?scene.label:report.celebration?.remaining<=report.celebration?.stand?
+    'Tribuna · '+ctx.view.clubs.find(c=>c.teamId===report.celebration.teamId)?.name:ballLabel(report,sample);
   if(carrier.textContent!==name)carrier.textContent=name;
   const banner=app.querySelector('#replay-try');
   const teamId=report.celebration?.teamId;
@@ -826,6 +839,7 @@ function paintReplay(sample=motionAt(ctx.report.motion,ctx.report.elapsed)){
     app.querySelector('#phase-title').textContent=scene.label;
     return;
   }
+  if(report.sidePanel==='shouts'&&!instant)syncShout(report,Math.floor(sample.playMs/200));
   if(displayedCue===sample.index)return;
   displayedCue=sample.index;
   const boardIndex=instant?.resume.seen??sample.index;
@@ -1027,7 +1041,13 @@ function startReplay(){
         if(event.injury)report.medicalNotice={text:'✚ '+playerName(event.actorIds[0])+' · '+event.injury.kind+' · '+injuryLength(event.injury),expires:performance.now()+4500};
       }
     }
-    if(tryIndex!==null)report.celebration={index:tryIndex,teamId:report.frames[tryIndex].events[0].teamId,remaining:1.1};
+    if(tryIndex!==null){
+      const teamId=report.frames[tryIndex].events[0].teamId;
+      const side=report.teams.findIndex(t=>t.teamId===teamId);
+      const fans=side?report.crowd?.visitors:report.crowd?.local;
+      const stand=ctx.cinema&&!ctx.reduced&&ctx.replayCamera!=='full'&&fans>0?(ctx.replaySpeed>2?1.45:2.4):0;
+      report.celebration={index:tryIndex,teamId,side,type:'SCORE',tryScored:true,stand,remaining:1.1+stand};
+    }
     paintReplay(sample);
     if(done&&review.automatic){leaveReview();return;}
     if(done){report.review.done=true;stopReplay();replayButton();return;}
@@ -1091,6 +1111,7 @@ async function playLive(f) {
   ctx.profile=null;
   ctx.inspectedClub=null;
   const payload=buildMatchPayload(f,true);
+  if(!ctx.view.coach&&ctx.view.mode==='TOP14')payload.sideline=1;
   await task('Abriendo partido en vivo',async()=>{
     const report=await game.previewMatch(ctx.view.universeId,payload);
     ctx.report=buildReportState(f,report,true,{live:true,payload});
@@ -1101,11 +1122,11 @@ async function playLive(f) {
   window.scrollTo(0,0);
 }
 
-async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request=0) {
+async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request=0,shout=null) {
   const r=ctx.report;
   if(!r?.live||!ctx.lineup||ctx.busy||benchLocked(r)||r.selected===r.endIndex)return;
   const benchId=ctx.lineup.bench[benchIndex];
-  if(order===null?!benchId:!ctx.view.coach)return;
+  if(order===null?!benchId:!ctx.view.coach&&!(r.payload.sideline&&shout!==null))return;
   const wasRunning=r.running;
   const atHalf=r.selected===r.halfIndex;
   const period=r.segment.period;
@@ -1122,7 +1143,11 @@ async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request
     const half=atHalf?2:period,prev=changes.at(-1);
     if(prev&&prev[0]===half&&prev[1]>=at)changes.pop();
     if(changes.length>=24){message('Se alcanzaron las 24 órdenes del partido.','warn');if(wasRunning)startReplay();return}
-    changes.push(request===-1?[half,at,order,null]:request?[half,at,order,adjustment,request]:adjustment?[half,at,order,adjustment]:[half,at,order]);
+    if(shout!==null){
+      const index=prev?.[2]??ctx.view.coach?.book.active??0;
+      const plan=!prev||prev[3]===null?null:prev[3]??ctx.view.coach?.book.plans[index]??null;
+      changes.push(shout===-1?[half,at,index,plan]:[half,at,index,plan,0,shout]);
+    }else changes.push(request===-1?[half,at,order,null]:request?[half,at,order,adjustment,request]:adjustment?[half,at,order,adjustment]:[half,at,order]);
   }else{
   const ownTeam=r.teams.find(t=>t.teamId===ctx.club);
   const minutesMap={};
@@ -1137,10 +1162,11 @@ async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request
   minutesMap[benchId]=minute;
   ctx.lineup.minutes=minutesMap;
   payload=buildMatchPayload(r.f,true);
+  if(r.payload.sideline)payload.sideline=1;
   if(r.payload.changes)payload.changes=r.payload.changes;
   ctx.lineup.minutes=previousMinutes;
   }
-  await task('Aplicando cambio en el banco',async()=>{
+  await task(shout===null?'Aplicando cambio en el banco':'Transmitiendo la indicación',async()=>{
     const report=await game.previewMatch(ctx.view.universeId,payload);
     {
       const seen=Math.max(r.seen??0,r.watched??0);
@@ -1163,7 +1189,7 @@ async function applyLiveSub(benchIndex,minute,order=null,adjustment=null,request
       next.elapsed=pos.elapsed;
       if(next.motion)next.seen=motionAt(next.motion,next.elapsed).index;
     }
-    message(request===-1?'Reglas automáticas desde la próxima fase.':order!==null?'Plan '+'ABC'[order]+' solicitado para la próxima fase.':minute>0?`Cambio programado (${playerName(benchId)} desde ${minute}'). Se aplicará en la próxima interrupción válida.`:`Cambio cancelado para ${playerName(benchId)}.`,'ok');
+    message(shout===-1?'Grito cancelado.':shout!==null?shouts[shout][0]+' · Desde la próxima fase':request===-1?'Reglas automáticas desde la próxima fase.':order!==null?'Plan '+'ABC'[order]+' solicitado para la próxima fase.':minute>0?`Cambio programado (${playerName(benchId)} desde ${minute}'). Se aplicará en la próxima interrupción válida.`:`Cambio cancelado para ${playerName(benchId)}.`,'ok');
   });
   if(wasRunning&&ctx.report?.motion)startReplay();
 }
@@ -1494,6 +1520,11 @@ app.addEventListener('click',async event=>{
   if(action==='xv-clip'){
     const r=ctx.report,m=r?.moments[Number(button.dataset.clip)];
     if(m&&canBrowse(r)&&m.index<=r.watched)reviewAt(m.start,m,true);
+    return;
+  }
+  if(action==='shout'){
+    const index=Number(button.dataset.call);
+    if(index===-1||shouts[index])await applyLiveSub(null,0,0,null,0,index);
     return;
   }
   if(action==='live-adjust'){
